@@ -32,6 +32,8 @@ Chrome 打开 `chrome://extensions` → 开发者模式 → 加载已解压的�
 
 需要 AI 时，打开插件设置 →「AI 翻译」→ 选择服务商、填写 Key → 保存。官方地址自动填写，模型可留空；「测试连接」查询模型列表，不发送文章。聊天会员通常不包含 API 额度。从旧版升级时，原来长期保存的 Key 会迁入本次浏览器会话并从长期存储中移除。
 
+保存后输入框清空，只显示「Key 已配置」，可点击「替换 Key」或「清除 Key」。设置页和弹窗不会从后台拿回完整 Key；修改普通偏好无需重填。清除或替换 Key、改变接收地址或切回免费模式，会停止相关 AI 任务，保留已完成段落，取消尚未发送的请求并尝试中断进行中的请求。已发送的请求无法撤回，服务商仍可能处理并计费。
+
 ### 验证
 
 先完成开发构建，再在仓库根目录运行：
@@ -90,6 +92,8 @@ In Chrome, open `chrome://extensions` → enable **Developer mode** → choose *
 `extension:dev` creates only a loadable development directory, not an installation ZIP or store materials. Do not use the previous ZIP to test these changes.
 
 For AI, open extension settings → **AI translation** (`AI 翻译`) → select a provider and enter your key → save. Official endpoints are filled automatically; the model name can be left blank. **Test connection** (`测试连接`) queries the model list without sending an article. A chat subscription generally does not include API credits. Upgrading migrates an older, persistently saved key into the current browser session and removes its persistent copy.
+
+After saving, the input is cleared and only **Key configured** is shown, with **Replace key** and **Clear key** actions. Settings and popup messages never return the saved key; changing preferences does not require re-entering it. Clearing or replacing a key, changing its destination, or switching to free mode stops related AI tasks, keeps completed paragraphs, cancels unsent requests, and attempts to abort in-flight requests. Already sent requests cannot be recalled and may still be processed and charged by the provider.
 
 ### Verification
 

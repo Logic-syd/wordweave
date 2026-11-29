@@ -139,6 +139,7 @@ try {
         config,
         library,
         messages: [],
+        responses: [],
         permissionRequests: [],
         optionsOpened: 0,
         injectedScripts: [],
@@ -146,6 +147,13 @@ try {
         openedTabs: [],
         closed: 0,
       };
+      function publicConfig() {
+        const settings = { ...state.config, hasApiKey: !!state.config.aiApiKey };
+        delete settings.aiApiKey;
+        delete settings.accessToken;
+        delete settings.serverUrl;
+        return settings;
+      }
       window.close = () => { state.closed++; };
       window.chrome = {
         runtime: {
@@ -157,14 +165,20 @@ try {
             state.messages.push(structuredClone(message));
             let data;
             switch (message.type) {
-              case "ww:config:get": data = state.config; break;
-              case "ww:config:set": state.config = message.config; data = state.config; break;
-              case "ww:preferences:get": data = state.config; break;
+              case "ww:config:get": data = publicConfig(); break;
+              case "ww:config:set":
+                state.config = { ...state.config, ...message.config, accessToken: "" };
+                data = publicConfig(); break;
+              case "ww:key:clear":
+                state.config.aiApiKey = ""; state.config.accessToken = "";
+                state.config.translationMode = "free";
+                data = publicConfig(); break;
+              case "ww:preferences:get": data = { retention: state.config.retention, glossMode: state.config.glossMode }; break;
               case "ww:preferences:set": {
                 const preferences = { ...message };
                 delete preferences.type;
                 Object.assign(state.config, preferences);
-                data = state.config;
+                data = { retention: state.config.retention, glossMode: state.config.glossMode };
                 break;
               }
               case "ww:models:list": data = { models: ["fixture-model"] }; break;
@@ -172,6 +186,7 @@ try {
               case "ww:cache:clear": data = { ok: true }; break;
               default: return { ok: false, error: `Unsupported UI fixture message: ${message.type}` };
             }
+            state.responses.push(structuredClone(data));
             return { ok: true, data: structuredClone(data) };
           },
         },
@@ -352,6 +367,48 @@ try {
     assert.deepEqual(state.permissionRequests, []);
     assert.deepEqual(errors, []);
     assert.deepEqual(externalRequests, []);
+  });
+
+  await check("saved keys are never returned to settings or popup, and preferences need no key re-entry", async () => {
+    const config = { ...defaults, translationMode: "ai", aiProvider: "deepseek", aiBaseUrl: "https://api.deepseek.com/v1", aiApiKey: "fixture-only-private-session-key" };
+    const { page, errors, externalRequests } = await fixture("/options.html", { config });
+    await expect(page.locator("#key-state")).toContainText("Key 已配置");
+    await expect(page.locator("#ai-key")).toHaveValue("");
+    await expect(page.locator("#ai-key")).toBeHidden();
+    await expect(page.locator("#replace-key")).toBeVisible();
+    await page.locator("#retention").selectOption("high");
+    await page.locator("#save").click();
+    await expect(page.locator("#status")).toContainText("已保存");
+    let state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.equal(state.config.aiApiKey, config.aiApiKey);
+    assert.equal(state.config.retention, "high");
+    assert.ok(!("aiApiKey" in state.messages.find((message) => message.type === "ww:config:set").config));
+    assert.ok(!JSON.stringify(state.responses).includes(config.aiApiKey));
+    assert.ok(!JSON.stringify(state.responses).includes('"aiApiKey"'));
+    await page.locator("#replace-key").click();
+    await expect(page.locator("#ai-key")).toBeVisible();
+    await page.locator("#ai-key").fill("discarded-new-key");
+    await page.locator("#cancel-key-edit").click();
+    await expect(page.locator("#ai-key")).toHaveValue("");
+    await page.locator("#replace-key").click();
+    await page.locator("#ai-key").fill("replacement-private-session-key");
+    await page.locator("#save").click();
+    await expect(page.locator("#ai-key")).toHaveValue("");
+    await expect(page.locator("#ai-key")).toBeHidden();
+    state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.equal(state.config.aiApiKey, "replacement-private-session-key");
+    assert.ok(!JSON.stringify(state.responses).includes("replacement-private-session-key"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: join(screenshots, "options-configured-key-mobile.png"), fullPage: true });
+    const popup = await fixture("/popup.html", { config });
+    await expect(popup.page.locator("#mode-badge")).toHaveText("AI 翻译");
+    await popup.page.locator("#convert-article").click();
+    await expect.poll(() => popup.page.evaluate(() => window.__extensionUIFixture.closed)).toBe(1);
+    assert.ok(!JSON.stringify(await popup.page.evaluate(() => window.__extensionUIFixture.responses)).includes(config.aiApiKey));
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+    assert.deepEqual(popup.errors, []);
   });
 
   await check("settings clear translation cache only after explicit confirmation", async () => {

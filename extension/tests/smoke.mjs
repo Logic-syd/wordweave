@@ -211,10 +211,10 @@ try {
   fixtureServer = createServer((_request, response) => { response.setHeader("Content-Type", "text/html; charset=utf-8"); response.end(html); });
   fixtureUrl = await listen(fixtureServer); worker = createWorker();
   const config = await sendData({ type: "ww:config:get" });
-  assert.equal(config.translationMode, "free"); assert.equal(config.aiApiKey, "");
+  assert.equal(config.translationMode, "free"); assert.equal(config.hasApiKey, false); assert.ok(!("aiApiKey" in config));
   const status = await sendData({ type: "ww:status" });
   assert.equal(status.localOnly, true); assert.equal(status.translationMode, "free"); assert.equal(providerRequests.length, 0);
-  for (const type of ["ww:config:get", "ww:config:set", "ww:models:list", "ww:cache:clear"]) {
+  for (const type of ["ww:config:get", "ww:config:set", "ww:models:list", "ww:key:clear", "ww:cache:clear"]) {
     const denied = await worker.send({ type, config }, pageSender(`${fixtureUrl}/article`));
     assert.equal(denied.ok, false); assert.equal(denied.status, 403);
   }

@@ -4,6 +4,7 @@ import {
   aiPermissionPattern,
   type ArticleInput,
   type ExtensionConfig,
+  type PublicExtensionConfig,
   type ExtensionMessage,
   type ExtensionResponse,
   type JobRecord,
@@ -46,6 +47,9 @@ const storageReady = Promise.all([
 ]);
 const running = new Map<string, Promise<void>>();
 const activeJobs = new Map<string, LocalJob>();
+const aiRequests = new Set<AbortController>();
+const stoppedMessage =
+  "AI 设置已更改或 Key 已清除，翻译已停止。已完成的段落已保留。";
 const liveResults = new Map<
   string,
   Pick<JobRecord, "article" | "progress" | "revision">
@@ -117,6 +121,17 @@ async function config(): Promise<ExtensionConfig> {
       : "";
   value.accessToken = "";
   return value;
+}
+function publicConfig(value: ExtensionConfig): PublicExtensionConfig {
+  return {
+    translationMode: value.translationMode,
+    aiProvider: value.aiProvider,
+    aiBaseUrl: value.aiBaseUrl,
+    aiModel: value.aiModel,
+    retention: value.retention,
+    glossMode: value.glossMode,
+    hasApiKey: !!value.aiApiKey,
+  };
 }
 async function saveConfig(value: ExtensionConfig) {
   // Persistent preferences never contain credentials, including the obsolete website token.
@@ -376,20 +391,59 @@ function safeError(error: unknown, value: ExtensionConfig) {
     if (secret) message = message.split(secret).join("[已隐藏]");
   return message.slice(0, 400);
 }
-async function execute(job: LocalJob, value: ExtensionConfig) {
-  const runToken = job.runToken;
+/** Called under serial(): stop network work before awaiting any storage operation. */
+async function stopAiRequests() {
+  for (const controller of aiRequests) controller.abort();
+  const stopped = [...activeJobs.values()].filter(
+    (job) => job.translationMode === "ai" && job.status === "running",
+  );
+  for (const job of stopped) {
+    Object.assign(job, liveResults.get(job.id), {
+      status: "failed",
+      runToken: null,
+      error: stoppedMessage,
+    });
+    // Detach cancelled work immediately; a late callback must not remove a new run.
+    activeJobs.delete(job.id);
+    running.delete(job.id);
+    persistenceFailures.set(job.id, stoppedMessage);
+  }
+  if (!stopped.length) return;
   try {
+    const data = await cache();
+    for (const job of stopped) {
+      const index = data.jobs.findIndex((item) => item.id === job.id);
+      if (index >= 0) data.jobs[index] = job;
+    }
+    await persist(data);
+    for (const job of stopped) persistenceFailures.delete(job.id);
+  } catch {
+    // Cancellation still takes effect if cache storage is full or unavailable.
+    // On restart, the existing lease recovery marks these runs as failed.
+  }
+}
+async function execute(
+  job: LocalJob,
+  value: ExtensionConfig,
+  controller?: AbortController,
+) {
+  const runToken = job.runToken;
+  const signal = controller?.signal;
+  try {
+    const ai =
+      job.translationMode === "ai" ? await aiConfigured(value) : undefined;
+    signal?.throwIfAborted();
     const article = await translateArticle(job.input, {
       id: job.id,
       mode: job.translationMode,
       retention: job.retention,
-      ...(job.translationMode === "ai"
-        ? { ai: await aiConfigured(value) }
-        : {}),
+      ...(ai ? { ai, signal } : {}),
       onProgress: (progress) => {
+        if (signal?.aborted) return;
         liveResults.set(job.id, { ...liveResults.get(job.id), progress });
       },
       onPartial: (article) => {
+        if (signal?.aborted) return;
         const previous = liveResults.get(job.id);
         liveResults.set(job.id, {
           ...previous,
@@ -398,6 +452,7 @@ async function execute(job: LocalJob, value: ExtensionConfig) {
         });
       },
     });
+    signal?.throwIfAborted();
     if (
       article.id !== job.id ||
       !article.version ||
@@ -405,6 +460,7 @@ async function execute(job: LocalJob, value: ExtensionConfig) {
     )
       throw new RequestError("翻译返回的数据不完整，请重新尝试。");
     await serial(async () => {
+      if (signal?.aborted) return;
       const data = await cache();
       const current = data.jobs.find(
         (item) =>
@@ -422,11 +478,14 @@ async function execute(job: LocalJob, value: ExtensionConfig) {
       current.runToken = null;
       current.touched = Date.now();
       await persist(data, job.id);
+      Object.assign(job, current);
       liveResults.delete(job.id);
     });
   } catch (error) {
+    if (signal?.aborted) return; // Cancellation was recorded by stopAiRequests().
     try {
       await serial(async () => {
+        if (signal?.aborted) return;
         const data = await cache();
         const current = data.jobs.find(
           (item) => item.id === job.id && item.runToken === runToken,
@@ -436,6 +495,7 @@ async function execute(job: LocalJob, value: ExtensionConfig) {
         current.runToken = null;
         current.error = safeError(error, value);
         await persist(data);
+        Object.assign(job, current);
       });
     } catch {
       // The failure must be visible now even if the disk refuses its status
@@ -448,12 +508,16 @@ async function execute(job: LocalJob, value: ExtensionConfig) {
   }
 }
 function launch(job: LocalJob, value: ExtensionConfig) {
+  const controller =
+    job.translationMode === "ai" ? new AbortController() : undefined;
+  if (controller) aiRequests.add(controller);
   activeJobs.set(job.id, job);
-  const work = execute(job, value);
+  const work = execute(job, value, controller);
   running.set(job.id, work);
   void work.finally(() => {
-    running.delete(job.id);
-    activeJobs.delete(job.id);
+    if (running.get(job.id) === work) running.delete(job.id);
+    if (activeJobs.get(job.id) === job) activeJobs.delete(job.id);
+    if (controller) aiRequests.delete(controller);
   });
 }
 async function startJob(
@@ -471,51 +535,43 @@ async function startJob(
       retention: level,
     }),
   );
-  let toLaunch: LocalJob | undefined;
-  const response = await serial(async () => {
-    const data = await cache();
-    const existing = data.jobs.find(
-      (entry) => entry.fingerprint === fingerprint,
-    );
-    if (existing)
-      return {
-        id: existing.id,
-        status: persistenceFailures.has(existing.id)
-          ? "failed"
-          : existing.status,
-      };
-    if (
-      data.jobs.filter(
-        (entry) =>
-          entry.status === "running" && !persistenceFailures.has(entry.id),
-      ).length >= 2
-    )
-      throw new RequestError("已有两篇文章正在翻译，请等待完成后再试。", 429);
-    const job: LocalJob = {
-      id: `local_${crypto.randomUUID()}`,
-      status: "running",
-      input,
-      retention: level,
-      translationMode: value.translationMode,
-      providerSignature: signature,
-      fingerprint,
-      touched: Date.now(),
-      workerId,
-      runToken: crypto.randomUUID(),
-      revision: 0,
-      progress: {
-        stage: "preparing",
-        completed: 0,
-        total: input.blocks.length,
-      },
+  // Caller holds serial() across configuration read, persistence and registration.
+  const data = await cache();
+  const existing = data.jobs.find((entry) => entry.fingerprint === fingerprint);
+  if (existing)
+    return {
+      id: existing.id,
+      status: persistenceFailures.has(existing.id) ? "failed" : existing.status,
     };
-    data.jobs.unshift(job);
-    await persist(data); // Save the attempt before any billable network call.
-    toLaunch = job;
-    return { id: job.id, status: job.status };
-  });
-  if (toLaunch) launch(toLaunch, value);
-  return response;
+  if (
+    data.jobs.filter(
+      (entry) =>
+        entry.status === "running" && !persistenceFailures.has(entry.id),
+    ).length >= 2
+  )
+    throw new RequestError("已有两篇文章正在翻译，请等待完成后再试。", 429);
+  const job: LocalJob = {
+    id: `local_${crypto.randomUUID()}`,
+    status: "running",
+    input,
+    retention: level,
+    translationMode: value.translationMode,
+    providerSignature: signature,
+    fingerprint,
+    touched: Date.now(),
+    workerId,
+    runToken: crypto.randomUUID(),
+    revision: 0,
+    progress: {
+      stage: "preparing",
+      completed: 0,
+      total: input.blocks.length,
+    },
+  };
+  data.jobs.unshift(job);
+  await persist(data); // Save the attempt before any billable network call.
+  launch(job, value);
+  return { id: job.id, status: job.status };
 }
 function uiSender(sender: chrome.runtime.MessageSender): boolean {
   if (!sender.url) return false;
@@ -554,6 +610,7 @@ async function handle(
     [
       "ww:config:get",
       "ww:config:set",
+      "ww:key:clear",
       "ww:status",
       "ww:models:list",
       "ww:cache:clear",
@@ -565,7 +622,7 @@ async function handle(
   const msg = message as ExtensionMessage;
   switch (msg.type) {
     case "ww:config:get":
-      return config();
+      return serial(async () => publicConfig(await config()));
     case "ww:config:set": {
       if (
         !record(msg.config) ||
@@ -574,8 +631,9 @@ async function handle(
         !["all", "first", "click"].includes(msg.config.glossMode) ||
         typeof msg.config.aiBaseUrl !== "string" ||
         msg.config.aiBaseUrl.length > 2048 ||
-        typeof msg.config.aiApiKey !== "string" ||
-        msg.config.aiApiKey.length > 2048 ||
+        (msg.config.aiApiKey !== undefined &&
+          (typeof msg.config.aiApiKey !== "string" ||
+            msg.config.aiApiKey.length > 2048)) ||
         typeof msg.config.aiModel !== "string" ||
         msg.config.aiModel.length > 200 ||
         (msg.config.aiProvider !== undefined &&
@@ -583,28 +641,55 @@ async function handle(
           !isAIProvider(msg.config.aiProvider))
       )
         throw new RequestError("插件设置无效。", 400);
-      const next = normalizedConfig(msg.config);
-      next.aiApiKey = next.aiApiKey.trim();
-      next.aiModel = next.aiModel.trim();
-      if (next.translationMode === "ai") {
-        next.aiBaseUrl = normalizeAIBaseUrl(next.aiBaseUrl);
+      return serial(async () => {
         const previous = await config();
+        const next = normalizedConfig(msg.config);
+        next.aiModel = next.aiModel.trim();
+        if (next.aiBaseUrl) next.aiBaseUrl = normalizeAIBaseUrl(next.aiBaseUrl);
+        const sameDestination =
+          previous.aiProvider === next.aiProvider &&
+          previous.aiBaseUrl === next.aiBaseUrl;
+        // The UI sends a key only when the user enters a replacement.
+        next.aiApiKey =
+          msg.config.aiApiKey === undefined
+            ? sameDestination
+              ? previous.aiApiKey
+              : ""
+            : msg.config.aiApiKey.trim();
         if (
           previous.aiApiKey &&
           previous.aiApiKey === next.aiApiKey &&
-          (previous.aiProvider !== next.aiProvider ||
-            new URL(previous.aiBaseUrl).origin !==
-              new URL(next.aiBaseUrl).origin)
+          !sameDestination
         )
           throw new RequestError(
             "更换服务商后，请填写对应的新 Key，不能沿用其他服务的 Key。",
             400,
           );
-        await aiConfigured(next);
-      }
-      await serial(() => saveConfig(next));
-      return null;
+        if (next.translationMode === "ai") await aiConfigured(next);
+        const credentialChanged =
+          !sameDestination || previous.aiApiKey !== next.aiApiKey;
+        if (
+          credentialChanged ||
+          (previous.translationMode === "ai" && next.translationMode === "free")
+        )
+          await stopAiRequests();
+        // Erase the old credential first, so a failed replacement cannot revive it.
+        if (credentialChanged)
+          await chrome.storage.session.remove(CREDENTIAL_KEY);
+        await saveConfig(next);
+        return publicConfig(next);
+      });
     }
+    case "ww:key:clear":
+      return serial(async () => {
+        await stopAiRequests();
+        await chrome.storage.session.remove(CREDENTIAL_KEY);
+        const value = await config();
+        value.translationMode = "free";
+        value.aiApiKey = "";
+        await saveConfig(value);
+        return publicConfig(value);
+      });
     case "ww:preferences:get": {
       const value = await config();
       return {
@@ -645,8 +730,29 @@ async function handle(
       };
     }
     case "ww:models:list": {
-      const connection = await aiConfigured(await config());
-      return { models: await discoverModels(connection) };
+      const { connection, controller } = await serial(async () => {
+        const connection = await aiConfigured(await config());
+        const controller = new AbortController();
+        aiRequests.add(controller);
+        return { connection, controller };
+      });
+      try {
+        controller.signal.throwIfAborted();
+        const models = await discoverModels(
+          connection,
+          fetch,
+          controller.signal,
+        );
+        controller.signal.throwIfAborted();
+        return { models };
+      } catch (error) {
+        if (controller.signal.aborted) throw new RequestError(stoppedMessage);
+        throw new RequestError(
+          safeError(error, { ...DEFAULT_CONFIG, aiApiKey: connection.apiKey }),
+        );
+      } finally {
+        aiRequests.delete(controller);
+      }
     }
     case "ww:cache:clear":
       if (running.size)
@@ -661,14 +767,16 @@ async function handle(
       if (!page) throw new RequestError("请从文章网页启动转换。", 403);
       if (!retention(msg.retention))
         throw new RequestError("英文保留量无效。", 400);
-      const value = await config();
-      if ((msg.translationMode ?? "free") !== value.translationMode)
-        throw new RequestError("翻译方式已改变，请重新打开插件后确认。", 409);
-      return startJob(
-        await translationConfig(value),
-        validateInput(msg.input, sender),
-        msg.retention,
-      );
+      return serial(async () => {
+        const value = await config();
+        if ((msg.translationMode ?? "free") !== value.translationMode)
+          throw new RequestError("翻译方式已改变，请重新打开插件后确认。", 409);
+        return startJob(
+          await translationConfig(value),
+          validateInput(msg.input, sender),
+          msg.retention,
+        );
+      });
     }
     case "ww:job:get": {
       identifier(msg.id);
@@ -683,10 +791,9 @@ async function handle(
     }
     case "ww:job:retry": {
       identifier(msg.id);
-      const value = await translationConfig(await config());
-      const signature = await providerSignature(value);
-      let toLaunch: LocalJob | undefined;
-      const result = await serial(async () => {
+      return serial(async () => {
+        const value = await translationConfig(await config());
+        const signature = await providerSignature(value);
         const data = await cache();
         const job = findJob(data, msg.id);
         assertJobPage(job, sender, trusted);
@@ -717,11 +824,9 @@ async function handle(
         job.touched = Date.now();
         await persist(data);
         persistenceFailures.delete(job.id);
-        toLaunch = job;
+        launch(job, value);
         return { id: job.id, status: job.status };
       });
-      if (toLaunch) launch(toLaunch, value);
-      return result;
     }
     default:
       throw new RequestError("不支持的插件操作。", 400);

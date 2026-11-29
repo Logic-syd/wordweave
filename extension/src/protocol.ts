@@ -22,6 +22,15 @@ export type ExtensionConfig = ExtensionPreferences & {
   serverUrl: string;
   accessToken: string;
 };
+/** Public UI state never contains credentials, including legacy credentials. */
+export type PublicExtensionConfig = Omit<
+  ExtensionConfig,
+  "aiApiKey" | "accessToken" | "serverUrl"
+> & { hasApiKey: boolean };
+export type ExtensionConfigUpdate = Omit<PublicExtensionConfig, "hasApiKey"> & {
+  /** Omit to keep the current key at the same destination; empty clears it. */
+  aiApiKey?: string;
+};
 export type ExtensionResponse<T = unknown> =
   { ok: true; data: T } | { ok: false; error: string; status?: number };
 export type JobRecord = {
@@ -42,7 +51,8 @@ export type ArticleInput = {
 };
 export type ExtensionMessage =
   | { type: "ww:config:get" }
-  | { type: "ww:config:set"; config: ExtensionConfig }
+  | { type: "ww:config:set"; config: ExtensionConfigUpdate }
+  | { type: "ww:key:clear" }
   | { type: "ww:status" }
   | { type: "ww:models:list" }
   | { type: "ww:preferences:get" }

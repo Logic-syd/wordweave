@@ -48,6 +48,7 @@ export type TranslationContext = {
   mode: "free" | "ai";
   retention: Retention;
   ai?: AIConnection;
+  signal?: AbortSignal;
   onProgress?: (progress: {
     stage: string;
     completed: number;
@@ -126,6 +127,7 @@ function rejectCredentialEcho(value: unknown, connection: AIConnection) {
 export async function discoverModels(
   connection: AIConnection,
   fetcher: typeof fetch = fetch,
+  signal?: AbortSignal,
 ): Promise<string[]> {
   const raw = await requestJson(
     fetcher,
@@ -134,7 +136,7 @@ export async function discoverModels(
       method: "GET",
       headers: authHeaders(connection),
     },
-    { timeout: 30000, limit: 256 * 1024, label: "AI 模型列表" },
+    { timeout: 30000, limit: 256 * 1024, label: "AI 模型列表", signal },
   );
   rejectCredentialEcho(raw, connection);
   const parsed = z
@@ -167,9 +169,14 @@ export async function discoverModels(
 // Only a SHA-256 fingerprint is retained as the key; explicit connection tests still query the provider.
 const modelChoices = new WeakMap<
   typeof fetch,
-  Map<string, { expires: number; model: Promise<string> }>
+  Map<string, { expires: number; model: Promise<string>; signal?: AbortSignal }>
 >();
-async function automaticModel(connection: AIConnection, fetcher: typeof fetch) {
+async function automaticModel(
+  connection: AIConnection,
+  fetcher: typeof fetch,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
   let choices = modelChoices.get(fetcher);
   if (!choices) {
     choices = new Map();
@@ -189,10 +196,14 @@ async function automaticModel(connection: AIConnection, fetcher: typeof fetch) {
     byte.toString(16).padStart(2, "0"),
   ).join("");
   const cached = choices.get(key);
-  if (cached && cached.expires > Date.now()) return cached.model;
+  signal?.throwIfAborted();
+  if (cached && !cached.signal?.aborted && cached.expires > Date.now())
+    return cached.model;
   if (choices.size >= 20) choices.delete(choices.keys().next().value!);
-  const model = discoverModels(connection, fetcher).then((models) => models[0]);
-  const entry = { expires: Date.now() + 600_000, model };
+  const model = discoverModels(connection, fetcher, signal).then(
+    (models) => models[0],
+  );
+  const entry = { expires: Date.now() + 600_000, model, signal };
   choices.set(key, entry);
   void model.catch(() => {
     if (choices.get(key) === entry) choices.delete(key);
@@ -333,13 +344,16 @@ async function aiTranslation(
   if (!context.ai)
     throw new TranslationError("请在插件设置中填写自己的 AI 服务与 API Key。");
   const connection = context.ai;
+  context.signal?.throwIfAborted();
   const provider = providerOf(connection);
   const endpoint = apiUrl(
     connection,
     provider === "anthropic" ? "messages" : "chat/completions",
   );
   const model =
-    connection.model?.trim() || (await automaticModel(connection, fetcher));
+    connection.model?.trim() ||
+    (await automaticModel(connection, fetcher, context.signal));
+  context.signal?.throwIfAborted();
   const literalKinds = ["code", "html", "definition", "thematicBreak"];
   const prose = blocks.filter((block) => !literalKinds.includes(block.kind));
   // Start with a smaller chunk so the top of the article becomes readable sooner.
@@ -349,6 +363,10 @@ async function aiTranslation(
     : [];
   const queue = requestQueue(2);
   const abort = new AbortController();
+  const signal = AbortSignal.any([
+    abort.signal,
+    ...(context.signal ? [context.signal] : []),
+  ]);
   let retryAvailable = true;
   let completed = 0;
   context.onProgress?.({
@@ -361,7 +379,7 @@ async function aiTranslation(
       queue(async () => {
         let validationFeedback = "";
         while (true) {
-          if (abort.signal.aborted)
+          if (signal.aborted)
             throw new TranslationError("AI 翻译已停止，请重试。");
           try {
             const raw = await requestJson(
@@ -407,9 +425,10 @@ async function aiTranslation(
                 timeout: 90000,
                 limit: 1024 * 1024,
                 label: "AI 翻译",
-                signal: abort.signal,
+                signal,
               },
             );
+            signal.throwIfAborted();
             rejectCredentialEcho(raw, connection);
             const result = validateGenerated(
               generationSchema.parse(JSON.parse(responseText(raw, provider))),
@@ -439,6 +458,7 @@ async function aiTranslation(
             await onResult(named);
             return named;
           } catch (error) {
+            if (signal.aborted) throw new TranslationError("AI 翻译已停止。");
             if (
               retryAvailable &&
               !(error instanceof TranslationError && !error.retryable)
@@ -502,6 +522,7 @@ export async function translateArticle(
   context: TranslationContext,
   fetcher: typeof fetch = fetch,
 ): Promise<ArticleDetail> {
+  context.signal?.throwIfAborted();
   const valid = inputSchema.safeParse(input);
   if (!valid.success)
     throw new TranslationError(
@@ -541,6 +562,7 @@ export async function translateArticle(
   const emit = (generation: Generation): Promise<void> => {
     if (!context.onPartial) return Promise.resolve();
     const pending = emitQueue.then(async () => {
+      context.signal?.throwIfAborted();
       generation.paragraphs.forEach((paragraph) =>
         partialParagraphs.set(paragraph.id, paragraph),
       );
@@ -559,6 +581,7 @@ export async function translateArticle(
         },
         context,
       );
+      context.signal?.throwIfAborted();
       await context.onPartial!(partial);
     });
     emitQueue = pending;
@@ -580,6 +603,7 @@ export async function translateArticle(
           blocks,
         );
   await emitQueue;
+  context.signal?.throwIfAborted();
   return makeArticle(valid.data, blocks, result, context);
 }
 

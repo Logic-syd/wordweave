@@ -59,11 +59,25 @@
               和待译内容直接发送给你选择的服务商，不交给正在阅读的网页。
             </p>
             <p class="help">
-              Key
-              仅保留在本次浏览器会话。重启浏览器、更新或重新加载插件后需要重新填写；本机存储不等于绝对安全。
+              Key 仅保留在本次浏览器会话，保存后不回显。
+              重启浏览器、更新或重新加载插件后需要重新填写；本机存储不等于绝对安全。
             </p>
           </div>
-          <div class="field">
+          <p id="key-state" class="help" role="status">尚未配置 Key</p>
+          <div class="button-row">
+            <button id="replace-key" class="text-button" type="button" hidden>
+              替换 Key
+            </button>
+            <button
+              id="cancel-key-edit"
+              class="text-button"
+              type="button"
+              hidden
+            >
+              保留已保存的 Key
+            </button>
+          </div>
+          <div class="field" id="key-entry">
             <label for="ai-key">你的 API Key</label
             ><input
               id="ai-key"
@@ -151,7 +165,9 @@
         <summary>正文和 Key 会发到哪里？</summary>
         <p class="help">
           点击翻译会发送待译正文。免费模式发给 Google；AI 模式直接发给你设置的
-          AI 服务；测试连接会使用 Key 查询模型列表。保存设置不会调用模型。Key
+          AI 服务；测试连接会使用 Key
+          查询模型列表。保存设置不会调用模型。清除或替换 Key 会停止旧凭据的 AI
+          任务；已发送的请求无法撤回。Key
           不会交给正在阅读的网页，也不会上传到语境网站。可以随时清除翻译缓存或删除保存的
           Key。本版不提供长期记住 Key。
         </p>

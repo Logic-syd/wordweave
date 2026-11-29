@@ -1,9 +1,9 @@
 import {
   aiPermissionPattern,
-  DEFAULT_CONFIG,
   normalizeAIBaseUrl,
   sendMessage,
-  type ExtensionConfig,
+  type PublicExtensionConfig,
+  type ExtensionConfigUpdate,
   type GlossMode,
   type Retention,
   type TranslationMode,
@@ -30,10 +30,33 @@ const modes = [
     'input[name="translation-mode"]',
   ),
 ];
-let savedConfig: ExtensionConfig = { ...DEFAULT_CONFIG };
+let savedConfig: PublicExtensionConfig = {
+  translationMode: "free",
+  aiProvider: "",
+  aiBaseUrl: "",
+  aiModel: "",
+  retention: "medium",
+  glossMode: "first",
+  hasApiKey: false,
+};
 let ready = false;
 let busy = false;
+let replacingKey = false;
 const forget = document.querySelector<HTMLButtonElement>("#forget-key")!;
+const replaceKey = document.querySelector<HTMLButtonElement>("#replace-key")!;
+const cancelKeyEdit =
+  document.querySelector<HTMLButtonElement>("#cancel-key-edit")!;
+function hasSavedKey() {
+  try {
+    return (
+      savedConfig.hasApiKey &&
+      provider.value === savedConfig.aiProvider &&
+      normalizeAIBaseUrl(base.value) === savedConfig.aiBaseUrl
+    );
+  } catch {
+    return false;
+  }
+}
 function showDestination() {
   const destination = document.querySelector<HTMLElement>("#ai-destination")!;
   try {
@@ -51,6 +74,7 @@ function showDestination() {
       : "官方服务地址自动填写；自定义接口需兼容 OpenAI 格式。";
 }
 function clearCredentialForDestinationChange() {
+  replacingKey = false;
   key.value = "";
   model.value = "";
   document.querySelector("#model-list")!.replaceChildren();
@@ -66,19 +90,23 @@ provider.addEventListener("change", () => {
     document.querySelector<HTMLDetailsElement>("#ai-settings details")!.open =
       true;
   showDestination();
+  updateMode();
 });
 base.addEventListener("input", () => {
   clearCredentialForDestinationChange();
   showDestination();
+  updateMode();
 });
 function updateForget() {
-  forget.hidden = !savedConfig.aiApiKey && !savedConfig.accessToken;
+  forget.hidden = !savedConfig.hasApiKey;
 }
 function setBusy(value: boolean) {
   busy = value;
   save.disabled = value || !ready;
   test.disabled = value;
   forget.disabled = value;
+  replaceKey.disabled = value;
+  cancelKeyEdit.disabled = value;
   document.querySelector<HTMLButtonElement>("#clear-cache")!.disabled = value;
   updateMode();
 }
@@ -91,6 +119,7 @@ function selectedMode(): TranslationMode {
 }
 function updateMode() {
   const ai = selectedMode() === "ai";
+  save.disabled = busy || !ready;
   form
     .querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select")
     .forEach((input) => {
@@ -98,20 +127,27 @@ function updateMode() {
     });
   document.querySelector<HTMLElement>("#ai-settings")!.hidden = !ai;
   document.querySelector<HTMLElement>("#free-description")!.hidden = ai;
-  key.required = ai;
+  const configured = hasSavedKey();
+  const enteringKey = !configured || replacingKey;
+  key.required = ai && enteringKey;
+  document.querySelector<HTMLElement>("#key-entry")!.hidden = !enteringKey;
+  document.querySelector<HTMLElement>("#key-state")!.textContent = configured
+    ? "Key 已配置 · 仅本次浏览器会话"
+    : "尚未配置 Key";
+  replaceKey.hidden = !configured || replacingKey;
+  cancelKeyEdit.hidden = !configured || !replacingKey;
   provider.required = ai;
   provider.disabled = !ai || busy || !ready;
   base.required = ai;
-  key.disabled = !ai || busy || !ready;
+  key.disabled = !ai || !enteringKey || busy || !ready;
   base.disabled = !ai || busy || !ready;
   model.disabled = !ai || busy || !ready;
   test.hidden = !ai;
   save.textContent = ai ? "保存 AI 设置" : "使用免费翻译";
 }
-function values(): ExtensionConfig {
+function values(): ExtensionConfigUpdate {
   const ai = selectedMode() === "ai";
   return {
-    ...savedConfig,
     translationMode: selectedMode(),
     aiProvider: ai
       ? validateProvider(
@@ -120,40 +156,54 @@ function values(): ExtensionConfig {
         )
       : savedConfig.aiProvider,
     aiBaseUrl: ai ? normalizeAIBaseUrl(base.value) : savedConfig.aiBaseUrl,
-    aiApiKey: ai ? key.value.trim() : savedConfig.aiApiKey,
+    ...(ai && (!hasSavedKey() || replacingKey)
+      ? { aiApiKey: key.value.trim() }
+      : {}),
     aiModel: ai ? model.value.trim() : savedConfig.aiModel,
     retention: level.value as Retention,
     glossMode: gloss.value as GlossMode,
   };
 }
+function applyConfig(config: PublicExtensionConfig) {
+  savedConfig = {
+    ...config,
+    aiProvider: config.aiProvider || inferAIProvider(config.aiBaseUrl),
+  };
+  key.value = "";
+  replacingKey = false;
+  modes.forEach((radio) => {
+    radio.checked = radio.value === config.translationMode;
+  });
+  provider.value = savedConfig.aiProvider ?? "";
+  base.value = config.aiBaseUrl;
+  base.readOnly = provider.value !== "custom";
+  model.value = config.aiModel;
+  level.value = config.retention;
+  gloss.value = config.glossMode;
+  ready = true;
+  updateForget();
+  updateMode();
+  showDestination();
+}
+replaceKey.addEventListener("click", () => {
+  replacingKey = true;
+  key.value = "";
+  updateMode();
+  key.focus();
+});
+cancelKeyEdit.addEventListener("click", () => {
+  replacingKey = false;
+  key.value = "";
+  updateMode();
+});
 modes.forEach((radio) =>
   radio.addEventListener("change", () => {
     updateMode();
     show("");
   }),
 );
-void sendMessage<ExtensionConfig>({ type: "ww:config:get" })
-  .then((config) => {
-    savedConfig = {
-      ...config,
-      aiProvider: config.aiProvider || inferAIProvider(config.aiBaseUrl),
-    };
-    modes.forEach((radio) => {
-      radio.checked = radio.value === config.translationMode;
-    });
-    key.value = config.aiApiKey;
-    provider.value = savedConfig.aiProvider ?? "";
-    base.value = config.aiBaseUrl;
-    base.readOnly = provider.value !== "custom";
-    model.value = config.aiModel;
-    level.value = config.retention;
-    gloss.value = config.glossMode;
-    ready = true;
-    save.disabled = false;
-    updateForget();
-    updateMode();
-    showDestination();
-  })
+void sendMessage<PublicExtensionConfig>({ type: "ww:config:get" })
+  .then(applyConfig)
   .catch((error: unknown) =>
     show(
       error instanceof Error ? error.message : "无法读取设置，请重新打开。",
@@ -163,7 +213,7 @@ void sendMessage<ExtensionConfig>({ type: "ww:config:get" })
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!ready || busy || !form.reportValidity()) return;
-  let next: ExtensionConfig;
+  let next: ExtensionConfigUpdate;
   try {
     next = values();
   } catch (error) {
@@ -172,6 +222,7 @@ form.addEventListener("submit", (event) => {
   }
   if (
     next.translationMode === "ai" &&
+    next.aiApiKey !== undefined &&
     (!next.aiApiKey || /\s/.test(next.aiApiKey))
   ) {
     show("请填入自己的 API Key，不要包含空格。", true);
@@ -192,10 +243,12 @@ form.addEventListener("submit", (event) => {
         throw new Error(
           "需要允许连接你的 AI 服务，才能保存。也可以使用免费翻译。",
         );
-      await sendMessage({ type: "ww:config:set", config: next });
-      savedConfig = next;
-      updateForget();
-      base.value = next.aiBaseUrl;
+      const pending = sendMessage<PublicExtensionConfig>({
+        type: "ww:config:set",
+        config: next,
+      });
+      key.value = "";
+      applyConfig(await pending);
       show(
         next.translationMode === "free"
           ? "已保存。打开英文网页，点小精灵就能翻译。"
@@ -206,19 +259,27 @@ form.addEventListener("submit", (event) => {
       show(error instanceof Error ? error.message : "保存失败，请重试。", true),
     )
     .finally(() => {
+      key.value = "";
+      delete next.aiApiKey;
       setBusy(false);
     });
 });
 test.addEventListener("click", () => {
   if (!ready || busy) return;
-  let current: ExtensionConfig;
+  let current: ExtensionConfigUpdate;
   try {
     current = values();
   } catch (error) {
     show(error instanceof Error ? error.message : "请先保存设置。", true);
     return;
   }
-  if (JSON.stringify(current) !== JSON.stringify(savedConfig)) {
+  if (
+    current.aiApiKey !== undefined ||
+    Object.entries(current).some(
+      ([name, value]) =>
+        savedConfig[name as keyof PublicExtensionConfig] !== value,
+    )
+  ) {
     show("请先保存修改，再测试连接。", true);
     return;
   }
@@ -271,23 +332,12 @@ forget.addEventListener("click", () => {
   )
     return;
   setBusy(true);
-  const next: ExtensionConfig = {
-    ...savedConfig,
-    translationMode: "free",
-    aiApiKey: "",
-    accessToken: "",
-  };
-  void sendMessage({ type: "ww:config:set", config: next })
-    .then(() => {
-      savedConfig = next;
-      key.value = "";
-      modes.forEach((radio) => {
-        radio.checked = radio.value === "free";
-      });
-      updateMode();
-      updateForget();
+  key.value = "";
+  void sendMessage<PublicExtensionConfig>({ type: "ww:key:clear" })
+    .then((config) => {
+      applyConfig(config);
       show(
-        "已清除 Key，已切回免费翻译。正在进行的请求可能仍会完成；要停用 Key，请到服务商控制台撤销。",
+        "已清除 Key，并停止 AI 任务。已发送的请求无法撤回；要让 Key 失效，请到服务商控制台撤销。",
       );
     })
     .catch((error: unknown) => {

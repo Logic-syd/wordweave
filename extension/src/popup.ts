@@ -1,7 +1,7 @@
 import {
   sendMessage,
   type ContentMessage,
-  type ExtensionConfig,
+  type PublicExtensionConfig,
   type Retention,
 } from "./protocol";
 
@@ -11,14 +11,14 @@ const controls = [
   ...document.querySelectorAll<HTMLButtonElement>(".actions button"),
 ];
 let currentTab: chrome.tabs.Tab | undefined;
-let config: ExtensionConfig;
+let config: PublicExtensionConfig;
 function show(message: string, error = false) {
   status.textContent = message;
   status.classList.toggle("error", error);
 }
 const initialized = Promise.all([
   chrome.tabs.query({ active: true, currentWindow: true }),
-  sendMessage<ExtensionConfig>({ type: "ww:config:get" }),
+  sendMessage<PublicExtensionConfig>({ type: "ww:config:get" }),
 ]).then(([tabs, settings]) => {
   currentTab = tabs[0];
   config = settings;
@@ -49,7 +49,7 @@ async function invoke(message: ContentMessage) {
         "请先打开一篇英文网页，再点小精灵。浏览器设置页和 PDF 暂不支持。",
       );
     if (message.type === "ww:open") {
-      if (config.translationMode === "ai" && !config.aiApiKey)
+      if (config.translationMode === "ai" && !config.hasApiKey)
         throw new Error(
           "AI 模式需要自己的 Key。打开设置填写，或切回免费翻译。",
         );

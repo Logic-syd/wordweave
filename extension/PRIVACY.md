@@ -1,6 +1,6 @@
 # 语境插件隐私说明 · Wordweave Extension Privacy Notice
 
-适用于 0.3.0 开发版，更新于 2026-11-20。本说明不适用于旧版安装包或独立网页版。
+适用于 0.3.0 开发版，更新于 2026-11-29。本说明不适用于旧版安装包或独立网页版。
 
 ## 简体中文
 
@@ -17,6 +17,7 @@
 ### 本机存储
 
 - API Key 仅存于扩展的 `chrome.storage.session` 会话存储，仅插件受信任页面和后台可访问，不写入长期设置或翻译缓存。关闭设置页、后台暂时休眠不会清除 Key；重启浏览器、禁用、更新或重新加载插件后需重新填写。
+- 设置页和弹窗通过消息只获取“已配置”状态，不获取保存的完整 Key。保存后清空输入框；普通偏好修改不要求重新填写 Key。只有用户输入新 Key 时才向后台提交凭据。
 - 翻译偏好、服务地址和模型名称存于 `chrome.storage.local`，不通过浏览器账号同步。
 - 标题、来源网址、原文和译文作为本机翻译缓存保存，最多 20 条、3 MiB，超限淘汰旧结果。
 - 从旧版升级时，将原来长期保存的 Key 转入本次会话并移除长期副本，同时清除旧版网站访问令牌。旧版文章和收藏记录单独保留，本版不提供文章库界面。
@@ -27,13 +28,13 @@
 
 `activeTab` 和 `scripting` 用于点击后读取当前网页、展示或恢复译文；`storage` 用于设置、会话凭据和缓存。Google 域名权限支持免费翻译；配置 AI 时仅申请所选服务的域名权限。自定义服务要求 HTTPS，本机调试允许 localhost / 127.0.0.1 的 HTTP。
 
-设置中的「清除 Key」会删除保存的凭据并切回免费翻译，保留缓存。已经进行的请求可能继续完成；如需停用 Key，请到服务商控制台撤销。「清除翻译缓存」只删除当前翻译缓存，不删除旧版文章和收藏。卸载插件会删除全部插件本机数据；不会删除服务商已收到的数据。
+设置中的「清除 Key」会删除保存的凭据并切回免费翻译，保留缓存。清除或替换 Key、改变接收地址或切回免费模式时，会停止相关 AI 翻译与模型列表查询，取消尚未发送的段落和重试，并尝试中断进行中的请求。已发送的请求无法撤回，服务商仍可能完成处理并计费；如需停用 Key，请到服务商控制台撤销。「清除翻译缓存」只删除当前翻译缓存，不删除旧版文章和收藏。卸载插件会删除全部插件本机数据；不会删除服务商已收到的数据。
 
 联系：[GitHub Issues](https://github.com/Logic-syd/wordweave/issues)。该页面公开，请勿提交 Key、密码或私人文章。数据处理变化时随插件版本更新本说明。
 
 ## English
 
-Applies to development version 0.3.0, updated 2026-11-20. This notice does not cover older packages or the separate web app.
+Applies to development version 0.3.0, updated 2026-11-29. This notice does not cover older packages or the separate web app.
 
 ### Where content and keys are sent
 
@@ -48,6 +49,7 @@ Clicking pronunciation sends the word to the browser or operating system's Engli
 ### Local storage
 
 - Keys are held only in the extension's `chrome.storage.session`, accessible to trusted extension pages and the background worker. They are not written to persistent preferences or translation caches. Closing settings or suspending the worker does not clear the key. Restarting the browser, disabling, updating, or reloading the extension requires entering it again.
+- Settings and popup messages return only whether a key is configured, never the saved key itself. Saving clears the input. Preference changes do not require re-entering a key; credentials are submitted to the worker only when you enter a new key.
 - Preferences, service addresses, and model names use `chrome.storage.local`, without browser-account synchronization.
 - Titles, source URLs, source text, and translations are cached locally, up to 20 entries or 3 MiB, with older entries evicted automatically.
 - Upgrading moves an older persistently saved key into the current browser session and removes its persistent copy, along with obsolete website-access tokens. Older article and favorite records are preserved separately; this version has no article-library interface.
@@ -58,6 +60,6 @@ Session storage is not an encrypted vault and cannot ensure key safety on a comp
 
 `activeTab` and `scripting` read the current page and display or restore text after your click. `storage` holds preferences, session credentials, and caches. Google host access enables free translation; configuring AI requests access only to the chosen provider's host. Custom endpoints require HTTPS, with HTTP allowed for localhost / 127.0.0.1 development.
 
-**Clear key** removes saved credentials and switches to free mode while retaining the cache. In-flight requests may finish; revoke a key at your provider to disable it. **Clear translation cache** removes the current cache without deleting legacy articles or favorites. Uninstalling removes all local extension data, but does not delete data already received by providers.
+**Clear key** removes saved credentials and switches to free mode while retaining the cache. Clearing or replacing a key, changing its destination, or switching to free mode stops related AI translations and model discovery, cancels unsent paragraphs and retries, and attempts to abort in-flight requests. Already sent requests cannot be recalled and providers may still process and charge for them; revoke a key at your provider to disable it. **Clear translation cache** removes the current cache without deleting legacy articles or favorites. Uninstalling removes all local extension data, but does not delete data already received by providers.
 
 Contact: [GitHub Issues](https://github.com/Logic-syd/wordweave/issues). This is a public page; do not post keys, passwords, or private articles. This notice will be updated with versions that change data handling.

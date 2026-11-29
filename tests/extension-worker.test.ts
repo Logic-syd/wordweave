@@ -59,6 +59,7 @@ type TranslationContext = {
   mode: "free" | "ai";
   retention: string;
   ai?: { baseUrl: string; apiKey: string; model: string };
+  signal?: AbortSignal;
   onPartial?: (article: ArticleDetail) => void;
   onProgress?: (value: {
     stage: string;
@@ -207,10 +208,13 @@ function createWorker(
         return fixtureArticle(input, context);
       }),
   );
-  const discoverModels = vi.fn(async () => [
-    "fixture-model-a",
-    "fixture-model-b",
-  ]);
+  const discoverModels = vi.fn<
+    (
+      connection: unknown,
+      fetcher: typeof fetch,
+      signal?: AbortSignal,
+    ) => Promise<string[]>
+  >(async () => ["fixture-model-a", "fixture-model-b"]);
   const setAccessLevel = vi.fn(async () => undefined);
   const get = vi.fn(async (keys?: string | string[] | Store | null) => {
     if (keys == null) return structuredClone(store);
@@ -374,6 +378,154 @@ beforeAll(async () => {
 });
 
 describe("local worker transport and authorization", () => {
+  it("returns only credential status to every UI and preserves a key without reading it back", async () => {
+    const worker = createWorker({
+      store: { [configKey]: aiConfig },
+      granted: ["https://api.deepseek.com/*"],
+    });
+    for (const sender of [
+      uiSender,
+      { ...uiSender, url: `chrome-extension://${extensionId}/popup.html` },
+    ]) {
+      const response = await worker.send({ type: "ww:config:get" }, sender);
+      expect(response).toMatchObject({ ok: true, data: { hasApiKey: true } });
+      expect(JSON.stringify(response)).not.toMatch(
+        /aiApiKey|accessToken|personal-ai-key|old-server-token/,
+      );
+    }
+    const settings = success<Record<string, unknown>>(
+      await worker.send({ type: "ww:config:get" }, uiSender),
+    );
+    const response = await worker.send(
+      { type: "ww:config:set", config: { ...settings, retention: "high" } },
+      uiSender,
+    );
+    expect(response).toMatchObject({
+      ok: true,
+      data: { hasApiKey: true, retention: "high" },
+    });
+    expect(JSON.stringify(response)).not.toContain(apiKey);
+    await startAndComplete(worker, { ...startMessage, translationMode: "ai" });
+    expect(worker.translate.mock.calls[0][1].ai?.apiKey).toBe(apiKey);
+    // Omission must never transfer a saved credential to another host.
+    worker.granted.add("https://api.openai.com/*");
+    expect(
+      await worker.send(
+        {
+          type: "ww:config:set",
+          config: {
+            ...settings,
+            aiProvider: "openai",
+            aiBaseUrl: "https://api.openai.com/v1",
+          },
+        },
+        uiSender,
+      ),
+    ).toMatchObject({ ok: false });
+    success(await worker.send({ type: "ww:key:clear" }, uiSender));
+    expect(
+      await worker.send({ type: "ww:config:set", config: settings }, uiSender),
+    ).toMatchObject({ ok: false });
+    expect(JSON.stringify(worker.sessionStore)).not.toContain(apiKey);
+  });
+
+  it.each(["clear", "replace"])(
+    "%s stops active AI work, keeps completed paragraphs and ignores late results",
+    async (action) => {
+      let finish!: () => void;
+      let active!: TranslationContext;
+      const worker = createWorker({
+        store: { [configKey]: aiConfig },
+        granted: ["https://api.deepseek.com/*"],
+        translate: async (input, context) => {
+          active = context;
+          const partial = fixtureArticle(input, context);
+          partial.title = "Completed before cancellation";
+          context.onPartial?.(partial);
+          await new Promise<void>((resolve) => {
+            finish = resolve;
+          });
+          context.onPartial?.({
+            ...partial,
+            title: "Late result must not appear",
+          });
+          return { ...partial, title: "Late completion must not win" };
+        },
+      });
+      const job = success<Job>(
+        await worker.send({ ...startMessage, translationMode: "ai" }),
+      );
+      await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+      const response =
+        action === "clear"
+          ? await worker.send({ type: "ww:key:clear" }, uiSender)
+          : await worker.send(
+              {
+                type: "ww:config:set",
+                config: { ...aiConfig, aiApiKey: "replacement-fixture-key" },
+              },
+              uiSender,
+            );
+      expect(response).toMatchObject({
+        ok: true,
+        data: { hasApiKey: action !== "clear" },
+      });
+      expect(active.signal?.aborted).toBe(true);
+      expect(JSON.stringify(worker.sessionStore)).not.toContain(apiKey);
+      const cancelled = success<Job>(
+        await worker.send({ type: "ww:job:get", id: job.id }),
+      );
+      expect(cancelled).toMatchObject({
+        status: "failed",
+        article: { title: "Completed before cancellation" },
+      });
+      expect(cancelled.error).toContain("已停止");
+      finish();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(
+        success<Job>(await worker.send({ type: "ww:job:get", id: job.id })),
+      ).toMatchObject({
+        status: "failed",
+        article: { title: "Completed before cancellation" },
+      });
+      expect(JSON.stringify(worker.store)).not.toContain(apiKey);
+      expect(JSON.stringify(response)).not.toContain("replacement-fixture-key");
+    },
+  );
+
+  it("cancels model discovery and serializes simultaneous starts with key deletion", async () => {
+    const worker = createWorker({
+      store: { [configKey]: aiConfig },
+      granted: ["https://api.deepseek.com/*"],
+    });
+    let discoverySignal: AbortSignal | undefined;
+    let finish!: () => void;
+    worker.discoverModels.mockImplementation(
+      async (_connection, _fetcher, signal) => {
+        discoverySignal = signal;
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        return ["late-model"];
+      },
+    );
+    const listing = worker.send({ type: "ww:models:list" }, uiSender);
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    const [clear, start] = await Promise.all([
+      worker.send({ type: "ww:key:clear" }, uiSender),
+      worker.send({ ...startMessage, translationMode: "ai" }),
+    ]);
+    expect(clear).toMatchObject({ ok: true });
+    expect(start).toMatchObject({ ok: false });
+    expect(discoverySignal?.aborted).toBe(true);
+    finish();
+    expect(await listing).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("已停止"),
+    });
+    expect(worker.translate).not.toHaveBeenCalled();
+  });
+
   it("defaults fresh and legacy configurations to free without contacting the website", async () => {
     for (const store of [
       {},
@@ -411,6 +563,7 @@ describe("local worker transport and authorization", () => {
     for (const type of [
       "ww:config:get",
       "ww:config:set",
+      "ww:key:clear",
       "ww:status",
       "ww:models:list",
       "ww:cache:clear",
@@ -430,7 +583,7 @@ describe("local worker transport and authorization", () => {
     );
     expect(
       await worker.send({ type: "ww:config:get" }, uiSender),
-    ).toMatchObject({ ok: true, data: { aiApiKey: apiKey } });
+    ).toMatchObject({ ok: true, data: { hasApiKey: true } });
     expect(
       await worker.send({ type: "ww:config:get" }, librarySender),
     ).toMatchObject({ ok: false, status: 403 });
@@ -468,7 +621,7 @@ describe("local worker transport and authorization", () => {
       await restarted.send({ type: "ww:config:get" }, uiSender),
     ).toMatchObject({
       ok: true,
-      data: { aiApiKey: "", accessToken: "", translationMode: "free" },
+      data: { hasApiKey: false, translationMode: "free" },
     });
     expect(
       await restarted.send({ type: "ww:models:list" }, uiSender),
@@ -486,7 +639,7 @@ describe("local worker transport and authorization", () => {
       await worker.send({ type: "ww:config:get" }, uiSender),
     ).toMatchObject({
       ok: true,
-      data: { aiApiKey: apiKey, aiProvider: "deepseek" },
+      data: { hasApiKey: true, aiProvider: "deepseek" },
     });
     expect(JSON.stringify(worker.store)).not.toContain(apiKey);
     expect(JSON.stringify(worker.store)).not.toContain(legacyToken);
@@ -500,7 +653,7 @@ describe("local worker transport and authorization", () => {
     });
     expect(
       await resumed.send({ type: "ww:config:get" }, uiSender),
-    ).toMatchObject({ ok: true, data: { aiApiKey: apiKey } });
+    ).toMatchObject({ ok: true, data: { hasApiKey: true } });
     success(
       await resumed.send({ type: "ww:preferences:set", glossMode: "click" }),
     );
@@ -508,7 +661,10 @@ describe("local worker transport and authorization", () => {
     const restarted = createWorker({ store: worker.store });
     expect(
       await restarted.send({ type: "ww:config:get" }, uiSender),
-    ).toMatchObject({ ok: true, data: { aiApiKey: "", glossMode: "click" } });
+    ).toMatchObject({
+      ok: true,
+      data: { hasApiKey: false, glossMode: "click" },
+    });
     expect(
       await restarted.send({ type: "ww:models:list" }, uiSender),
     ).toMatchObject({ ok: false });
@@ -581,7 +737,7 @@ describe("local worker transport and authorization", () => {
     expect(JSON.stringify(worker.store)).not.toContain(apiKey);
     expect(
       await worker.send({ type: "ww:config:get" }, uiSender),
-    ).toMatchObject({ ok: true, data: { aiApiKey: "" } });
+    ).toMatchObject({ ok: true, data: { hasApiKey: false } });
     expect(
       await worker.send({ ...startMessage, translationMode: "ai" }),
     ).toMatchObject({ ok: false });
@@ -625,12 +781,16 @@ describe("local worker transport and authorization", () => {
     expect(
       await worker.send({ type: "ww:models:list" }, uiSender),
     ).toMatchObject({ ok: true });
-    expect(worker.discoverModels).toHaveBeenCalledWith({
-      provider: "deepseek",
-      baseUrl: aiConfig.aiBaseUrl,
-      apiKey,
-      model: aiConfig.aiModel,
-    });
+    expect(worker.discoverModels).toHaveBeenCalledWith(
+      {
+        provider: "deepseek",
+        baseUrl: aiConfig.aiBaseUrl,
+        apiKey,
+        model: aiConfig.aiModel,
+      },
+      worker.fetch,
+      expect.any(AbortSignal),
+    );
     await startAndComplete(worker, { ...startMessage, translationMode: "ai" });
     expect(worker.translate).toHaveBeenCalledWith(
       expect.any(Object),

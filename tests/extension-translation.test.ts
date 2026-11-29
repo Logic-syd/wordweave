@@ -88,6 +88,88 @@ const envelope = (value: unknown) =>
   });
 
 describe("official AI providers", () => {
+  it("cancels active requests and never sends queued paragraphs or retries with the old credential", async () => {
+    const controller = new AbortController();
+    const finish: (() => void)[] = [];
+    const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
+      await new Promise<void>((resolve) => finish.push(resolve));
+      // Deliberately ignore abort at the fake transport to simulate a late response.
+      return envelope(aiResult(init));
+    });
+    const onPartial = vi.fn();
+    const article = {
+      ...input(),
+      blocks: Array.from({ length: 8 }, (_, i) => ({
+        id: `b${i}`,
+        markdown: `Paragraph ${i}. ${"An English sentence about testing. ".repeat(30)}`,
+      })),
+    };
+    const result = translateArticle(
+      article,
+      { ...ai, signal: controller.signal, onPartial },
+      fetcher,
+    );
+    const rejected = expect(result).rejects.toThrow(/停止/);
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    controller.abort();
+    expect(fetcher.mock.calls.every(([, init]) => init?.signal?.aborted)).toBe(
+      true,
+    );
+    finish.forEach((resolve) => resolve());
+    await rejected;
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(onPartial).not.toHaveBeenCalled();
+  });
+
+  it("stops during automatic model discovery and makes no completion request", async () => {
+    const controller = new AbortController();
+    let finish!: () => void;
+    const fetcher = vi.fn<typeof fetch>(async () => {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      return json({ data: [{ id: "fixture-text" }] });
+    });
+    const result = translateArticle(
+      input(),
+      { ...ai, ai: { ...ai.ai!, model: "" }, signal: controller.signal },
+      fetcher,
+    );
+    const rejected = expect(result).rejects.toThrow(/停止/);
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
+    controller.abort();
+    finish();
+    await rejected;
+    expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(fetcher).toHaveBeenCalledOnce();
+    // Re-entering the same key must not reuse the cancelled discovery promise.
+    fetcher.mockImplementation(async (url, init) =>
+      String(url).endsWith("/models")
+        ? json({ data: [{ id: "fixture-text" }] })
+        : envelope(aiResult(init)),
+    );
+    await translateArticle(
+      input(),
+      {
+        ...ai,
+        ai: { ...ai.ai!, model: "" },
+        signal: new AbortController().signal,
+      },
+      fetcher,
+    );
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it("makes no provider request when credentials were cleared before translation started", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const fetcher = vi.fn<typeof fetch>();
+    await expect(
+      translateArticle(input(), { ...ai, signal: controller.signal }, fetcher),
+    ).rejects.toThrow();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   for (const provider of ["openai", "anthropic", "xai", "deepseek"] as const) {
     it(`uses ${provider}'s authentication and wire format without transmitting page metadata`, async () => {
       const connection = {
