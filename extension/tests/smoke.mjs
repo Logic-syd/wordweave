@@ -56,6 +56,9 @@ function googleTranslation(source) {
     [expression, "避免不必要的重新渲染"], ["state updates", "状态更新"],
     ["batches state updates", "批量处理状态更新"], ["unnecessary re-renders", "不必要的重新渲染"],
     ["React state updates", "React 状态更新"],
+    ["I missed the last bus, so I walked home in the rain. My neighbor brought me a warm bowl of soup. 😀", "我错过了末班车，只能冒雨走回家。邻居给我送来一碗热汤。😀"],
+    ["That was a kind thing to do. I hope you feel better tomorrow.", "这真是件暖心的事。希望你明天感觉好一些。"],
+    ["The library will stay open until midnight during exam week. Bring your student card.", "考试周期间，图书馆会开放到午夜。请带上你的学生证。"],
   ]);
   if (dictionary.has(plain.trim())) return dictionary.get(plain.trim());
   if (plain.includes(sentence)) return plain.replace(sentence, dictionary.get(sentence));
@@ -208,7 +211,8 @@ try {
   });
   providerUrl = await listen(providerServer);
   const html = await readFile(path.join(root, "extension/tests/fixtures/article.html"));
-  fixtureServer = createServer((_request, response) => { response.setHeader("Content-Type", "text/html; charset=utf-8"); response.end(html); });
+  const xFeedHtml = await readFile(path.join(root, "extension/tests/fixtures/x-feed.html"));
+  fixtureServer = createServer((request, response) => { response.setHeader("Content-Type", "text/html; charset=utf-8"); response.end(request.url === "/x-feed" ? xFeedHtml : html); });
   fixtureUrl = await listen(fixtureServer); worker = createWorker();
   const config = await sendData({ type: "ww:config:get" });
   assert.equal(config.translationMode, "free"); assert.equal(config.hasApiKey, false); assert.ok(!("aiApiKey" in config));
@@ -283,6 +287,16 @@ try {
   await page.locator("#event-target").click(); await expect(page.locator("body")).toHaveAttribute("data-original-clicks", "1");
   await page.locator("#original-link").click(); await expect(page.locator("body")).toHaveAttribute("data-link-clicked", "yes");
   report("Word card explains expressions without collection controls; restore retains original DOM node identity and event handlers");
+  const beforeToggle = googleRequests;
+  const jobsBeforeToggle = pageMessages.filter((message) => message.type === "ww:job:start").length;
+  await expect(page.getByText("语境 · 原文", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "显示翻译", exact: true }).click();
+  await generate();
+  await expect(page.locator("#target [data-wordweave-learning]")).toHaveCount(1);
+  await restore();
+  assert.equal(googleRequests, beforeToggle);
+  assert.equal(pageMessages.filter((message) => message.type === "ww:job:start").length, jobsBeforeToggle);
+  report("Restore original and Show translation round-trip from the in-page result without new jobs or provider calls");
   const requestsBeforeCache = googleRequests;
   const input = pageMessages.find((message) => message.type === "ww:job:start");
   const duplicates = await Promise.all(Array.from({ length: 5 }, () => sendData(input, pageSender(page.url()))));
@@ -345,6 +359,52 @@ try {
   assert.ok(firstTextMs < completeMs, "Useful text must appear before the full job completes");
   report(`Completed paragraphs appear while a later provider response is pending (local fixture: first text ${firstTextMs} ms, all text ${completeMs} ms)`);
   googleMode = "valid";
+  await page.goto(`${fixtureUrl}/x-feed`);
+  await page.evaluate(() => {
+    window.postSpan = document.querySelector("#first-post span");
+    window.postSourceHtml = document.querySelector("#first-post").innerHTML;
+    document.querySelector("#like-post").addEventListener("click", () => { document.body.dataset.likes = "1"; });
+  });
+  const beforeFeed = googleRequests;
+  await openController(); await generate();
+  await expect(page.locator("[data-wordweave-post]")).toHaveCount(2);
+  await expect(page.locator("#first-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("我错过了末班车，只能冒雨走回家。邻居给我送来一碗热汤。");
+  await expect(page.locator("#reply-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("这真是件暖心的事。希望你明天感觉好一些。");
+  assert.equal(googleRequests - beforeFeed, 2);
+  assert.equal(await page.evaluate(() => window.postSpan === document.querySelector("#first-post span") && window.postSourceHtml === document.querySelector("#first-post").innerHTML), true);
+  await page.locator("#like-post").click(); await expect(page.locator("body")).toHaveAttribute("data-likes", "1");
+  const feedInput = pageMessages.filter((message) => message.type === "ww:job:start").at(-1).input;
+  assert.equal(feedInput.blocks.length, 2);
+  assert.ok(!JSON.stringify(feedInput).match(/unsent draft|Notifications|Trending terms|123 views|@alice/));
+  report("X-shaped div/span posts and replies send complete prose, including sentences with no glossary match; native post nodes and buttons remain intact");
+  await page.evaluate(() => {
+    const article = document.createElement("article");
+    article.innerHTML = '<div id="new-post" data-testid="tweetText" lang="en"><span>The library will stay open until midnight during exam week. Bring your student card.</span></div>';
+    document.querySelector("section").append(article);
+  });
+  await page.waitForTimeout(250);
+  assert.equal(googleRequests - beforeFeed, 2, "Feed mutations must not silently send new requests");
+  await page.getByRole("button", { name: "展开", exact: true }).click();
+  await page.getByRole("button", { name: "翻译新内容", exact: true }).click(); await generate();
+  assert.equal(googleRequests - beforeFeed, 3);
+  await expect(page.locator("[data-wordweave-post]")).toHaveCount(3);
+  await expect(page.locator("#new-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("考试周期间，图书馆会开放到午夜。请带上你的学生证。");
+  assert.equal(pageMessages.filter((message) => message.type === "ww:job:start").at(-1).input.blocks.length, 1);
+  await page.screenshot({ path: path.join(results, "x-feed-translated.png"), fullPage: true });
+  await restore();
+  await expect(page.locator("[data-wordweave-post]")).toHaveCount(0);
+  await page.getByRole("button", { name: "显示翻译", exact: true }).click();
+  await expect(page.locator("[data-wordweave-post]")).toHaveCount(3);
+  assert.equal(googleRequests - beforeFeed, 3);
+  await page.evaluate(() => { document.querySelector("#first-post span").firstChild.nodeValue = "This post has been edited by its author."; });
+  await expect(page.locator("#first-post + [data-wordweave-post]")).toHaveCount(0);
+  await restore();
+  await page.getByRole("button", { name: "显示翻译", exact: true }).click();
+  await expect(page.locator("#first-post + [data-wordweave-post]")).toHaveCount(0);
+  await expect(page.locator("[data-wordweave-post]")).toHaveCount(2);
+  await expect(page.locator("#first-post")).toContainText("This post has been edited by its author.");
+  assert.equal(googleRequests - beforeFeed, 3);
+  report("Explicitly translating newly loaded posts sends only the new post; display toggles reuse all batches, and an edited/recycled post discards its stale translation");
   assert.ok(!JSON.stringify(store["wordweave.translation.cache"]).includes(secret)); assert.deepEqual(mockErrors, []); assert.deepEqual(unexpectedRequests, []); assert.ok(accessLevels.length >= 2);
   assert.ok(providerRequests.every((request) => request.origin === "https://translate.googleapis.com" || request.origin === providerUrl));
   const summary = {

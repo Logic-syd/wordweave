@@ -284,6 +284,41 @@ describe("official AI providers", () => {
 });
 
 describe("extension free translation", () => {
+  it("translates every complete sentence even when no learning expression matches", async () => {
+    const paragraphs = [
+      "I missed the last bus, so I walked home in the rain. My neighbor brought me a warm bowl of soup.",
+      "That was a kind thing to do. I hope you feel better tomorrow.",
+    ];
+    const translations = [
+      "我错过了末班车，只能冒雨走回家。邻居给我送来一碗热汤。",
+      "这真是件暖心的事。希望你明天感觉好一些。",
+    ];
+    const fetcher = vi.fn<typeof fetch>(async (url) => {
+      const wholeParagraph = new URL(String(url)).searchParams.get("q");
+      const index = paragraphs.indexOf(wholeParagraph!);
+      expect(index).toBeGreaterThanOrEqual(0);
+      return google(translations[index]);
+    });
+    const result = await translateArticle({
+      ...input(),
+      blocks: paragraphs.map((markdown, index) => ({ id: `b${index}`, markdown })),
+    }, free, fetcher);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(result.version!.occurrences).toEqual([]);
+    expect(result.version!.paragraphs.map((paragraph) => paragraph.segments)).toEqual(
+      translations.map((text) => [{ type: "text", text }]),
+    );
+  });
+
+  it("does not report untranslated English prose as a successful free translation", async () => {
+    const fetcher = vi.fn<typeof fetch>(async (url) =>
+      google(new URL(String(url)).searchParams.get("q")!),
+    );
+    await expect(translateArticle(input("The train will arrive after the station closes."), free, fetcher))
+      .rejects.toThrow("没有返回中文译文");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it("uses the free endpoint, aligns complete expressions and preserves paragraph/source identities", async () => {
     const fetcher = googleFetch();
     const article = await translateArticle(input(), free, fetcher);

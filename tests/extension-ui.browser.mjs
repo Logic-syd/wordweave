@@ -488,6 +488,14 @@ try {
     state = await page.evaluate(() => window.__extensionUIFixture);
     assert.deepEqual(state.tabMessages[1], { tabId: 42, message: { type: "ww:open", scope: "selection" } });
     assert.equal(state.permissionRequests.length, 0);
+    const preferencesBeforeToggle = state.messages.filter((message) => message.type === "ww:preferences:set").length;
+    await page.locator("#restore").click();
+    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.tabMessages.length)).toBe(3);
+    await page.locator("#show-translation").click();
+    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.tabMessages.length)).toBe(4);
+    state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.deepEqual(state.tabMessages.slice(2).map((entry) => entry.message.type), ["ww:restore", "ww:show-translation"]);
+    assert.equal(state.messages.filter((message) => message.type === "ww:preferences:set").length, preferencesBeforeToggle);
     await page.setViewportSize({ width: 390, height: 700 });
     await page.screenshot({ path: join(screenshots, "popup-free.png"), fullPage: true });
     assert.deepEqual(errors, []);

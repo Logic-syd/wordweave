@@ -40,8 +40,8 @@ async function fixture(html) {
   });
   await page.route("http://fixture.test/**", (route) =>
     route.fulfill({
-      contentType: "text/html",
-      body: `<!doctype html><html><head><title>React learning</title></head><body>${html}</body></html>`,
+      contentType: "text/html; charset=utf-8",
+      body: `<!doctype html><html><head><meta charset="utf-8"><title>React learning</title></head><body>${html}</body></html>`,
     }),
   );
   await page.goto("http://fixture.test/article");
@@ -231,6 +231,24 @@ try {
       await page.close();
     },
   );
+  await check("selecting a span in an X post extracts that complete post, including links and emoji, without adjacent replies or the composer", async () => {
+    const page = await fixture('<main><div role="textbox" contenteditable="true">A private draft.</div><article><div data-testid="tweetText"><span id="selected">This is the first sentence.</span><br><span>Read the </span><a href="/reference">reference</a><span> before tomorrow.</span><img alt="😀"></div></article><article><div data-testid="tweetText"><span>An adjacent reply should stay private.</span></div></article></main>');
+    const result = await page.evaluate(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector("#selected"));
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      return WWDom.extractPage("selection").blocks.map((block) => block.markdown);
+    });
+    assert.equal(result.length, 1);
+    assert.match(result[0], /This is the first sentence/);
+    assert.match(result[0], /\[reference\]\(<http:\/\/fixture.test\/reference>\)/);
+    assert.match(result[0], /before tomorrow/);
+    assert.match(result[0], /😀/);
+    assert.doesNotMatch(result[0], /private draft|adjacent reply/);
+    await page.close();
+  });
+
   await check(
     "oversized inputs fail explicitly instead of truncating",
     async () => {
@@ -483,7 +501,7 @@ try {
         };
       });
       assert.deepEqual(result, {
-        count: 1,
+        count: 0,
         skipped: 1,
         restoreSkipped: 1,
         a: "Changed by website before generation.",
@@ -523,20 +541,22 @@ try {
     await page.close();
   });
 
-  await check("restoring while a poll is pending prevents late chunks from changing the page", async () => {
+  await check("restore ignores late results; Show translation resumes the same in-flight job without resubmitting", async () => {
     const page = await fixture('<article><p>First English source paragraph.</p><p>Second English source paragraph.</p></article>');
     const original = await page.locator("article").innerHTML();
     await page.evaluate(() => {
       let input;
       let polls = 0;
+      window.jobStarts = 0;
       const result = (all = false) => ({ version: { paragraphs: input.blocks.slice(0, all ? 2 : 1).map((block) => ({ sourceId: block.id, segments: [{ type: "text", text: "这段已经翻译。" }] })), occurrences: [] } });
       window.chrome = { runtime: {
         id: "fixture", getURL: () => "chrome-extension://fixture/",
         onMessage: { addListener: (listener) => { window.contentListener = listener; } },
         sendMessage: async (message) => {
           if (message.type === "ww:preferences:get") return { ok: true, data: { retention: "medium", glossMode: "first", translationMode: "free" } };
-          if (message.type === "ww:job:start") { input = message.input; return { ok: true, data: { id: "j1", status: "running" } }; }
+          if (message.type === "ww:job:start") { window.jobStarts++; input = message.input; return { ok: true, data: { id: "j1", status: "running" } }; }
           if (++polls === 1) return { ok: true, data: { id: "j1", status: "running", article: result(), revision: 1 } };
+          if (polls > 2) return { ok: true, data: { id: "j1", status: "succeeded", article: result(true), revision: 2 } };
           return new Promise((resolve) => { window.finishPoll = () => resolve({ ok: true, data: { id: "j1", status: "succeeded", article: result(true), revision: 2 } }); });
         },
       } };
@@ -552,7 +572,44 @@ try {
     await page.waitForTimeout(350);
     assert.equal(await page.locator("article").innerHTML(), original);
     assert.equal(await page.locator("[data-wordweave-learning]").count(), 0);
+    assert.equal(await page.getByText("语境 · 翻译完成", { exact: true }).count(), 0);
+    await page.getByRole("button", { name: "显示翻译", exact: true }).click();
+    await page.waitForFunction(() => document.querySelectorAll("[data-wordweave-learning]").length === 2);
+    assert.equal(await page.evaluate(() => window.jobStarts), 1);
     await page.close();
+  });
+
+  await check("restoring then showing while job creation is pending does not resubmit or get stuck on a late error", async () => {
+    for (const failure of [false, true]) {
+      const page = await fixture('<article><p>A full English sentence for the pending start test.</p></article>');
+      await page.evaluate((failure) => {
+        window.jobStarts = 0;
+        window.chrome = { runtime: {
+          id: "fixture", getURL: () => "chrome-extension://fixture/",
+          onMessage: { addListener: (listener) => { window.contentListener = listener; } },
+          sendMessage: async (message) => {
+            if (message.type === "ww:preferences:get") return { ok: true, data: { retention: "medium", glossMode: "first", translationMode: "free" } };
+            if (message.type === "ww:job:start") {
+              window.jobStarts++;
+              return new Promise((resolve) => { window.finishStart = () => resolve(failure ? { ok: false, error: "服务暂不可用" } : { ok: true, data: { id: "pending-start", status: "running" } }); });
+            }
+            return { ok: true, data: { id: "pending-start", status: "succeeded", revision: 1, article: { version: { paragraphs: [{ sourceId: "b0", segments: [{ type: "text", text: "完整的中文译文。" }] }], occurrences: [] } } } };
+          },
+        } };
+      }, failure);
+      await page.addScriptTag({ path: contentBundle });
+      const command = (type) => page.evaluate((type) => window.contentListener({ type, scope: "article" }, { id: "fixture", url: "chrome-extension://fixture/popup.html" }, () => {}), type);
+      await command("ww:open");
+      await page.waitForFunction(() => typeof window.finishStart === "function");
+      await command("ww:restore");
+      await command("ww:show-translation");
+      await page.evaluate(() => window.finishStart());
+      if (failure) await page.getByRole("button", { name: "重试免费翻译", exact: true }).waitFor({ state: "visible" });
+      else await page.locator("[data-wordweave-learning]").waitFor({ state: "visible" });
+      assert.equal(await page.evaluate(() => window.jobStarts), 1);
+      assert.equal(await page.getByText("语境 · 正在翻译", { exact: true }).count(), 0);
+      await page.close();
+    }
   });
 
   console.log(`${passed} extension DOM browser checks passed.`);

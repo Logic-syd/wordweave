@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Feed translation fixture</title>
+    <style>
+      body { margin: 24px auto; max-width: 640px; font: 17px/1.6 system-ui, sans-serif; color: #242424; }
+      article { padding: 20px; border-bottom: 1px solid #ddd; }
+      [data-testid="User-Name"], [role="group"] { color: #687684; font-size: 14px; }
+      [data-testid="tweetText"] { margin: 12px 0; }
+      img { width: 18px; height: 18px; }
+    </style>
+  </head>
+  <body>
+    <nav><p>Home Explore Notifications Messages</p></nav>
+    <main role="main">
+      <h2>For you</h2>
+      <div role="textbox" contenteditable="true">Private unsent draft must never reach translation.</div>
+      <section aria-label="Timeline">
+        <article data-testid="tweet">
+          <div data-testid="User-Name">Alice · @alice · 2h</div>
+          <div id="first-post" data-testid="tweetText" lang="en" dir="auto"><span>I missed the last bus, so I walked home in the rain.</span><br /><span>My neighbor brought me a warm bowl of soup.</span> <img alt="😀" /></div>
+          <div role="group"><button id="like-post" type="button">Like</button><span>123 views</span></div>
+        </article>
+        <article data-testid="tweet">
+          <div data-testid="User-Name">Ben · @ben · 1h</div>
+          <div id="reply-post" data-testid="tweetText" lang="en" dir="auto"><span>That was a kind thing to do. I hope you feel better tomorrow.</span></div>
+          <div role="group"><button type="button">Reply</button></div>
+        </article>
+      </section>
+    </main>
+    <aside><p>Trending terms and recommendations are not post content.</p></aside>
+  </body>
+</html>

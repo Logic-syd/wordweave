@@ -67,7 +67,9 @@ export type ExtensionMessage =
   | { type: "ww:job:retry"; id: string }
   | { type: "ww:cache:clear" };
 export type ContentMessage =
-  { type: "ww:open"; scope: "article" | "selection" } | { type: "ww:restore" };
+  | { type: "ww:open"; scope: "article" | "selection" }
+  | { type: "ww:restore" }
+  | { type: "ww:show-translation" };
 
 export const DEFAULT_CONFIG: ExtensionConfig = {
   translationMode: "free",

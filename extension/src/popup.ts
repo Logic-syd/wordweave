@@ -91,6 +91,9 @@ document.querySelector("#convert-selection")!.addEventListener("click", () => {
 document.querySelector("#restore")!.addEventListener("click", () => {
   void invoke({ type: "ww:restore" });
 });
+document.querySelector("#show-translation")!.addEventListener("click", () => {
+  void invoke({ type: "ww:show-translation" });
+});
 document.querySelector("#settings")!.addEventListener("click", () => {
   void chrome.runtime.openOptionsPage();
 });

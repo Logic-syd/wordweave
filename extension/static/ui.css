@@ -407,3 +407,5 @@ input[readonly] {
   background: #f6f5f5;
   color: #626568;
 }
+/* Original/translation are a pair of display actions, not new translations. */
+.view-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}

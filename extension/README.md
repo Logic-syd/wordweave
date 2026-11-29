@@ -8,9 +8,11 @@
 
 当前聚焦英文网页翻译：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
 
-**当前源码为 0.3.0，正在开发、暂不上架。本轮没有生成新 ZIP。现有 0.2.1 安装包不包含以下改动。**
+**当前自测版为 0.3.1，尚未提交应用商店。0.3.0 的 X 正文识别与恢复原文问题已修正；请使用对应版本的自测包。**
 
 - 默认免费：Google 普通翻译；使用本地规则匹配英文表达，不为短语释义额外请求网络。匹配不上时保留普通译文。
+- 翻译整段正文，再保留有用的英文表达。X 的帖子和回复显示完整译文在原帖下方，不移动原帖节点；普通文章直接显示学习译文。输入框、导航和代码块不参与翻译。
+- 「恢复原文」与「显示翻译」来回切换复用本页已有结果，不重新请求翻译。滚动加载的新帖子需点「翻译新内容」，只发送尚未翻译的正文；页面更新不会自动发起请求。帖子被编辑或复用时移除旧译文，避免错配。
 - AI 可选：选择 GPT / OpenAI、Claude / Anthropic、Grok / xAI、DeepSeek 或自定义 OpenAI 兼容接口，再填自己的 Key。Claude 使用原生 Messages 接口。按组显示已验证的译文，优先处理较小的首组；自动选择的模型短期缓存，不硬编码模型名称。
 - Key 仅保留在当前浏览器会话，重启浏览器或重新加载插件后需要重新填写。不会上传到语境服务器，但翻译时会连同正文发送给你选择的模型服务。保存前显示接收域名，切换服务或修改地址会清空待填的 Key，可随时「清除 Key」。
 - 词卡只提供释义、原句、必要的表达说明与英语发音。没有文章库、收藏或学习打卡流程；德语学习仍在网页版。
@@ -51,7 +53,7 @@ npm run test:extension -- --content-harness
 
 ### 边界
 
-- 只处理英文网页，界面中文。普通正文、标题、列表内的段落和代码保护已支持；PDF、浏览器内部页面、iframe、Shadow DOM 和复杂交互应用不在本版范围。
+- 只处理英文网页，界面中文。支持普通正文、标题、列表内的段落、代码保护及 X 的 `tweetText` 帖文结构；PDF、浏览器内部页面、iframe、Shadow DOM 和其他未适配的复杂交互应用不在本版范围。X 改变页面结构时可能需要更新适配。
 - 单次最多 80 段、20,000 字符，超限明确提示选取一节，不静默截断。同时最多两篇翻译任务，服务请求有限并发。
 - 免费服务使用 Google 公开网页接口，网络、限流或接口变化可能导致失败，不承诺持续可用。
 - AI 使用个人 Key，没有每日调用配额；单次长度限制、超时与有限重试用于保持响应和稳定性。失败不会自动切换服务，后台中断后需主动重试。
@@ -69,9 +71,11 @@ The browser translation tool in **语境 · Wordweave**, maintained in the same 
 
 The extension focuses on translating English webpages into Chinese while retaining useful English expressions. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
 
-**The current source version is 0.3.0. Development and testing are in progress; store submission is paused. No new ZIP has been produced for these changes. The previous 0.2.1 package does not include the features described below.**
+**The current test version is 0.3.1; it has not been submitted to the Chrome Web Store. It fixes X post extraction and original/translation switching in 0.3.0. Use the matching test package.**
 
 - **Free by default:** Google provides ordinary translation. Local rules match English expressions to the translated text without extra network requests for phrase meanings. Unmatched text remains a normal Chinese translation.
+- **Full paragraphs:** The entire prose is translated before useful English expressions are retained. X posts and replies show a complete translation beneath the original without moving native post nodes. Ordinary articles show the learning translation in place. Editors, navigation and code blocks are excluded.
+- **Original / translation:** Display switches reuse existing in-page results without new translation requests. Click **Translate new content** (`翻译新内容`) after scrolling to send only untranslated posts; DOM updates do not trigger provider calls. Edited or recycled posts discard stale translations.
 - **Optional AI:** Choose GPT / OpenAI, Claude / Anthropic, Grok / xAI, DeepSeek, or a custom OpenAI-compatible endpoint, then enter your key. Claude uses its native Messages API. Validated chunks appear progressively, with a smaller first chunk prioritized. Automatically selected models are briefly cached; no model name is hard-coded.
 - **Session-only keys:** Re-enter your key after restarting the browser or reloading the extension. Keys are never uploaded to Wordweave servers; translation sends them and the content directly to your chosen provider. The destination is visible before saving. Changing the provider or address clears the key input, and **Clear key** is always available for a saved key.
 - **Word cards:** Contextual meanings, original sentences, explanations when needed, and English pronunciation. There is no article library, favorites management, or learning-status workflow. German learning remains in the web app.
@@ -112,7 +116,7 @@ Automated tests use controlled Chrome API and translation-service substitutes, w
 
 ### Scope and limits
 
-- English webpages only; the interface is in Chinese. Ordinary prose, headings, paragraphs within lists, and code protection are supported. PDFs, browser-internal pages, iframes, Shadow DOM, and complex interactive applications are outside the current scope.
+- English webpages only; the interface is in Chinese. Ordinary prose, headings, paragraphs within lists, code protection, and X's `tweetText` post structure are supported. PDFs, browser-internal pages, iframes, Shadow DOM and other unsupported interactive applications are outside the current scope. X markup changes may require adapter updates.
 - Each request supports up to 80 paragraphs and 20,000 characters. Larger inputs prompt you to select a shorter section instead of silently truncating it. At most two translation jobs run at once, with bounded provider-request concurrency.
 - Free mode uses Google's public webpage translation endpoint. Network restrictions, rate limits, or service changes can make it unavailable; continued availability is not guaranteed.
 - AI uses your own key and has no daily-call quota. Input limits, timeouts, and bounded retries keep the extension responsive. Failures never switch providers automatically; an interrupted background task requires an explicit retry.

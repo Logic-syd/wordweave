@@ -9,6 +9,7 @@ import {
   type JobRecord,
   type Retention,
   type GlossMode,
+  type ArticleDetail,
 } from "./protocol";
 
 declare global {
@@ -31,6 +32,12 @@ class ContentController {
   };
   private extraction: Extraction | null = null;
   private replacement: ReadingReplacement | null = null;
+  private article: ArticleDetail | null = null;
+  private history: {
+    extraction: Extraction;
+    article: ArticleDetail;
+    replacement: ReadingReplacement | null;
+  }[] = [];
   private card: WordCard;
   private jobId: string | null = null;
   private revision = -1;
@@ -38,7 +45,10 @@ class ContentController {
   private failed = false;
   private pageUrl = location.href;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private view: "learning" | "original" = "learning";
+  private restored = false;
+  private resumePolling = false;
+  private restoreSkipped = 0;
+  private opening = false;
   private requestEpoch = 0;
   private jobRetention: Retention = "medium";
   constructor() {
@@ -81,68 +91,163 @@ class ContentController {
   async open(scope: "article" | "selection") {
     this.panel.hidden = false;
     this.collapse(false);
+    this.resetForRoute();
+    if (this.busy || this.opening) {
+      this.render();
+      return;
+    }
+    if (this.restored) {
+      this.showTranslation();
+      if (this.busy) return;
+    }
+    if ((this.replacement || this.history.length) && scope === "article") {
+      this.render();
+      return;
+    }
+    await this.translateNew(scope);
+  }
+  private resetForRoute() {
     if (this.pageUrl !== location.href) {
       this.requestEpoch++;
       if (this.timer) clearTimeout(this.timer);
       this.replacement?.restore();
+      this.history.forEach((entry) => entry.replacement?.restore());
+      this.history = [];
       this.replacement = null;
+      this.article = null;
       this.extraction = null;
       this.busy = false;
       this.failed = false;
+      this.restored = false;
+      this.resumePolling = false;
       this.jobId = null;
       this.revision = -1;
       this.pageUrl = location.href;
     }
-    if (this.busy || this.replacement) {
-      this.render();
-      return;
-    }
+  }
+  private async translateNew(scope: "article" | "selection") {
+    if (this.busy || this.opening) return;
+    this.resetForRoute();
+    const epoch = this.requestEpoch;
+    this.opening = true;
     try {
-      this.extraction = extractPage(scope);
+      const extraction = extractPage(scope);
       // Capture selection before asynchronous messaging can shift focus.
       const preferences = await sendMessage<ExtensionPreferences>({
         type: "ww:preferences:get",
       });
+      if (epoch !== this.requestEpoch || this.pageUrl !== location.href) return;
+      this.history = this.history.filter((entry) =>
+        entry.extraction.blocks.some((block) => block.element.isConnected),
+      );
+      // Bound the in-page result history as well as the background disk cache.
+      if (this.history.length >= 20)
+        throw new Error("本页已保留 20 组译文。请刷新网页后继续翻译新内容。");
+      if (this.article && this.extraction)
+        this.history.push({
+          extraction: this.extraction,
+          article: this.article,
+          replacement: this.replacement,
+        });
+      this.extraction = extraction;
+      this.article = null;
+      this.replacement = null;
       this.prefs = {
         ...preferences,
         translationMode: preferences.translationMode ?? "free",
       };
       this.failed = false;
+      this.restored = false;
       this.jobId = null;
       this.revision = -1;
       this.render();
       await this.start();
     } catch (error) {
-      this.extraction = null;
-      this.body.replaceChildren(
-        ui("p", "选中一小节英文正文，再打开插件也可以转换。", "muted"),
-        this.message,
-      );
+      if (epoch !== this.requestEpoch) return;
+      if (this.replacement || this.history.length) this.render();
+      else {
+        this.extraction = null;
+        this.title.textContent = "语境 · 等待英文正文";
+        this.body.replaceChildren(
+          button("重试识别正文", () => void this.open(scope), "primary"),
+          this.message,
+        );
+      }
       this.showError(error);
+    } finally {
+      this.opening = false;
     }
   }
   restore() {
     this.requestEpoch++;
-    const skipped = this.replacement?.restore() ?? 0;
+    this.restoreSkipped = this.replacement?.restore() ?? 0;
+    for (const entry of this.history) {
+      this.restoreSkipped += entry.replacement?.restore() ?? 0;
+      entry.replacement = null;
+    }
     this.replacement = null;
     this.card.close();
     this.panel.hidden = false;
     this.collapse(false);
-    this.body.replaceChildren(
-      ui(
-        "p",
-        skipped
-          ? `已恢复未变化的段落。${skipped} 段已被网页更新，语境没有覆盖这些内容。`
-          : "已恢复原文。",
-        "notice",
-      ),
-    );
     // A pending request may populate the cache, but must never rewrite the restored page.
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    this.jobId = null;
+    this.resumePolling = this.busy || this.resumePolling;
     this.busy = false;
-    this.extraction = null;
+    this.restored = true;
+    this.render();
+  }
+  showTranslation() {
+    this.panel.hidden = false;
+    this.collapse(false);
+    this.resetForRoute();
+    if (!this.restored && (this.replacement || this.busy)) {
+      this.render();
+      return;
+    }
+    if (
+      !this.article &&
+      !this.history.length &&
+      !this.jobId &&
+      !this.resumePolling
+    ) {
+      this.restored = true;
+      this.render();
+      return;
+    }
+    this.requestEpoch++;
+    this.restored = false;
+    for (const entry of this.history)
+      entry.replacement ??= this.makeReplacement(
+        entry.extraction,
+        entry.article,
+      );
+    if (this.article && this.extraction)
+      this.replacement ??= this.makeReplacement(this.extraction, this.article);
+    this.busy = this.resumePolling;
+    this.resumePolling = false;
+    this.render();
+    if (this.busy && this.jobId) void this.poll();
+  }
+  private makeReplacement(extraction: Extraction, article: ArticleDetail) {
+    return new ReadingReplacement(
+      extraction.blocks,
+      article,
+      this.prefs.glossMode,
+      (occurrence, trigger) => {
+        this.collapse(true);
+        this.card.open(occurrence, trigger);
+      },
+    );
+  }
+  private get translatedCount() {
+    return (
+      (this.replacement?.count ?? 0) +
+      this.history.reduce(
+        (sum, entry) => sum + (entry.replacement?.count ?? 0),
+        0,
+      )
+    );
   }
   private collapse(collapsed: boolean) {
     this.panel.classList.toggle("collapsed", collapsed);
@@ -158,34 +263,38 @@ class ContentController {
     this.body.replaceChildren();
     this.message.textContent = "";
     this.message.classList.remove("error");
-    if (this.replacement) {
+    if (this.restored) {
+      const cached =
+        this.article || this.history.length || this.jobId || this.resumePolling;
+      this.title.textContent = "语境 · 原文";
+      this.body.append(
+        ui(
+          "p",
+          cached
+            ? "正在显示原文。译文已保留，可随时切回。"
+            : "当前显示原文，还没有译文。",
+          "notice",
+        ),
+        button(
+          cached ? "显示翻译" : "翻译本页",
+          () => (cached ? this.showTranslation() : void this.open("article")),
+          "primary",
+        ),
+        this.message,
+      );
+      if (this.restoreSkipped)
+        this.message.textContent = `${this.restoreSkipped} 段已被网页更新，语境没有覆盖这些内容。`;
+      return;
+    }
+    if (this.replacement || this.history.length) {
       this.title.textContent = this.busy
         ? "语境 · 正在翻译"
         : this.failed
           ? "语境 · 部分翻译未完成"
-          : "语境 · 翻译完成";
-      const views = ui("div", undefined, "row");
-      views.append(
-        button(
-          "学习版",
-          () => {
-            this.view = "learning";
-            this.replacement?.setView("learning");
-            this.render();
-          },
-          this.view === "learning" ? "selected" : "",
-        ),
-        button(
-          "原文",
-          () => {
-            this.view = "original";
-            this.replacement?.setView("original");
-            this.render();
-          },
-          this.view === "original" ? "selected" : "",
-        ),
-      );
-      const label = ui("label", "中文释义");
+          : this.translatedCount
+            ? "语境 · 翻译完成"
+            : "语境 · 未显示译文";
+      const label = ui("label", "保留英文的释义");
       const select = ui("select");
       select.setAttribute("aria-label", "中文释义");
       for (const [value, text] of [
@@ -201,6 +310,9 @@ class ContentController {
       select.addEventListener("change", () => {
         this.prefs.glossMode = select.value as GlossMode;
         this.replacement?.setGlossMode(this.prefs.glossMode);
+        this.history.forEach((entry) =>
+          entry.replacement?.setGlossMode(this.prefs.glossMode),
+        );
         void sendMessage({
           type: "ww:preferences:set",
           glossMode: this.prefs.glossMode,
@@ -208,20 +320,30 @@ class ContentController {
       });
       label.append(select);
       const actions = ui("div", undefined, "row");
-      actions.append(button("恢复原文", () => this.restore(), "quiet"));
+      actions.append(button("恢复原文", () => this.restore()));
+      if (!this.busy)
+        actions.append(
+          button(
+            "翻译新内容",
+            () => void this.translateNew("article"),
+            "primary",
+          ),
+        );
       if (this.failed)
         actions.append(button("重试翻译", () => void this.start(), "primary"));
       this.body.append(
-        views,
+        actions,
         label,
         ui(
           "p",
-          `${this.prefs.translationMode === "ai" ? "AI 翻译" : "免费翻译"} · ${this.replacement.count} 段。点英文看释义。${this.replacement.skipped ? ` ${this.replacement.skipped} 段已变化，保留原文。` : ""}`,
+          `${this.prefs.translationMode === "ai" ? "AI 翻译" : "免费翻译"} · 已翻译 ${this.translatedCount} 段完整正文。${this.replacement?.skipped ? ` ${this.replacement.skipped} 段已变化，保留原文。` : ""}`,
           "muted",
         ),
-        actions,
         this.message,
       );
+      if (!this.busy && !this.translatedCount)
+        this.message.textContent =
+          "网页正文已更新，旧译文没有覆盖新内容。请点击「翻译新内容」。";
       return;
     }
     this.title.textContent = this.busy ? "语境 · 正在翻译" : "语境 · 网页学习";
@@ -312,6 +434,7 @@ class ContentController {
     // A failed request can leave verified paragraphs visible. Retry from original DOM.
     this.replacement?.restore();
     this.replacement = null;
+    this.article = null;
     this.card.close();
     this.revision = -1;
     if (
@@ -323,14 +446,16 @@ class ContentController {
       )
     ) {
       this.showError(
-        new Error("网页正文已经变化，请关闭面板后重新打开插件提取。"),
+        new Error("网页正文已经变化，请重新点击插件的「翻译本页」。"),
       );
       return;
     }
     this.busy = true;
+    this.restored = false;
     this.render();
     this.collapse(true);
-    const epoch = ++this.requestEpoch;
+    this.requestEpoch++;
+    const extraction = this.extraction;
     try {
       const retry =
         this.failed && this.jobId && this.jobRetention === this.prefs.retention;
@@ -354,19 +479,31 @@ class ContentController {
               },
               retention: this.prefs.retention,
             });
-      if (epoch !== this.requestEpoch) return;
+      if (this.extraction !== extraction || this.pageUrl !== location.href)
+        return;
       this.jobId = job.id;
       this.failed = false;
+      // Restoring while the start message is in flight must not lose the job
+      // or later rewrite the original view. A subsequent Show translation can
+      // query this same job without issuing another provider request.
+      if (this.restored) {
+        this.resumePolling = true;
+        this.render();
+        return;
+      }
       await this.poll();
     } catch (error) {
-      if (epoch !== this.requestEpoch) return;
+      if (this.extraction !== extraction || this.pageUrl !== location.href)
+        return;
+      this.resumePolling = false;
       this.busy = false;
+      this.failed = true;
       this.render();
       this.showError(error);
     }
   }
   private async poll() {
-    if (!this.jobId) return;
+    if (!this.jobId || this.restored) return;
     const id = this.jobId;
     const epoch = this.requestEpoch;
     try {
@@ -377,7 +514,8 @@ class ContentController {
       });
       if (id !== this.jobId || epoch !== this.requestEpoch) return;
       if (this.pageUrl !== location.href) {
-        this.restore();
+        this.resetForRoute();
+        this.render();
         this.body.append(
           ui("p", "网页已切换，请在新页面重新点击翻译。", "notice"),
         );
@@ -385,19 +523,11 @@ class ContentController {
       }
       const hadReplacement = !!this.replacement;
       if (job.article && this.extraction) {
+        this.article = job.article;
         this.revision = job.revision ?? this.revision + 1;
         if (this.replacement) this.replacement.append(job.article);
         else {
-          this.replacement = new ReadingReplacement(
-            this.extraction.blocks,
-            job.article,
-            this.prefs.glossMode,
-            (occurrence, trigger) => {
-              this.collapse(true);
-              this.card.open(occurrence, trigger);
-            },
-          );
-          this.view = "learning";
+          this.replacement = this.makeReplacement(this.extraction, job.article);
         }
       }
       this.busy = job.status === "pending" || job.status === "running";
@@ -451,6 +581,9 @@ if (!window.__wordweaveContentInstalled) {
         respond({ ok: true, data: null });
       } else if (message.type === "ww:restore") {
         controller.restore();
+        respond({ ok: true, data: null });
+      } else if (message.type === "ww:show-translation") {
+        controller.showTranslation();
         respond({ ok: true, data: null });
       }
       return false;

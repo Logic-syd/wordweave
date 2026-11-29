@@ -1,10 +1,14 @@
 export const MAX_BLOCKS = 80;
 export const MAX_CHARACTERS = 20000;
-const BLOCK_SELECTOR = "p,h1,h2,h3,h4,h5,h6,li,blockquote";
+// X renders posts/replies as nested div/span trees, not semantic paragraphs.
+// Restrict feed extraction to the post body so names, timestamps and controls
+// do not get mistaken for the text the user wants translated.
+export const POST_SELECTOR = '[data-testid="tweetText"]';
+const BLOCK_SELECTOR = `p,h1,h2,h3,h4,h5,h6,li,blockquote,${POST_SELECTOR}`;
 const EXCLUDED =
-  "nav,header,footer,aside,form,button,input,textarea,select,pre,script,style,noscript,[contenteditable]:not([contenteditable=false]),[hidden],[aria-hidden=true],[data-wordweave-ui]";
+  "nav,header,footer,aside,form,button,input,textarea,select,pre,script,style,noscript,[role=textbox],[contenteditable]:not([contenteditable=false]),[hidden],[aria-hidden=true],[inert],[data-wordweave-ui]";
 const INTERACTIVE =
-  "button,input,textarea,select,iframe,video,audio,img,svg,canvas,details";
+  "button,[role=button],input,textarea,select,iframe,video,audio,svg,canvas,details";
 
 export type ExtractedBlock = {
   id: string;
@@ -33,6 +37,8 @@ function inlineMarkdown(node: Node): string {
   if (!(node instanceof HTMLElement)) return "";
   if (node.matches(EXCLUDED)) return "";
   if (node.tagName === "BR") return " ";
+  if (node.tagName === "IMG")
+    return escapeMarkdown(node.getAttribute("alt") ?? "");
   if (node.tagName === "CODE") {
     const value = node.textContent ?? "";
     const runs = value.match(/`+/g) ?? [];
@@ -69,8 +75,20 @@ function candidates(root: Element) {
     (element) => {
       if (element.closest(EXCLUDED) || element.querySelector(INTERACTIVE))
         return false;
+      if (
+        element.querySelector(
+          "[data-wordweave-learning],[data-wordweave-toggle]",
+        )
+      )
+        return false;
+      if (element.nextElementSibling?.matches("[data-wordweave-post]"))
+        return false;
+      const post = element.closest(POST_SELECTOR);
+      if (post && post !== element) return false;
+      // An emoji image is part of a post's text; a photo/card is not prose.
+      if (element.querySelector("img") && !post) return false;
       // Only replace leaf blocks. A list item wrapping paragraphs must stay intact.
-      if (element.querySelector(BLOCK_SELECTOR)) return false;
+      if (!post && element.querySelector(BLOCK_SELECTOR)) return false;
       if (
         element.getClientRects().length === 0 ||
         getComputedStyle(element).visibility === "hidden"
@@ -101,6 +119,9 @@ export function extractPage(
       ranges.some((range) => range.intersectsNode(element)),
     );
   } else {
+    const posts = candidates(document.body).filter((element) =>
+      element.matches(POST_SELECTOR),
+    );
     const roots = Array.from(
       document.querySelectorAll("article,main,[role=main]"),
     );
@@ -114,13 +135,15 @@ export function extractPage(
         ),
       }))
       .sort((a, b) => b.score - a.score);
-    elements = scored[0]?.elements.length
-      ? scored[0].elements
-      : candidates(document.body);
+    elements = document.querySelector(POST_SELECTOR)
+      ? posts
+      : scored[0]?.elements.length
+        ? scored[0].elements
+        : candidates(document.body);
   }
   if (!elements.length)
     throw new Error(
-      "没有找到可安全转换的英文段落。可以先选中正文，再转换选中段落；代码块和交互区域会保留原样。",
+      "没有找到尚未翻译的英文正文。请等帖子加载出来，或选中英文后重试；输入框和代码块会保持原样。",
     );
   const safeElements = elements.filter(
     (element) =>

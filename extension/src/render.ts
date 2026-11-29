@@ -2,7 +2,7 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import type { RootContent, PhrasingContent } from "mdast";
 import type { ArticleDetail, OccurrenceView } from "../../src/lib/types";
-import type { ExtractedBlock } from "./extract";
+import { POST_SELECTOR, type ExtractedBlock } from "./extract";
 import type { GlossMode } from "./protocol";
 
 type Paragraph = NonNullable<ArticleDetail["version"]>["paragraphs"][number];
@@ -15,6 +15,8 @@ type DomRecord = {
   currentSnapshot: string;
   learningNode: HTMLElement;
   toggle: HTMLButtonElement;
+  postHost?: HTMLElement;
+  observer?: MutationObserver;
 };
 const parser = unified().use(remarkParse);
 const textStyle = `:host{font:inherit;color:inherit;line-height:inherit}a{color:inherit;text-decoration:underline;text-underline-offset:.16em}code{font-family:ui-monospace,monospace;font-size:.88em;background:rgba(120,120,120,.1);padding:.08em .2em;border-radius:3px}.term{display:inline}button{all:unset;font:inherit;cursor:pointer;color:inherit;border-bottom:1px dashed #b3748a;border-radius:2px}button:hover{background:#f9e5ed}button:focus-visible{outline:2px solid #ad5677;outline-offset:3px}.gloss{color:#7d6b73;font-size:.88em;font-weight:400}button.term-toggle{display:inline-block;font:11px/1.8 system-ui,sans-serif;color:#7b6670;margin-left:8px;border:0;padding:0 4px}`;
@@ -197,10 +199,30 @@ export class ReadingReplacement {
         toggle.className = "term-toggle";
         toggle.setAttribute("aria-label", "切换本段原文与学习版");
         const original = document.createDocumentFragment();
-        while (block.element.firstChild)
-          original.append(block.element.firstChild);
+        // React owns the post's children. Keep them in place and add a bilingual
+        // result beneath the post, otherwise a later X update can fail when
+        // React tries to edit/remove a node we moved into a fragment.
+        const postHost = block.element.matches(POST_SELECTOR)
+          ? element("div")
+          : undefined;
+        const parent = postHost ?? block.element;
+        if (postHost) {
+          postHost.dataset.wordweavePost = block.id;
+          postHost.dataset.wordweaveUi = "";
+          const style = getComputedStyle(block.element);
+          postHost.style.cssText =
+            "display:block;margin:8px 0;padding:0 0 0 10px;border-left:2px solid #c48ba0;overflow-wrap:anywhere;";
+          postHost.style.font = style.font;
+          postHost.style.color = style.color;
+          postHost.style.lineHeight = style.lineHeight;
+          block.element.after(postHost);
+          toggle.textContent = "隐藏翻译";
+        } else {
+          while (block.element.firstChild)
+            original.append(block.element.firstChild);
+        }
         const translated = document.createDocumentFragment();
-        block.element.append(host);
+        parent.append(host);
         const record: DomRecord = {
           block,
           original,
@@ -209,13 +231,14 @@ export class ReadingReplacement {
           currentSnapshot: "",
           learningNode: host,
           toggle,
+          postHost,
         };
         // Keep the toggle outside the generated content, also when showing original.
         const toggleHost = element("span");
         const toggleShadow = toggleHost.attachShadow({ mode: "open" });
         toggleShadow.append(element("style", textStyle), toggle);
         toggleHost.dataset.wordweaveToggle = block.id;
-        block.element.append(toggleHost);
+        parent.append(toggleHost);
         record.currentSnapshot = block.element.innerHTML;
         toggle.addEventListener("click", () =>
           preservePosition(this.blocks, () =>
@@ -226,6 +249,23 @@ export class ReadingReplacement {
           ),
         );
         this.records.push(record);
+        if (postHost) {
+          // Feed cells can be edited/reused in place. Discard the stale result,
+          // never overwrite the website's newer text, and never auto-send it.
+          const observer = new MutationObserver(() => {
+            if (this.intact(record)) return;
+            postHost.remove();
+            observer.disconnect();
+            this.skipped++;
+          });
+          observer.observe(block.element, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributes: true,
+          });
+          record.observer = observer;
+        }
         if (this.view === "original") this.swap(record, "original");
       }
     });
@@ -245,7 +285,7 @@ export class ReadingReplacement {
     });
   }
   get count() {
-    return this.records.length;
+    return this.records.filter((record) => this.intact(record)).length;
   }
   private makeTerm(segment: SavedSegment) {
     const occurrence = segment.occurrenceId
@@ -277,11 +317,21 @@ export class ReadingReplacement {
     return (
       location.href === this.route &&
       record.block.element.isConnected &&
+      (!record.postHost ||
+        (record.postHost.isConnected &&
+          record.postHost.previousElementSibling === record.block.element)) &&
       record.block.element.innerHTML === record.currentSnapshot
     );
   }
   private swap(record: DomRecord, target: "learning" | "original") {
     if (record.showing === target || !this.intact(record)) return;
+    if (record.postHost) {
+      record.learningNode.hidden = target === "original";
+      record.showing = target;
+      record.toggle.textContent =
+        target === "original" ? "显示翻译" : "隐藏翻译";
+      return;
+    }
     const parent = record.block.element;
     const toggleHost = parent.lastChild!;
     const outgoing =
@@ -293,8 +343,7 @@ export class ReadingReplacement {
       toggleHost,
     );
     record.showing = target;
-    record.toggle.textContent =
-      target === "learning" ? "查看原文" : "查看学习版";
+    record.toggle.textContent = target === "learning" ? "查看原文" : "查看译文";
     record.currentSnapshot = parent.innerHTML;
   }
   setView(view: "learning" | "original") {
@@ -321,6 +370,12 @@ export class ReadingReplacement {
     let skipped = 0;
     preservePosition(this.blocks, () => {
       for (const record of this.records) {
+        if (record.postHost) {
+          if (!this.intact(record)) skipped++;
+          record.observer?.disconnect();
+          record.postHost.remove();
+          continue;
+        }
         if (!this.intact(record)) {
           skipped++;
           continue;

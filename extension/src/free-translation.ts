@@ -236,6 +236,15 @@ export async function freeTranslation(
             );
           chinese = chinese.replace(pattern, token);
         }
+        const sourceProse = block.masked.replace(/⟦PROTECTED_\d+_\d+⟧/g, " ");
+        const translatedProse = chinese.replace(/⟦PROTECTED_\d+_\d+⟧/g, " ");
+        if (
+          (sourceProse.match(/[A-Za-z]+/g)?.length ?? 0) >= 5 &&
+          !/[\u3400-\u9fff]/.test(translatedProse)
+        )
+          throw new TranslationError(
+            "免费服务没有返回中文译文，已保留原文。请重试。",
+          );
         const glossary = (candidates.get(block.id) ?? []).flatMap(
           (candidate) => {
             const meaning = expressionMeanings(candidate.text).find(
