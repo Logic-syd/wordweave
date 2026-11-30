@@ -266,6 +266,15 @@ class ContentController {
       )
     );
   }
+  private get wordCount() {
+    return (
+      (this.replacement?.wordCount ?? 0) +
+      this.history.reduce(
+        (sum, entry) => sum + (entry.replacement?.wordCount ?? 0),
+        0,
+      )
+    );
+  }
   private get expectedBlocks() {
     const blocks = [
       ...this.history.map((entry) => entry.extraction),
@@ -409,6 +418,13 @@ class ContentController {
       this.body.append(
         actions,
         label,
+        ui(
+          "p",
+          this.wordCount
+            ? `已标注 ${this.wordCount} 处生词，点击英文查看词卡。`
+            : "暂未匹配到词典中的学习词语。",
+          "muted",
+        ),
         ui(
           "p",
           `${this.prefs.translationMode === "ai" ? "AI 翻译" : "免费翻译"} · 已翻译 ${this.translatedBodyCount} / ${expectedBody} 段正文。${this.queued.length ? `还有 ${this.queued.length} 批正文${this.autoContinue ? "等待处理" : "已暂停"}。` : ""}${this.replacement?.skipped ? ` ${this.replacement.skipped} 段已变化，保留原文。` : ""}`,

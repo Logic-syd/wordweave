@@ -3,6 +3,7 @@ export class TranslationError extends Error {
   constructor(
     message: string,
     readonly retryable = false,
+    readonly scope: "request" | "paragraph" = "request",
   ) {
     super(message);
   }

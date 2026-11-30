@@ -1,4 +1,5 @@
 import { expressionMeanings } from "./expression-meanings";
+import { learningWord } from "./learning-words";
 import { toString } from "mdast-util-to-string";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
@@ -15,6 +16,7 @@ export const FREE_TRANSLATION_ENDPOINT =
   "https://translate.googleapis.com/translate_a/single";
 const parser = unified().use(remarkParse);
 const expressionPatterns = [
+  /\b(?:critical thinking|healthy skepticism|healthy scepticism|cognitive load|confirmation bias|attention span|make sense of|jump to conclusions|take for granted|in the long run|comfort zone|learning curve|trial and error|point of view|rule of thumb)\b/gi,
   /\bavoid(?:s|ed|ing)? unnecessary (?:re-renders|renders|requests|work|updates|complexity)\b/gi,
   /\bintroduc(?:e|es|ed|ing) (?:a )?breaking changes?\b/gi,
   /\b(?:take|takes|taking) (?:advantage of|into account)\b/gi,
@@ -22,7 +24,16 @@ const expressionPatterns = [
   /\b(?:trade[- ]offs?|backward compatibility|backwards compatibility|breaking changes?|race conditions?|state updates?|side effects?|event loop|call stack|memory leaks?|garbage collection|dependency injection|error handling|type safety|type inference|type checking|runtime errors?|compile time|run time|build time|source code|open source|pull requests?|code review|unit tests?|integration tests?|end-to-end tests?|test coverage|design patterns?|data structures?|time complexity|space complexity|performance bottlenecks?|rendering performance|user experience|edge cases?|use cases?|single source of truth|separation of concerns|higher[- ]order functions?|pure functions?|immutable data|mutable state|asynchronous operations?|concurrent requests?|lazy loading|code splitting|tree shaking|server[- ]side rendering|client[- ]side rendering|static analysis|continuous integration|continuous deployment|version control|distributed systems?|load balancing|rate limiting|request lifecycle|connection pooling|database transactions?|database queries|query optimization|access control|security vulnerabilities|environment variables|configuration files?|command line|standard library|public API|return values?|default values?|function calls?|function parameters?|optional parameters?|reference types?|primitive types?|strict mode|object references?|event handlers?|event listeners?|callback functions?|promise chains?|async functions?|nested loops?|infinite loops?|network requests?|HTTP requests?|response headers?|request headers?|response body|request body|cache invalidation|data fetching|data flow|state management|business logic|technical debt|best practices|common pitfalls|root cause|implementation details|under the hood|out of the box|in practice|in contrast|as a result|in other words|on the other hand|in terms of|at the same time|for instance|for example)\b/gi,
 ];
 
-type Candidate = { text: string; sentence: string };
+type Candidate = {
+  text: string;
+  sentence: string;
+  lemma: string;
+  meanings: string[];
+  partOfSpeech: Term["partOfSpeech"];
+};
+export type FreeGeneration = Generation & {
+  referenceTerms?: Record<string, Extract<Segment, { type: "term" }>[]>;
+};
 export function selectExpressions(
   block: SourceBlock,
   retention: Retention,
@@ -39,12 +50,11 @@ export function selectExpressions(
     ),
     (part) => part.segment.trim(),
   );
-  const found: {
-    text: string;
+  const found: (Candidate & {
     start: number;
     end: number;
-    sentence: string;
-  }[] = [];
+    score: number;
+  })[] = [];
   for (const pattern of expressionPatterns) {
     pattern.lastIndex = 0;
     for (const match of prose.matchAll(pattern)) {
@@ -53,18 +63,49 @@ export function selectExpressions(
       if (found.some((other) => start < other.end && end > other.start))
         continue;
       const sentence = sentences.find((part) => part.includes(match[0]));
-      if (!sentence || sentence.length > 2000) continue;
-      found.push({ text: match[0], start, end, sentence });
+      if (!sentence || sentence.length > 1200) continue;
+      const meanings = expressionMeanings(match[0]);
+      if (!meanings.length) continue;
+      found.push({
+        text: match[0],
+        start,
+        end,
+        sentence,
+        lemma: match[0].toLowerCase(),
+        meanings,
+        partOfSpeech: "phrase",
+        score: 100,
+      });
     }
+  }
+  for (const match of prose.matchAll(/\b[A-Za-z]{4,25}\b/g)) {
+    const start = match.index,
+      end = start + match[0].length;
+    if (found.some((other) => start < other.end && end > other.start)) continue;
+    const word = learningWord(match[0]);
+    if (!word) continue;
+    const sentence = sentences.find((part) => part.includes(match[0]));
+    if (!sentence || sentence.length > 1200) continue;
+    // A mid-sentence capital is more likely a name than a learning word.
+    if (/^[A-Z]/.test(match[0]) && !sentence.startsWith(match[0])) continue;
+    found.push({
+      ...word,
+      text: match[0],
+      start,
+      end,
+      sentence,
+      score: Math.min(word.rank, 10000) / 1000,
+    });
   }
   const unique = [
     ...new Map(
       found
-        .sort((a, b) => a.start - b.start)
-        .map((item) => [item.text.toLowerCase(), item]),
+        .sort((a, b) => b.score - a.score || a.start - b.start)
+        .map((item) => [item.lemma, item]),
     ).values(),
   ];
-  return unique.slice(0, { low: 1, medium: 2, high: 3 }[retention]);
+  // Consider alternatives before applying the display budget after translation.
+  return unique.slice(0, { low: 6, medium: 12, high: 18 }[retention]);
 }
 
 /** Split at sentence/word boundaries without losing or silently truncating text. */
@@ -112,21 +153,19 @@ export async function freeTranslation(
   retention: Retention,
   fetcher: typeof fetch,
   onProgress?: (completed: number, total: number) => void,
-  onParagraph?: (result: Generation, source: SourceBlock) => Promise<void>,
-): Promise<Generation> {
+  onParagraph?: (result: FreeGeneration, source: SourceBlock) => Promise<void>,
+): Promise<FreeGeneration> {
   const queue = requestQueue(2);
   const controller = new AbortController();
   const textCache = new Map<string, Promise<string>>();
-  // Limit embedded expressions; glossary matching is local and adds no requests.
+  // A per-paragraph budget prevents the introduction from consuming all words.
+  // Both dictionary selection and reference cards stay entirely local.
   const candidates = new Map<string, Candidate[]>();
-  let allowance = { low: 3, medium: 6, high: 10 }[retention];
+  const wordLimit = { low: 1, medium: 2, high: 3 }[retention];
   for (const block of blocks) {
     const chosen =
-      block.kind === "code"
-        ? []
-        : selectExpressions(block, retention).slice(0, allowance);
+      block.kind === "code" ? [] : selectExpressions(block, retention);
     candidates.set(block.id, chosen);
-    allowance -= chosen.length;
   }
   const requestTranslation = async (text: string) => {
     const parts: string[] = [];
@@ -167,27 +206,83 @@ export async function freeTranslation(
     if (!textCache.has(text)) textCache.set(text, requestTranslation(text));
     return textCache.get(text)!;
   };
+  const referenceTerms: NonNullable<FreeGeneration["referenceTerms"]> = {};
+  const translateProtected = async (block: SourceBlock) => {
+    const heading =
+      block.kind === "heading"
+        ? (block.masked.match(/^#{1,6}\s+/)?.[0] ?? "")
+        : "";
+    const source = block.masked.slice(heading.length);
+    const nonce = crypto
+      .randomUUID()
+      .replaceAll("-", "")
+      .slice(0, 12)
+      .toUpperCase();
+    const placeholders = Object.keys(block.protected).map((token, i) => ({
+      token,
+      marker: `ZXQWW${nonce}P${i}QXZ`,
+    }));
+    let masked = source;
+    for (const { token, marker } of placeholders)
+      masked = masked.replace(token, marker);
+    let translated = await translate(masked);
+    let intact = true;
+    for (const { token, marker } of placeholders) {
+      const pattern = new RegExp(marker.split("").join("\\s*"), "gi");
+      if ([...translated.matchAll(pattern)].length !== 1) {
+        intact = false;
+        break;
+      }
+      translated = translated.replace(pattern, token);
+    }
+    if (intact) return heading + translated;
+
+    // The service changed an opaque marker. Discard that answer entirely.
+    // Translate only surrounding text; never send protected code/link values
+    // and never guess where a damaged marker belonged in translated prose.
+    const pieces = source.split(/(⟦PROTECTED_\d+_\d+⟧)/g);
+    if (pieces.length > 33)
+      throw new TranslationError(
+        "本段代码或链接过多，已保留原文；其余段落继续翻译。",
+        false,
+        "paragraph",
+      );
+    const safe: string[] = [];
+    for (const piece of pieces) {
+      if (Object.hasOwn(block.protected, piece) || !/[A-Za-z]/.test(piece))
+        safe.push(piece);
+      else safe.push(await translate(piece));
+    }
+    return heading + safe.join("");
+  };
   const emit = async (
     paragraph: Generation["paragraphs"][number],
     block: SourceBlock,
     terms: Term[] = [],
+    references: Extract<Segment, { type: "term" }>[] = [],
   ) => {
     await onParagraph?.(
-      { title: "免费翻译", terms, paragraphs: [paragraph] },
+      {
+        title: "免费翻译",
+        terms,
+        paragraphs: [paragraph],
+        referenceTerms: { [block.id]: references },
+      },
       block,
     );
+    referenceTerms[block.id] = references;
+    onProgress?.(++completed, blocks.length);
     return paragraph;
   };
   let completed = 0;
   onProgress?.(0, blocks.length);
   const terms: Term[] = [];
-  const paragraphs = await Promise.all(
+  const settled = await Promise.allSettled(
     blocks.map(async (block, index) => {
       try {
         if (
           ["code", "html", "definition", "thematicBreak"].includes(block.kind)
         ) {
-          onProgress?.(++completed, blocks.length);
           return emit(
             {
               id: block.id,
@@ -200,7 +295,6 @@ export async function freeTranslation(
         if (
           !/[a-zA-Z]/.test(block.masked.replace(/⟦PROTECTED_\d+_\d+⟧/g, ""))
         ) {
-          onProgress?.(++completed, blocks.length);
           return emit(
             {
               id: block.id,
@@ -210,32 +304,7 @@ export async function freeTranslation(
             block,
           );
         }
-        const nonce = crypto
-          .randomUUID()
-          .replaceAll("-", "")
-          .slice(0, 12)
-          .toUpperCase();
-        const placeholders = Object.keys(block.protected).map((token, i) => ({
-          token,
-          marker: `ZXQWW${nonce}P${i}QXZ`,
-        }));
-        let masked = block.masked;
-        for (const { token, marker } of placeholders)
-          masked = masked.replace(token, marker);
-        const heading =
-          block.kind === "heading"
-            ? (masked.match(/^#{1,6}\s+/)?.[0] ?? "")
-            : "";
-        let chinese = heading + (await translate(masked.slice(heading.length)));
-        for (const { token, marker } of placeholders) {
-          // Accept case changes or inserted whitespace, but never a missing/repeated marker.
-          const pattern = new RegExp(marker.split("").join("\\s*"), "gi");
-          if ([...chinese.matchAll(pattern)].length !== 1)
-            throw new TranslationError(
-              "免费翻译改变了代码或链接保护标记，已保留原文。请重试或选择较短段落。",
-            );
-          chinese = chinese.replace(pattern, token);
-        }
+        const chinese = await translateProtected(block);
         const sourceProse = block.masked.replace(/⟦PROTECTED_\d+_\d+⟧/g, " ");
         const translatedProse = chinese.replace(/⟦PROTECTED_\d+_\d+⟧/g, " ");
         if (
@@ -244,18 +313,21 @@ export async function freeTranslation(
         )
           throw new TranslationError(
             "免费服务没有返回中文译文，已保留原文。请重试。",
+            false,
+            "paragraph",
           );
         const glossary = (candidates.get(block.id) ?? []).flatMap(
           (candidate) => {
-            const meaning = expressionMeanings(candidate.text).find(
-              (meaning) => {
+            const meaning = [...candidate.meanings]
+              .sort((a, b) => b.length - a.length)
+              .find((meaning) => {
+                if (meaning.length < 2) return false;
                 const start = chinese.indexOf(meaning);
                 return (
                   start >= 0 &&
                   chinese.indexOf(meaning, start + meaning.length) < 0
                 );
-              },
-            );
+              });
             return meaning ? [{ ...candidate, meaning }] : [];
           },
         );
@@ -265,6 +337,7 @@ export async function freeTranslation(
           candidate: (typeof glossary)[number];
         }[] = [];
         for (const candidate of glossary) {
+          if (matches.length >= wordLimit) break;
           // Exact and unique alignment only. Do not guess where a different sense belongs.
           if (
             !/[\u3400-\u9fff]/.test(candidate.meaning) ||
@@ -287,29 +360,17 @@ export async function freeTranslation(
         }
         const segments: Segment[] = [];
         const paragraphTerms: Term[] = [];
-        let cursor = 0;
-        for (const [termIndex, match] of matches
-          .sort((a, b) => a.start - b.start)
-          .entries()) {
-          if (match.start > cursor)
-            segments.push({
-              type: "text",
-              text: chinese.slice(cursor, match.start),
-            });
-          const { candidate } = match;
-          const termId = `f${index}_${termIndex}`;
-          segments.push({
-            type: "term",
-            text: candidate.text,
-            termId,
-            meaning: candidate.meaning,
-            sentence: candidate.sentence,
-          });
+        const createTerm = (
+          candidate: Candidate,
+          meaning: string,
+          reference = false,
+        ) => {
+          const termId = `f${index}_${paragraphTerms.length}`;
           paragraphTerms.push({
             id: termId,
-            lemma: candidate.text.toLowerCase(),
-            partOfSpeech: "phrase",
-            meaning: candidate.meaning,
+            lemma: candidate.lemma,
+            partOfSpeech: candidate.partOfSpeech,
+            meaning,
             grammar: {
               article: "",
               plural: "",
@@ -317,28 +378,76 @@ export async function freeTranslation(
               currentForm: "",
               note: "",
             },
-            explanation:
-              "免费翻译 · 英文表达与本段中文译文匹配。释义未经过 AI 分析，请结合原句理解。",
+            explanation: reference
+              ? "词典参考 · 这个词出现在本段原文中。未确认它与中文译词的对应位置，因此单独列出；这些是词典义，请结合原句理解。"
+              : "免费翻译 · 英文表达与本段中文译文匹配。释义未经过 AI 分析，请结合原句理解。",
             example: candidate.sentence,
             exampleTranslation: "",
             category: "general",
+          });
+          return termId;
+        };
+        let cursor = 0;
+        for (const match of matches.sort((a, b) => a.start - b.start)) {
+          if (match.start > cursor)
+            segments.push({
+              type: "text",
+              text: chinese.slice(cursor, match.start),
+            });
+          const { candidate } = match;
+          const termId = createTerm(candidate, candidate.meaning);
+          segments.push({
+            type: "term",
+            text: candidate.text,
+            termId,
+            meaning: candidate.meaning,
+            sentence: candidate.sentence,
           });
           cursor = match.end;
         }
         if (cursor < chinese.length || !segments.length)
           segments.push({ type: "text", text: chinese.slice(cursor) });
-        onProgress?.(++completed, blocks.length);
+        const matched = new Set(matches.map((match) => match.candidate.lemma));
+        const references = (candidates.get(block.id) ?? [])
+          .filter((candidate) => !matched.has(candidate.lemma))
+          .slice(0, wordLimit - matches.length)
+          .map((candidate) => {
+            const meaning = candidate.meanings.join("；");
+            return {
+              type: "term" as const,
+              text: candidate.text,
+              termId: createTerm(candidate, meaning, true),
+              meaning,
+              sentence: candidate.sentence,
+            };
+          });
         terms.push(...paragraphTerms);
-        return emit(
+        return await emit(
           { id: block.id, original: block.original, segments },
           block,
           paragraphTerms,
+          references,
         );
       } catch (error) {
-        controller.abort();
+        // Invalid paragraph data must not cancel otherwise valid paragraphs.
+        // Network/auth/rate-limit failures still stop queued service requests.
+        if (error instanceof TranslationError && error.scope === "request")
+          controller.abort();
         throw error;
       }
     }),
   );
-  return { title: "免费翻译", terms, paragraphs };
+  const failures = settled.filter((result) => result.status === "rejected");
+  if (failures.length) {
+    const reason = failures[0].reason;
+    throw new TranslationError(
+      `${failures.length} 段未完成，其余已完成的译文保留。${reason instanceof Error ? reason.message : "请重试。"}`,
+      false,
+      "paragraph",
+    );
+  }
+  const paragraphs = settled.flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : [],
+  );
+  return { title: "免费翻译", terms, paragraphs, referenceTerms };
 }

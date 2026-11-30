@@ -189,7 +189,10 @@ try {
         const source = url.searchParams.get("q"); assert.ok(source); noPrivateInput(source);
         const selected = googleMode; await delay(selected === "delayed" && source.startsWith("Read the") ? 1200 : 25);
         if (selected === "http-failure") return response.writeHead(503).end(JSON.stringify({ error: `intentional fixture failure ${secret}` }));
-        return response.end(JSON.stringify([[[googleTranslation(source), source, null, null, 1]], null, "en"]));
+        const translated = selected === "damaged-markers" && source.includes("ZXQWW")
+          ? "错误结果中的保护标记已经丢失。"
+          : googleTranslation(source);
+        return response.end(JSON.stringify([[[translated, source, null, null, 1]], null, "en"]));
       }
       if (url.pathname === "/v1/models") {
         modelsRequests++; assert.equal(request.headers.authorization, `Bearer ${secret}`);
@@ -364,6 +367,16 @@ try {
   assert.ok(firstTextMs < completeMs, "Useful text must appear before the full job completes");
   report(`Completed paragraphs appear while a later provider response is pending (local fixture: first text ${firstTextMs} ms, all text ${completeMs} ms)`);
   googleMode = "valid";
+  await page.goto(`${fixtureUrl}/protected-fallback`);
+  googleMode = "damaged-markers";
+  await openController(); await generate();
+  await expect(page.locator("#protected code")).toHaveText("setCount((n) => n + 1)");
+  await expect(page.locator("#protected a")).toHaveAttribute("href", new URL(originalHref, fixtureUrl).href);
+  await expect(page.locator("#protected [data-wordweave-learning]")).toHaveCount(1);
+  assert.equal(await page.locator("#code").textContent(), originalCode);
+  await expect(page.locator("#protected [data-wordweave-learning]")).not.toContainText("错误结果中的保护标记");
+  report("A provider that removes protection markers recovers through surrounding-text translation; code and link targets stay exact and the article completes");
+  googleMode = "valid";
   await page.goto(`${fixtureUrl}/x-feed`);
   await page.evaluate(() => {
     window.postSpan = document.querySelector("#first-post span");
@@ -373,8 +386,11 @@ try {
   const beforeFeed = googleRequests;
   await openController(); await generate();
   await expect(page.locator("[data-wordweave-post]")).toHaveCount(2);
-  await expect(page.locator("#first-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("我错过了末班车，只能冒雨走回家。邻居给我送来一碗热汤。");
-  await expect(page.locator("#reply-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("这真是件暖心的事。希望你明天感觉好一些。");
+  await expect(page.locator("#first-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("我错过了末班车，只能冒雨走回家。");
+  await expect(page.locator("#first-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("给我送来一碗热汤。");
+  await expect(page.getByRole("button", { name: "查看词卡：neighbor", exact: true })).toHaveCount(1);
+  await expect(page.locator("#reply-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("这真是件暖心的事。");
+  await expect(page.locator("#reply-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("感觉好一些。");
   assert.equal(googleRequests - beforeFeed, 2);
   assert.equal(await page.evaluate(() => window.postSpan === document.querySelector("#first-post span") && window.postSourceHtml === document.querySelector("#first-post").innerHTML), true);
   await page.locator("#like-post").click(); await expect(page.locator("body")).toHaveAttribute("data-likes", "1");
@@ -382,6 +398,14 @@ try {
   assert.equal(feedInput.blocks.length, 2);
   assert.ok(!JSON.stringify(feedInput).match(/unsent draft|Notifications|Trending terms|123 views|@alice/));
   report("X-shaped div/span posts and replies send complete prose, including sentences with no glossary match; native post nodes and buttons remain intact");
+  await page.getByRole("button", { name: "查看词卡：soup", exact: true }).click();
+  const dictionaryCard = page.getByRole("dialog", { name: "词卡：soup", exact: true });
+  await expect(dictionaryCard).toContainText("词典参考");
+  await expect(dictionaryCard).toContainText("My neighbor brought me a warm bowl of soup.");
+  await expect(dictionaryCard.locator(".meaning")).toContainText("汤");
+  await page.getByRole("button", { name: "关闭词卡", exact: true }).click();
+  assert.equal(googleRequests - beforeFeed, 2, "Dictionary cards must not send glossary requests");
+  report("General vocabulary appears in translated prose and separate dictionary references; a reference word opens the correct card and original sentence without network requests");
   await page.evaluate(() => {
     const article = document.createElement("article");
     article.innerHTML = '<div id="new-post" data-testid="tweetText" lang="en"><span>The library will stay open until midnight during exam week. Bring your student card.</span></div>';
@@ -393,7 +417,8 @@ try {
   await page.getByRole("button", { name: "翻译新内容", exact: true }).click(); await generate();
   assert.equal(googleRequests - beforeFeed, 3);
   await expect(page.locator("[data-wordweave-post]")).toHaveCount(3);
-  await expect(page.locator("#new-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("考试周期间，图书馆会开放到午夜。请带上你的学生证。");
+  await expect(page.locator("#new-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("周期间，图书馆会开放到");
+  await expect(page.locator("#new-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("请带上你的学生证。");
   assert.equal(pageMessages.filter((message) => message.type === "ww:job:start").at(-1).input.blocks.length, 1);
   await page.screenshot({ path: path.join(results, "x-feed-translated.png"), fullPage: true });
   await restore();

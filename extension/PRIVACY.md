@@ -1,6 +1,6 @@
 # 语境插件隐私说明 · Wordweave Extension Privacy Notice
 
-适用于 0.3.2 开发版，更新于 2026-11-30。本说明不适用于旧版安装包或独立网页版。
+适用于 0.3.3 开发版，更新于 2026-11-30。本说明不适用于旧版安装包或独立网页版。
 
 ## 简体中文
 
@@ -13,6 +13,8 @@
 正文和 Key 不发送给语境服务器；Key 不交给正在阅读的网页或内容脚本。服务商会接收 IP 等连接信息，并可能记录请求，保存和使用规则取决于其政策。插件无法撤回已经发送的请求。插件不会自动读取全部浏览历史，也未加入广告或行为统计服务。
 
 点击词卡发音时，词语交由浏览器或系统的英语语音服务朗读。部分语音可能使用在线服务，数据处理取决于浏览器、系统和所选语音。
+
+免费模式的生词筛选与词典释义使用插件内置数据，在本机完成，不为打开词卡或查词额外发送请求。代码或链接保护标记被服务改写时，可能另行发送本段周围的文字重试；原代码及链接仍由本地保存和恢复。
 
 ### 本机存储
 
@@ -34,7 +36,7 @@
 
 ## English
 
-Applies to development version 0.3.2, updated 2026-11-30. This notice does not cover older packages or the separate web app.
+Applies to development version 0.3.3, updated 2026-11-30. This notice does not cover older packages or the separate web app.
 
 ### Where content and keys are sent
 
@@ -45,6 +47,8 @@ New installations default to free translation, with no AI provider selected. The
 Content and keys are not sent to Wordweave servers. Keys are not passed to the webpage or content scripts. Providers receive connection information such as your IP address and may log requests according to their own policies. Sent requests cannot be recalled. The extension does not automatically read your full browsing history and includes no advertising or behavioral analytics service.
 
 Clicking pronunciation sends the word to the browser or operating system's English speech service. Some voices may use online services; data handling depends on the browser, system, and selected voice.
+
+Free-mode vocabulary selection and dictionary meanings use bundled data locally, without extra lookup or word-card requests. If the service alters code/link protection markers, surrounding prose from that paragraph may be sent again; the original protected code and links are kept and restored locally.
 
 ### Local storage
 

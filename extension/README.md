@@ -8,9 +8,11 @@
 
 当前聚焦英文网页翻译：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
 
-**当前自测版为 0.3.2，尚未提交应用商店。新增 X 长文章正文识别；0.3.1 只适配了普通帖子，没有完整覆盖长文。**
+**当前自测版为 0.3.3，尚未提交应用商店。保留 X 长文支持，并修正免费模式生词缺失、保护标记损坏后中断后续段落的问题。**
 
-- 默认免费：Google 普通翻译；使用本地规则匹配英文表达，不为短语释义额外请求网络。匹配不上时保留普通译文。
+- 默认免费：Google 普通翻译；内置约 12,000 条常用词与词形数据，以及常见表达。不为挑词、释义或打开词卡额外请求网络。词典来源与许可见 [本地词典说明](data/README.md)。
+- 生词按段落挑选，英文保留量少／中／多分别最多显示 1／2／3 个，不再只集中在文章开头。与译文可靠对应的英文嵌入正文；无法对应的列在「本段生词」，词卡明确标为「词典参考」。词频只能初步筛选，不代表用户一定不认识该词，也不保证覆盖所有词语。
+- 免费服务改动代码／链接保护标记时，会丢弃该次结果，只翻译周围文字，并由本地恢复原代码和链接。单段内容校验失败不阻止其余段落；网络、鉴权或限流错误仍停止排队请求。恢复失败的段落保留原文，并显示未完成状态。
 - 翻译整段正文，再保留有用的英文表达。X 的长文章、帖子和回复在原段落下方显示完整译文，不移动原有节点；普通文章直接显示学习译文。输入框、导航和代码块不参与翻译。长文页优先处理文章，不拿侧栏、界面标题或回复代替正文。
 - X 长文按顺序分批翻译，显示正文完成数量；识别不全、只有标题或仍有未译段落时，不显示「翻译完成」。「恢复原文」会暂停尚未发出的批次；切回译文复用已有结果，要继续剩余批次需点「继续翻译剩余正文」。
 - 「恢复原文」与「显示翻译」来回切换复用本页已有结果，不重新请求翻译。滚动加载的新帖子需点「翻译新内容」，只发送尚未翻译的正文；页面更新不会自动发起请求。帖子被编辑或复用时移除旧译文，避免错配。
@@ -44,7 +46,7 @@ Chrome 打开 `chrome://extensions` → 开发者模式 → 加载已解压的�
 ```bash
 npm run typecheck
 npm run lint
-npx vitest run tests/extension-translation.test.ts tests/extension-worker.test.ts tests/extension.test.ts
+npx vitest run tests/extension-translation.test.ts tests/extension-learning.test.ts tests/extension-worker.test.ts tests/extension.test.ts
 npm run test:extension:dom
 npm run test:extension:article
 npm run test:extension:ui
@@ -73,9 +75,11 @@ The browser translation tool in **语境 · Wordweave**, maintained in the same 
 
 The extension focuses on translating English webpages into Chinese while retaining useful English expressions. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
 
-**The current test version is 0.3.2; it has not been submitted to the Chrome Web Store. It adds X long-article extraction; 0.3.1 supported ordinary posts without fully covering articles.**
+**The current test version is 0.3.3; it has not been submitted to the Chrome Web Store. It keeps X article support and fixes missing free-mode vocabulary and damaged protection markers stopping later paragraphs.**
 
-- **Free by default:** Google provides ordinary translation. Local rules match English expressions to the translated text without extra network requests for phrase meanings. Unmatched text remains a normal Chinese translation.
+- **Free by default:** Google provides ordinary translation. About 12,000 bundled dictionary entries, inflections and common expressions supply vocabulary without additional network requests for selection, meanings or word cards. See [dictionary provenance and licensing](data/README.md).
+- **Vocabulary throughout the article:** Low/medium/high retention shows up to 1/2/3 candidates per paragraph. Reliably aligned English is embedded in Chinese; unaligned candidates appear under **Vocabulary in this paragraph** (`本段生词`) with explicit **Dictionary reference** (`词典参考`) explanations. Frequency is an initial heuristic, not a prediction of what the user knows; coverage and contextual accuracy are not guaranteed.
+- **Code/link recovery:** If free translation damages protection markers, that answer is discarded. Only surrounding text is translated, with exact protected values restored locally. An invalid paragraph does not cancel later valid paragraphs; network, authentication and rate-limit failures still stop queued requests. Unrecoverable paragraphs remain original and report incomplete status.
 - **Full paragraphs:** The entire prose is translated before useful English expressions are retained. X long articles, posts and replies show a complete translation beneath each original block without moving native nodes. Ordinary webpages show the learning translation in place. Editors, navigation and code blocks are excluded. Article pages prioritize the body, never substituting sidebar headings or replies.
 - **Long articles:** Ordered batches show body-paragraph coverage. Incomplete extraction, a translated title alone, or missing paragraphs cannot report completion. Restoring the original pauses unsent batches; showing translation reuses available results. Resume remaining batches explicitly with **Continue translating** (`继续翻译剩余正文`).
 - **Original / translation:** Display switches reuse existing in-page results without new translation requests. Click **Translate new content** (`翻译新内容`) after scrolling to send only untranslated posts; DOM updates do not trigger provider calls. Edited or recycled posts discard stale translations.
@@ -109,7 +113,7 @@ After the development build, run these commands from the repository root:
 ```bash
 npm run typecheck
 npm run lint
-npx vitest run tests/extension-translation.test.ts tests/extension-worker.test.ts tests/extension.test.ts
+npx vitest run tests/extension-translation.test.ts tests/extension-learning.test.ts tests/extension-worker.test.ts tests/extension.test.ts
 npm run test:extension:dom
 npm run test:extension:article
 npm run test:extension:ui

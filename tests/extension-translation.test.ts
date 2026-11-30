@@ -284,7 +284,7 @@ describe("official AI providers", () => {
 });
 
 describe("extension free translation", () => {
-  it("translates every complete sentence even when no learning expression matches", async () => {
+  it("translates complete everyday paragraphs and finds local vocabulary without glossary requests", async () => {
     const paragraphs = [
       "I missed the last bus, so I walked home in the rain. My neighbor brought me a warm bowl of soup.",
       "That was a kind thing to do. I hope you feel better tomorrow.",
@@ -304,10 +304,12 @@ describe("extension free translation", () => {
       blocks: paragraphs.map((markdown, index) => ({ id: `b${index}`, markdown })),
     }, free, fetcher);
     expect(fetcher).toHaveBeenCalledTimes(2);
-    expect(result.version!.occurrences).toEqual([]);
-    expect(result.version!.paragraphs.map((paragraph) => paragraph.segments)).toEqual(
-      translations.map((text) => [{ type: "text", text }]),
-    );
+    expect(result.version!.occurrences.some((word) => word.form === "neighbor")).toBe(true);
+    // Replacing aligned English by its meaning must reproduce the ENTIRE
+    // provider translation; separate dictionary references do not alter prose.
+    expect(result.version!.paragraphs.map((paragraph) => paragraph.segments.map((segment) => segment.type === "term" ? segment.meaning : segment.text).join(""))).toEqual(translations);
+    const soup = result.version!.occurrences.find((word) => word.form === "soup");
+    if (soup) expect(soup.meaning.split("；")[0]).toBe("汤");
   });
 
   it("does not report untranslated English prose as a successful free translation", async () => {
@@ -412,11 +414,13 @@ describe("extension free translation", () => {
       );
     });
     const article = await translateArticle(input(), free, fetcher);
-    expect(article.version!.occurrences).toHaveLength(0);
+    expect(article.version!.paragraphs[0].referenceSegments).toHaveLength(2);
+    expect(article.version!.occurrences.every((item) => item.word.explanation.startsWith("词典参考"))).toBe(true);
     expect(article.version!.paragraphs[0].segments).toEqual([
       { type: "text", text: "React 合并多次更新以减少绘制工作。" },
     ]);
-    expect(article.version!.coverage.newWords).toEqual([]);
+    expect(article.version!.coverage.newWords).toContain("state updates");
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
   it("translates at concurrency two with no extra network requests for glossary matches", async () => {
@@ -461,11 +465,18 @@ describe("extension free translation", () => {
     expect(progress.at(-1)).toBe(expressions.length);
   });
 
-  it("rejects damaged placeholders, new markup, and service failure without switching to AI", async () => {
-    const damaged = vi.fn<typeof fetch>(async () => google("保护标记丢失了"));
-    await expect(
-      translateArticle(input("Use `safe()` to update state."), free, damaged),
-    ).rejects.toThrow("保护标记");
+  it("rebuilds damaged placeholders locally and still rejects new markup or service failure", async () => {
+    const damaged = vi.fn<typeof fetch>(async (url) => {
+      const q = new URL(String(url)).searchParams.get("q")!;
+      expect(q).not.toContain("safe()");
+      if (q.includes("ZXQWW")) return google("保护标记丢失了");
+      if (q === "Use ") return google("使用");
+      expect(q).toBe(" to update state.");
+      return google("来更新状态。");
+    });
+    const repaired = await translateArticle(input("Use `safe()` to update state."), free, damaged);
+    expect(repaired.version!.paragraphs[0].segments.map((s) => s.type === "term" ? s.meaning : s.text).join("")).toBe("使用`safe()`来更新状态。");
+    expect(damaged).toHaveBeenCalledTimes(3);
     const injected = vi.fn<typeof fetch>(async () =>
       google("中文 [点击](https://tracker.example)"),
     );

@@ -1,9 +1,9 @@
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import type { RootContent, PhrasingContent } from "mdast";
-import type { ArticleDetail, OccurrenceView } from "../../src/lib/types";
+import type { OccurrenceView } from "../../src/lib/types";
 import { POST_SELECTOR, type ExtractedBlock } from "./extract";
-import type { GlossMode } from "./protocol";
+import type { ArticleDetail, GlossMode } from "./protocol";
 
 type Paragraph = NonNullable<ArticleDetail["version"]>["paragraphs"][number];
 type SavedSegment = Paragraph["segments"][number] & { occurrenceId?: string };
@@ -194,6 +194,20 @@ export class ReadingReplacement {
           })
           .join("");
         shadow.append(markdownFragment(markdown, terms));
+        if (paragraph.referenceSegments?.length) {
+          const references = element("div");
+          references.style.cssText =
+            "font-size:.88em;line-height:1.8;margin-top:6px;color:inherit";
+          references.append(element("span", "本段生词 · "));
+          for (const [
+            index,
+            segment,
+          ] of paragraph.referenceSegments.entries()) {
+            if (index) references.append(document.createTextNode(" · "));
+            references.append(this.makeTerm(segment, true));
+          }
+          shadow.append(references);
+        }
         const toggle = element("button", "查看原文");
         toggle.type = "button";
         toggle.className = "term-toggle";
@@ -294,7 +308,17 @@ export class ReadingReplacement {
       (record) => !record.block.heading && this.intact(record),
     ).length;
   }
-  private makeTerm(segment: SavedSegment) {
+  get wordCount() {
+    const sources = new Set(
+      this.records
+        .filter((record) => this.intact(record))
+        .map((record) => record.block.id),
+    );
+    return [...this.occurrences.values()].filter((occurrence) =>
+      sources.has(occurrence.sourceId),
+    ).length;
+  }
+  private makeTerm(segment: SavedSegment, reference = false) {
     const occurrence = segment.occurrenceId
       ? this.occurrences.get(segment.occurrenceId)
       : undefined;
@@ -314,7 +338,10 @@ export class ReadingReplacement {
       this.updateGlosses();
       this.openWord(occurrence, button);
     });
-    const gloss = element("span", `（${occurrence.meaning}）`);
+    const gloss = element(
+      "span",
+      `（${reference ? occurrence.meaning.split("；")[0] : occurrence.meaning}）`,
+    );
     gloss.className = "gloss";
     wrapper.append(button, gloss);
     this.glosses.push({ node: gloss, occurrence, button });
