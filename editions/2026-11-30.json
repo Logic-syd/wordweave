@@ -1,0 +1,2831 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-30",
+  "publishedAt": "2026-11-30T13:39:20.372Z",
+  "articles": [
+    {
+      "id": "sample-daily-2026-11-30-1",
+      "title": "用受控响应测试依赖网络的特性",
+      "topic": "Testing a network-dependent feature with controlled responses",
+      "sourceText": "# Testing a Network-Dependent Feature with Controlled Responses\n\nA feature that talks to a server is easy to test when the server is healthy and the answers are predictable. It becomes interesting when the answers are slow, partial, or wrong. This article walks through a fictional but realistic situation and shows how a team can gain control over the network without pretending the network does not exist.\n\n## The feature and the first test\n\nAt a small company called Harborline, a developer named Priya is building a “recent activity” panel. When a user opens a project page, the panel asks an activity service for the latest events and shows them in a list. If the request fails, the panel should show a short message and a retry button. If the list is empty, it should say that nothing has happened yet.\n\nThe first version of the test was simple. Priya started the real activity service locally, opened the page in a browser automation tool, and checked that three events appeared. The test passed on her machine. On the shared build machine it sometimes failed, and nobody could say why. The service was not always running, the seed data changed between runs, and one slow response made the whole test time out. The test was measuring the environment as much as the feature.\n\nThis is the central problem with network-dependent tests. The network is a dependency with its own state, timing, and failure modes. A test that uses the real service inherits all of that uncertainty, and a failure no longer tells you whether the feature is broken or the world around it is.\n\n## What “controlled” actually means\n\nThe team considered three options. The first was to keep using the real service and make it more reliable. That helps, but it does not let the test ask for a specific failure at a specific moment. The second was to replace the whole data layer with a fake inside the application code. That is fast, but it stops testing the part where requests are built, sent, and parsed, which is exactly where many bugs live.\n\nThe third option was to keep the real browser and the real application code, but intercept the network requests at the browser level and return chosen responses. This keeps the request path honest: the application still serializes parameters, still handles status codes, still parses the body. Only the remote server is replaced. Priya chose this option because it tests more of the real system while removing the external uncertainty.\n\nThe important word is “chosen.” A controlled response is not a guess about what the server might do. It is a decision the test makes explicit. If the test returns a 500, that is a statement that the feature must cope with a 500. If the test returns an empty list, that is a statement about the empty state. The test becomes a readable description of expected behavior under named conditions.\n\n## Building the scenarios\n\nPriya wrote a small set of scenarios, each with a clear purpose. The happy path returns three events and checks that they appear in order. The empty path returns an empty array and checks the empty message. The error path returns a server error and checks that the retry button appears. A slow path delays the response and checks that a loading indicator is shown, then disappears.\n\nEach scenario intercepts only the activity endpoint. Other requests, such as loading scripts and styles, are allowed through. This matters: intercepting everything makes the test brittle and hides real integration problems in unrelated areas. Narrow interception keeps the test focused.\n\nA simplified example shows the shape of the interception. The exact API differs between tools, but the idea is the same: match a request, decide the response, and let the application run unchanged.\n\n```js\nawait page.route('**/api/activity**', async (route) => {\n  await route.fulfill({\n    status: 200,\n    contentType: 'application/json',\n    body: JSON.stringify([\n      { id: 1, text: 'Design review', at: '2026-11-28T09:00:00Z' },\n      { id: 2, text: 'Bug triage', at: '2026-11-29T14:30:00Z' },\n    ]),\n  });\n});\n```\n\nPriya kept the response bodies small and readable. She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift. She included only the fields the feature actually uses, plus any field whose absence could change behavior. When the feature started using a new field, the test failed, which was the desired signal.\n\n## Trade-offs and limits\n\nThe approach is not free. The biggest risk is that the controlled responses stop matching reality. If the real service changes a field name or starts returning a different error shape, the tests will keep passing because they were written against the old contract. Priya addressed this partly by keeping a small number of contract checks that run against a real service in a separate, slower suite. Those checks do not try to cover every UI state; they only confirm that the shape of real responses still resembles the fixtures.\n\nA second limit is that interception tests the browser’s view of the network, not the network itself. Timeouts at the transport layer, DNS failures, and proxy behavior are not reproduced faithfully. The slow-response scenario is a simulation, not a measurement. It is useful for checking that the loading state appears, but it says little about how the feature behaves under real congestion.\n\nA third trade-off is maintenance. Every scenario is code that must be kept current. Too many scenarios become a second product to maintain. Priya kept the set small and tied each one to a behavior a user could notice. If a scenario did not protect a user-visible promise, she deleted it.\n\nThere is also a subtle risk of testing the mock instead of the feature. If a test asserts that a specific function was called with specific arguments, it can pass while the user sees nothing useful. Priya preferred assertions on what appears on the page, because that is what the feature is for.\n\n## A practical decision\n\nAfter two weeks, the team made a simple rule. Fast tests use controlled responses and run on every change. They cover the main states: success, empty, error, and slow. A smaller suite runs against a real service before release and checks that response shapes still match expectations. When a fast test fails, the team first asks whether the expected behavior changed, not whether the environment is broken.\n\nThe rule also changed how the team talked about failures. A red test now points to a specific scenario with a name, such as “shows retry after server error.” That name is a sentence about the product, and it makes review easier for people who did not write the test.\n\nPriya is careful not to overstate the result. Controlled responses made the tests faster and more predictable, but they did not prove the feature works against the real service. They proved that the feature handles the responses the team decided to care about. The real-service suite covers the remaining gap, imperfectly. Together the two suites give more confidence than either alone, and each failure is easier to interpret.\n\n## Takeaways\n\n- Intercept at the boundary you want to control, and let everything else run normally.\n- Write each controlled response as an explicit decision about expected behavior, not as a copy of whatever the server happened to return.\n- Keep fixtures small and focused on the fields the feature uses.\n- Accept that simulated responses can drift from reality, and keep a small real-service check to catch that drift.\n- Assert on what users see, not on internal calls, so the test protects a promise rather than an implementation detail.\n- Treat the test suite as a description of behavior under named conditions, and delete scenarios that no longer protect anything a user would notice.\n\nFor further reading on browser-level request interception, see the suggested Playwright network documentation. It is a reference for tooling, not a substitute for deciding which behaviors your feature must handle.\n\nFurther reading: [Official documentation](https://playwright.dev/docs/network).",
+      "references": [
+        "https://playwright.dev/docs/network"
+      ],
+      "sourceProcessing": {
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "completedAt": "2026-11-30T12:45:52.001Z",
+        "completionIds": [
+          "dfcf6b8c-b30c-4e1c-bc8e-c19b98d807b3"
+        ],
+        "inputTokens": 342,
+        "outputTokens": 3426
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "用受控响应让测试更快更可预期",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "controlled responses",
+                "partOfSpeech": "noun",
+                "meaning": "受控响应，即测试中人为设定的、可预期的服务端返回",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指测试中由测试方预先设定、可预期的服务端返回，而非真实服务器的随机结果。",
+                "example": "The article is about testing a network-dependent feature with controlled responses.",
+                "exampleTranslation": "这篇文章讲的是用受控响应测试依赖网络的功能。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "intercept the network requests",
+                "partOfSpeech": "phrase",
+                "meaning": "拦截网络请求",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在请求发出后、到达服务器前将其截获，以便返回预设响应。",
+                "example": "The third option was to intercept the network requests at the browser level and return chosen responses.",
+                "exampleTranslation": "第三种选择是在浏览器层面拦截网络请求，并返回选定的响应。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "cope with a 500",
+                "partOfSpeech": "phrase",
+                "meaning": "应对 500 错误",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指功能在服务器返回 500 错误时仍能正确处理，例如显示提示和重试按钮。",
+                "example": "If the test returns a 500, that is a statement that the feature must cope with a 500.",
+                "exampleTranslation": "如果测试返回 500，那就是在声明该功能必须能应对 500 错误。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "empty path",
+                "partOfSpeech": "noun",
+                "meaning": "返回空结果时的处理路径",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据为空时的分支场景。",
+                "example": "The empty path returns an empty array and checks the empty message.",
+                "exampleTranslation": "空结果路径返回空数组，并检查空状态提示。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "loading indicator",
+                "partOfSpeech": "noun",
+                "meaning": "表示正在加载的提示元素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "界面上提示正在加载的视觉元素。",
+                "example": "A slow path delays the response and checks that a loading indicator is shown, then disappears.",
+                "exampleTranslation": "慢响应路径延迟返回，并检查加载提示先出现、随后消失。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "narrow interception",
+                "partOfSpeech": "noun",
+                "meaning": "范围狭窄的拦截",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "只拦截特定请求，范围收得很窄。",
+                "example": "Narrow interception keeps the test focused.",
+                "exampleTranslation": "范围狭窄的拦截让测试保持聚焦。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "drift",
+                "partOfSpeech": "verb",
+                "meaning": "逐渐偏离、走样",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据随时间慢慢与真实情况脱节。",
+                "example": "She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift.",
+                "exampleTranslation": "她没有把庞大的生产数据复制进测试，因为大样本难以审阅，而且容易走样。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t11",
+                "lemma": "transport layer",
+                "partOfSpeech": "noun",
+                "meaning": "传输层",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "网络协议中负责端到端传输的一层。",
+                "example": "Timeouts at the transport layer, DNS failures, and proxy behavior are not reproduced faithfully.",
+                "exampleTranslation": "传输层的超时、DNS 失败和代理行为都无法被忠实复现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t13",
+                "lemma": "trade-off",
+                "partOfSpeech": "noun",
+                "meaning": "权衡，取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "得此失彼时需要做出的取舍。",
+                "example": "A third trade-off is maintenance.",
+                "exampleTranslation": "第三个取舍是维护成本。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "controlled responses",
+                "partOfSpeech": "noun",
+                "meaning": "受控响应，即测试中人为设定的、可预期的服务端返回",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指测试里由人预先设定、不依赖真实服务的返回内容。",
+                "example": "Fast tests use controlled responses and run on every change.",
+                "exampleTranslation": "快速测试使用受控响应，并在每次改动时运行。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "overstate the result",
+                "partOfSpeech": "phrase",
+                "meaning": "夸大结果",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指把结论说得比实际证据更强。",
+                "example": "Priya is careful not to overstate the result.",
+                "exampleTranslation": "普里娅很谨慎，不去夸大结果。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "drift from reality",
+                "partOfSpeech": "phrase",
+                "meaning": "偏离现实",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指模拟数据会逐渐与真实情况不一致。",
+                "example": "Accept that simulated responses can drift from reality.",
+                "exampleTranslation": "要接受模拟响应可能会偏离现实。",
+                "category": "technical"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "# 用受控响应测试依赖网络的功能"
+                  }
+                ],
+                "original": "# Testing a Network-Dependent Feature with Controlled Responses"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当服务器状态正常、返回结果可预测时，一个需要与服务器通信的功能很容易测试。真正有意思的情况是：响应很慢、只返回一部分，或者干脆是错的。本文通过一个虚构但贴近现实的情境，说明团队如何在不假装网络不存在的前提下，获得对网络的控制。"
+                  }
+                ],
+                "original": "A feature that talks to a server is easy to test when the server is healthy and the answers are predictable. It becomes interesting when the answers are slow, partial, or wrong. This article walks through a fictional but realistic situation and shows how a team can gain control over the network without pretending the network does not exist."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 功能与第一个测试"
+                  }
+                ],
+                "original": "## The feature and the first test"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在一家名为 Harborline 的小公司里，开发者 Priya 正在做一个“最近活动”面板。用户打开项目页面时，面板会向活动服务请求最新事件，并把它们显示在列表中。如果请求失败，面板应显示一条简短提示和一个重试按钮。如果列表为空，则应说明目前还没有任何活动。"
+                  }
+                ],
+                "original": "At a small company called Harborline, a developer named Priya is building a “recent activity” panel. When a user opens a project page, the panel asks an activity service for the latest events and shows them in a list. If the request fails, the panel should show a short message and a retry button. If the list is empty, it should say that nothing has happened yet."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "测试的第一个版本很简单。Priya 在本地启动真实的活动服务，用浏览器自动化工具打开页面，然后检查是否出现了三条事件。测试在她的机器上通过了。但在共享构建机器上，它有时会失败，而且没人说得清原因。服务并不总是在运行，种子数据在每次运行之间会变化，一次缓慢的响应就会让整个测试超时。这个测试实际上既在测量功能，也在测量环境。"
+                  }
+                ],
+                "original": "The first version of the test was simple. Priya started the real activity service locally, opened the page in a browser automation tool, and checked that three events appeared. The test passed on her machine. On the shared build machine it sometimes failed, and nobody could say why. The service was not always running, the seed data changed between runs, and one slow response made the whole test time out. The test was measuring the environment as much as the feature."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这就是依赖网络的测试的核心问题。网络是一种依赖，它有自己的状态、时序和故障模式。使用真实服务的测试会继承所有这些不确定性，于是失败不再能告诉你，究竟是功能坏了，还是它周围的环境出了问题。"
+                  }
+                ],
+                "original": "This is the central problem with network-dependent tests. The network is a dependency with its own state, timing, and failure modes. A test that uses the real service inherits all of that uncertainty, and a failure no longer tells you whether the feature is broken or the world around it is."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## “受控”到底意味着什么"
+                  }
+                ],
+                "original": "## What “controlled” actually means"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队考虑了三种方案。第一种是继续使用真实服务，并让它更可靠。这有帮助，但无法让测试在特定时刻请求特定的失败。第二种是在应用代码内部用一个假实现替换整个数据层。这很快，但就不再测试请求被构建、发送和解析的那部分，而许多缺陷恰恰出在那里。"
+                  }
+                ],
+                "original": "The team considered three options. The first was to keep using the real service and make it more reliable. That helps, but it does not let the test ask for a specific failure at a specific moment. The second was to replace the whole data layer with a fake inside the application code. That is fast, but it stops testing the part where requests are built, sent, and parsed, which is exactly where many bugs live."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三种方案是保留真实浏览器和真实应用代码，但在浏览器层面"
+                  },
+                  {
+                    "type": "term",
+                    "text": "intercept the network requests",
+                    "termId": "c0_t4",
+                    "meaning": "拦截网络请求",
+                    "sentence": "The third option was to keep the real browser and the real application code, but intercept the network requests at the browser level and return chosen responses."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并返回选定的响应。这样请求路径仍然真实：应用仍然序列化参数、仍然处理状态码、仍然解析响应体。只有远程服务器被替换。Priya 选择了这个方案，因为它测试了更多真实系统，同时去掉了外部的不确定性。"
+                  }
+                ],
+                "original": "The third option was to keep the real browser and the real application code, but intercept the network requests at the browser level and return chosen responses. This keeps the request path honest: the application still serializes parameters, still handles status codes, still parses the body. Only the remote server is replaced. Priya chose this option because it tests more of the real system while removing the external uncertainty."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "关键词是“选定”。受控响应不是对服务器可能做什么的猜测，而是测试明确表达出来的一个决定。如果测试返回 500，那就是在声明该功能必须能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cope with a 500",
+                    "termId": "c0_t6",
+                    "meaning": "应对 500 错误",
+                    "sentence": "If the test returns a 500, that is a statement that the feature must cope with a 500."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果测试返回空列表，那就是在声明空状态下的行为。测试由此变成对特定条件下预期行为的可读描述。"
+                  }
+                ],
+                "original": "The important word is “chosen.” A controlled response is not a guess about what the server might do. It is a decision the test makes explicit. If the test returns a 500, that is a statement that the feature must cope with a 500. If the test returns an empty list, that is a statement about the empty state. The test becomes a readable description of expected behavior under named conditions."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 构建场景"
+                  }
+                ],
+                "original": "## Building the scenarios"
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 写了一小组场景，每个场景都有明确目的。happy path 返回三个事件，并检查它们按顺序出现。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "empty path",
+                    "termId": "c1_t2",
+                    "meaning": "返回空结果时的处理路径",
+                    "sentence": "The empty path returns an empty array and checks the empty message."
+                  },
+                  {
+                    "type": "text",
+                    "text": "返回空数组，并检查空状态提示。error path 返回服务器错误，并检查重试按钮是否出现。慢响应路径则延迟返回，检查"
+                  },
+                  {
+                    "type": "term",
+                    "text": "loading indicator",
+                    "termId": "c1_t4",
+                    "meaning": "表示正在加载的提示元素",
+                    "sentence": "A slow path delays the response and checks that a loading indicator is shown, then disappears."
+                  },
+                  {
+                    "type": "text",
+                    "text": "先出现、随后消失。"
+                  }
+                ],
+                "original": "Priya wrote a small set of scenarios, each with a clear purpose. The happy path returns three events and checks that they appear in order. The empty path returns an empty array and checks the empty message. The error path returns a server error and checks that the retry button appears. A slow path delays the response and checks that a loading indicator is shown, then disappears."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "每个场景只拦截活动接口。其他请求，例如加载脚本和样式，则被放行。这一点很重要：拦截一切会让测试变得脆弱，并掩盖无关区域中真实的集成问题。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Narrow interception",
+                    "termId": "c1_t7",
+                    "meaning": "范围狭窄的拦截",
+                    "sentence": "Narrow interception keeps the test focused."
+                  },
+                  {
+                    "type": "text",
+                    "text": "让测试保持聚焦。"
+                  }
+                ],
+                "original": "Each scenario intercepts only the activity endpoint. Other requests, such as loading scripts and styles, are allowed through. This matters: intercepting everything makes the test brittle and hides real integration problems in unrelated areas. Narrow interception keeps the test focused."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一个简化示例展示了这种拦截的形态。具体 API 因工具而异，但思路相同：匹配一个请求，决定响应内容，然后让应用原样运行。"
+                  }
+                ],
+                "original": "A simplified example shows the shape of the interception. The exact API differs between tools, but the idea is the same: match a request, decide the response, and let the application run unchanged."
+              },
+              {
+                "id": "p0015",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```js\nawait page.route('**/api/activity**', async (route) => {\n  await route.fulfill({\n    status: 200,\n    contentType: 'application/json',\n    body: JSON.stringify([\n      { id: 1, text: 'Design review', at: '2026-11-28T09:00:00Z' },\n      { id: 2, text: 'Bug triage', at: '2026-11-29T14:30:00Z' },\n    ]),\n  });\n});\n```"
+                  }
+                ],
+                "original": "```js\nawait page.route('**/api/activity**', async (route) => {\n  await route.fulfill({\n    status: 200,\n    contentType: 'application/json',\n    body: JSON.stringify([\n      { id: 1, text: 'Design review', at: '2026-11-28T09:00:00Z' },\n      { id: 2, text: 'Bug triage', at: '2026-11-29T14:30:00Z' },\n    ]),\n  });\n});\n```"
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 让响应体保持小而可读。她没有把庞大的生产数据复制进测试，因为大样本难以审阅，而且容易"
+                  },
+                  {
+                    "type": "term",
+                    "text": "drift",
+                    "termId": "c1_t9",
+                    "meaning": "逐渐偏离、走样",
+                    "sentence": "She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。她只包含该功能实际用到的字段，以及任何缺失后可能改变行为的字段。当功能开始使用新字段时，测试失败了，而这正是想要的信号。"
+                  }
+                ],
+                "original": "Priya kept the response bodies small and readable. She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift. She included only the fields the feature actually uses, plus any field whose absence could change behavior. When the feature started using a new field, the test failed, which was the desired signal."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 取舍与局限"
+                  }
+                ],
+                "original": "## Trade-offs and limits"
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这种做法并非没有代价。最大的风险是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "controlled responses",
+                    "termId": "c0_t1",
+                    "meaning": "受控响应，即测试中人为设定的、可预期的服务端返回",
+                    "sentence": "The biggest risk is that the controlled responses stop matching reality."
+                  },
+                  {
+                    "type": "text",
+                    "text": "不再与现实相符。如果真实服务改了字段名或开始返回不同的错误结构，测试仍会通过，因为它们是按旧契约写的。Priya 部分地解决了这个问题：她在另一个更慢的套件里保留少量针对真实服务运行的契约检查。这些检查并不试图覆盖每个界面状态，只确认真实响应的结构仍与固定样本相似。"
+                  }
+                ],
+                "original": "The approach is not free. The biggest risk is that the controlled responses stop matching reality. If the real service changes a field name or starts returning a different error shape, the tests will keep passing because they were written against the old contract. Priya addressed this partly by keeping a small number of contract checks that run against a real service in a separate, slower suite. Those checks do not try to cover every UI state; they only confirm that the shape of real responses still resembles the fixtures."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第二个局限是，拦截测试的是浏览器眼中的网络，而不是网络本身。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "transport layer",
+                    "termId": "c1_t11",
+                    "meaning": "传输层",
+                    "sentence": "Timeouts at the transport layer, DNS failures, and proxy behavior are not reproduced faithfully."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的超时、DNS 失败和代理行为都无法被忠实复现。慢响应场景是模拟，不是测量。它有助于检查加载状态是否出现，却几乎说明不了该功能在真实网络拥塞下的表现。"
+                  }
+                ],
+                "original": "A second limit is that interception tests the browser’s view of the network, not the network itself. Timeouts at the transport layer, DNS failures, and proxy behavior are not reproduced faithfully. The slow-response scenario is a simulation, not a measurement. It is useful for checking that the loading state appears, but it says little about how the feature behaves under real congestion."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三个"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-off",
+                    "termId": "c1_t13",
+                    "meaning": "权衡，取舍",
+                    "sentence": "A third trade-off is maintenance."
+                  },
+                  {
+                    "type": "text",
+                    "text": "是维护。每个场景都是必须保持最新的代码。场景太多就会变成第二个需要维护的产品。Priya 让这组场景保持精简，并把每个场景绑定到用户能注意到的行为上。如果某个场景不能保护对用户可见的承诺，她就删掉它。"
+                  }
+                ],
+                "original": "A third trade-off is maintenance. Every scenario is code that must be kept current. Too many scenarios become a second product to maintain. Priya kept the set small and tied each one to a behavior a user could notice. If a scenario did not protect a user-visible promise, she deleted it."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "还有一个微妙的风险：测的是模拟，而不是功能本身。如果测试断言某个函数被以特定参数调用，它可能通过，而用户却什么有用的东西都看不到。Priya 更倾向于对页面上出现的内容做断言，因为那才是该功能的意义所在。"
+                  }
+                ],
+                "original": "There is also a subtle risk of testing the mock instead of the feature. If a test asserts that a specific function was called with specific arguments, it can pass while the user sees nothing useful. Priya preferred assertions on what appears on the page, because that is what the feature is for."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 一个实际的决定"
+                  }
+                ],
+                "original": "## A practical decision"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "两周后，团队定下一条简单规则。快速测试使用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "controlled responses",
+                    "termId": "c2_t1",
+                    "meaning": "受控响应，即测试中人为设定的、可预期的服务端返回",
+                    "sentence": "Fast tests use controlled responses and run on every change."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并在每次改动时运行。它们覆盖主要状态：成功、空、错误和缓慢。一个更小的套件在发布前针对真实服务运行，检查响应结构是否仍符合预期。当快速测试失败时，团队首先问的是预期行为是否变了，而不是环境是否坏了。"
+                  }
+                ],
+                "original": "After two weeks, the team made a simple rule. Fast tests use controlled responses and run on every change. They cover the main states: success, empty, error, and slow. A smaller suite runs against a real service before release and checks that response shapes still match expectations. When a fast test fails, the team first asks whether the expected behavior changed, not whether the environment is broken."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这条规则也改变了团队谈论失败的方式。现在一个失败的测试会指向一个具体场景，并带有名字，比如“服务器错误后显示重试”。这个名字是一句关于产品的话，让没写测试的人也能更容易地评审。"
+                  }
+                ],
+                "original": "The rule also changed how the team talked about failures. A red test now points to a specific scenario with a name, such as “shows retry after server error.” That name is a sentence about the product, and it makes review easier for people who did not write the test."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 很谨慎，不去"
+                  },
+                  {
+                    "type": "term",
+                    "text": "overstate the result",
+                    "termId": "c2_t3",
+                    "meaning": "夸大结果",
+                    "sentence": "Priya is careful not to overstate the result."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。受控响应让测试更快、更可预期，但它们并没有证明该功能在真实服务下可用。它们证明的是：该功能能处理团队决定要关心的那些响应。真实服务套件覆盖了剩余的缺口，尽管并不完美。两个套件合起来比任何单独一个都更有信心，而且每次失败都更容易解读。"
+                  }
+                ],
+                "original": "Priya is careful not to overstate the result. Controlled responses made the tests faster and more predictable, but they did not prove the feature works against the real service. They proved that the feature handles the responses the team decided to care about. The real-service suite covers the remaining gap, imperfectly. Together the two suites give more confidence than either alone, and each failure is easier to interpret."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点"
+                  }
+                ],
+                "original": "## Takeaways"
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "- 在你想要控制的边界处拦截，让其他一切照常运行。\n- 把每个受控响应写成关于预期行为的明确决定，而不是照抄服务器碰巧返回的内容。\n- 让测试数据样本保持小而聚焦于该功能用到的字段。\n- 接受模拟响应可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "drift from reality",
+                    "termId": "c2_t5",
+                    "meaning": "偏离现实",
+                    "sentence": "Accept that simulated responses can drift from reality, and keep a small real-service check to catch that drift."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并保留一个小规模的真实服务检查来发现这种偏离。\n- 针对用户看到的内容做断言，而不是内部调用，这样测试保护的是一个承诺，而不是实现细节。\n- 把测试套件当作对具名条件下行为的描述，删除那些不再保护任何用户可察觉内容的场景。"
+                  }
+                ],
+                "original": "- Intercept at the boundary you want to control, and let everything else run normally.\n- Write each controlled response as an explicit decision about expected behavior, not as a copy of whatever the server happened to return.\n- Keep fixtures small and focused on the fields the feature uses.\n- Accept that simulated responses can drift from reality, and keep a small real-service check to catch that drift.\n- Assert on what users see, not on internal calls, so the test protects a promise rather than an implementation detail.\n- Treat the test suite as a description of behavior under named conditions, and delete scenarios that no longer protect anything a user would notice."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "关于浏览器层面的请求拦截，进一步阅读可参见建议的 Playwright 网络文档。它是工具参考，不能替代你决定功能必须处理哪些行为。"
+                  }
+                ],
+                "original": "For further reading on browser-level request interception, see the suggested Playwright network documentation. It is a reference for tooling, not a substitute for deciding which behaviors your feature must handle."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://playwright.dev/docs/network)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://playwright.dev/docs/network)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-11-30T12:47:29.417Z",
+            "completionIds": [
+              "3228d5c7-475f-4f19-8563-1dc7f1bff510",
+              "b0b33375-0579-4e2c-8213-d25edab2ef53",
+              "cbe0ad19-6142-43d1-81db-29e37ee90f6e",
+              "1b11d409-421e-462b-97f1-695ef82a6949",
+              "b1062442-2f6d-4ce6-9f74-0a3537a48d34"
+            ],
+            "inputTokens": 15915,
+            "outputTokens": 10146
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "用受控响应让测试更快更可靠",
+            "terms": [
+              {
+                "id": "c0_t3",
+                "lemma": "failure modes",
+                "partOfSpeech": "noun",
+                "meaning": "故障模式",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统可能出现的各种失败方式，如超时、错误码等。",
+                "example": "The network has its own state, timing, and failure modes.",
+                "exampleTranslation": "网络有其自身的状态、时序和故障模式。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "inherits all of that uncertainty",
+                "partOfSpeech": "phrase",
+                "meaning": "继承所有这些不确定性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示测试因使用真实服务而连带承受其不可预测性。",
+                "example": "A test that uses the real service inherits all of that uncertainty.",
+                "exampleTranslation": "使用真实服务的测试会继承所有这些不确定性。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "intercept the network requests",
+                "partOfSpeech": "phrase",
+                "meaning": "拦截网络请求",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在请求发出后、到达服务器前将其截获并替换响应。",
+                "example": "They decided to intercept the network requests at the browser level.",
+                "exampleTranslation": "他们决定在浏览器层面拦截网络请求。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "makes explicit",
+                "partOfSpeech": "phrase",
+                "meaning": "明确表达出来",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指测试把预期行为写成清晰、可读的声明。",
+                "example": "A controlled response is a decision the test makes explicit.",
+                "exampleTranslation": "受控响应是测试明确表达出来的决定。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "cope with a 500",
+                "partOfSpeech": "phrase",
+                "meaning": "应对 500 错误",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指功能需要妥善处理服务器返回的 500 状态码。",
+                "example": "If the test returns a 500, that is a statement that the feature must cope with a 500.",
+                "exampleTranslation": "如果测试返回 500，那就是在声明该功能必须能应对 500 错误。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_happy_path",
+                "lemma": "happy path",
+                "partOfSpeech": "noun",
+                "meaning": "一切顺利、无错误的正常流程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统在无异常输入时的理想执行路径，与错误路径相对。",
+                "example": "The happy path returns three events and checks that they appear in order.",
+                "exampleTranslation": "正常路径返回三个事件，并检查它们按顺序出现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_error_path",
+                "lemma": "error path",
+                "partOfSpeech": "noun",
+                "meaning": "发生错误时的处理路径",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指请求失败或服务出错时系统应走的流程。",
+                "example": "The error path returns a server error and checks that the retry button appears.",
+                "exampleTranslation": "错误路径返回服务器错误，并检查重试按钮是否出现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_loading_indicator",
+                "lemma": "loading indicator",
+                "partOfSpeech": "noun",
+                "meaning": "表示正在加载的提示元素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "界面上告知用户数据仍在加载的视觉提示，如转圈或骨架屏。",
+                "example": "A slow path delays the response and checks that a loading indicator is shown, then disappears.",
+                "exampleTranslation": "慢速路径延迟响应，检查加载提示先出现、随后消失。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_intercept",
+                "lemma": "intercept",
+                "partOfSpeech": "verb",
+                "meaning": "拦截（请求）",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "intercept",
+                  "currentForm": "intercepts",
+                  "note": ""
+                },
+                "explanation": "在测试中截获网络请求并自行决定返回内容。",
+                "example": "Each scenario intercepts only the activity endpoint.",
+                "exampleTranslation": "每个场景只拦截活动接口。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_brittle",
+                "lemma": "brittle",
+                "partOfSpeech": "adjective",
+                "meaning": "脆弱的，容易失效的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "形容测试对无关变化过于敏感、容易失败。",
+                "example": "This matters: intercepting everything makes the test brittle and hides real integration problems in unrelated areas.",
+                "exampleTranslation": "这一点很重要：拦截所有请求会让测试变得脆弱，并掩盖无关区域中真实的集成问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_narrow_interception",
+                "lemma": "narrow interception",
+                "partOfSpeech": "noun",
+                "meaning": "范围狭窄的拦截",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "只拦截目标请求，避免影响其他请求，使测试更聚焦。",
+                "example": "Narrow interception keeps the test focused.",
+                "exampleTranslation": "窄范围拦截让测试保持聚焦。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_fixture",
+                "lemma": "fixture",
+                "partOfSpeech": "noun",
+                "meaning": "测试用的固定数据样本",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "预先准备、供测试反复使用的数据，如响应体样本。",
+                "example": "She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift.",
+                "exampleTranslation": "她没有把庞大的生产环境响应体复制进测试，因为大型固定数据难以审查，而且容易走样。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_drift",
+                "lemma": "drift",
+                "partOfSpeech": "verb",
+                "meaning": "逐渐偏离、走样",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指测试数据与真实情况慢慢不一致。",
+                "example": "She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift.",
+                "exampleTranslation": "她没有把庞大的生产环境响应体复制进测试，因为大型固定数据难以审查，而且容易走样。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_transport_layer",
+                "lemma": "transport layer",
+                "partOfSpeech": "noun",
+                "meaning": "传输层",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "transport layer",
+                  "note": ""
+                },
+                "explanation": "网络协议中负责数据传输的一层，如 TCP。",
+                "example": "Timeouts at the transport layer, DNS failures, and proxy behavior are not reproduced faithfully.",
+                "exampleTranslation": "传输层的超时、DNS 解析失败以及代理行为都无法被忠实复现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_congestion",
+                "lemma": "congestion",
+                "partOfSpeech": "noun",
+                "meaning": "网络拥塞",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指网络负载过高导致传输变慢或丢包的状态。",
+                "example": "It is useful for checking that the loading state appears, but it says little about how the feature behaves under real congestion.",
+                "exampleTranslation": "它有助于检查加载状态是否出现，但对功能在真实拥塞下的表现说明甚少。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_trade_off",
+                "lemma": "trade-off",
+                "partOfSpeech": "noun",
+                "meaning": "权衡，取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指为获得某方面好处而必须接受的代价。",
+                "example": "A third trade-off is maintenance.",
+                "exampleTranslation": "第三个取舍是维护成本。",
+                "category": "general"
+              },
+              {
+                "id": "c1_assertion",
+                "lemma": "assertion",
+                "partOfSpeech": "noun",
+                "meaning": "断言，测试中的判断语句",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "测试中用来判定结果是否符合预期的检查语句。",
+                "example": "Priya preferred assertions on what appears on the page, because that is what the feature is for.",
+                "exampleTranslation": "Priya 更倾向于对页面上出现的内容做断言，因为那才是该功能存在的意义。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "controlled responses",
+                "partOfSpeech": "noun",
+                "meaning": "受控响应，即测试中人为设定的、可预期的服务端返回",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在测试里用预设数据代替真实服务返回，便于稳定验证行为。",
+                "example": "Fast tests use controlled responses and run on every change.",
+                "exampleTranslation": "快速测试使用受控响应，并在每次改动时运行。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "overstate the result",
+                "partOfSpeech": "phrase",
+                "meaning": "夸大结果",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示对成果的描述超出实际证据所能支持的范围。",
+                "example": "Priya is careful not to overstate the result.",
+                "exampleTranslation": "普里娅很谨慎，不去夸大结果。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "Assert on what users see",
+                "partOfSpeech": "phrase",
+                "meaning": "针对用户看到的内容做断言",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调测试应验证用户可见结果，而非内部实现调用。",
+                "example": "Assert on what users see, not on internal calls, so the test protects a promise rather than an implementation detail.",
+                "exampleTranslation": "针对用户看到的内容做断言，而不是内部调用，这样测试保护的是对用户的承诺，而非实现细节。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t10",
+                "lemma": "not a substitute for deciding",
+                "partOfSpeech": "phrase",
+                "meaning": "不能替代做出决定",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "not a substitute for deciding",
+                  "note": ""
+                },
+                "explanation": "表示参考资料不能代替你自己判断需要处理哪些行为。",
+                "example": "It is a reference for tooling, not a substitute for deciding which behaviors your feature must handle.",
+                "exampleTranslation": "它是工具方面的参考，不能替代你去决定功能必须处理哪些行为。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "# 用受控响应测试依赖网络的功能"
+                  }
+                ],
+                "original": "# Testing a Network-Dependent Feature with Controlled Responses"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当服务器健康、返回结果可预测时，一个会与服务器通信的功能很容易测试。真正有意思的是当响应变慢、不完整或出错的时候。本文通过一个虚构但贴近现实的情境，说明团队如何掌控网络行为，同时又不假装网络不存在。"
+                  }
+                ],
+                "original": "A feature that talks to a server is easy to test when the server is healthy and the answers are predictable. It becomes interesting when the answers are slow, partial, or wrong. This article walks through a fictional but realistic situation and shows how a team can gain control over the network without pretending the network does not exist."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 功能与第一个测试"
+                  }
+                ],
+                "original": "## The feature and the first test"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在一家名为 Harborline 的小公司里，开发者 Priya 正在构建一个“最近活动”面板。当用户打开项目页面时，该面板会向活动服务请求最新事件，并把它们显示在列表中。如果请求失败，面板应显示一条简短消息和一个重试按钮。如果列表为空，则应提示目前还没有任何活动。"
+                  }
+                ],
+                "original": "At a small company called Harborline, a developer named Priya is building a “recent activity” panel. When a user opens a project page, the panel asks an activity service for the latest events and shows them in a list. If the request fails, the panel should show a short message and a retry button. If the list is empty, it should say that nothing has happened yet."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "测试的第一版很简单。Priya 在本地启动了真实的活动服务，用浏览器自动化工具打开页面，并检查是否出现了三个事件。测试在她的机器上通过了。但在共享构建机器上，它有时会失败，而且没人说得清原因。服务并不总是在运行，种子数据在每次运行之间会变化，一次缓慢的响应就让整个测试超时。这个测试实际上既在衡量功能，也在衡量环境。"
+                  }
+                ],
+                "original": "The first version of the test was simple. Priya started the real activity service locally, opened the page in a browser automation tool, and checked that three events appeared. The test passed on her machine. On the shared build machine it sometimes failed, and nobody could say why. The service was not always running, the seed data changed between runs, and one slow response made the whole test time out. The test was measuring the environment as much as the feature."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这就是依赖网络的测试的核心问题。网络是一个依赖项，有其自身的状态、时序和"
+                  },
+                  {
+                    "type": "term",
+                    "text": "failure modes",
+                    "termId": "c0_t3",
+                    "meaning": "故障模式",
+                    "sentence": "The network is a dependency with its own state, timing, and failure modes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。使用真实服务的测试会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "inherits all of that uncertainty",
+                    "termId": "c0_t4",
+                    "meaning": "继承所有这些不确定性",
+                    "sentence": "A test that uses the real service inherits all of that uncertainty, and a failure no longer tells you whether the feature is broken or the world around it is."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而失败也不再能告诉你，是功能坏了，还是它周围的环境出了问题。"
+                  }
+                ],
+                "original": "This is the central problem with network-dependent tests. The network is a dependency with its own state, timing, and failure modes. A test that uses the real service inherits all of that uncertainty, and a failure no longer tells you whether the feature is broken or the world around it is."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## “受控”究竟意味着什么"
+                  }
+                ],
+                "original": "## What “controlled” actually means"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队考虑了三种方案。第一种是继续使用真实服务，并让它更可靠。这有帮助，但无法让测试在特定时刻请求特定的失败。第二种是在应用代码内部用一个假实现替换整个数据层。这很快，但不再测试请求被构建、发送和解析的那部分，而许多缺陷恰恰就出在这里。"
+                  }
+                ],
+                "original": "The team considered three options. The first was to keep using the real service and make it more reliable. That helps, but it does not let the test ask for a specific failure at a specific moment. The second was to replace the whole data layer with a fake inside the application code. That is fast, but it stops testing the part where requests are built, sent, and parsed, which is exactly where many bugs live."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三种方案是保留真实浏览器和真实应用代码，但在浏览器层面"
+                  },
+                  {
+                    "type": "term",
+                    "text": "intercept the network requests",
+                    "termId": "c0_t5",
+                    "meaning": "拦截网络请求",
+                    "sentence": "The third option was to keep the real browser and the real application code, but intercept the network requests at the browser level and return chosen responses."
+                  },
+                  {
+                    "type": "text",
+                    "text": "并返回选定的响应。这保持了请求路径的真实可信：应用仍然会序列化参数、处理状态码、解析响应体。只有远端服务器被替换了。Priya 选择了这个方案，因为它测试了更多真实系统，同时去掉了外部的不确定性。"
+                  }
+                ],
+                "original": "The third option was to keep the real browser and the real application code, but intercept the network requests at the browser level and return chosen responses. This keeps the request path honest: the application still serializes parameters, still handles status codes, still parses the body. Only the remote server is replaced. Priya chose this option because it tests more of the real system while removing the external uncertainty."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "关键词是“选定”。受控响应不是对服务器可能行为的猜测，而是测试"
+                  },
+                  {
+                    "type": "term",
+                    "text": "makes explicit",
+                    "termId": "c0_t7",
+                    "meaning": "明确表达出来",
+                    "sentence": "A controlled response is not a guess about what the server might do. It is a decision the test makes explicit."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的决定。如果测试返回 500，那就是在声明该功能必须能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cope with a 500",
+                    "termId": "c0_t8",
+                    "meaning": "应对 500 错误",
+                    "sentence": "If the test returns a 500, that is a statement that the feature must cope with a 500."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果测试返回空列表，那就是在声明空状态下的行为。测试于是成为对具名条件下预期行为的可读描述。"
+                  }
+                ],
+                "original": "The important word is “chosen.” A controlled response is not a guess about what the server might do. It is a decision the test makes explicit. If the test returns a 500, that is a statement that the feature must cope with a 500. If the test returns an empty list, that is a statement about the empty state. The test becomes a readable description of expected behavior under named conditions."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 构建场景"
+                  }
+                ],
+                "original": "## Building the scenarios"
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 写了一小组场景，每个场景都有明确的目的。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "happy path",
+                    "termId": "c1_happy_path",
+                    "meaning": "一切顺利、无错误的正常流程",
+                    "sentence": "The happy path returns three events and checks that they appear in order.",
+                    "currentForm": "happy path"
+                  },
+                  {
+                    "type": "text",
+                    "text": "返回三个事件，并检查它们按顺序出现。空路径（empty path）返回空数组，并检查空状态提示信息。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "error path",
+                    "termId": "c1_error_path",
+                    "meaning": "发生错误时的处理路径",
+                    "sentence": "The error path returns a server error and checks that the retry button appears.",
+                    "currentForm": "error path"
+                  },
+                  {
+                    "type": "text",
+                    "text": "返回服务器错误，并检查重试按钮是否出现。慢速路径延迟响应，检查"
+                  },
+                  {
+                    "type": "term",
+                    "text": "loading indicator",
+                    "termId": "c1_loading_indicator",
+                    "meaning": "表示正在加载的提示元素",
+                    "sentence": "A slow path delays the response and checks that a loading indicator is shown, then disappears.",
+                    "currentForm": "loading indicator"
+                  },
+                  {
+                    "type": "text",
+                    "text": "先出现、随后消失。"
+                  }
+                ],
+                "original": "Priya wrote a small set of scenarios, each with a clear purpose. The happy path returns three events and checks that they appear in order. The empty path returns an empty array and checks the empty message. The error path returns a server error and checks that the retry button appears. A slow path delays the response and checks that a loading indicator is shown, then disappears."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "每个场景只"
+                  },
+                  {
+                    "type": "term",
+                    "text": "intercept",
+                    "termId": "c1_intercept",
+                    "meaning": "拦截（请求）",
+                    "sentence": "Each scenario intercepts only the activity endpoint.",
+                    "currentForm": "intercepts"
+                  },
+                  {
+                    "type": "text",
+                    "text": "活动接口。其他请求，例如加载脚本和样式，则被放行。这一点很重要：拦截所有请求会让测试变得"
+                  },
+                  {
+                    "type": "term",
+                    "text": "brittle",
+                    "termId": "c1_brittle",
+                    "meaning": "脆弱的，容易失效的",
+                    "sentence": "This matters: intercepting everything makes the test brittle and hides real integration problems in unrelated areas.",
+                    "currentForm": "brittle"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并掩盖无关区域中真实的集成问题。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "narrow interception",
+                    "termId": "c1_narrow_interception",
+                    "meaning": "范围狭窄的拦截",
+                    "sentence": "Narrow interception keeps the test focused.",
+                    "currentForm": "Narrow interception"
+                  },
+                  {
+                    "type": "text",
+                    "text": "让测试保持聚焦。"
+                  }
+                ],
+                "original": "Each scenario intercepts only the activity endpoint. Other requests, such as loading scripts and styles, are allowed through. This matters: intercepting everything makes the test brittle and hides real integration problems in unrelated areas. Narrow interception keeps the test focused."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一个简化示例展示了这种拦截的形态。具体 API 因工具而异，但思路相同：匹配一个请求，决定返回的响应，然后让应用原样运行。"
+                  }
+                ],
+                "original": "A simplified example shows the shape of the interception. The exact API differs between tools, but the idea is the same: match a request, decide the response, and let the application run unchanged."
+              },
+              {
+                "id": "p0015",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```js\nawait page.route('**/api/activity**', async (route) => {\n  await route.fulfill({\n    status: 200,\n    contentType: 'application/json',\n    body: JSON.stringify([\n      { id: 1, text: 'Design review', at: '2026-11-28T09:00:00Z' },\n      { id: 2, text: 'Bug triage', at: '2026-11-29T14:30:00Z' },\n    ]),\n  });\n});\n```"
+                  }
+                ],
+                "original": "```js\nawait page.route('**/api/activity**', async (route) => {\n  await route.fulfill({\n    status: 200,\n    contentType: 'application/json',\n    body: JSON.stringify([\n      { id: 1, text: 'Design review', at: '2026-11-28T09:00:00Z' },\n      { id: 2, text: 'Bug triage', at: '2026-11-29T14:30:00Z' },\n    ]),\n  });\n});\n```"
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 让响应体保持小而可读。她没有把庞大的生产环境响应体复制进测试，因为大型"
+                  },
+                  {
+                    "type": "term",
+                    "text": "fixture",
+                    "termId": "c1_fixture",
+                    "meaning": "测试用的固定数据样本",
+                    "sentence": "She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift.",
+                    "currentForm": "fixtures"
+                  },
+                  {
+                    "type": "text",
+                    "text": "难以审查，而且容易"
+                  },
+                  {
+                    "type": "term",
+                    "text": "drift",
+                    "termId": "c1_drift",
+                    "meaning": "逐渐偏离、走样",
+                    "sentence": "She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift.",
+                    "currentForm": "drift"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。她只包含该功能实际使用的字段，以及任何缺失后可能改变行为的字段。当功能开始使用新字段时，测试失败了，而这正是想要的信号。"
+                  }
+                ],
+                "original": "Priya kept the response bodies small and readable. She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift. She included only the fields the feature actually uses, plus any field whose absence could change behavior. When the feature started using a new field, the test failed, which was the desired signal."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 取舍与局限"
+                  }
+                ],
+                "original": "## Trade-offs and limits"
+              },
+              {
+                "id": "p0018",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这种方法并非没有代价（The approach is not free）。最大的风险是受控响应不再与现实相符。如果真实服务更改了字段名，或开始返回不同的错误结构，测试仍会通过，因为它们是按旧约定写的。Priya 部分地通过保留少量契约检查来应对这一点，这些检查在单独的、较慢的测试套件中针对真实服务运行。这些检查并不试图覆盖每个 UI 状态；它们只确认真实响应的结构仍与固定数据相似。"
+                  }
+                ],
+                "original": "The approach is not free. The biggest risk is that the controlled responses stop matching reality. If the real service changes a field name or starts returning a different error shape, the tests will keep passing because they were written against the old contract. Priya addressed this partly by keeping a small number of contract checks that run against a real service in a separate, slower suite. Those checks do not try to cover every UI state; they only confirm that the shape of real responses still resembles the fixtures."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第二个局限是，拦截测试的是浏览器对网络的看法，而不是网络本身。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "transport layer",
+                    "termId": "c1_transport_layer",
+                    "meaning": "传输层",
+                    "sentence": "Timeouts at the transport layer, DNS failures, and proxy behavior are not reproduced faithfully.",
+                    "currentForm": "transport layer"
+                  },
+                  {
+                    "type": "text",
+                    "text": "的超时、DNS 解析失败以及代理行为都无法被忠实复现。慢响应场景是一种模拟，而不是测量。它有助于检查加载状态是否出现，但对功能在真实"
+                  },
+                  {
+                    "type": "term",
+                    "text": "congestion",
+                    "termId": "c1_congestion",
+                    "meaning": "网络拥塞",
+                    "sentence": "It is useful for checking that the loading state appears, but it says little about how the feature behaves under real congestion.",
+                    "currentForm": "congestion"
+                  },
+                  {
+                    "type": "text",
+                    "text": "下的表现说明甚少。"
+                  }
+                ],
+                "original": "A second limit is that interception tests the browser’s view of the network, not the network itself. Timeouts at the transport layer, DNS failures, and proxy behavior are not reproduced faithfully. The slow-response scenario is a simulation, not a measurement. It is useful for checking that the loading state appears, but it says little about how the feature behaves under real congestion."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三个"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-off",
+                    "termId": "c1_trade_off",
+                    "meaning": "权衡，取舍",
+                    "sentence": "A third trade-off is maintenance.",
+                    "currentForm": "trade-off"
+                  },
+                  {
+                    "type": "text",
+                    "text": "是维护。每个场景都是必须保持最新的代码。场景太多就会变成第二个需要维护的产品。Priya 让这组场景保持精简，并把每个场景与用户能注意到的行为绑定。如果某个场景没有保护用户可见的承诺，她就把它删掉。"
+                  }
+                ],
+                "original": "A third trade-off is maintenance. Every scenario is code that must be kept current. Too many scenarios become a second product to maintain. Priya kept the set small and tied each one to a behavior a user could notice. If a scenario did not protect a user-visible promise, she deleted it."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "还有一种微妙的风险：测试的是模拟，而不是功能本身。如果测试断言某个特定函数以特定参数被调用，它可能在用户什么有用内容都看不到的情况下仍然通过。Priya 更倾向于对页面上出现的内容做"
+                  },
+                  {
+                    "type": "term",
+                    "text": "assertions",
+                    "termId": "c1_assertion",
+                    "meaning": "断言，测试中的判断语句",
+                    "sentence": "Priya preferred assertions on what appears on the page, because that is what the feature is for.",
+                    "currentForm": "assertions"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，因为那才是该功能存在的意义。"
+                  }
+                ],
+                "original": "There is also a subtle risk of testing the mock instead of the feature. If a test asserts that a specific function was called with specific arguments, it can pass while the user sees nothing useful. Priya preferred assertions on what appears on the page, because that is what the feature is for."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 一个实际的决定"
+                  }
+                ],
+                "original": "## A practical decision"
+              },
+              {
+                "id": "p0023",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "两周后，团队定下了一条简单规则。快速测试使用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "controlled responses",
+                    "termId": "c2_t1",
+                    "meaning": "受控响应，即测试中人为设定的、可预期的服务端返回",
+                    "sentence": "Fast tests use controlled responses and run on every change."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并在每次改动时运行。它们覆盖主要状态：成功、空、错误和缓慢。一个较小的套件在发布前会针对真实服务运行（runs against a real service），并检查响应结构是否仍符合预期。当快速测试失败时，团队首先问的是预期行为是否变了，而不是环境是否坏了。"
+                  }
+                ],
+                "original": "After two weeks, the team made a simple rule. Fast tests use controlled responses and run on every change. They cover the main states: success, empty, error, and slow. A smaller suite runs against a real service before release and checks that response shapes still match expectations. When a fast test fails, the team first asks whether the expected behavior changed, not whether the environment is broken."
+              },
+              {
+                "id": "p0024",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这条规则也改变了团队谈论失败的方式。现在一个失败的测试会指向一个具体场景（points to a specific scenario），并带有名称，例如“服务器出错后显示重试”。这个名字是一句关于产品的陈述，让没有写测试的人也能更容易地评审。"
+                  }
+                ],
+                "original": "The rule also changed how the team talked about failures. A red test now points to a specific scenario with a name, such as “shows retry after server error.” That name is a sentence about the product, and it makes review easier for people who did not write the test."
+              },
+              {
+                "id": "p0025",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "普里娅很谨慎，不去"
+                  },
+                  {
+                    "type": "term",
+                    "text": "overstate the result",
+                    "termId": "c2_t5",
+                    "meaning": "夸大结果",
+                    "sentence": "Priya is careful not to overstate the result."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。受控响应让测试更快、更可预测，但它们并没有证明该功能在真实服务下可用。它们证明的是：该功能能处理团队决定要关心的那些响应。真实服务套件覆盖了剩余的缺口（covers the remaining gap），尽管并不完美。两个套件合在一起，比任何单独一个都更有信心，而且每次失败也更容易解读。"
+                  }
+                ],
+                "original": "Priya is careful not to overstate the result. Controlled responses made the tests faster and more predictable, but they did not prove the feature works against the real service. They proved that the feature handles the responses the team decided to care about. The real-service suite covers the remaining gap, imperfectly. Together the two suites give more confidence than either alone, and each failure is easier to interpret."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点"
+                  }
+                ],
+                "original": "## Takeaways"
+              },
+              {
+                "id": "p0027",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "- 在你想要控制的边界处拦截，让其他一切照常运行。\n- 把每个受控响应写成关于预期行为的明确决定，而不是照抄服务器碰巧返回的内容。\n- 让测试数据保持小而聚焦，只包含功能用到的字段。\n- 接受模拟响应可能偏离现实（drift from reality），并保留一个小型真实服务检查来捕捉这种偏离。\n- "
+                  },
+                  {
+                    "type": "term",
+                    "text": "Assert on what users see",
+                    "termId": "c2_t9",
+                    "meaning": "针对用户看到的内容做断言",
+                    "sentence": "Assert on what users see, not on internal calls, so the test protects a promise rather than an implementation detail."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而不是内部调用，这样测试保护的是对用户的承诺，而非实现细节。\n- 把测试套件当作对具名条件下行为的描述，并删除那些不再保护任何用户可察觉内容的场景。"
+                  }
+                ],
+                "original": "- Intercept at the boundary you want to control, and let everything else run normally.\n- Write each controlled response as an explicit decision about expected behavior, not as a copy of whatever the server happened to return.\n- Keep fixtures small and focused on the fields the feature uses.\n- Accept that simulated responses can drift from reality, and keep a small real-service check to catch that drift.\n- Assert on what users see, not on internal calls, so the test protects a promise rather than an implementation detail.\n- Treat the test suite as a description of behavior under named conditions, and delete scenarios that no longer protect anything a user would notice."
+              },
+              {
+                "id": "p0028",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "关于浏览器层面的请求拦截的进一步阅读，请参阅建议的 Playwright 网络文档。它是工具方面的参考，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "not a substitute for deciding",
+                    "termId": "c2_t10",
+                    "meaning": "不能替代做出决定",
+                    "sentence": "It is a reference for tooling, not a substitute for deciding which behaviors your feature must handle."
+                  },
+                  {
+                    "type": "text",
+                    "text": "你的功能必须处理哪些行为。"
+                  }
+                ],
+                "original": "For further reading on browser-level request interception, see the suggested Playwright network documentation. It is a reference for tooling, not a substitute for deciding which behaviors your feature must handle."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "进一步阅读：[Official documentation](https://playwright.dev/docs/network)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://playwright.dev/docs/network)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-11-30T13:02:38.498Z",
+            "completionIds": [
+              "022c2c3a-56d4-4f49-81f5-3c983f4566c4",
+              "b211f8c9-669b-45b3-9a03-a431c4aa0cf9",
+              "5b6146f5-f7b4-4f6a-89ed-1de73e93a65d",
+              "6cf54e3a-be19-4333-894c-309dc3c6a224",
+              "a2d865f5-08cd-4d12-b6f6-caf3c6c07c82",
+              "ac8f5552-2da8-46e0-b63d-fbf2006089bd"
+            ],
+            "inputTokens": 28268,
+            "outputTokens": 15775
+          }
+        },
+        "high": {
+          "content": {
+            "title": "受控响应测试与真实服务校验的团队规则",
+            "terms": [
+              {
+                "id": "c0_t2",
+                "lemma": "failure modes",
+                "partOfSpeech": "noun",
+                "meaning": "故障模式",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统可能出现的各种失败方式，如超时、报错、返回不完整数据。",
+                "example": "The network is a dependency with its own state, timing, and failure modes.",
+                "exampleTranslation": "网络是一个依赖，它有自己的状态、时序和故障模式。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "inherits all of that uncertainty",
+                "partOfSpeech": "phrase",
+                "meaning": "继承所有这些不确定性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示测试把外部环境的不可控因素一并带入自身。",
+                "example": "A test that uses the real service inherits all of that uncertainty, and a failure no longer tells you whether the feature is broken or the world around it is.",
+                "exampleTranslation": "使用真实服务的测试会继承所有这些不确定性，于是失败不再能告诉你，究竟是功能坏了，还是它周围的环境出了问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "intercept the network requests",
+                "partOfSpeech": "phrase",
+                "meaning": "拦截网络请求",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在请求发出后、到达服务器前将其截住并替换响应。",
+                "example": "The third option was to keep the real browser and the real application code, but intercept the network requests at the browser level and return chosen responses.",
+                "exampleTranslation": "第三种方案是保留真实浏览器和真实应用代码，但在浏览器层面拦截网络请求，并返回选定的响应。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "makes explicit",
+                "partOfSpeech": "phrase",
+                "meaning": "明确表达出来",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调把隐含的假设写成测试中可见的、确定的声明。",
+                "example": "It is a decision the test makes explicit.",
+                "exampleTranslation": "这是测试明确表达出来的一个决定。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "cope with a 500",
+                "partOfSpeech": "phrase",
+                "meaning": "应对 500 错误",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指功能在服务器返回 500 状态码时仍能正确处理。",
+                "example": "If the test returns a 500, that is a statement that the feature must cope with a 500.",
+                "exampleTranslation": "如果测试返回 500，那就是在声明该功能必须能应对 500 错误。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_happy_path",
+                "lemma": "happy path",
+                "partOfSpeech": "noun",
+                "meaning": "一切顺利、无错误的正常流程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统在无错误输入下的正常执行路径，测试中常用来验证主流程。",
+                "example": "The happy path returns three events and checks that they appear in order.",
+                "exampleTranslation": "正常路径返回三个事件，并检查它们按顺序出现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_empty_path",
+                "lemma": "empty path",
+                "partOfSpeech": "noun",
+                "meaning": "返回空数据时的处理路径",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指接口返回空结果时的场景，用于验证空状态提示是否正确。",
+                "example": "The empty path returns an empty array and checks the empty message.",
+                "exampleTranslation": "空数据路径返回空数组，并检查空状态提示信息。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_error_path",
+                "lemma": "error path",
+                "partOfSpeech": "noun",
+                "meaning": "发生错误时的处理路径",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指请求失败或服务出错时的分支，测试中验证错误提示与重试入口。",
+                "example": "The error path returns a server error and checks that the retry button appears.",
+                "exampleTranslation": "错误路径返回服务器错误，并检查重试按钮是否出现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_loading_indicator",
+                "lemma": "loading indicator",
+                "partOfSpeech": "noun",
+                "meaning": "表示正在加载的提示元素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "界面中提示数据正在加载的视觉元素，如转圈或骨架屏。",
+                "example": "A slow path delays the response and checks that a loading indicator is shown, then disappears.",
+                "exampleTranslation": "慢响应路径延迟返回，并检查加载提示先出现、随后消失。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_intercept",
+                "lemma": "intercept",
+                "partOfSpeech": "verb",
+                "meaning": "拦截（请求）",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "intercept",
+                  "currentForm": "intercepts",
+                  "note": "第三人称单数形式为 intercepts。"
+                },
+                "explanation": "在请求发出或返回途中截获并替换响应，常用于前端测试。",
+                "example": "Each scenario intercepts only the activity endpoint.",
+                "exampleTranslation": "每个场景只拦截活动接口。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_brittle",
+                "lemma": "brittle",
+                "partOfSpeech": "adjective",
+                "meaning": "脆弱的，容易失效的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "形容测试或代码对无关变化过于敏感，稍有改动就失败。",
+                "example": "This matters: intercepting everything makes the test brittle and hides real integration problems in unrelated areas.",
+                "exampleTranslation": "这一点很重要：拦截所有请求会让测试变得脆弱，并掩盖无关领域中真实的集成问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_narrow_interception",
+                "lemma": "narrow interception",
+                "partOfSpeech": "noun",
+                "meaning": "范围狭窄的拦截",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "只拦截目标接口、放行其他请求的做法，使测试更聚焦。",
+                "example": "Narrow interception keeps the test focused.",
+                "exampleTranslation": "范围狭窄的拦截让测试保持聚焦。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_fixture",
+                "lemma": "fixture",
+                "partOfSpeech": "noun",
+                "meaning": "测试用的固定数据样本",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "预先准备、供测试反复使用的数据，需保持小而可读。",
+                "example": "She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift.",
+                "exampleTranslation": "她没有把庞大的生产数据复制进测试，因为大型固定数据难以审查，而且容易走样。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_drift",
+                "lemma": "drift",
+                "partOfSpeech": "verb",
+                "meaning": "逐渐偏离、走样",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指测试数据随时间与真实情况逐渐不一致。",
+                "example": "She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift.",
+                "exampleTranslation": "她没有把庞大的生产数据复制进测试，因为大型固定数据难以审查，而且容易走样。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_trade-off",
+                "lemma": "trade-off",
+                "partOfSpeech": "noun",
+                "meaning": "权衡，取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指为获得某方面好处而必须接受的代价或限制。",
+                "example": "A third trade-off is maintenance.",
+                "exampleTranslation": "第三个取舍是维护成本。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_controlled_responses",
+                "lemma": "controlled responses",
+                "partOfSpeech": "noun",
+                "meaning": "受控响应，即测试中人为设定的、可预期的服务端返回",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "测试中由人设定的响应，风险是可能与真实服务脱节。",
+                "example": "The biggest risk is that the controlled responses stop matching reality.",
+                "exampleTranslation": "最大的风险是受控响应不再与真实情况相符。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_transport_layer",
+                "lemma": "transport layer",
+                "partOfSpeech": "noun",
+                "meaning": "传输层；传输层超时指网络传输层发生的超时，难以在浏览器拦截测试中忠实复现。",
+                "grammar": {
+                  "article": "the",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "transport layer",
+                  "note": "在句中与 Timeouts at 连用，表示传输层超时。"
+                },
+                "explanation": "网络协议中负责端到端数据传输的层次，其超时等行为难以模拟。",
+                "example": "Timeouts at the transport layer, DNS failures, and proxy behavior are not reproduced faithfully.",
+                "exampleTranslation": "传输层超时、DNS 失败和代理行为都无法被忠实复现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_congestion",
+                "lemma": "congestion",
+                "partOfSpeech": "noun",
+                "meaning": "网络拥塞",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "网络负载过高导致传输变慢的情况，模拟延迟无法真实反映。",
+                "example": "It is useful for checking that the loading state appears, but it says little about how the feature behaves under real congestion.",
+                "exampleTranslation": "它有助于检查加载状态是否出现，但对功能在真实拥塞下的表现说明甚少。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_assertion",
+                "lemma": "assertion",
+                "partOfSpeech": "noun",
+                "meaning": "断言，测试中的判断语句",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "测试中用于判定结果是否符合预期的语句。",
+                "example": "Priya preferred assertions on what appears on the page, because that is what the feature is for.",
+                "exampleTranslation": "Priya 更倾向于对页面上出现的内容做断言，因为那才是该功能的用途。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_run_against_a_real_service",
+                "lemma": "run against a real service",
+                "partOfSpeech": "phrase",
+                "meaning": "针对真实服务运行",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指测试直接调用真实后端而非模拟响应，用于校验契约。",
+                "example": "Priya addressed this partly by keeping a small number of contract checks that run against a real service in a separate, slower suite.",
+                "exampleTranslation": "Priya 部分解决了这个问题：保留少量契约检查，在单独的、较慢的测试套件中针对真实服务运行。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "controlled responses",
+                "partOfSpeech": "noun",
+                "meaning": "受控响应，即测试中人为设定的、可预期的服务端返回",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指测试中由测试代码预先设定、而非真实服务返回的响应。",
+                "example": "Fast tests use controlled responses and run on every change.",
+                "exampleTranslation": "快速测试使用受控响应，并在每次变更时运行。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "run against a real service",
+                "partOfSpeech": "phrase",
+                "meaning": "针对真实服务运行",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示测试直接调用真实后端服务，而非模拟返回。",
+                "example": "A smaller suite runs against a real service before release and checks that response shapes still match expectations.",
+                "exampleTranslation": "一个较小的测试套件在发布前针对真实服务运行，并检查响应结构是否仍符合预期。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "response shapes still match expectations",
+                "partOfSpeech": "phrase",
+                "meaning": "响应结构仍符合预期",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述校验返回数据的字段结构是否与预期一致。",
+                "example": "A smaller suite runs against a real service before release and checks that response shapes still match expectations.",
+                "exampleTranslation": "一个较小的测试套件在发布前针对真实服务运行，并检查响应结构是否仍符合预期。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "points to a specific scenario",
+                "partOfSpeech": "phrase",
+                "meaning": "指向一个具体场景",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "说明失败信息能定位到某个明确的测试场景。",
+                "example": "A red test now points to a specific scenario with a name, such as “shows retry after server error.”",
+                "exampleTranslation": "现在一个失败的测试会指向一个带名字的具体场景，例如“服务器错误后显示重试”。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "overstate the result",
+                "partOfSpeech": "phrase",
+                "meaning": "夸大结果",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示对结论的表述超出实际证据所能支持的范围。",
+                "example": "Priya is careful not to overstate the result.",
+                "exampleTranslation": "普里娅很谨慎，不去夸大结果。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "covers the remaining gap",
+                "partOfSpeech": "phrase",
+                "meaning": "覆盖剩余的缺口",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指补充测试弥补前面测试未覆盖的部分。",
+                "example": "The real-service suite covers the remaining gap, imperfectly.",
+                "exampleTranslation": "真实服务测试套件覆盖了剩余的缺口，尽管并不完美。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "Intercept at the boundary you want to control",
+                "partOfSpeech": "phrase",
+                "meaning": "在你想要控制的边界处拦截",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在合适的层级拦截请求，其余部分保持正常运行。",
+                "example": "Intercept at the boundary you want to control, and let everything else run normally.",
+                "exampleTranslation": "在你想要控制的边界处拦截，让其他一切照常运行。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "drift from reality",
+                "partOfSpeech": "phrase",
+                "meaning": "偏离现实",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指模拟数据可能逐渐与真实情况不一致。",
+                "example": "Accept that simulated responses can drift from reality, and keep a small real-service check to catch that drift.",
+                "exampleTranslation": "接受模拟响应可能偏离现实，并保留一个小的真实服务检查来捕捉这种偏离。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "Assert on what users see",
+                "partOfSpeech": "phrase",
+                "meaning": "针对用户看到的内容做断言",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调测试应校验用户可见的结果，而非内部调用。",
+                "example": "Assert on what users see, not on internal calls, so the test protects a promise rather than an implementation detail.",
+                "exampleTranslation": "针对用户看到的内容做断言，而不是内部调用，这样测试保护的是承诺而非实现细节。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t10",
+                "lemma": "a substitute for deciding",
+                "partOfSpeech": "phrase",
+                "meaning": "替代做出决定",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "说明参考资料只是工具，不能代替你判断需要处理哪些行为。",
+                "example": "It is a reference for tooling, not a substitute for deciding which behaviors your feature must handle.",
+                "exampleTranslation": "它是工具方面的参考，不能替代你决定功能必须处理哪些行为。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "# 用受控响应测试依赖网络的功能"
+                  }
+                ],
+                "original": "# Testing a Network-Dependent Feature with Controlled Responses"
+              },
+              {
+                "id": "p0002",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "A feature that talks to a server is easy to test when the server is healthy and the answers are predictable. 当一个功能需要与服务器通信时，只要服务器状态正常、返回结果可预期，测试起来就很容易。It becomes interesting when the answers are slow, partial, or wrong. 真正有意思的情况是：响应很慢、只返回一部分，或者干脆返回错误。This article walks through a fictional but realistic situation and shows how a team can gain control over the network without pretending the network does not exist. 本文讲述一个虚构但贴近现实的情境，说明团队如何在不假装网络不存在的前提下，获得对网络的控制。"
+                  }
+                ],
+                "original": "A feature that talks to a server is easy to test when the server is healthy and the answers are predictable. It becomes interesting when the answers are slow, partial, or wrong. This article walks through a fictional but realistic situation and shows how a team can gain control over the network without pretending the network does not exist."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 功能与第一个测试"
+                  }
+                ],
+                "original": "## The feature and the first test"
+              },
+              {
+                "id": "p0004",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "At a small company called Harborline, a developer named Priya is building a “recent activity” panel. 在一家名为 Harborline 的小公司里，开发者 Priya 正在构建一个“最近活动”面板。When a user opens a project page, the panel asks an activity service for the latest events and shows them in a list. 当用户打开项目页面时，该面板会向活动服务请求最新事件，并把它们显示在列表中。If the request fails, the panel should show a short message and a retry button. 如果请求失败，面板应显示一条简短提示和一个重试按钮。If the list is empty, it should say that nothing has happened yet. 如果列表为空，则应说明目前还没有任何活动。"
+                  }
+                ],
+                "original": "At a small company called Harborline, a developer named Priya is building a “recent activity” panel. When a user opens a project page, the panel asks an activity service for the latest events and shows them in a list. If the request fails, the panel should show a short message and a retry button. If the list is empty, it should say that nothing has happened yet."
+              },
+              {
+                "id": "p0005",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The first version of the test was simple. 测试的第一个版本很简单。Priya started the real activity service locally, opened the page in a browser automation tool, and checked that three events appeared. Priya 在本地启动了真实的活动服务，用浏览器自动化工具打开页面，然后检查是否出现了三条事件。The test passed on her machine. 测试在她的机器上通过了。On the shared build machine it sometimes failed, and nobody could say why. 但在共享构建机器上，它有时会失败，而且没人说得清原因。The service was not always running, the seed data changed between runs, and one slow response made the whole test time out. 服务并不总是在运行，种子数据在两次运行之间会变化，而一次缓慢的响应就让整个测试超时。The test was measuring the environment as much as the feature. 这个测试实际上既在衡量功能，也在衡量环境。"
+                  }
+                ],
+                "original": "The first version of the test was simple. Priya started the real activity service locally, opened the page in a browser automation tool, and checked that three events appeared. The test passed on her machine. On the shared build machine it sometimes failed, and nobody could say why. The service was not always running, the seed data changed between runs, and one slow response made the whole test time out. The test was measuring the environment as much as the feature."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "This is the central problem with network-dependent tests. 这正是依赖网络的测试的核心问题。The network is a dependency with its own state, timing, and "
+                  },
+                  {
+                    "type": "term",
+                    "text": "failure modes",
+                    "termId": "c0_t2",
+                    "meaning": "故障模式",
+                    "sentence": "The network is a dependency with its own state, timing, and failure modes.",
+                    "currentForm": "failure modes"
+                  },
+                  {
+                    "type": "text",
+                    "text": ". 网络是一个依赖，它有自己的状态、时序和故障模式。A test that uses the real service "
+                  },
+                  {
+                    "type": "term",
+                    "text": "inherits all of that uncertainty",
+                    "termId": "c0_t3",
+                    "meaning": "继承所有这些不确定性",
+                    "sentence": "A test that uses the real service inherits all of that uncertainty, and a failure no longer tells you whether the feature is broken or the world around it is.",
+                    "currentForm": "inherits all of that uncertainty"
+                  },
+                  {
+                    "type": "text",
+                    "text": ", and a failure no longer tells you whether the feature is broken or the world around it is. 使用真实服务的测试会继承所有这些不确定性，于是失败不再能告诉你，究竟是功能坏了，还是它周围的环境出了问题。"
+                  }
+                ],
+                "original": "This is the central problem with network-dependent tests. The network is a dependency with its own state, timing, and failure modes. A test that uses the real service inherits all of that uncertainty, and a failure no longer tells you whether the feature is broken or the world around it is."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## “受控”到底意味着什么"
+                  }
+                ],
+                "original": "## What “controlled” actually means"
+              },
+              {
+                "id": "p0008",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The team considered three options. 团队考虑了三种方案。The first was to keep using the real service and make it more reliable. 第一种是继续使用真实服务，并让它更可靠。That helps, but it does not let the test ask for a specific failure at a specific moment. 这有帮助，但无法让测试在特定时刻要求一个特定的失败。The second was to replace the whole data layer with a fake inside the application code. 第二种是在应用代码内部用一个假实现替换整个数据层。That is fast, but it stops testing the part where requests are built, sent, and parsed, which is exactly where many bugs live. 这很快，但它不再测试请求被构建、发送和解析的那部分，而许多缺陷恰恰就出在那里。"
+                  }
+                ],
+                "original": "The team considered three options. The first was to keep using the real service and make it more reliable. That helps, but it does not let the test ask for a specific failure at a specific moment. The second was to replace the whole data layer with a fake inside the application code. That is fast, but it stops testing the part where requests are built, sent, and parsed, which is exactly where many bugs live."
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The third option was to keep the real browser and the real application code, but "
+                  },
+                  {
+                    "type": "term",
+                    "text": "intercept the network requests",
+                    "termId": "c0_t4",
+                    "meaning": "拦截网络请求",
+                    "sentence": "The third option was to keep the real browser and the real application code, but intercept the network requests at the browser level and return chosen responses.",
+                    "currentForm": "intercept the network requests"
+                  },
+                  {
+                    "type": "text",
+                    "text": " at the browser level and return chosen responses. 第三种方案是保留真实浏览器和真实应用代码，但在浏览器层面拦截网络请求，并返回选定的响应。This keeps the request path honest: the application still serializes parameters, still handles status codes, still parses the body. 这样请求路径仍然真实：应用仍会序列化参数，仍会处理状态码，仍会解析响应体。Only the remote server is replaced. 只有远程服务器被替换了。Priya chose this option because it tests more of the real system while removing the external uncertainty. Priya 选择了这个方案，因为它在消除外部不确定性的同时，测试了更多真实系统。"
+                  }
+                ],
+                "original": "The third option was to keep the real browser and the real application code, but intercept the network requests at the browser level and return chosen responses. This keeps the request path honest: the application still serializes parameters, still handles status codes, still parses the body. Only the remote server is replaced. Priya chose this option because it tests more of the real system while removing the external uncertainty."
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The important word is “chosen.” 关键词是“选定”。A controlled response is not a guess about what the server might do. 受控响应不是对服务器可能行为的猜测。It is a decision the test "
+                  },
+                  {
+                    "type": "term",
+                    "text": "makes explicit",
+                    "termId": "c0_t5",
+                    "meaning": "明确表达出来",
+                    "sentence": "It is a decision the test makes explicit.",
+                    "currentForm": "makes explicit"
+                  },
+                  {
+                    "type": "text",
+                    "text": ". 而是测试明确表达出来的一个决定。If the test returns a 500, that is a statement that the feature must "
+                  },
+                  {
+                    "type": "term",
+                    "text": "cope with a 500",
+                    "termId": "c0_t6",
+                    "meaning": "应对 500 错误",
+                    "sentence": "If the test returns a 500, that is a statement that the feature must cope with a 500.",
+                    "currentForm": "cope with a 500"
+                  },
+                  {
+                    "type": "text",
+                    "text": ". 如果测试返回 500，那就是在声明该功能必须能应对 500 错误。If the test returns an empty list, that is a statement about the empty state. 如果测试返回空列表，那就是在声明空状态下的行为。The test becomes a readable description of expected behavior under named conditions. 测试于是变成了一份可读的说明，描述在指定条件下应有的行为。"
+                  }
+                ],
+                "original": "The important word is “chosen.” A controlled response is not a guess about what the server might do. It is a decision the test makes explicit. If the test returns a 500, that is a statement that the feature must cope with a 500. If the test returns an empty list, that is a statement about the empty state. The test becomes a readable description of expected behavior under named conditions."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 构建场景"
+                  }
+                ],
+                "original": "## Building the scenarios"
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya wrote a small set of scenarios, each with a clear purpose. Priya 写了一小组场景，每个场景都有明确目的。The "
+                  },
+                  {
+                    "type": "term",
+                    "text": "happy path",
+                    "termId": "c1_happy_path",
+                    "meaning": "一切顺利、无错误的正常流程",
+                    "sentence": "The happy path returns three events and checks that they appear in order."
+                  },
+                  {
+                    "type": "text",
+                    "text": " returns three events and checks that they appear in order. 正常路径返回三个事件，并检查它们按顺序出现。The "
+                  },
+                  {
+                    "type": "term",
+                    "text": "empty path",
+                    "termId": "c1_empty_path",
+                    "meaning": "返回空数据时的处理路径",
+                    "sentence": "The empty path returns an empty array and checks the empty message."
+                  },
+                  {
+                    "type": "text",
+                    "text": " returns an empty array and checks the empty message. 空数据路径返回空数组，并检查空状态提示信息。The "
+                  },
+                  {
+                    "type": "term",
+                    "text": "error path",
+                    "termId": "c1_error_path",
+                    "meaning": "发生错误时的处理路径",
+                    "sentence": "The error path returns a server error and checks that the retry button appears."
+                  },
+                  {
+                    "type": "text",
+                    "text": " returns a server error and checks that the retry button appears. 错误路径返回服务器错误，并检查重试按钮是否出现。A slow path delays the response and checks that a "
+                  },
+                  {
+                    "type": "term",
+                    "text": "loading indicator",
+                    "termId": "c1_loading_indicator",
+                    "meaning": "表示正在加载的提示元素",
+                    "sentence": "A slow path delays the response and checks that a loading indicator is shown, then disappears."
+                  },
+                  {
+                    "type": "text",
+                    "text": " is shown, then disappears. 慢响应路径会延迟返回，并检查加载提示先出现、随后消失。"
+                  }
+                ],
+                "original": "Priya wrote a small set of scenarios, each with a clear purpose. The happy path returns three events and checks that they appear in order. The empty path returns an empty array and checks the empty message. The error path returns a server error and checks that the retry button appears. A slow path delays the response and checks that a loading indicator is shown, then disappears."
+              },
+              {
+                "id": "p0013",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Each scenario "
+                  },
+                  {
+                    "type": "term",
+                    "text": "intercepts",
+                    "termId": "c1_intercept",
+                    "meaning": "拦截（请求）",
+                    "sentence": "Each scenario intercepts only the activity endpoint.",
+                    "currentForm": "intercepts"
+                  },
+                  {
+                    "type": "text",
+                    "text": " only the activity endpoint. 每个场景只拦截活动接口。Other requests, such as loading scripts and styles, are allowed through. 其他请求，例如加载脚本和样式，则被放行。This matters: intercepting everything makes the test "
+                  },
+                  {
+                    "type": "term",
+                    "text": "brittle",
+                    "termId": "c1_brittle",
+                    "meaning": "脆弱的，容易失效的",
+                    "sentence": "This matters: intercepting everything makes the test brittle and hides real integration problems in unrelated areas."
+                  },
+                  {
+                    "type": "text",
+                    "text": " and hides real integration problems in unrelated areas. 这一点很重要：拦截所有请求会让测试变得脆弱，并掩盖无关领域中真实的集成问题。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Narrow interception",
+                    "termId": "c1_narrow_interception",
+                    "meaning": "范围狭窄的拦截",
+                    "sentence": "Narrow interception keeps the test focused."
+                  },
+                  {
+                    "type": "text",
+                    "text": " keeps the test focused. 范围狭窄的拦截让测试保持聚焦。"
+                  }
+                ],
+                "original": "Each scenario intercepts only the activity endpoint. Other requests, such as loading scripts and styles, are allowed through. This matters: intercepting everything makes the test brittle and hides real integration problems in unrelated areas. Narrow interception keeps the test focused."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一个简化示例展示了拦截的基本形态。具体 API 因工具而异，但思路相同：匹配一个请求，决定返回的响应，然后让应用原样运行。"
+                  }
+                ],
+                "original": "A simplified example shows the shape of the interception. The exact API differs between tools, but the idea is the same: match a request, decide the response, and let the application run unchanged."
+              },
+              {
+                "id": "p0015",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```js\nawait page.route('**/api/activity**', async (route) => {\n  await route.fulfill({\n    status: 200,\n    contentType: 'application/json',\n    body: JSON.stringify([\n      { id: 1, text: 'Design review', at: '2026-11-28T09:00:00Z' },\n      { id: 2, text: 'Bug triage', at: '2026-11-29T14:30:00Z' },\n    ]),\n  });\n});\n```"
+                  }
+                ],
+                "original": "```js\nawait page.route('**/api/activity**', async (route) => {\n  await route.fulfill({\n    status: 200,\n    contentType: 'application/json',\n    body: JSON.stringify([\n      { id: 1, text: 'Design review', at: '2026-11-28T09:00:00Z' },\n      { id: 2, text: 'Bug triage', at: '2026-11-29T14:30:00Z' },\n    ]),\n  });\n});\n```"
+              },
+              {
+                "id": "p0016",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya kept the response bodies small and readable. Priya 让响应体保持小而可读。She did not copy a large production payload into the test, because large "
+                  },
+                  {
+                    "type": "term",
+                    "text": "fixtures",
+                    "termId": "c1_fixture",
+                    "meaning": "测试用的固定数据样本",
+                    "sentence": "She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift."
+                  },
+                  {
+                    "type": "text",
+                    "text": " are hard to review and tend to "
+                  },
+                  {
+                    "type": "term",
+                    "text": "drift",
+                    "termId": "c1_drift",
+                    "meaning": "逐渐偏离、走样",
+                    "sentence": "She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift."
+                  },
+                  {
+                    "type": "text",
+                    "text": ". 她没有把庞大的生产数据复制进测试，因为大型固定数据难以审查，而且容易走样。She included only the fields the feature actually uses, plus any field whose absence could change behavior. 她只包含该功能实际使用的字段，以及任何缺失后可能改变行为的字段。When the feature started using a new field, the test failed, which was the desired signal. 当功能开始使用新字段时，测试失败了，而这正是期望的信号。"
+                  }
+                ],
+                "original": "Priya kept the response bodies small and readable. She did not copy a large production payload into the test, because large fixtures are hard to review and tend to drift. She included only the fields the feature actually uses, plus any field whose absence could change behavior. When the feature started using a new field, the test failed, which was the desired signal."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 取舍与局限"
+                  }
+                ],
+                "original": "## Trade-offs and limits"
+              },
+              {
+                "id": "p0018",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The approach is not free. 这种方法并非没有代价。The biggest risk is that the "
+                  },
+                  {
+                    "type": "term",
+                    "text": "controlled responses",
+                    "termId": "c1_controlled_responses",
+                    "meaning": "受控响应，即测试中人为设定的、可预期的服务端返回",
+                    "sentence": "The biggest risk is that the controlled responses stop matching reality."
+                  },
+                  {
+                    "type": "text",
+                    "text": " stop matching reality. 最大的风险是受控响应不再与真实情况相符。If the real service changes a field name or starts returning a different error shape, the tests will keep passing because they were written against the old contract. 如果真实服务改了字段名，或开始返回不同的错误结构，测试仍会通过，因为它们是按旧契约写的。Priya addressed this partly by keeping a small number of contract checks that "
+                  },
+                  {
+                    "type": "term",
+                    "text": "run against a real service",
+                    "termId": "c1_run_against_a_real_service",
+                    "meaning": "针对真实服务运行",
+                    "sentence": "Priya addressed this partly by keeping a small number of contract checks that run against a real service in a separate, slower suite."
+                  },
+                  {
+                    "type": "text",
+                    "text": " in a separate, slower suite. Priya 部分解决了这个问题：保留少量契约检查，在单独的、较慢的测试套件中针对真实服务运行。Those checks do not try to cover every UI state; they only confirm that the shape of real responses still resembles the fixtures. 这些检查并不试图覆盖每个 UI 状态，只确认真实响应的结构仍与固定数据相似。"
+                  }
+                ],
+                "original": "The approach is not free. The biggest risk is that the controlled responses stop matching reality. If the real service changes a field name or starts returning a different error shape, the tests will keep passing because they were written against the old contract. Priya addressed this partly by keeping a small number of contract checks that run against a real service in a separate, slower suite. Those checks do not try to cover every UI state; they only confirm that the shape of real responses still resembles the fixtures."
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "A second limit is that interception tests the browser’s view of the network, not the network itself. 第二个局限是：拦截测试的是浏览器眼中的网络，而不是网络本身。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Timeouts at the transport layer",
+                    "termId": "c1_transport_layer",
+                    "meaning": "传输层超时；传输层超时指网络传输层发生的超时，难以在浏览器拦截测试中忠实复现。",
+                    "sentence": "Timeouts at the transport layer, DNS failures, and proxy behavior are not reproduced faithfully.",
+                    "currentForm": "Timeouts at the transport layer"
+                  },
+                  {
+                    "type": "text",
+                    "text": ", DNS failures, and proxy behavior are not reproduced faithfully. 传输层超时、DNS 失败和代理行为都无法被忠实复现。The slow-response scenario is a simulation, not a measurement. 慢响应场景只是模拟，不是测量。It is useful for checking that the loading state appears, but it says little about how the feature behaves under real "
+                  },
+                  {
+                    "type": "term",
+                    "text": "congestion",
+                    "termId": "c1_congestion",
+                    "meaning": "网络拥塞",
+                    "sentence": "It is useful for checking that the loading state appears, but it says little about how the feature behaves under real congestion."
+                  },
+                  {
+                    "type": "text",
+                    "text": ". 它有助于检查加载状态是否出现，但对功能在真实拥塞下的表现说明甚少。"
+                  }
+                ],
+                "original": "A second limit is that interception tests the browser’s view of the network, not the network itself. Timeouts at the transport layer, DNS failures, and proxy behavior are not reproduced faithfully. The slow-response scenario is a simulation, not a measurement. It is useful for checking that the loading state appears, but it says little about how the feature behaves under real congestion."
+              },
+              {
+                "id": "p0020",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "A third "
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-off",
+                    "termId": "c1_trade-off",
+                    "meaning": "权衡，取舍",
+                    "sentence": "A third trade-off is maintenance."
+                  },
+                  {
+                    "type": "text",
+                    "text": " is maintenance. 第三个取舍是维护。Every scenario is code that must be kept current. 每个场景都是必须保持最新的代码。Too many scenarios become a second product to maintain. 场景太多，就会变成第二个需要维护的产品。Priya kept the set small and tied each one to a behavior a user could notice. Priya 让这组场景保持精简，并把每个场景都绑定到用户能注意到的行为上。If a scenario did not protect a user-visible promise, she deleted it. 如果某个场景没有保护用户可见的承诺，她就删掉它。"
+                  }
+                ],
+                "original": "A third trade-off is maintenance. Every scenario is code that must be kept current. Too many scenarios become a second product to maintain. Priya kept the set small and tied each one to a behavior a user could notice. If a scenario did not protect a user-visible promise, she deleted it."
+              },
+              {
+                "id": "p0021",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "There is also a subtle risk of testing the mock instead of the feature. 还有一个微妙的风险：测的是模拟，而不是功能。If a test asserts that a specific function was called with specific arguments, it can pass while the user sees nothing useful. 如果测试断言某个特定函数被以特定参数调用，它可能通过，而用户却看不到任何有用的东西。Priya preferred "
+                  },
+                  {
+                    "type": "term",
+                    "text": "assertions",
+                    "termId": "c1_assertion",
+                    "meaning": "断言，测试中的判断语句",
+                    "sentence": "Priya preferred assertions on what appears on the page, because that is what the feature is for."
+                  },
+                  {
+                    "type": "text",
+                    "text": " on what appears on the page, because that is what the feature is for. Priya 更倾向于对页面上出现的内容做断言，因为那才是该功能的用途。"
+                  }
+                ],
+                "original": "There is also a subtle risk of testing the mock instead of the feature. If a test asserts that a specific function was called with specific arguments, it can pass while the user sees nothing useful. Priya preferred assertions on what appears on the page, because that is what the feature is for."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 一个实际的决定"
+                  }
+                ],
+                "original": "## A practical decision"
+              },
+              {
+                "id": "p0023",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "After two weeks, the team made a simple rule. 两周后，团队制定了一条简单规则。Fast tests use "
+                  },
+                  {
+                    "type": "term",
+                    "text": "controlled responses",
+                    "termId": "c2_t1",
+                    "meaning": "受控响应，即测试中人为设定的、可预期的服务端返回",
+                    "sentence": "Fast tests use controlled responses and run on every change."
+                  },
+                  {
+                    "type": "text",
+                    "text": " and run on every change. 快速测试使用受控响应，并在每次变更时运行。They cover the main states: success, empty, error, and slow. 它们覆盖主要状态：成功、空、错误和缓慢。A smaller suite "
+                  },
+                  {
+                    "type": "term",
+                    "text": "runs against a real service",
+                    "termId": "c2_t2",
+                    "meaning": "针对真实服务运行",
+                    "sentence": "A smaller suite runs against a real service before release and checks that response shapes still match expectations."
+                  },
+                  {
+                    "type": "text",
+                    "text": " before release and checks that "
+                  },
+                  {
+                    "type": "term",
+                    "text": "response shapes still match expectations",
+                    "termId": "c2_t3",
+                    "meaning": "响应结构仍符合预期",
+                    "sentence": "A smaller suite runs against a real service before release and checks that response shapes still match expectations."
+                  },
+                  {
+                    "type": "text",
+                    "text": ". 一个较小的测试套件在发布前针对真实服务运行，并检查响应结构是否仍符合预期。When a fast test fails, the team first asks whether the expected behavior changed, not whether the environment is broken. 当快速测试失败时，团队首先问的是预期行为是否变了，而不是环境是否坏了。"
+                  }
+                ],
+                "original": "After two weeks, the team made a simple rule. Fast tests use controlled responses and run on every change. They cover the main states: success, empty, error, and slow. A smaller suite runs against a real service before release and checks that response shapes still match expectations. When a fast test fails, the team first asks whether the expected behavior changed, not whether the environment is broken."
+              },
+              {
+                "id": "p0024",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The rule also changed how the team talked about failures. 这条规则也改变了团队谈论失败的方式。A red test now "
+                  },
+                  {
+                    "type": "term",
+                    "text": "points to a specific scenario",
+                    "termId": "c2_t4",
+                    "meaning": "指向一个具体场景",
+                    "sentence": "A red test now points to a specific scenario with a name, such as “shows retry after server error.”"
+                  },
+                  {
+                    "type": "text",
+                    "text": " with a name, such as “shows retry after server error.” 现在一个失败的测试会指向一个带名字的具体场景，例如“服务器错误后显示重试”。That name is a sentence about the product, and it makes review easier for people who did not write the test. 这个名字是一句关于产品的描述，让没有写测试的人也能更容易地评审。"
+                  }
+                ],
+                "original": "The rule also changed how the team talked about failures. A red test now points to a specific scenario with a name, such as “shows retry after server error.” That name is a sentence about the product, and it makes review easier for people who did not write the test."
+              },
+              {
+                "id": "p0025",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya is careful not to "
+                  },
+                  {
+                    "type": "term",
+                    "text": "overstate the result",
+                    "termId": "c2_t5",
+                    "meaning": "夸大结果",
+                    "sentence": "Priya is careful not to overstate the result."
+                  },
+                  {
+                    "type": "text",
+                    "text": ". 普里娅很谨慎，不去夸大结果。Controlled responses made the tests faster and more predictable, but they did not prove the feature works against the real service. 受控响应让测试更快、更可预测，但它们并没有证明该功能在真实服务下可用。They proved that the feature handles the responses the team decided to care about. 它们证明的是：该功能能处理团队决定关心的那些响应。The real-service suite "
+                  },
+                  {
+                    "type": "term",
+                    "text": "covers the remaining gap",
+                    "termId": "c2_t6",
+                    "meaning": "覆盖剩余的缺口",
+                    "sentence": "The real-service suite covers the remaining gap, imperfectly."
+                  },
+                  {
+                    "type": "text",
+                    "text": ", imperfectly. 真实服务测试套件覆盖了剩余的缺口，尽管并不完美。Together the two suites give more confidence than either alone, and each failure is easier to interpret. 两套测试合在一起，比任何单独一套都更有信心，而且每次失败也更容易解读。"
+                  }
+                ],
+                "original": "Priya is careful not to overstate the result. Controlled responses made the tests faster and more predictable, but they did not prove the feature works against the real service. They proved that the feature handles the responses the team decided to care about. The real-service suite covers the remaining gap, imperfectly. Together the two suites give more confidence than either alone, and each failure is easier to interpret."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点"
+                  }
+                ],
+                "original": "## Takeaways"
+              },
+              {
+                "id": "p0027",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "- "
+                  },
+                  {
+                    "type": "term",
+                    "text": "Intercept at the boundary you want to control",
+                    "termId": "c2_t7",
+                    "meaning": "在你想要控制的边界处拦截",
+                    "sentence": "Intercept at the boundary you want to control, and let everything else run normally."
+                  },
+                  {
+                    "type": "text",
+                    "text": ", and let everything else run normally. 在你想要控制的边界处拦截，让其他一切照常运行。\n- Write each controlled response as an explicit decision about expected behavior, not as a copy of whatever the server happened to return. 把每个受控响应写成关于预期行为的明确决定，而不是照抄服务器碰巧返回的内容。\n- Keep fixtures small and focused on the fields the feature uses. 让测试数据样本保持小而聚焦，只关注功能用到的字段。\n- Accept that simulated responses can "
+                  },
+                  {
+                    "type": "term",
+                    "text": "drift from reality",
+                    "termId": "c2_t8",
+                    "meaning": "偏离现实",
+                    "sentence": "Accept that simulated responses can drift from reality, and keep a small real-service check to catch that drift."
+                  },
+                  {
+                    "type": "text",
+                    "text": ", and keep a small real-service check to catch that drift. 接受模拟响应可能偏离现实，并保留一个小的真实服务检查来捕捉这种偏离。\n- "
+                  },
+                  {
+                    "type": "term",
+                    "text": "Assert on what users see",
+                    "termId": "c2_t9",
+                    "meaning": "针对用户看到的内容做断言",
+                    "sentence": "Assert on what users see, not on internal calls, so the test protects a promise rather than an implementation detail."
+                  },
+                  {
+                    "type": "text",
+                    "text": ", not on internal calls, so the test protects a promise rather than an implementation detail. 针对用户看到的内容做断言，而不是内部调用，这样测试保护的是承诺而非实现细节。\n- Treat the test suite as a description of behavior under named conditions, and delete scenarios that no longer protect anything a user would notice. 把测试套件当作对具名条件下行为的描述，并删除那些不再保护任何用户可察觉内容的场景。"
+                  }
+                ],
+                "original": "- Intercept at the boundary you want to control, and let everything else run normally.\n- Write each controlled response as an explicit decision about expected behavior, not as a copy of whatever the server happened to return.\n- Keep fixtures small and focused on the fields the feature uses.\n- Accept that simulated responses can drift from reality, and keep a small real-service check to catch that drift.\n- Assert on what users see, not on internal calls, so the test protects a promise rather than an implementation detail.\n- Treat the test suite as a description of behavior under named conditions, and delete scenarios that no longer protect anything a user would notice."
+              },
+              {
+                "id": "p0028",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "For further reading on browser-level request interception, see the suggested Playwright network documentation. 关于浏览器层级请求拦截的进一步阅读，请参见建议的 Playwright 网络文档。It is a reference for tooling, not "
+                  },
+                  {
+                    "type": "term",
+                    "text": "a substitute for deciding",
+                    "termId": "c2_t10",
+                    "meaning": "替代做出决定",
+                    "sentence": "It is a reference for tooling, not a substitute for deciding which behaviors your feature must handle."
+                  },
+                  {
+                    "type": "text",
+                    "text": " which behaviors your feature must handle. 它是工具方面的参考，不能替代你决定功能必须处理哪些行为。"
+                  }
+                ],
+                "original": "For further reading on browser-level request interception, see the suggested Playwright network documentation. It is a reference for tooling, not a substitute for deciding which behaviors your feature must handle."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "进一步阅读：[Official documentation](https://playwright.dev/docs/network)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://playwright.dev/docs/network)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-11-30T13:02:43.049Z",
+            "completionIds": [
+              "3441574e-4592-4691-9fa9-bb7f0e3a804e",
+              "8c9bcc35-884b-4baa-885d-b7e34616d4bb",
+              "2794990d-4ecb-4969-99df-326e02c0bb4e",
+              "61bc6988-069c-409f-be5c-aed6a9e01986",
+              "d0a1c842-39b9-451e-9009-da43a63955c8",
+              "b065e39a-20dd-4eff-92cc-d07343119826",
+              "9b5432ff-7fd5-4e9c-9e88-008353111c68",
+              "9ba59301-7680-4c05-b72f-0c5de52518e3"
+            ],
+            "inputTokens": 42166,
+            "outputTokens": 24156
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 4,
+          "naturalness": 4,
+          "learningValue": 4,
+          "issues": []
+        },
+        "processing": {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "completedAt": "2026-11-30T13:02:44.411Z",
+          "completionIds": [
+            "249eb780-ff50-4b38-a23d-767b265dc77e"
+          ],
+          "inputTokens": 19569,
+          "outputTokens": 24
+        }
+      }
+    }
+  ]
+}
