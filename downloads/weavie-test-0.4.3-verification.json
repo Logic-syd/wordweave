@@ -1,0 +1,27 @@
+{
+  "source": "c7fae74e9a935ba8fc1af45225436e5982ad6774",
+  "version": "0.4.3",
+  "entries": 18,
+  "bytes": 578245,
+  "sha256": "ba5269a87da42931d326c8ac9fe3aee292f3881ad741007f5c82297623b46a01",
+  "checks": [
+    "77 extension unit/worker/translation checks",
+    "16 Chromium popup/settings UI checks with explicit Chrome API test doubles",
+    "17 local integration checks using distributed background/content bundles and fixture HTTP providers",
+    "full and extension TypeScript, changed-file lint, unpacked build",
+    "archive content, version, permissions, local assets and credential-pattern scan"
+  ],
+  "real_free_translation": {
+    "successful_requests": 1,
+    "initial_direct_connection_attempt": "timed out; successful request used the configured environment proxy",
+    "paid_api_requests": 0,
+    "retained_terms": [
+      {
+        "form": "agentic workflows",
+        "meaning": "代理工作流程"
+      }
+    ],
+    "learning_text": "很难自我纠正的部分原因是agentic workflows（代理工作流程）令人愉快。在忙碌的一天中获得快速、愉快且经常正确的答案会令人耳目一新，但这也是为什么你很容易放松警惕。"
+  },
+  "limitations": "Native MV3 installation, Chrome permission dialogs and a signed-in X session were not tested. Local glossary coverage is limited; unmatched terms stay Chinese. Browser integration provider responses are fixtures; the standalone real-provider check above used the public screenshot paragraph."
+}
