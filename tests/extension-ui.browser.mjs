@@ -117,9 +117,10 @@ try {
     headless: true,
   });
 
-  async function fixture(path, { config = defaults, library = fixtureLibrary, grantPermission = true, permissionDelay = 0 } = {}) {
+  async function fixture(path, { config = defaults, library = fixtureLibrary, grantPermission = true, permissionDelay = 0, viewport = { width: 1100, height: 900 }, deviceScaleFactor = 1 } = {}) {
     const context = await browser.newContext({
-      viewport: { width: 1100, height: 900 },
+      viewport,
+      deviceScaleFactor,
       permissions: ["clipboard-read", "clipboard-write"],
     });
     contexts.add(context);
@@ -510,6 +511,52 @@ try {
     await page.screenshot({ path: join(screenshots, "popup-free.png"), fullPage: true });
     assert.deepEqual(errors, []);
     assert.deepEqual(externalRequests, []);
+  });
+
+  await check("popup intrinsic width survives a narrow initial viewport and enlarged display", async () => {
+    // A native popup asks for its preferred size before expanding its viewport.
+    // A normal wide browser page cannot catch a viewport-dependent width loop.
+    const { page, errors, externalRequests } = await fixture("/popup.html", {
+      viewport: { width: 180, height: 600 }, deviceScaleFactor: 2,
+    });
+    await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
+    await page.screenshot({ path: join(screenshots, "popup-intrinsic-start.png"), fullPage: true });
+    const width = await page.locator("body").evaluate((body) => body.getBoundingClientRect().width);
+    assert.ok(width >= 360 && width <= 400, `Popup preferred width collapsed to ${width}px`);
+
+    const textFragments = () => page.evaluate(() => {
+      const selectors = [".brand h1", ".brand p", ".language-pair strong", "#convert-article", "#convert-selection", "#restore", "#settings"];
+      return selectors.flatMap((selector) => [...document.querySelectorAll(selector)].flatMap((element) =>
+        [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()).map((node) => {
+          const range = document.createRange();
+          const start = node.textContent.search(/\S/);
+          range.setStart(node, start);
+          range.setEnd(node, node.textContent.trimEnd().length);
+          return { selector, text: node.textContent.trim(), lines: range.getClientRects().length };
+        }),
+      ));
+    });
+    for (const text of await textFragments()) assert.equal(text.lines, 1, `${text.selector}: ${text.text} wrapped`);
+    for (const zoom of [1, 1.5, 2]) {
+      await page.setViewportSize({ width: Math.ceil(width * zoom), height: 600 });
+      await page.evaluate((zoom) => { document.documentElement.style.zoom = String(zoom); }, zoom);
+      for (const text of await textFragments()) assert.equal(text.lines, 1, `${zoom}x: ${text.text} wrapped`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${zoom}x horizontal overflow`);
+      assert.ok(await page.locator("#translation-service").evaluate((select) => select.getBoundingClientRect().width >= 130), "Service choice is squeezed out");
+      await page.locator("#settings").scrollIntoViewIfNeeded();
+      await page.locator("#settings").click();
+      await expect(page.frameLocator("#settings-frame").locator("#ai-provider")).toBeVisible();
+      assert.ok(await page.locator("body").evaluate((body) => body.scrollWidth <= body.clientWidth), "Embedded settings overflow the popup");
+      await page.locator("#back").click();
+      await expect(page.locator("#translation-view")).toBeVisible();
+      await page.evaluate(() => { document.body.scrollTop = 0; window.scrollTo(0, 0); });
+      await page.screenshot({ path: join(screenshots, `popup-layout-${zoom}x.png`) });
+    }
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+    const state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.equal(state.tabMessages.filter(({ message }) => message.type === "ww:open").length, 0);
+    assert.equal(state.permissionRequests.length, 0);
   });
 
   await check("popup keeps AI setup inside the panel and never returns the saved key to the parent", async () => {

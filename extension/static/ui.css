@@ -441,10 +441,17 @@ input[readonly] {
 }
 
 /* Compact translation popup; shared controls keep the same rose palette. */
+/* Chrome measures the preferred size before expanding the popup viewport.
+   Viewport-relative width caps feed that initial narrow size back into layout. */
+html.popup-document {
+  width: 370px;
+  min-width: 370px;
+}
 .popup {
   width: 370px;
-  max-width: 100vw;
+  min-width: 370px;
   max-height: 600px;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 20px;
   background: #fff;
@@ -454,6 +461,15 @@ input[readonly] {
 .popup .brand {
   margin: 0 0 18px;
   gap: 10px;
+}
+.popup .brand > div {
+  flex: 1;
+  min-width: 0;
+}
+.popup .brand h1,
+.popup .brand p,
+.popup button {
+  white-space: nowrap;
 }
 .popup .brand h1 {
   font-size: 21px;
@@ -465,6 +481,7 @@ input[readonly] {
   color: #93858d;
 }
 .popup .badge {
+  flex: 0 0 auto;
   font-size: 11px;
   font-weight: 550;
   color: #98536e;
@@ -473,7 +490,7 @@ input[readonly] {
 }
 .language-pair {
   display: grid;
-  grid-template-columns: 1fr 28px 1fr;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
   align-items: center;
   margin-bottom: 14px;
   gap: 6px;
@@ -493,6 +510,8 @@ input[readonly] {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
+  white-space: nowrap;
   font-size: 17px;
   font-weight: 600;
 }
@@ -549,6 +568,7 @@ input[readonly] {
 }
 .service-row select {
   flex: 1;
+  min-width: 0;
   width: 0;
   font-size: 13px;
   text-align: right;
@@ -590,6 +610,7 @@ input[readonly] {
 }
 .translate-symbol {
   position: relative;
+  flex-shrink: 0;
   font-size: 16px;
   margin-right: 5px;
   line-height: 1;
@@ -602,7 +623,7 @@ input[readonly] {
 }
 .secondary-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
 }
 .secondary-actions button {
@@ -736,6 +757,7 @@ input[readonly] {
   display: flex;
   align-items: center;
   gap: 12px;
+  white-space: nowrap;
 }
 .settings-navigation {
   display: flex;
