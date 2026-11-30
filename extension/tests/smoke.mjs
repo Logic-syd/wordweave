@@ -29,6 +29,7 @@ const professionalSource = "Part of the reason it's hard to self-correct for thi
 const professionalChinese = "很难自我纠正的部分原因是代理工作流程令人愉快。在忙碌的一天中获得快速、愉快且经常正确的答案会令人耳目一新，但这也是为什么你很容易放松警惕。";
 const punctuationSource = "I'm a big fan of these tools. **My day-to-day work uses agents.** I'm not writing this to advocate for less agentic workflows!";
 const punctuationChinese = "我是这些工具的忠实粉丝。 **我的日常工作使用智能体。** 我写这篇文章并不是为了提倡减少智能体工作流！";
+const densityFixture = JSON.parse(await readFile(path.join(root, "extension/tests/fixtures/density-paragraph.json"), "utf8"));
 const mode = "local-worker-content-harness";
 const checks = [], providerRequests = [], pageMessages = [], accessLevels = [], unexpectedRequests = [], mockErrors = [], workers = [];
 let store = {};
@@ -63,6 +64,7 @@ function googleTranslation(source) {
     [expression, "重新渲染"], ["state updates", "状态更新"],
     [professionalSource, professionalChinese],
     [punctuationSource, punctuationChinese],
+    [densityFixture.source, densityFixture.translation],
     ["batches state updates", "批量处理状态更新"], ["unnecessary re-renders", "不必要的重新渲染"],
     ["React state updates", "React 状态更新"],
     ["I missed the last bus, so I walked home in the rain. My neighbor brought me a warm bowl of soup. 😀", "我错过了末班车，只能冒雨走回家。邻居给我送来一碗热汤。😀"],
@@ -234,7 +236,7 @@ try {
   fixtureServer = createServer((request, response) => {
     response.setHeader("Content-Type", "text/html; charset=utf-8");
     if (request.url === "/x-article") response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
-    response.end(request.url === "/x-article" ? xArticleHtml : ["/x-feed", "/punctuation"].includes(request.url) ? xFeedHtml : html);
+    response.end(request.url === "/x-article" ? xArticleHtml : ["/x-feed", "/punctuation", "/density"].includes(request.url) ? xFeedHtml : html);
   });
   fixtureUrl = await listen(fixtureServer); worker = createWorker();
   const config = await sendData({ type: "ww:config:get" });
@@ -512,9 +514,10 @@ try {
   await openController(); await generate();
   const professional = page.locator("#professional-paragraph [data-wordweave-learning]");
   await expect(professional).toContainText("自我纠正");
-  await expect(professional).toContainText("很容易放松警惕");
+  await expect(professional).toContainText("很容易放松");
+  await expect(professional.getByRole("button", { name: "查看词卡：vigilance", exact: true })).toHaveCount(1);
   await expect(professional.getByRole("button", { name: "查看词卡：agentic workflows", exact: true })).toHaveCount(1);
-  await expect(professional.locator('button[aria-label^="查看词卡："]')).toHaveCount(1);
+  await expect(professional.locator('button[aria-label^="查看词卡："]')).toHaveCount(2);
   await expect(professional).not.toContainText("self");
   await expect(professional).not.toContainText("relax");
   await page.screenshot({ path: path.join(results, "professional-terms.png") });
@@ -523,7 +526,7 @@ try {
   await expect(professionalCard).toContainText(professionalSource.split(". ")[0] + ".");
   await expect(professionalCard.locator(".meaning")).toContainText("代理工作流程");
   assert.equal(googleRequests - beforeProfessional, 1);
-  report("Screenshot paragraph keeps only the complete agentic workflows term; self-correct and relax stay Chinese, and its word card needs no extra request");
+  report("Screenshot paragraph mixes whole agentic workflows and vigilance into Chinese; self-correct and relax stay Chinese, with no extra vocabulary request");
   await page.goto(`${fixtureUrl}/punctuation`);
   await page.evaluate(() => {
     const strong = document.createElement("strong");
@@ -539,7 +542,8 @@ try {
   await openController(); await generate();
   const punctuated = page.locator("#first-post + [data-wordweave-post] [data-wordweave-learning]");
   await expect(punctuated).toContainText("我是这些工具的忠实粉丝。");
-  await expect(punctuated).toContainText("我写这篇文章并不是为了提倡减少");
+  await expect(punctuated).toContainText("我写这篇文章并不是为了");
+  await expect(punctuated).toContainText("减少");
   await expect(punctuated).toContainText("！");
   await expect(punctuated).not.toContainText("\\");
   await expect(punctuated.locator("strong")).toContainText("我的日常工作使用");
@@ -549,6 +553,29 @@ try {
   assert.equal(googleRequests - beforePunctuation, 1);
   await page.screenshot({ path: path.join(results, "punctuation-translation.png"), fullPage: true });
   report("X DOM extraction keeps safe Markdown escaping internally, but translated Chinese punctuation has no stray slash; bold formatting, professional terms and original DOM survive");
+  await page.goto(`${fixtureUrl}/density`);
+  await page.evaluate((source) => {
+    document.querySelector("#first-post").textContent = source;
+    document.querySelector("#reply-post").closest("article").remove();
+  }, densityFixture.source);
+  const densityOriginal = await page.locator("#first-post").innerHTML();
+  const beforeDensity = googleRequests;
+  await openController(); await generate();
+  const mixed = page.locator("#first-post + [data-wordweave-post] [data-wordweave-learning]");
+  await expect(mixed.locator('button[aria-label^="查看词卡："]')).toHaveCount(6);
+  for (const word of ["recording", "delegated", "invest", "reasoning"])
+    await expect(mixed.getByRole("button", { name: `查看词卡：${word}`, exact: true })).toBeVisible();
+  await expect(mixed).toContainText("这也不总是一个问题");
+  await expect(mixed).toContainText("我会再做同样的事情");
+  await expect(mixed).not.toContainText("本段生词");
+  assert.equal(googleRequests - beforeDensity, 1);
+  assert.equal(await page.locator("#first-post").innerHTML(), densityOriginal);
+  await page.screenshot({ path: path.join(results, "density-translation.png"), fullPage: true });
+  await restore();
+  await page.getByRole("button", { name: "显示翻译", exact: true }).click();
+  await expect(mixed.locator('button[aria-label^="查看词卡："]')).toHaveCount(6);
+  assert.equal(googleRequests - beforeDensity, 1);
+  report("User's 113-word paragraph shows six English expressions across the Chinese translation at medium, preserves original DOM, and toggles without extra provider calls");
   assert.ok(!JSON.stringify(store["wordweave.translation.cache"]).includes(secret)); assert.deepEqual(mockErrors, []); assert.deepEqual(unexpectedRequests, []); assert.ok(accessLevels.length >= 2);
   assert.ok(providerRequests.every((request) => request.origin === "https://translate.googleapis.com" || request.origin === providerUrl));
   const summary = {

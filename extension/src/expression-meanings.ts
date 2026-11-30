@@ -139,16 +139,53 @@ const meanings: Record<string, string[]> = {
 
 // Match whole concepts first, including plural and space/hyphen variants. Word
 // boundaries alone would match "self" inside "self-correct" or part of a name.
+const learningMeanings: Record<string, string[]> = {
+  "recording location": ["录制地点", "录音地点", "拍摄地点"],
+  "manual review": ["人工审核", "手动审查", "人工审查"],
+  "manually review": ["手动审查", "人工审核", "手动查看", "人工审查"],
+  "similarly-rated": ["类似评级的", "评分相近的", "评级相似的"],
+  "informed decision": ["明智的决定", "知情决策", "明智决策"],
+  "decision making": ["决策制定", "决策"],
+  "critical assessment": ["批判性评估", "审慎评估"],
+  "underlying assumption": ["潜在假设", "基本假设", "隐含假设"],
+  "supporting evidence": ["支持证据", "佐证", "支持性证据"],
+  "unintended consequence": ["意想不到的后果", "非预期后果", "意外后果"],
+  "long-term impact": ["长期影响"],
+  "short-term gain": ["短期收益", "短期利益"],
+  "professional judgment": ["专业判断"],
+  "professional judgement": ["专业判断"],
+  "career development": ["职业发展", "职业生涯发展"],
+  "risk assessment": ["风险评估"],
+  "mutual understanding": ["相互理解", "互相理解"],
+  "constructive feedback": ["建设性反馈", "建设性的反馈"],
+  "practical implication": ["实际影响", "实践意义"],
+  "trade-off": ["权衡", "取舍"],
+  "take responsibility": ["承担责任", "负责"],
+  "draw a conclusion": ["得出结论"],
+  "draw conclusions": ["得出结论"],
+  "weigh the evidence": ["权衡证据", "评估证据"],
+  "make assumptions": ["做出假设", "作出假设"],
+  "deal with": ["处理", "应对", "承担"],
+};
 const variants = new Map<string, string[]>();
-for (const [phrase, senses] of Object.entries(meanings)) {
+const categories = new Map<string, "technical" | "general">();
+for (const [phrase, senses] of Object.entries({
+  ...learningMeanings,
+  ...meanings,
+})) {
   const normalized = phrase.replace(/-/g, " ");
   variants.set(normalized, senses);
+  categories.set(
+    normalized,
+    Object.hasOwn(meanings, phrase) ? "technical" : "general",
+  );
   const plural = /[^aeiou]y$/.test(normalized)
     ? normalized.replace(/y$/, "ies")
     : normalized + "s";
   variants.set(plural, senses);
+  categories.set(plural, categories.get(normalized)!);
 }
-export const professionalExpressionPattern = new RegExp(
+export const learningExpressionPattern = new RegExp(
   "(?<![\\w'’\\-])(?:" +
     [...variants.keys()]
       .sort((a, b) => b.length - a.length)
@@ -164,4 +201,11 @@ export const professionalExpressionPattern = new RegExp(
 
 export function expressionMeanings(expression: string): string[] {
   return variants.get(expression.toLowerCase().replace(/[\s-]+/g, " ")) ?? [];
+}
+
+export function expressionCategory(expression: string) {
+  return (
+    categories.get(expression.toLowerCase().replace(/[\s-]+/g, " ")) ??
+    "general"
+  );
 }

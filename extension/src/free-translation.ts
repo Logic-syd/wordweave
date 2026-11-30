@@ -1,13 +1,6 @@
-import {
-  expressionMeanings,
-  professionalExpressionPattern,
-} from "./expression-meanings";
-import { professionalWord } from "./learning-words";
-import { toString } from "mdast-util-to-string";
-import { unified } from "unified";
-import remarkParse from "remark-parse";
+import { retainLearningExpressions } from "./learning-retention";
 import type { SourceBlock } from "../../src/lib/markdown";
-import type { Generation, Segment, Term } from "../../src/lib/schemas";
+import type { Generation, Term } from "../../src/lib/schemas";
 import type { Retention } from "./protocol";
 import {
   requestJson,
@@ -17,90 +10,6 @@ import {
 
 export const FREE_TRANSLATION_ENDPOINT =
   "https://translate.googleapis.com/translate_a/single";
-const parser = unified().use(remarkParse);
-
-type Candidate = {
-  text: string;
-  sentence: string;
-  lemma: string;
-  meanings: string[];
-  partOfSpeech: Term["partOfSpeech"];
-};
-export function selectExpressions(
-  block: SourceBlock,
-  retention: Retention,
-): Candidate[] {
-  // Protected code/link contents are excluded from rules and never become terms.
-  const prose = toString(parser.parse(block.masked)).replace(
-    /⟦PROTECTED_\d+_\d+⟧/g,
-    " ",
-  );
-  const plainOriginal = toString(parser.parse(block.original));
-  const sentences = Array.from(
-    new Intl.Segmenter("en", { granularity: "sentence" }).segment(
-      plainOriginal,
-    ),
-    (part) => part.segment.trim(),
-  );
-  const found: (Candidate & {
-    start: number;
-    end: number;
-    score: number;
-  })[] = [];
-  for (const pattern of [professionalExpressionPattern]) {
-    pattern.lastIndex = 0;
-    for (const match of prose.matchAll(pattern)) {
-      const start = match.index;
-      const end = start + match[0].length;
-      if (found.some((other) => start < other.end && end > other.start))
-        continue;
-      const sentence = sentences.find((part) => part.includes(match[0]));
-      if (!sentence || sentence.length > 1200) continue;
-      const meanings = expressionMeanings(match[0]);
-      if (!meanings.length) continue;
-      found.push({
-        text: match[0],
-        start,
-        end,
-        sentence,
-        lemma: match[0].toLowerCase(),
-        meanings,
-        partOfSpeech: "phrase",
-        score: 100,
-      });
-    }
-  }
-  for (const match of prose.matchAll(
-    /(?<![\w'’\-])[A-Za-z]+(?:[-'’][A-Za-z]+)*(?![\w'’\-])/g,
-  )) {
-    const start = match.index,
-      end = start + match[0].length;
-    if (found.some((other) => start < other.end && end > other.start)) continue;
-    const word = professionalWord(match[0]);
-    if (!word) continue;
-    const sentence = sentences.find((part) => part.includes(match[0]));
-    if (!sentence || sentence.length > 1200) continue;
-    // A mid-sentence capital is more likely a name than a learning word.
-    if (/^[A-Z]/.test(match[0]) && !sentence.startsWith(match[0])) continue;
-    found.push({
-      ...word,
-      text: match[0],
-      start,
-      end,
-      sentence,
-      score: 10,
-    });
-  }
-  const unique = [
-    ...new Map(
-      found
-        .sort((a, b) => b.score - a.score || a.start - b.start)
-        .map((item) => [item.lemma, item]),
-    ).values(),
-  ];
-  // Consider alternatives before applying the display budget after translation.
-  return unique.slice(0, { low: 6, medium: 12, high: 18 }[retention]);
-}
 
 /** Split at sentence/word boundaries without losing or silently truncating text. */
 export function splitTranslationText(text: string, max = 1400): string[] {
@@ -152,15 +61,6 @@ export async function freeTranslation(
   const queue = requestQueue(2);
   const controller = new AbortController();
   const textCache = new Map<string, Promise<string>>();
-  // A per-paragraph budget prevents the introduction from consuming all words.
-  // Dictionary selection stays entirely local; unmatched candidates are omitted.
-  const candidates = new Map<string, Candidate[]>();
-  const wordLimit = { low: 1, medium: 2, high: 3 }[retention];
-  for (const block of blocks) {
-    const chosen =
-      block.kind === "code" ? [] : selectExpressions(block, retention);
-    candidates.set(block.id, chosen);
-  }
   const requestTranslation = async (text: string) => {
     const parts: string[] = [];
     for (const piece of splitTranslationText(text)) {
@@ -306,92 +206,13 @@ export async function freeTranslation(
             false,
             "paragraph",
           );
-        const glossary = (candidates.get(block.id) ?? []).flatMap(
-          (candidate) => {
-            const meaning = [...candidate.meanings]
-              .sort((a, b) => b.length - a.length)
-              .find((meaning) => {
-                if (meaning.length < 2) return false;
-                const start = chinese.indexOf(meaning);
-                return (
-                  start >= 0 &&
-                  chinese.indexOf(meaning, start + meaning.length) < 0
-                );
-              });
-            return meaning ? [{ ...candidate, meaning }] : [];
-          },
+        const { segments, terms: paragraphTerms } = retainLearningExpressions(
+          block,
+          [{ type: "text", text: chinese }],
+          retention,
+          `f${index}`,
+          "免费翻译",
         );
-        const matches: {
-          start: number;
-          end: number;
-          candidate: (typeof glossary)[number];
-        }[] = [];
-        for (const candidate of glossary) {
-          if (matches.length >= wordLimit) break;
-          // Exact and unique alignment only. Do not guess where a different sense belongs.
-          if (
-            !/[\u3400-\u9fff]/.test(candidate.meaning) ||
-            candidate.meaning.length > 300
-          )
-            continue;
-          const start = chinese.indexOf(candidate.meaning);
-          if (
-            start < 0 ||
-            chinese.indexOf(
-              candidate.meaning,
-              start + candidate.meaning.length,
-            ) >= 0
-          )
-            continue;
-          const end = start + candidate.meaning.length;
-          if (matches.some((match) => start < match.end && end > match.start))
-            continue;
-          matches.push({ start, end, candidate });
-        }
-        const segments: Segment[] = [];
-        const paragraphTerms: Term[] = [];
-        const createTerm = (candidate: Candidate, meaning: string) => {
-          const termId = `f${index}_${paragraphTerms.length}`;
-          paragraphTerms.push({
-            id: termId,
-            lemma: candidate.lemma,
-            partOfSpeech: candidate.partOfSpeech,
-            meaning,
-            grammar: {
-              article: "",
-              plural: "",
-              infinitive: "",
-              currentForm: "",
-              note: "",
-            },
-            explanation:
-              "免费翻译 · 英文表达与本段中文译文匹配。释义未经过 AI 分析，请结合原句理解。",
-            example: candidate.sentence,
-            exampleTranslation: "",
-            category: "technical",
-          });
-          return termId;
-        };
-        let cursor = 0;
-        for (const match of matches.sort((a, b) => a.start - b.start)) {
-          if (match.start > cursor)
-            segments.push({
-              type: "text",
-              text: chinese.slice(cursor, match.start),
-            });
-          const { candidate } = match;
-          const termId = createTerm(candidate, candidate.meaning);
-          segments.push({
-            type: "term",
-            text: candidate.text,
-            termId,
-            meaning: candidate.meaning,
-            sentence: candidate.sentence,
-          });
-          cursor = match.end;
-        }
-        if (cursor < chinese.length || !segments.length)
-          segments.push({ type: "text", text: chinese.slice(cursor) });
         terms.push(...paragraphTerms);
         return await emit(
           { id: block.id, original: block.original, segments },

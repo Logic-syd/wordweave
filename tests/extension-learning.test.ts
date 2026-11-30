@@ -28,7 +28,7 @@ const screenshotSource =
 
 describe("professional terms in Chinese sentences", () => {
   it.each(["low", "medium", "high"] as const)(
-    "keeps agentic workflows whole without filling the %s budget with everyday words",
+    "keeps whole professional terms and useful vocabulary without basic-word padding at %s",
     async (retention) => {
       const chinese =
         "难以自我纠正的部分原因，是代理工作流程用起来很顺手。在忙碌的一天里，快速、顺畅而且往往正确的回答让人耳目一新，但这也容易让你放松警惕。";
@@ -46,6 +46,7 @@ describe("professional terms in Chinese sentences", () => {
       expect(readable(article)).toEqual([chinese]);
       expect(article.version!.occurrences.map((term) => term.form)).toEqual([
         "agentic workflows",
+        "vigilance",
       ]);
       expect(article.version!.occurrences[0].sentence).toBe(
         screenshotSource.split(". ")[0] + ".",
@@ -151,12 +152,13 @@ describe("free contextual vocabulary", () => {
       article
         .version!.paragraphs[0].segments.filter((s) => s.type === "term")
         .map((s) => s.text),
-    ).toEqual(["Critical thinking"]);
+    ).toEqual(["Critical thinking", "curiosity"]);
     expect(article.version!.paragraphs[0]).not.toHaveProperty(
       "referenceSegments",
     );
     expect(article.version!.occurrences.map((o) => o.form)).toEqual([
       "Critical thinking",
+      "curiosity",
     ]);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
@@ -197,13 +199,16 @@ describe("free contextual vocabulary", () => {
       { ...context, retention: "low" },
       fetcher,
     );
-    expect(article.version!.paragraphs[0].segments).toEqual([
-      { type: "text", text: "认知负荷不同于别人的认知负荷。" },
-    ]);
+    expect(readable(article)).toEqual(["认知负荷不同于别人的认知负荷。"]);
+    expect(article.version!.occurrences.map((o) => o.form)).not.toContain(
+      "Cognitive load",
+    );
     expect(article.version!.paragraphs[0]).not.toHaveProperty(
       "referenceSegments",
     );
-    expect(article.version!.occurrences).toEqual([]);
+    expect(article.version!.occurrences.map((o) => o.form)).toEqual([
+      "differs",
+    ]);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 

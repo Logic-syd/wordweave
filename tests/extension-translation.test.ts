@@ -505,11 +505,19 @@ describe("extension free translation", () => {
     expect(article.version!.paragraphs[0]).not.toHaveProperty(
       "referenceSegments",
     );
-    expect(article.version!.occurrences).toEqual([]);
-    expect(article.version!.paragraphs[0].segments).toEqual([
-      { type: "text", text: "React 合并多次更新以减少绘制工作。" },
-    ]);
-    expect(article.version!.coverage.newWords).toEqual([]);
+    expect(article.version!.occurrences.map((o) => o.form)).not.toContain(
+      "state updates",
+    );
+    expect(article.version!.occurrences.map((o) => o.form)).not.toContain(
+      "re-renders",
+    );
+    expect(
+      article
+        .version!.paragraphs[0].segments.map((s) =>
+          s.type === "term" ? s.meaning : s.text,
+        )
+        .join(""),
+    ).toBe("React 合并多次更新以减少绘制工作。");
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
@@ -719,7 +727,8 @@ describe("extension direct BYOK AI", () => {
       const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
         const system = JSON.parse(String(init?.body)).messages[0].content;
         expect(system).toContain("完整专业术语");
-        expect(system).toContain("每段没有最低数量要求");
+        expect(system).toContain("35/20/12");
+        expect(system).toContain("长段落不能只留一两个词");
         return envelope(fixture.result);
       });
       const result = await translateArticle(
@@ -1069,17 +1078,12 @@ describe("extension direct BYOK AI", () => {
     const fetcher = vi.fn<typeof fetch>(async () => envelope(output));
     const article = await translateArticle(articleInput, ai, fetcher);
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(article.version!.occurrences.map((item) => item.sentence)).toEqual([
-      source,
-      second,
-    ]);
-    expect(
-      article.version!.occurrences.map((item) => item.word.example),
-    ).toEqual([source, source]);
-    expect(
-      new Set(article.version!.occurrences.map((item) => item.vocabularyId))
-        .size,
-    ).toBe(1);
+    const shared = article.version!.occurrences.filter((item) =>
+      item.form.startsWith("state update"),
+    );
+    expect(shared.map((item) => item.sentence)).toEqual([source, second]);
+    expect(shared.map((item) => item.word.example)).toEqual([source, source]);
+    expect(new Set(shared.map((item) => item.vocabularyId)).size).toBe(1);
     expect(article.version!.paragraphs[2].segments).toEqual([
       { type: "text", text: code },
     ]);
@@ -1090,9 +1094,13 @@ describe("extension direct BYOK AI", () => {
       envelope({ ...output, terms: [{ ...term, example: protectedSentence }] }),
     );
     const other = await translateArticle(articleInput, ai, secondExample);
-    expect(other.version!.occurrences.map((item) => item.word.example)).toEqual(
-      [second, second],
-    );
+    expect(
+      other
+        .version!.occurrences.filter((item) =>
+          item.form.startsWith("state update"),
+        )
+        .map((item) => item.word.example),
+    ).toEqual([second, second]);
     expect(secondExample).toHaveBeenCalledTimes(1);
 
     // Relaxing the reusable example does not permit an occurrence to borrow a

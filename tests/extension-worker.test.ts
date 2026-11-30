@@ -903,7 +903,7 @@ describe("local worker transport and authorization", () => {
 });
 
 describe("local worker translation cache", () => {
-  it.each(["google-free-v5-inline-vocabulary-only", "google-free-v6-professional-terms"])("does not reuse a completed translation from old policy %s after updating", async (signature) => {
+  it.each(["google-free-v5-inline-vocabulary-only", "google-free-v6-professional-terms", "google-free-v7-prose-escapes"])("does not reuse a completed translation from old policy %s after updating", async (signature) => {
     const worker = createWorker();
     const job = success<Job>(await worker.send(startMessage));
     await completed(worker, job.id);

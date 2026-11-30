@@ -8,16 +8,16 @@
 
 当前聚焦英文网页翻译：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
 
-**当前自测版为 0.4.4，尚未提交应用商店。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
+**当前自测版为 0.4.5，尚未提交应用商店。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
 
-0.4.4 修复译文句号前出现反斜杠的问题：在翻译前移除正文中不必要的 Markdown 标点转义，保留原文、格式、代码、链接和真实反斜杠。保留 0.4.3 的选词规则：中文句式中优先保留完整专业术语，不保留 self、relax 等普通词或句子连接词，不拆开连字符词，也不为凑数填满保留量。免费版使用本地专业词表与译文匹配；AI 版采用同样的选词要求。更新会隔离旧版翻译缓存。包含 0.4.2 的弹窗宽度修复。更新自测版时，将新包内的文件覆盖到之前加载的插件目录，再在 `chrome://extensions` 的语境卡片上点击重新加载。
+0.4.5 按原文长度分配英文密度：少／中／多分别约每 35／20／12 个词保留一个英文词或完整词组，分散在段首、段中、段尾。优先专业术语，不足时补充有学习价值的动词、名词和搭配；简单词、连接词和句子结构仍译为中文。免费模式在本地对齐词汇；AI 模式同时接收逐段密度目标，输出过少时本地补充，不为补词额外请求 AI。更新隔离旧翻译缓存。保留 0.4.4 的反斜杠修复和 0.4.2 的弹窗宽度修复。更新自测版时，将新包内的文件覆盖到之前加载的插件目录，在 `chrome://extensions` 点击重新加载，并刷新网页后再翻译。
 
 AI 保存前显示费用、数据去向和第三方服务的简短提示，可展开阅读[使用须知](USAGE.md)。点击「知晓并保存 AI 设置」即可保存，无需输入确认文字；免费翻译不增加确认步骤。弹窗底部也可随时打开完整说明。
 
 - 翻译服务、英文保留量和释义显示集中在浏览器图标弹窗；「AI 设置」在同一弹窗内打开，不需要另开标签页。
 - 开启「网页悬浮按钮」时，Chrome 会请求 `https://*/*` 网页访问权限。授权后在 HTTPS 页右侧显示小精灵；仅点击才读取并发送正文。再次点击恢复原文，再点显示已有译文，不重复请求。正常翻译只显示按钮状态，错误时展开提示；关闭开关停止后续页面注入，并隐藏已打开页面的按钮。浏览器中已授予的网站权限可在 Chrome 的扩展设置另行撤销。
-- 默认免费：Google 普通翻译；用本地专业词表挑选术语，内置词典辅助识别词形。不为挑词、释义或打开词卡额外请求网络。词典来源与许可见 [本地词典说明](data/README.md)。
-- 生词按段落挑选，英文保留量少／中／多分别最多显示 1／2／3 个，不再只集中在文章开头。仅把与译文可靠对应的英文嵌入正文；无法对应的词直接跳过，不追加独立词表，也不为凑数展示其他词典义。少／中／多只调整专业术语的数量上限，不降低选词标准。没有合适术语时整段显示中文。本地词表不能覆盖所有领域，未匹配的词保持中文。
+- 默认免费：Google 普通翻译；在本机用专业词表、实用搭配和内置词典匹配有学习价值的英文。不为挑词、释义或打开词卡额外请求网络。词典来源与许可见 [本地词典说明](data/README.md)。
+- 生词按原文长度和位置挑选，不再设置每段 1／2／3 个的固定上限。中等档的 113 词回归段落保留 6 个表达。优先完整术语，其次实用动词、名词和搭配；基础词和复合词碎片不用于凑数。仅把与译文可靠对应的英文嵌入正文，不追加独立词表。极短的基础句或缺少可靠对应时可少保留；词典对齐不是语义模型，覆盖与语境判断仍有局限。
 - 免费服务改动代码／链接保护标记时，会丢弃该次结果，只翻译周围文字，并由本地恢复原代码和链接。单段内容校验失败不阻止其余段落；网络、鉴权或限流错误仍停止排队请求。恢复失败的段落保留原文，并显示未完成状态。
 - 翻译整段正文，再保留有用的英文表达。X 的长文章、帖子和回复在原段落下方显示完整译文，不移动原有节点；普通文章直接显示学习译文。输入框、导航和代码块不参与翻译。长文页优先处理文章，不拿侧栏、界面标题或回复代替正文。
 - X 长文按顺序分批翻译，显示正文完成数量；识别不全、只有标题或仍有未译段落时，不显示「翻译完成」。「恢复原文」会暂停尚未发出的批次；切回译文复用已有结果，要继续剩余批次需点「继续翻译剩余正文」。
@@ -81,16 +81,16 @@ The browser translation tool in **语境 · Wordweave**, maintained in the same 
 
 The extension focuses on translating English webpages into Chinese while retaining useful English expressions. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
 
-**The current test version is 0.4.4; it has not been submitted to the Chrome Web Store. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
+**The current test version is 0.4.5; it has not been submitted to the Chrome Web Store. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
 
-Version 0.4.4 removes redundant prose punctuation escapes before translation so a period cannot turn into a visible backslash before Chinese punctuation. Original text, formatting, code, links and literal backslashes are preserved. Includes 0.4.3 professional-term selection within Chinese sentences. Everyday words, connectors and compound fragments stay in Chinese, with no minimum term quota. Free mode matches a local professional glossary; AI mode follows the same editorial policy. Old translation caches are isolated. Includes the 0.4.2 popup width fix. To update an unpacked test installation, replace the files in the existing extension directory, then reload Wordweave on `chrome://extensions`.
+Version 0.4.5 distributes retained English throughout each paragraph, aiming for one word or complete expression per 35/20/12 source words at low/medium/high. Domain terms take priority, with useful verbs, nouns and collocations filling sparse sections. Basic words, connectors and sentence structure stay Chinese. AI requests include per-block density targets; local alignment fills sparse AI output without extra provider calls. Old translation caches are isolated. Includes the 0.4.4 punctuation-escape and 0.4.2 popup-width fixes. Replace files in the existing unpacked extension directory, reload Wordweave on `chrome://extensions`, and refresh the webpage before translating again.
 
 Before saving AI settings, a short notice explains charges, data destinations, and third-party services, with expandable [usage details](USAGE.md#english). Select **Acknowledge and save AI settings** without typing a confirmation phrase. Free translation has no extra confirmation step. The full notice is also available from the popup footer.
 
-- **Free by default:** Google provides ordinary translation. A curated professional glossary uses the bundled dictionary for inflections, without additional network requests for selection, meanings or word cards. See [dictionary provenance and licensing](data/README.md).
+- **Free by default:** Google provides ordinary translation. Local domain terms, useful collocations and the bundled dictionary align English with the Chinese result, without additional network requests for selection, meanings or word cards. See [dictionary provenance and licensing](data/README.md).
 - **Compact controls:** Choose the translation service, English retention, and gloss display in the toolbar popup. Optional AI settings open inside the same popup.
 - **Floating button:** Enabling it requests optional `https://*/*` access. It appears on HTTPS pages but reads/sends text only after a click. Further clicks restore the original or reuse existing translations without new requests. Disabling stops future injection and hides existing buttons. Previously granted site access can be revoked separately in Chrome extension settings.
-- **Vocabulary throughout the article:** Low/medium/high retention shows up to 1/2/3 candidates per paragraph. Only reliably aligned English is embedded in Chinese. Unaligned candidates are skipped without separate lists or unrelated dictionary definitions. Low/medium/high changes the upper limit, not the selection standard. Paragraphs with no suitable terms remain fully Chinese. Local glossary coverage is limited; unmatched vocabulary stays in Chinese.
+- **Vocabulary throughout the article:** Density scales with paragraph length instead of fixed 1/2/3-term limits; the 113-word regression paragraph retains six expressions at medium. Prefer whole technical terms, then useful verbs, nouns and collocations. Skip elementary words and compound fragments. Only reliable alignment is inserted inline, never a separate list. Very short basic sentences or unreliable matches can fall below the target. Dictionary alignment has limited coverage and is not a semantic model.
 - **Code/link recovery:** If free translation damages protection markers, that answer is discarded. Only surrounding text is translated, with exact protected values restored locally. An invalid paragraph does not cancel later valid paragraphs; network, authentication and rate-limit failures still stop queued requests. Unrecoverable paragraphs remain original and report incomplete status.
 - **Full paragraphs:** The entire prose is translated before useful English expressions are retained. X long articles, posts and replies show a complete translation beneath each original block without moving native nodes. Ordinary webpages show the learning translation in place. Editors, navigation and code blocks are excluded. Article pages prioritize the body, never substituting sidebar headings or replies.
 - **Long articles:** Ordered batches show body-paragraph coverage. Incomplete extraction, a translated title alone, or missing paragraphs cannot report completion. Restoring the original pauses unsent batches; showing translation reuses available results. Resume remaining batches explicitly with **Continue translating** (`继续翻译剩余正文`).
