@@ -56,17 +56,21 @@ NODE_USE_ENV_PROXY=1 npm run daily:generate -- --date 2026-11-25
 
 After `npm ci`, configure the server-side `DAILY_DEEPSEEK_*` variables, or use the existing `LLM_*` configuration locally. Only the official DeepSeek host is allowed. The command above uses the managed environment's existing Node proxy. Output is staged in `.local/daily-feed/`; publish only its manifest and edition files to `daily-content`. Keep the private journal for resumable work and the day's budget. Remove a stale lock only after confirming the process stopped; never delete the journal to bypass limits.
 
+站主明确要求先发布一篇时，可在同一日期、同一工作目录的命令中加 `--articles 1`，复用原有草稿、三档译文和审校检查点。单篇仍须通过全部质量检查，不能用未审通过的稿件凑数。网站按实际篇数显示切换入口；已发布的日期仍不可改写。未指定该参数时，定时任务继续准备两篇，不会在失败时擅自改为一篇。
+
+For an explicitly requested single-article edition, add `--articles 1` while keeping the same date and work directory. Existing checkpoints and usage counters are reused, and every article must still pass all quality checks. The reader only shows choices for published articles. Published dates remain immutable. The default scheduled run still prepares two articles and does not silently downgrade a failed edition to one.
+
 ## 发布约束 / Publication checks
 
 - 原稿需 1,100–1,700 英文正文词，最终成品至少 1,000 词。代码不计入篇幅，不交给翻译模型改写；行内代码、链接和段落对应均验证。
 - 三档共用基础译文，分别编辑润色，实际英文保留量递增。词卡必须出现在正文，原句对应原段；引用词形匹配原句。评分和结构不能代替人工核实所有事实。首期另有一处否定句校对，记录在 `src/content/daily-editorial-edits.json`，应用修正后重新审校。
-- 独立审校通过且没有阻止发布的问题，两篇才一起写出。失败不会覆盖旧成品；日期发布后不可改写，修订请使用新期次。
+- 独立审校通过且没有阻止发布的问题，所请求的篇数才一起写出（定时任务默认两篇；明确要求的单篇试发为一篇）。失败不会覆盖旧成品；日期发布后不可改写，修订请使用新期次。
 - 审校未通过或三档英文保留量未拉开时，每篇最多进行两轮针对性修订，复用原稿和已有翻译，只修改相关档位的段落与词卡。修订仍须通过原文引用、代码／链接保护和保留量检查；审校检查点绑定具体正文，修改后的正文必须重新审校。所有修订和重审请求计入同一日期的原有预算，不清空计数。两轮后仍不合格则停止发布。
 - 润色只缓存校验合格的完整版本；结构或保护标记不合格的草稿不缓存为可复用结果，避免后续任务反复读取同一份坏草稿而无法恢复。
 - 每日期 journal 上限 **50 次模型请求、1,200,000 输入字符**，每次输入最多 160,000 字符、输出最多 12,000 tokens / 2 MiB。整次作业 24 分钟、单请求 120 秒，普通失败有限重试，遇到鉴权、余额、拒绝或不可重试错误停止。这些是保护上限，不是每日预估用量或精确账单；供应商可能对失败调用收费。
 - Actions 缓存只保存该日期的 journal，重跑复用成功阶段；缓存被删除、失效或换日期会失去该日期预算记录，不能代替供应商账户的消费限制。定期查看 DeepSeek 余额与实际用量。
 
-Drafts target 1,100–1,700 English prose words. Publication requires at least 1,000, exact protected content and paragraph alignment, real word-card occurrences, increasing English retention, and a passing separate editorial review. Both articles publish atomically; existing editions are immutable. Review is model-based and does not establish perfect linguistic or factual accuracy.
+Drafts target 1,100–1,700 English prose words. Publication requires at least 1,000, exact protected content and paragraph alignment, real word-card occurrences, increasing English retention, and a passing separate editorial review. The requested edition publishes atomically (two articles by default, or one when explicitly requested); existing editions are immutable. Review is model-based and does not establish perfect linguistic or factual accuracy.
 
 Each article allows at most two targeted repair rounds for editorial issues or insufficient separation between retention levels. Repairs reuse the source and translations, changing only the relevant paragraphs and cards. Source quotations, protected content and retention remain validated. Reviews are checkpointed against the exact text, so changed content must be reviewed again. Repairs and reviews count against the same persisted daily budget; counters are never reset. An article that still fails is not published. Polishing checkpoints only validated complete versions, so structurally invalid drafts cannot repeatedly block recovery runs.
 

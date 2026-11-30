@@ -63,7 +63,9 @@ export const dailyEditionSchema = z.object({
   schemaVersion: z.literal(1),
   date: publicationDate,
   publishedAt: z.iso.datetime(),
-  articles: z.tuple([dailyArticleSchema, dailyArticleSchema]),
+  // A manually requested single-article edition uses the same review checks.
+  // Scheduled publishing still prepares two articles by default.
+  articles: z.array(dailyArticleSchema).min(1).max(2),
 });
 export type DailyEdition = z.infer<typeof dailyEditionSchema>;
 export type DailyArticle = DailyEdition["articles"][number];
@@ -212,7 +214,10 @@ export function validateDailyEdition(value: unknown): DailyEdition {
       throw new Error("Daily article ID does not match its edition.");
     validateDailyArticle(article);
   });
-  if (edition.articles[0].sourceText === edition.articles[1].sourceText)
+  if (
+    edition.articles.length === 2 &&
+    edition.articles[0].sourceText === edition.articles[1].sourceText
+  )
     throw new Error("The two daily articles must be different.");
   return edition;
 }

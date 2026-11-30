@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Check } from "lucide-react";
+import { dailyReadings } from "@/lib/daily";
 import {
   lessonKey,
   savedLessons,
@@ -85,6 +86,10 @@ export function DailyLessonBar({
     speak: "今日口语 / Daily speaking",
     read: "今日阅读 / Daily reading",
   }[lesson.skill];
+  const readingParts =
+    readingPart !== undefined && lesson.skill === "read"
+      ? dailyReadings(publication?.date ?? day).map((_, index) => index)
+      : [];
   return (
     <section
       className="daily-lesson"
@@ -111,12 +116,12 @@ export function DailyLessonBar({
           </small>
         )}
       </div>
-      {readingPart !== undefined && lesson.skill === "read" && (
+      {readingParts.length > 1 && (
         <nav
           className="daily-reading-switch"
           aria-label="今日英语阅读篇目 / Today's English articles"
         >
-          {([0, 1] as const).map((part) => (
+          {readingParts.map((part) => (
             <Link
               key={part}
               href={part === 0 ? "/read" : "/read?part=2"}

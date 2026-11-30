@@ -21,6 +21,44 @@ function remoteEdition() {
   return edition;
 }
 
+test("a single published article loads without a nonexistent second choice", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(`${tomorrow}T12:00:00Z`));
+  const edition = remoteEdition();
+  edition.articles = [edition.articles[0]];
+  const body = JSON.stringify(edition);
+  const sha256 = createHash("sha256").update(body).digest("hex");
+  await page.route(`${DAILY_FEED}/index.json`, (route) =>
+    route.fulfill({
+      json: { schemaVersion: 1, editions: [{ date: tomorrow, sha256 }] },
+    }),
+  );
+  await page.route(`${DAILY_FEED}/editions/${tomorrow}.json`, (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body,
+    }),
+  );
+  for (const path of ["/read", "/read?part=2"]) {
+    await page.goto(path);
+    await expect(page.locator(".daily-lesson")).toHaveAttribute(
+      "data-content-id",
+      edition.articles[0].id,
+    );
+    await expect(page.locator(".daily-lesson time")).toHaveText(tomorrow);
+    await expect(page.locator(".daily-reading-switch")).toHaveCount(0);
+    await expect(page.locator(".article-heading h1")).toHaveText(
+      edition.articles[0].title,
+    );
+  }
+  const levels = page.locator(".inbox-reading-options .retention-control");
+  await levels.getByRole("button", { name: "多 / High", exact: true }).click();
+  await expect(
+    levels.getByRole("button", { name: "多 / High", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
+
 test("real processed daily reads work without a key and preserve reading levels and bookmarks", async ({
   page,
 }) => {

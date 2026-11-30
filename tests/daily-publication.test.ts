@@ -68,6 +68,24 @@ describe("real daily editorial artifacts", () => {
       "changed code";
     expect(() => validateDailyArticle(literal)).toThrow(/literal content/);
   });
+  it("allows an explicitly prepared single article without weakening its review or count checks", () => {
+    const single = edition();
+    single.articles = [single.articles[0]];
+    expect(validateDailyEdition(single).articles).toHaveLength(1);
+    expect(() => validateDailyEdition({ ...single, articles: [] })).toThrow();
+    expect(() =>
+      validateDailyEdition({
+        ...single,
+        articles: Array(3).fill(single.articles[0]),
+      }),
+    ).toThrow();
+    const rejected = structuredClone(single);
+    rejected.articles[0].review.result.approved = false;
+    expect(() => validateDailyEdition(rejected)).toThrow(/review/);
+    const misnumbered = structuredClone(single);
+    misnumbered.articles[0].id = `sample-daily-${single.date}-2`;
+    expect(() => validateDailyEdition(misnumbered)).toThrow(/ID/);
+  });
   it("rejects identical levels, changed published editions and invalid calendar dates", () => {
     const article = edition().articles[0];
     article.versions.low.content = structuredClone(

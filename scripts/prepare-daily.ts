@@ -45,6 +45,9 @@ function option(name: string, fallback: string) {
   return i >= 0 ? args[i + 1] : fallback;
 }
 const day = publicationDate.parse(option("--date", publicationDay()));
+const articleCount = Number(
+  z.enum(["1", "2"]).parse(option("--articles", "2")),
+);
 const output = resolve(option("--output", ".local/daily-feed"));
 const directory = resolve(option("--work", `.local/daily-publisher/${day}`));
 const path = join(output, "editions", `${day}.json`);
@@ -134,7 +137,9 @@ async function main() {
     if (edition.date !== day)
       throw new Error("Existing edition date mismatch.");
     addToIndex(edition);
-    console.log(`[daily] ${day} already complete; no model requests`);
+    console.log(
+      `[daily] ${day} already published (${edition.articles.length} articles); no model requests`,
+    );
     return;
   }
   mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -153,7 +158,7 @@ async function main() {
     const model = new DailyModel(directory);
     const articles: DailyArticle[] = [];
     const topics = topicsForDay(day);
-    for (let slot = 0; slot < 2; slot++) {
+    for (let slot = 0; slot < articleCount; slot++) {
       const [topic, reference] = topics[slot];
       const prefix = `${slot + 1}`;
       console.log(`[daily] article ${prefix}: ${topic}`);

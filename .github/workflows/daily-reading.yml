@@ -102,12 +102,15 @@ jobs:
           const date = process.env.PUBLICATION_DATE || 'unavailable';
           const published = process.env.PUBLISH_OUTCOME === 'success';
           const checkOnly = process.env.CHECK_ONLY === 'true';
+          const editionPath = `.local/daily-feed/editions/${date}.json`;
+          const articleCount = published && existsSync(editionPath)
+            ? JSON.parse(readFileSync(editionPath, 'utf8')).articles.length : 0;
           const lines = [
             `## 每日阅读 / Daily reading · ${date}`,
             checkOnly
               ? `仅检查凭据，未生成或发布文章。检查结果 / Credentials-only check; no articles generated or published. Result: ${process.env.ACCESS_OUTCOME}.`
               : published
-              ? `已发布或复用该日期的两篇成品，不代表生成了其他日期的文章。 / Two articles for ${date} are published; existing editions are reused.`
+              ? `已发布或复用 ${date} 的 ${articleCount} 篇成品，不代表生成了其他日期的文章。 / ${articleCount} articles for ${date} are published; existing editions are reused.`
               : '本次未发布。网站保留最近一期；请查看失败步骤。 / Nothing published by this run. The site keeps the last successful edition. Inspect the failed step.',
           ];
           const journalPath = `.local/daily-publisher/${date}/journal.json`;
