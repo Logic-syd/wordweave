@@ -1,20 +1,43 @@
 /** Conservative matches in an existing Chinese translation, never word-for-word replacement. */
 const meanings: Record<string, string[]> = {
   "critical thinking": ["批判性思维", "批判性思考"],
-  "healthy skepticism": ["适度的怀疑", "健康的怀疑态度", "合理的怀疑"],
-  "healthy scepticism": ["适度的怀疑", "健康的怀疑态度", "合理的怀疑"],
   "cognitive load": ["认知负荷", "认知负担"],
   "confirmation bias": ["确认偏误", "确认偏差", "证实偏见"],
   "attention span": ["注意力持续时间", "注意力跨度"],
-  "make sense of": ["理解", "弄懂"],
-  "jump to conclusions": ["妄下结论", "草率下结论"],
-  "take for granted": ["视为理所当然", "认为理所当然"],
-  "in the long run": ["从长远来看", "长远来看"],
-  "comfort zone": ["舒适区"],
   "learning curve": ["学习曲线"],
-  "trial and error": ["反复试验", "试错"],
-  "point of view": ["观点", "看法"],
-  "rule of thumb": ["经验法则", "经验规则"],
+  "agentic workflow": [
+    "智能体工作流",
+    "智能体工作流程",
+    "代理工作流",
+    "代理工作流程",
+  ],
+  "autonomous agent": ["自主智能体", "自主代理"],
+  "large language model": ["大型语言模型", "大语言模型", "大型语言模式"],
+  "language model": ["语言模型"],
+  "retrieval-augmented generation": ["检索增强生成", "检索增强型生成"],
+  "prompt injection": ["提示注入", "提示词注入"],
+  "prompt engineering": ["提示工程", "提示词工程"],
+  "context window": ["上下文窗口"],
+  "generative ai": ["生成式人工智能", "生成式 AI", "生成式AI"],
+  "model hallucination": ["模型幻觉"],
+  "tool calling": ["工具调用"],
+  "neural network": ["神经网络"],
+  "machine learning": ["机器学习"],
+  "deep learning": ["深度学习"],
+  "reinforcement learning": ["强化学习"],
+  "fine-tuning": ["微调"],
+  "re-render": ["重新渲染", "重渲染"],
+  "opportunity cost": ["机会成本"],
+  "compound interest": ["复利"],
+  "cash flow": ["现金流", "现金流量"],
+  "marginal cost": ["边际成本"],
+  "confidence interval": ["置信区间"],
+  "statistical significance": ["统计显著性", "统计学意义"],
+  "standard deviation": ["标准差"],
+  "selection bias": ["选择偏差", "选择偏倚"],
+  "randomized controlled trial": ["随机对照试验", "随机对照实验"],
+  "working memory": ["工作记忆"],
+  "executive function": ["执行功能"],
   "state update": ["状态更新"],
   "race condition": ["竞态条件", "竞争条件"],
   "side effect": ["副作用"],
@@ -109,50 +132,36 @@ const meanings: Record<string, string[]> = {
   "state management": ["状态管理"],
   "business logic": ["业务逻辑"],
   "technical debt": ["技术债务", "技术债"],
-  "best practice": ["最佳实践"],
-  "common pitfall": ["常见陷阱"],
-  "root cause": ["根本原因"],
-  "implementation detail": ["实现细节"],
   "backward compatibility": ["向后兼容性", "向后兼容"],
   "backwards compatibility": ["向后兼容性", "向后兼容"],
   "breaking change": ["破坏性更改", "重大更改", "破坏性变更"],
-  "trade-off": ["权衡", "取舍"],
-  "trade off": ["权衡", "取舍"],
-  "under the hood": ["底层", "内部机制"],
-  "out of the box": ["开箱即用"],
-  "in practice": ["在实践中", "实际上"],
-  "in contrast": ["相比之下", "相反"],
-  "as a result": ["因此", "结果"],
-  "in other words": ["换句话说"],
-  "on the other hand": ["另一方面"],
-  "at the same time": ["与此同时", "同时"],
-  "for instance": ["例如"],
-  "for example": ["例如"],
 };
+
+// Match whole concepts first, including plural and space/hyphen variants. Word
+// boundaries alone would match "self" inside "self-correct" or part of a name.
+const variants = new Map<string, string[]>();
+for (const [phrase, senses] of Object.entries(meanings)) {
+  const normalized = phrase.replace(/-/g, " ");
+  variants.set(normalized, senses);
+  const plural = /[^aeiou]y$/.test(normalized)
+    ? normalized.replace(/y$/, "ies")
+    : normalized + "s";
+  variants.set(plural, senses);
+}
+export const professionalExpressionPattern = new RegExp(
+  "(?<![\\w'’\\-])(?:" +
+    [...variants.keys()]
+      .sort((a, b) => b.length - a.length)
+      .map((phrase) =>
+        phrase
+          .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+          .replace(/ /g, "[\\s\\-]+"),
+      )
+      .join("|") +
+    ")(?![\\w'’\\-])",
+  "gi",
+);
+
 export function expressionMeanings(expression: string): string[] {
-  const text = expression.toLowerCase();
-  const avoid = text.match(/^avoid(?:s|ed|ing)? unnecessary (.+)$/);
-  if (avoid) {
-    const objects: Record<string, string[]> = {
-      "re-renders": ["重新渲染", "重渲染"],
-      renders: ["渲染"],
-      requests: ["请求"],
-      work: ["工作"],
-      updates: ["更新"],
-      complexity: ["复杂性", "复杂度"],
-    };
-    return (objects[avoid[1]] ?? []).map((object) => `避免不必要的${object}`);
-  }
-  if (/^introduc(?:e|es|ed|ing) (?:a )?breaking changes?$/.test(text))
-    return ["引入破坏性更改", "引入重大更改", "引入破坏性变更"];
-  if (/^tak(?:e|es|ing) advantage of$/.test(text)) return ["利用"];
-  if (/^tak(?:e|es|ing) into account$/.test(text)) return ["考虑到", "考虑"];
-  if (/^keep(?:s|ing)? in mind$/.test(text)) return ["记住", "牢记"];
-  if (/^keep(?:s|ing)? track of$/.test(text)) return ["跟踪", "追踪", "记录"];
-  return (
-    meanings[text] ??
-    meanings[text.replace(/ies$/, "y")] ??
-    meanings[text.replace(/s$/, "")] ??
-    []
-  );
+  return variants.get(expression.toLowerCase().replace(/[\s-]+/g, " ")) ?? [];
 }

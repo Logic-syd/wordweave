@@ -23,7 +23,10 @@ const extensionId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const extensionUrl = `chrome-extension://${extensionId}/`;
 const secret = `fixture-only-${randomBytes(24).toString("hex")}`;
 const sentence = "React batches state updates to avoid unnecessary re-renders.";
-const expression = "avoid unnecessary re-renders";
+const expression = "re-renders";
+const professionalSource = "Part of the reason it's hard to self-correct for this is that agentic workflows are pleasant. Getting fast, pleasant, often-correct answers is refreshing in a busy day, but that's also why it's easy to relax your vigilance.";
+// Captured from the real free provider during the 0.4.3 screenshot regression.
+const professionalChinese = "很难自我纠正的部分原因是代理工作流程令人愉快。在忙碌的一天中获得快速、愉快且经常正确的答案会令人耳目一新，但这也是为什么你很容易放松警惕。";
 const mode = "local-worker-content-harness";
 const checks = [], providerRequests = [], pageMessages = [], accessLevels = [], unexpectedRequests = [], mockErrors = [], workers = [];
 let store = {};
@@ -53,7 +56,8 @@ function googleTranslation(source) {
   const plain = source.replace(/\\([.\-])/g, "$1");
   const dictionary = new Map([
     [sentence, "React 批量处理状态更新，以避免不必要的重新渲染。"],
-    [expression, "避免不必要的重新渲染"], ["state updates", "状态更新"],
+    [expression, "重新渲染"], ["state updates", "状态更新"],
+    [professionalSource, professionalChinese],
     ["batches state updates", "批量处理状态更新"], ["unnecessary re-renders", "不必要的重新渲染"],
     ["React state updates", "React 状态更新"],
     ["I missed the last bus, so I walked home in the rain. My neighbor brought me a warm bowl of soup. 😀", "我错过了末班车，只能冒雨走回家。邻居给我送来一碗热汤。😀"],
@@ -70,16 +74,16 @@ function aiGeneration(paragraphs) {
   return {
     title: "本地 AI 测试夹具",
     terms: used ? [{
-      id: "expression", lemma: expression, partOfSpeech: "phrase", meaning: "避免不必要的重新渲染",
-      grammar: { article: "", plural: "", infinitive: "", currentForm: "", note: "avoid 后接名词或动名词。" },
+      id: "expression", lemma: expression, partOfSpeech: "phrase", meaning: "重新渲染",
+      grammar: { article: "", plural: "", infinitive: "", currentForm: "", note: "" },
       explanation: "测试夹具表达说明。", example: sentence,
       exampleTranslation: "React 批量处理状态更新，以避免不必要的重新渲染。", category: "general",
     }] : [],
     paragraphs: paragraphs.map((paragraph) => ({
       id: paragraph.id,
       segments: plain(paragraph.source).includes(sentence) ? [
-        { type: "text", text: "React 会批量处理状态更新，以 " },
-        { type: "term", text: expression, termId: "expression", meaning: "避免不必要的重新渲染", sentence },
+        { type: "text", text: "React 会批量处理状态更新，以避免不必要的 " },
+        { type: "term", text: expression, termId: "expression", meaning: "重新渲染", sentence },
         { type: "text", text: "。" + plain(paragraph.source).replace(sentence, "") },
       ] : [{ type: "text", text: /^#{1,6}\s/.test(paragraph.source) ? paragraph.source : `测试解释：${paragraph.source}` }],
     })),
@@ -394,7 +398,7 @@ try {
   await expect(page.locator("[data-wordweave-post]")).toHaveCount(2);
   await expect(page.locator("#first-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("我错过了末班车，只能冒雨走回家。");
   await expect(page.locator("#first-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("给我送来一碗热汤。");
-  await expect(page.getByRole("button", { name: "查看词卡：neighbor", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "查看词卡：neighbor", exact: true })).toHaveCount(0);
   await expect(page.locator("#reply-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("这真是件暖心的事。");
   await expect(page.locator("#reply-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("感觉好一些。");
   assert.equal(googleRequests - beforeFeed, 2);
@@ -406,13 +410,9 @@ try {
   report("X-shaped div/span posts and replies send complete prose, including sentences with no glossary match; native post nodes and buttons remain intact");
   await expect(page.locator("[data-wordweave-learning]").filter({ hasText: "本段生词" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "查看词卡：soup", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "查看词卡：neighbor", exact: true }).click();
-  const dictionaryCard = page.getByRole("dialog", { name: "词卡：neighbor", exact: true });
-  await expect(dictionaryCard).toContainText("My neighbor brought me a warm bowl of soup.");
-  await expect(dictionaryCard.locator(".meaning")).toContainText("邻居");
-  await page.getByRole("button", { name: "关闭词卡", exact: true }).click();
-  assert.equal(googleRequests - beforeFeed, 2, "Dictionary cards must not send glossary requests");
-  report("Vocabulary stays inline without a separate list; an aligned word opens the matching meaning and original sentence without network requests");
+  await expect(page.locator('[data-wordweave-learning] button[aria-label^="查看词卡："]')).toHaveCount(0);
+  assert.equal(googleRequests - beforeFeed, 2, "Everyday prose must not send glossary requests");
+  report("Everyday X posts stay completely Chinese without padding the vocabulary budget or adding a separate word list");
   await page.evaluate(() => {
     const article = document.createElement("article");
     article.innerHTML = '<div id="new-post" data-testid="tweetText" lang="en"><span>The library will stay open until midnight during exam week. Bring your student card.</span></div>';
@@ -496,6 +496,29 @@ try {
   // Draft editors. Capture after checking exact source restoration.
   await page.screenshot({ path: path.join(results, "x-article-translated.png") });
   report(`X long article translates all ${expectedArticleBlocks} blocks in ${articleInputs.length} batch(es), keeps native DOM/code, excludes sidebar/replies, and reuses results on display toggle (${process.env.WORDWEAVE_X_SNAPSHOT ? "independent saved real-page HTML" : "authored DOM fixture"}; provider responses mocked)`);
+  await page.goto(`${fixtureUrl}/professional-terms`);
+  await page.evaluate((source) => {
+    const paragraph = document.createElement("p");
+    paragraph.id = "professional-paragraph";
+    paragraph.textContent = source;
+    document.querySelector("article").replaceChildren(paragraph);
+  }, professionalSource);
+  const beforeProfessional = googleRequests;
+  await openController(); await generate();
+  const professional = page.locator("#professional-paragraph [data-wordweave-learning]");
+  await expect(professional).toContainText("自我纠正");
+  await expect(professional).toContainText("很容易放松警惕");
+  await expect(professional.getByRole("button", { name: "查看词卡：agentic workflows", exact: true })).toHaveCount(1);
+  await expect(professional.locator('button[aria-label^="查看词卡："]')).toHaveCount(1);
+  await expect(professional).not.toContainText("self");
+  await expect(professional).not.toContainText("relax");
+  await page.screenshot({ path: path.join(results, "professional-terms.png") });
+  await professional.getByRole("button", { name: "查看词卡：agentic workflows", exact: true }).click();
+  const professionalCard = page.getByRole("dialog", { name: "词卡：agentic workflows", exact: true });
+  await expect(professionalCard).toContainText(professionalSource.split(". ")[0] + ".");
+  await expect(professionalCard.locator(".meaning")).toContainText("代理工作流程");
+  assert.equal(googleRequests - beforeProfessional, 1);
+  report("Screenshot paragraph keeps only the complete agentic workflows term; self-correct and relax stay Chinese, and its word card needs no extra request");
   assert.ok(!JSON.stringify(store["wordweave.translation.cache"]).includes(secret)); assert.deepEqual(mockErrors, []); assert.deepEqual(unexpectedRequests, []); assert.ok(accessLevels.length >= 2);
   assert.ok(providerRequests.every((request) => request.origin === "https://translate.googleapis.com" || request.origin === providerUrl));
   const summary = {

@@ -1,5 +1,8 @@
-import { expressionMeanings } from "./expression-meanings";
-import { learningWord } from "./learning-words";
+import {
+  expressionMeanings,
+  professionalExpressionPattern,
+} from "./expression-meanings";
+import { professionalWord } from "./learning-words";
 import { toString } from "mdast-util-to-string";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
@@ -15,14 +18,6 @@ import {
 export const FREE_TRANSLATION_ENDPOINT =
   "https://translate.googleapis.com/translate_a/single";
 const parser = unified().use(remarkParse);
-const expressionPatterns = [
-  /\b(?:critical thinking|healthy skepticism|healthy scepticism|cognitive load|confirmation bias|attention span|make sense of|jump to conclusions|take for granted|in the long run|comfort zone|learning curve|trial and error|point of view|rule of thumb)\b/gi,
-  /\bavoid(?:s|ed|ing)? unnecessary (?:re-renders|renders|requests|work|updates|complexity)\b/gi,
-  /\bintroduc(?:e|es|ed|ing) (?:a )?breaking changes?\b/gi,
-  /\b(?:take|takes|taking) (?:advantage of|into account)\b/gi,
-  /\b(?:keep|keeps|keeping) (?:in mind|track of)\b/gi,
-  /\b(?:trade[- ]offs?|backward compatibility|backwards compatibility|breaking changes?|race conditions?|state updates?|side effects?|event loop|call stack|memory leaks?|garbage collection|dependency injection|error handling|type safety|type inference|type checking|runtime errors?|compile time|run time|build time|source code|open source|pull requests?|code review|unit tests?|integration tests?|end-to-end tests?|test coverage|design patterns?|data structures?|time complexity|space complexity|performance bottlenecks?|rendering performance|user experience|edge cases?|use cases?|single source of truth|separation of concerns|higher[- ]order functions?|pure functions?|immutable data|mutable state|asynchronous operations?|concurrent requests?|lazy loading|code splitting|tree shaking|server[- ]side rendering|client[- ]side rendering|static analysis|continuous integration|continuous deployment|version control|distributed systems?|load balancing|rate limiting|request lifecycle|connection pooling|database transactions?|database queries|query optimization|access control|security vulnerabilities|environment variables|configuration files?|command line|standard library|public API|return values?|default values?|function calls?|function parameters?|optional parameters?|reference types?|primitive types?|strict mode|object references?|event handlers?|event listeners?|callback functions?|promise chains?|async functions?|nested loops?|infinite loops?|network requests?|HTTP requests?|response headers?|request headers?|response body|request body|cache invalidation|data fetching|data flow|state management|business logic|technical debt|best practices|common pitfalls|root cause|implementation details|under the hood|out of the box|in practice|in contrast|as a result|in other words|on the other hand|in terms of|at the same time|for instance|for example)\b/gi,
-];
 
 type Candidate = {
   text: string;
@@ -52,7 +47,7 @@ export function selectExpressions(
     end: number;
     score: number;
   })[] = [];
-  for (const pattern of expressionPatterns) {
+  for (const pattern of [professionalExpressionPattern]) {
     pattern.lastIndex = 0;
     for (const match of prose.matchAll(pattern)) {
       const start = match.index;
@@ -75,11 +70,13 @@ export function selectExpressions(
       });
     }
   }
-  for (const match of prose.matchAll(/\b[A-Za-z]{4,25}\b/g)) {
+  for (const match of prose.matchAll(
+    /(?<![\w'’\-])[A-Za-z]+(?:[-'’][A-Za-z]+)*(?![\w'’\-])/g,
+  )) {
     const start = match.index,
       end = start + match[0].length;
     if (found.some((other) => start < other.end && end > other.start)) continue;
-    const word = learningWord(match[0]);
+    const word = professionalWord(match[0]);
     if (!word) continue;
     const sentence = sentences.find((part) => part.includes(match[0]));
     if (!sentence || sentence.length > 1200) continue;
@@ -91,7 +88,7 @@ export function selectExpressions(
       start,
       end,
       sentence,
-      score: Math.min(word.rank, 10000) / 1000,
+      score: 10,
     });
   }
   const unique = [
@@ -371,7 +368,7 @@ export async function freeTranslation(
               "免费翻译 · 英文表达与本段中文译文匹配。释义未经过 AI 分析，请结合原句理解。",
             example: candidate.sentence,
             exampleTranslation: "",
-            category: "general",
+            category: "technical",
           });
           return termId;
         };

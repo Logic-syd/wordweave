@@ -276,10 +276,10 @@ async function digest(value: string): Promise<string> {
 }
 async function providerSignature(value: ExtensionConfig) {
   return value.translationMode === "free"
-    ? "google-free-v5-inline-vocabulary-only"
+    ? "google-free-v6-professional-terms"
     : digest(
         JSON.stringify({
-          provider: `native-providers-v3:${value.aiProvider}`,
+          provider: `native-providers-v4-professional-terms:${value.aiProvider}`,
           baseUrl: normalizeAIBaseUrl(value.aiBaseUrl),
           model: value.aiModel.trim(),
           keyHash: await digest(value.aiApiKey),

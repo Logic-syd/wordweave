@@ -903,6 +903,37 @@ describe("local worker transport and authorization", () => {
 });
 
 describe("local worker translation cache", () => {
+  it("does not reuse a completed translation from the old basic-word policy after updating", async () => {
+    const worker = createWorker();
+    const job = success<Job>(await worker.send(startMessage));
+    await completed(worker, job.id);
+    const cached = worker.store[cacheKey] as {
+      jobs: (Job & { providerSignature: string; fingerprint: string })[];
+    };
+    const old = cached.jobs[0];
+    old.providerSignature = "google-free-v5-inline-vocabulary-only";
+    const bytes = await webcrypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(
+        JSON.stringify({
+          signature: old.providerSignature,
+          sourceUrl: startMessage.input.sourceUrl,
+          title: startMessage.input.title,
+          blocks: startMessage.input.blocks,
+          retention: startMessage.retention,
+        }),
+      ),
+    );
+    old.fingerprint = Buffer.from(bytes).toString("hex");
+    const updated = createWorker({ store: worker.store });
+    const next = success<Job>(await updated.send(startMessage));
+    expect(next.id).not.toBe(job.id);
+    await completed(updated, next.id);
+    expect(updated.translate).toHaveBeenCalledTimes(1);
+    expect(success<Job>(await updated.send(startMessage)).id).toBe(next.id);
+    expect(updated.translate).toHaveBeenCalledTimes(1);
+  });
+
   it("responds immediately, coalesces concurrent starts and reuses completed work after restart", async () => {
     let finish!: () => void;
     const pending = new Promise<void>((resolve) => {

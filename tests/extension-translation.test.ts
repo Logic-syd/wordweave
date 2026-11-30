@@ -8,6 +8,7 @@ import { splitTranslationText } from "../extension/src/free-translation";
 import { readBoundedJson } from "../extension/src/translation-network";
 import type { ArticleInput } from "../extension/src/protocol";
 import { AI_PROVIDERS } from "../extension/src/providers";
+import type { Generation, Segment } from "../src/lib/schemas";
 
 const source = "React batches state updates to avoid unnecessary re-renders.";
 const input = (text = source): ArticleInput => ({
@@ -284,7 +285,7 @@ describe("official AI providers", () => {
 });
 
 describe("extension free translation", () => {
-  it("translates complete everyday paragraphs and finds local vocabulary without glossary requests", async () => {
+  it("translates complete everyday paragraphs into Chinese without unnecessary retained words or glossary requests", async () => {
     const paragraphs = [
       "I missed the last bus, so I walked home in the rain. My neighbor brought me a warm bowl of soup.",
       "That was a kind thing to do. I hope you feel better tomorrow.",
@@ -299,25 +300,43 @@ describe("extension free translation", () => {
       expect(index).toBeGreaterThanOrEqual(0);
       return google(translations[index]);
     });
-    const result = await translateArticle({
-      ...input(),
-      blocks: paragraphs.map((markdown, index) => ({ id: `b${index}`, markdown })),
-    }, free, fetcher);
+    const result = await translateArticle(
+      {
+        ...input(),
+        blocks: paragraphs.map((markdown, index) => ({
+          id: `b${index}`,
+          markdown,
+        })),
+      },
+      free,
+      fetcher,
+    );
     expect(fetcher).toHaveBeenCalledTimes(2);
-    expect(result.version!.occurrences.some((word) => word.form === "neighbor")).toBe(true);
+    expect(result.version!.occurrences).toEqual([]);
     // Replacing aligned English by its meaning must reproduce the ENTIRE
     // provider translation; separate dictionary references do not alter prose.
-    expect(result.version!.paragraphs.map((paragraph) => paragraph.segments.map((segment) => segment.type === "term" ? segment.meaning : segment.text).join(""))).toEqual(translations);
-    const soup = result.version!.occurrences.find((word) => word.form === "soup");
-    if (soup) expect(soup.meaning.split("；")[0]).toBe("汤");
+    expect(
+      result.version!.paragraphs.map((paragraph) =>
+        paragraph.segments
+          .map((segment) =>
+            segment.type === "term" ? segment.meaning : segment.text,
+          )
+          .join(""),
+      ),
+    ).toEqual(translations);
   });
 
   it("does not report untranslated English prose as a successful free translation", async () => {
     const fetcher = vi.fn<typeof fetch>(async (url) =>
       google(new URL(String(url)).searchParams.get("q")!),
     );
-    await expect(translateArticle(input("The train will arrive after the station closes."), free, fetcher))
-      .rejects.toThrow("没有返回中文译文");
+    await expect(
+      translateArticle(
+        input("The train will arrive after the station closes."),
+        free,
+        fetcher,
+      ),
+    ).rejects.toThrow("没有返回中文译文");
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
@@ -331,7 +350,7 @@ describe("extension free translation", () => {
     expect(article.version!.paragraphs[0].original).toBe(source);
     expect(article.version!.occurrences.map((item) => item.form)).toEqual([
       "state updates",
-      "avoid unnecessary re-renders",
+      "re-renders",
     ]);
     expect(
       article.version!.occurrences.every(
@@ -414,7 +433,9 @@ describe("extension free translation", () => {
       );
     });
     const article = await translateArticle(input(), free, fetcher);
-    expect(article.version!.paragraphs[0]).not.toHaveProperty("referenceSegments");
+    expect(article.version!.paragraphs[0]).not.toHaveProperty(
+      "referenceSegments",
+    );
     expect(article.version!.occurrences).toEqual([]);
     expect(article.version!.paragraphs[0].segments).toEqual([
       { type: "text", text: "React 合并多次更新以减少绘制工作。" },
@@ -474,8 +495,18 @@ describe("extension free translation", () => {
       expect(q).toBe(" to update state.");
       return google("来更新状态。");
     });
-    const repaired = await translateArticle(input("Use `safe()` to update state."), free, damaged);
-    expect(repaired.version!.paragraphs[0].segments.map((s) => s.type === "term" ? s.meaning : s.text).join("")).toBe("使用`safe()`来更新状态。");
+    const repaired = await translateArticle(
+      input("Use `safe()` to update state."),
+      free,
+      damaged,
+    );
+    expect(
+      repaired
+        .version!.paragraphs[0].segments.map((s) =>
+          s.type === "term" ? s.meaning : s.text,
+        )
+        .join(""),
+    ).toBe("使用`safe()`来更新状态。");
     expect(damaged).toHaveBeenCalledTimes(3);
     const injected = vi.fn<typeof fetch>(async () =>
       google("中文 [点击](https://tracker.example)"),
@@ -522,14 +553,131 @@ describe("extension free translation", () => {
 });
 
 describe("extension direct BYOK AI", () => {
+  const professionalFixture = (): { source: string; result: Generation } => {
+    const sentences = [
+      "It is hard to self-correct when agentic workflows are pleasant.",
+      "You can relax during a busy day.",
+      "We study metacognitive calibration.",
+    ];
+    const words = [
+      ["self", "自我", 0],
+      ["correct", "纠正", 0],
+      ["agentic workflows", "智能体工作流", 0],
+      ["pleasant", "顺手", 0],
+      ["relax", "放松", 1],
+      ["busy", "忙碌", 1],
+      // This domain concept is intentionally absent from the local glossary.
+      ["metacognitive calibration", "元认知校准", 2],
+    ] as const;
+    const terms: Generation["terms"] = words.map(([form, meaning, index], id) => ({
+      id: `t${id}`,
+      lemma: form,
+      partOfSpeech: "phrase",
+      meaning,
+      grammar: {
+        article: "",
+        plural: "",
+        infinitive: "",
+        currentForm: "",
+        note: "",
+      },
+      explanation: "语境含义",
+      example: sentences[index],
+      exampleTranslation: "用于验证选词的中文句子。",
+      category: "technical",
+    }));
+    const term = (index: number): Segment => ({
+      type: "term",
+      text: words[index][0],
+      meaning: words[index][1],
+      termId: `t${index}`,
+      sentence: sentences[words[index][2]],
+    });
+    return {
+      source: sentences.join(" "),
+      result: {
+        title: "专业术语",
+        terms,
+        paragraphs: [
+          {
+            id: "b0",
+            segments: [
+              { type: "text", text: "难以" },
+              term(0),
+              term(1),
+              { type: "text", text: "，因为" },
+              term(2),
+              { type: "text", text: "用起来很" },
+              term(3),
+              { type: "text", text: "。你可以" },
+              term(4),
+              { type: "text", text: "，即使一天很" },
+              term(5),
+              { type: "text", text: "。我们研究" },
+              term(6),
+              { type: "text", text: "。" },
+            ],
+          },
+        ],
+      },
+    };
+  };
+
+  it.each(["low", "medium", "high"] as const)(
+    "keeps Chinese structure and unknown professional terms while removing basic words at %s without another request",
+    async (retention) => {
+      const fixture = professionalFixture();
+      const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
+        const system = JSON.parse(String(init?.body)).messages[0].content;
+        expect(system).toContain("完整专业术语");
+        expect(system).toContain("每段没有最低数量要求");
+        return envelope(fixture.result);
+      });
+      const result = await translateArticle(
+        input(fixture.source),
+        { ...ai, retention },
+        fetcher,
+      );
+      expect(result.version!.occurrences.map((word) => word.form)).toEqual([
+        "agentic workflows",
+        "metacognitive calibration",
+      ]);
+      expect(
+        result
+          .version!.paragraphs[0].segments.map((s) =>
+            s.type === "text" ? s.text : s.meaning,
+          )
+          .join(""),
+      ).toBe(
+        "难以自我纠正，因为智能体工作流用起来很顺手。你可以放松，即使一天很忙碌。我们研究元认知校准。",
+      );
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("still validates source quotations and rejects markup hidden inside a removed basic word's meaning", async () => {
+    for (const fault of ["source", "markup"] as const) {
+      const fixture = professionalFixture();
+      const basic = fixture.result.paragraphs[0].segments
+        .filter((s) => s.type === "term")
+        .find((s) => s.text === "relax")!;
+      if (fault === "source")
+        basic.sentence = "This is not the original sentence.";
+      else basic.meaning = "放松[链接](https://injected.example)";
+      const onPartial = vi.fn();
+      const fetcher = vi.fn<typeof fetch>(async () => envelope(fixture.result));
+      await expect(
+        translateArticle(input(fixture.source), { ...ai, onPartial }, fetcher),
+      ).rejects.toThrow();
+      expect(onPartial).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    }
+  });
+
   it("accepts three complete expressions without mistaking them for isolated word fragments", async () => {
     const sentence =
-      "Use an updater function to avoid unnecessary re-renders and keep updates pure.";
-    const forms = [
-      "updater function",
-      "avoid unnecessary re-renders",
-      "keep updates pure",
-    ];
+      "Use an updater function with immutable data to avoid race conditions.";
+    const forms = ["updater function", "immutable data", "race conditions"];
     const terms = forms.map((form, index) => ({
       id: `t${index}`,
       lemma: form,
@@ -544,7 +692,7 @@ describe("extension direct BYOK AI", () => {
       },
       explanation: "完整表达。",
       example: sentence,
-      exampleTranslation: "使用更新函数避免多余渲染，并保持更新纯粹。",
+      exampleTranslation: "使用更新函数和不可变数据来避免竞态条件。",
       category: "general",
     }));
     const fetcher = vi.fn<typeof fetch>(async () =>
@@ -1064,7 +1212,7 @@ describe("progressive translation latency and validation", () => {
     ).toEqual(["b0"]);
     expect(
       snapshots[0].version!.occurrences.map((occurrence) => occurrence.form),
-    ).toEqual(["state updates", "avoid unnecessary re-renders"]);
+    ).toEqual(["state updates", "re-renders"]);
     release();
     const result = await translated;
     expect(result.version!.paragraphs).toHaveLength(2);

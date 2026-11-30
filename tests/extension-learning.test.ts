@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { translateArticle } from "../extension/src/translation";
-import { learningWord } from "../extension/src/learning-words";
+import {
+  learningWord,
+  professionalWord,
+} from "../extension/src/learning-words";
 import type { ArticleDetail, Retention } from "../extension/src/protocol";
 
 const google = (value: string) =>
@@ -20,6 +23,89 @@ const readable = (article: ArticleDetail) =>
     p.segments.map((s) => (s.type === "text" ? s.text : s.meaning)).join(""),
   );
 
+const screenshotSource =
+  "Part of the reason it's hard to self-correct for this is that agentic workflows are pleasant. Getting fast, pleasant, often-correct answers is refreshing in a busy day, but that's also why it's easy to relax your vigilance.";
+
+describe("professional terms in Chinese sentences", () => {
+  it.each(["low", "medium", "high"] as const)(
+    "keeps agentic workflows whole without filling the %s budget with everyday words",
+    async (retention) => {
+      const chinese =
+        "难以自我纠正的部分原因，是代理工作流程用起来很顺手。在忙碌的一天里，快速、顺畅而且往往正确的回答让人耳目一新，但这也容易让你放松警惕。";
+      const fetcher = vi.fn<typeof fetch>(async (url) => {
+        expect(new URL(String(url)).searchParams.get("q")).toBe(
+          screenshotSource,
+        );
+        return google(chinese);
+      });
+      const article = await translateArticle(
+        input([screenshotSource]),
+        { ...context, retention },
+        fetcher,
+      );
+      expect(readable(article)).toEqual([chinese]);
+      expect(article.version!.occurrences.map((term) => term.form)).toEqual([
+        "agentic workflows",
+      ]);
+      expect(article.version!.occurrences[0].sentence).toBe(
+        screenshotSource.split(". ")[0] + ".",
+      );
+      expect(article.version!.occurrences[0].meaning).toBe("代理工作流程");
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("prefers whole AI concepts over nested phrases and handles plural and hyphen variants", async () => {
+    const source =
+      "Large language models use retrieval augmented generation and fine-tuning.";
+    const chinese = "大型语言模型使用检索增强生成和微调。";
+    const article = await translateArticle(
+      input([source]),
+      { ...context, retention: "high" },
+      async () => google(chinese),
+    );
+    expect(readable(article)).toEqual([chinese]);
+    expect(article.version!.occurrences.map((term) => term.form)).toEqual([
+      "Large language models",
+      "retrieval augmented generation",
+      "fine-tuning",
+    ]);
+  });
+
+  it("keeps connectors in Chinese and never takes a technical word out of an unrelated compound", async () => {
+    const source =
+      "For example, latency is important. As a result, keep in mind that agent-like and self-correct are hyphenated.";
+    const chinese =
+      "例如，延迟很重要。因此，请记住类代理和自我纠正是连字符词。";
+    const article = await translateArticle(
+      input([source]),
+      { ...context, retention: "high" },
+      async () => google(chinese),
+    );
+    expect(readable(article)).toEqual([chinese]);
+    expect(article.version!.occurrences.map((term) => term.form)).toEqual([
+      "latency",
+    ]);
+  });
+
+  it("supports professional concepts outside software without keeping everyday surrounding words", async () => {
+    const source =
+      "Opportunity costs and confidence intervals are important for people studying metabolism.";
+    const chinese = "机会成本和置信区间对于研究新陈代谢的人来说很重要。";
+    const article = await translateArticle(
+      input([source]),
+      { ...context, retention: "high" },
+      async () => google(chinese),
+    );
+    expect(readable(article)).toEqual([chinese]);
+    expect(article.version!.occurrences.map((term) => term.form)).toEqual([
+      "Opportunity costs",
+      "confidence intervals",
+      "metabolism",
+    ]);
+  });
+});
+
 describe("free contextual vocabulary", () => {
   it("uses general dictionary words, inflections and primary meanings without treating product names as verbs", () => {
     expect(learningWord("curiosities")?.lemma).toBe("curiosity");
@@ -29,6 +115,24 @@ describe("free contextual vocabulary", () => {
     expect(learningWord("React")).toBeNull();
     expect(learningWord("this")).toBeNull();
     expect(learningWord("zzmadeupwordzz")).toBeNull();
+  });
+
+  it("uses dictionary inflections only for approved professional senses", () => {
+    expect(professionalWord("algorithms")?.lemma).toBe("algorithm");
+    expect(professionalWord("agents")?.meanings).toEqual([
+      "智能体",
+      "代理程序",
+    ]);
+    expect(professionalWord("microservices")?.meanings).toContain("微服务");
+    for (const word of [
+      "self",
+      "relax",
+      "pleasant",
+      "curiosity",
+      "constructor",
+      "React",
+    ])
+      expect(professionalWord(word)).toBeNull();
   });
 
   it("retains aligned expressions inside prose and omits unaligned dictionary definitions", async () => {
@@ -47,13 +151,12 @@ describe("free contextual vocabulary", () => {
       article
         .version!.paragraphs[0].segments.filter((s) => s.type === "term")
         .map((s) => s.text),
-    ).toEqual(["Critical thinking", "curiosity"]);
+    ).toEqual(["Critical thinking"]);
     expect(article.version!.paragraphs[0]).not.toHaveProperty(
       "referenceSegments",
     );
     expect(article.version!.occurrences.map((o) => o.form)).toEqual([
       "Critical thinking",
-      "curiosity",
     ]);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
@@ -62,7 +165,7 @@ describe("free contextual vocabulary", () => {
     const blocks = Array.from(
       { length: 13 },
       (_, i) =>
-        `Part ${i}: Critical thinking requires curiosity and skepticism.`,
+        `Part ${i}: Critical thinking reduces cognitive load and confirmation bias.`,
     );
     for (const [retention, count] of [
       ["low", 1],
@@ -70,7 +173,7 @@ describe("free contextual vocabulary", () => {
       ["high", 3],
     ] as [Retention, number][]) {
       const fetcher = vi.fn<typeof fetch>(async () =>
-        google("批判性思维需要好奇心和怀疑论。"),
+        google("批判性思维减少认知负荷和确认偏误。"),
       );
       const article = await translateArticle(
         input(blocks),
@@ -87,15 +190,15 @@ describe("free contextual vocabulary", () => {
 
   it("keeps ambiguous Chinese wording unchanged without adding a separate vocabulary list", async () => {
     const fetcher = vi.fn<typeof fetch>(async () =>
-      google("好奇心不是别人的好奇心。"),
+      google("认知负荷不同于别人的认知负荷。"),
     );
     const article = await translateArticle(
-      input(["Curiosity belongs to each individual."]),
+      input(["Cognitive load differs for each individual."]),
       { ...context, retention: "low" },
       fetcher,
     );
     expect(article.version!.paragraphs[0].segments).toEqual([
-      { type: "text", text: "好奇心不是别人的好奇心。" },
+      { type: "text", text: "认知负荷不同于别人的认知负荷。" },
     ]);
     expect(article.version!.paragraphs[0]).not.toHaveProperty(
       "referenceSegments",
@@ -142,7 +245,7 @@ describe("free contextual vocabulary", () => {
     );
     expect(
       article.version!.occurrences.find((o) => o.form === "agent")?.meaning,
-    ).toBe("代理商");
+    ).toBeUndefined();
     expect(readable(article)).toEqual(["旅行代理商预订了我们的假期。"]);
   });
 
