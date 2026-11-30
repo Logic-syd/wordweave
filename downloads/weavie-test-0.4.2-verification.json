@@ -1,0 +1,14 @@
+{
+  "source": "79ed3d79742f4c02b16a4dad4088946b76ef3e79",
+  "version": "0.4.2",
+  "entries": 18,
+  "bytes": 577233,
+  "sha256": "143e759f19cf810f754ad5cb3dfb36097f93245220f388107d6931115740a9dd",
+  "checks": [
+    "16 browser UI checks with explicit Chrome API test doubles",
+    "180px initial viewport, 2x pixel density, 100/150/200% CSS zoom",
+    "extension TypeScript, changed-file lint, unpacked build",
+    "archive contents, version, permissions, local assets and credential-pattern scan"
+  ],
+  "limitations": "Native MV3 installation and Chrome permission dialogs were not tested; no translation service or paid API was called."
+}
