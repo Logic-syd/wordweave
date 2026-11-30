@@ -1,0 +1,121 @@
+{
+  "source": "4c11c51ae746140ed29f2f171b222730efed3a7c",
+  "version": "0.4.5",
+  "entries": 18,
+  "bytes": 581294,
+  "sha256": "bde3aeb416c03a5043f34cc87f4c5bffd0022b854c3ac70705e53653e9005ba6",
+  "checks": [
+    "89 extension unit/worker/translation checks",
+    "19 local integration checks using distributed bundles and fixture HTTP providers",
+    "16 popup/settings/browser UI checks with explicit Chrome API test doubles",
+    "full and extension TypeScript, changed-file lint, unpacked build",
+    "archive content, version, permissions, local assets and credential-pattern scan"
+  ],
+  "real_free_translation": {
+    "provider": "Google free",
+    "requests": 1,
+    "paid_api_requests": 0,
+    "source": "This isn't always a problem, either. Just recently, I was recording a course and had to select one out of three similarly-rated hotels to use as a recording location. I didn't have time to manually review all the reviews, so I delegated the decision to an AI. It worked, and I'd do the same thing again. However, I wouldn't do that when deciding how to invest our money, how to advise our kids on their careers, or at work: what we should build, what changes affect what users, whether it's safe to ship. Take the handoff where being wrong is cheap, keep the reasoning where others will have to deal with the consequences.",
+    "results": [
+      {
+        "retention": "low",
+        "terms": [
+          {
+            "form": "similarly-rated",
+            "meaning": "类似评级的"
+          },
+          {
+            "form": "manually review",
+            "meaning": "手动审查"
+          },
+          {
+            "form": "careers",
+            "meaning": "职业生涯"
+          },
+          {
+            "form": "handoff",
+            "meaning": "交接"
+          }
+        ],
+        "learningText": "这也不总是一个问题。就在最近，我正在录制一门课程，必须从三个similarly-rated（类似评级的）酒店中选择一个作为录制地点。我没有时间manually review（手动审查）所有评论，因此我将决定委托给人工智能。它奏效了，我会再做同样的事情。然而，在决定如何投资我们的钱，如何为我们的孩子的careers（职业生涯）或工作提供建议时，我不会这样做：我们应该构建什么，哪些变化会影响哪些用户，交付是否安全。在错误成本较低的地方进行handoff（交接），在其他人必须承担后果的地方保留推理。"
+      },
+      {
+        "retention": "medium",
+        "terms": [
+          {
+            "form": "recording",
+            "meaning": "录制"
+          },
+          {
+            "form": "recording location",
+            "meaning": "录制地点"
+          },
+          {
+            "form": "delegated",
+            "meaning": "委托"
+          },
+          {
+            "form": "invest",
+            "meaning": "投资"
+          },
+          {
+            "form": "ship",
+            "meaning": "交付"
+          },
+          {
+            "form": "reasoning",
+            "meaning": "推理"
+          }
+        ],
+        "learningText": "这也不总是一个问题。就在最近，我正在recording（录制）一门课程，必须从三个类似评级的酒店中选择一个作为recording location（录制地点）。我没有时间手动审查所有评论，因此我将决定delegated（委托）给人工智能。它奏效了，我会再做同样的事情。然而，在决定如何invest（投资）我们的钱，如何为我们的孩子的职业生涯或工作提供建议时，我不会这样做：我们应该构建什么，哪些变化会影响哪些用户，ship（交付）是否安全。在错误成本较低的地方进行交接，在其他人必须承担后果的地方保留reasoning（推理）。"
+      },
+      {
+        "retention": "high",
+        "terms": [
+          {
+            "form": "recording",
+            "meaning": "录制"
+          },
+          {
+            "form": "similarly-rated",
+            "meaning": "类似评级的"
+          },
+          {
+            "form": "recording location",
+            "meaning": "录制地点"
+          },
+          {
+            "form": "manually review",
+            "meaning": "手动审查"
+          },
+          {
+            "form": "delegated",
+            "meaning": "委托"
+          },
+          {
+            "form": "invest",
+            "meaning": "投资"
+          },
+          {
+            "form": "careers",
+            "meaning": "职业生涯"
+          },
+          {
+            "form": "handoff",
+            "meaning": "交接"
+          },
+          {
+            "form": "deal with",
+            "meaning": "承担"
+          },
+          {
+            "form": "reasoning",
+            "meaning": "推理"
+          }
+        ],
+        "learningText": "这也不总是一个问题。就在最近，我正在recording（录制）一门课程，必须从三个similarly-rated（类似评级的）酒店中选择一个作为recording location（录制地点）。我没有时间manually review（手动审查）所有评论，因此我将决定delegated（委托）给人工智能。它奏效了，我会再做同样的事情。然而，在决定如何invest（投资）我们的钱，如何为我们的孩子的careers（职业生涯）或工作提供建议时，我不会这样做：我们应该构建什么，哪些变化会影响哪些用户，交付是否安全。在错误成本较低的地方进行handoff（交接），在其他人必须deal with（承担）后果的地方保留reasoning（推理）。"
+      }
+    ]
+  },
+  "limitations": "Chrome runtime/storage/permissions are test doubles. Native MV3 installation, permission dialogs and signed-in X were not tested. Browser integration uses fixture translations; one real free-provider response was captured separately and replayed for all three densities. No paid API calls."
+}
