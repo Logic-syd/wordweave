@@ -285,6 +285,75 @@ describe("official AI providers", () => {
 });
 
 describe("extension free translation", () => {
+  it("does not send Markdown punctuation escapes to translation or display them before Chinese punctuation", async () => {
+    const markdown = String.raw`I'm a big fan of these tools\. **My day\-to\-day work uses agents\.** I'm not writing this to advocate for less agentic workflows\!`;
+    const providerText =
+      "I'm a big fan of these tools. **My day-to-day work uses agents.** I'm not writing this to advocate for less agentic workflows!";
+    const chinese =
+      "我是这些工具的忠实粉丝。 **我的日常工作使用智能体。** 我写这篇文章并不是为了提倡减少智能体工作流！";
+    const fetcher = vi.fn<typeof fetch>(async (url) => {
+      const q = new URL(String(url)).searchParams.get("q")!;
+      // The real service can translate the punctuation while leaving its
+      // Markdown escape behind. The fake must not silently unescape the input.
+      return google(
+        q.includes(String.raw`\.`)
+          ? chinese.replaceAll("。", String.raw`\。`)
+          : chinese,
+      );
+    });
+    const article = await translateArticle(input(markdown), free, fetcher);
+    expect(
+      article
+        .version!.paragraphs[0].segments.map((s) =>
+          s.type === "term" ? s.meaning : s.text,
+        )
+        .join(""),
+    ).toBe(chinese);
+    expect(
+      new URL(String(fetcher.mock.calls[0][0])).searchParams.get("q"),
+    ).toBe(providerText);
+    expect(article.version!.paragraphs[0].original).toBe(markdown);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves actual backslashes, literal numbered text, formatting, code and links", async () => {
+    const source =
+      String.raw`1\. Read C:\\SDK\\tools\.txt and the literal \\\. sequence, **then** use \![the guide](https://example.org/file.txt) and ` +
+      "`String.raw`" +
+      String.raw`. Done\.`;
+    const queries: string[] = [];
+    const fetcher = vi.fn<typeof fetch>(async (url) => {
+      const q = new URL(String(url)).searchParams.get("q")!;
+      queries.push(q);
+      return google(
+        q
+          .replace("Read ", "阅读 ")
+          .replace(" and the literal ", " 和字面量 ")
+          .replace(" sequence, ", " 序列，")
+          .replace("then", "然后")
+          .replace(" use ", " 使用 ")
+          .replace(" and ", " 和 ")
+          .replace(/Done\\?\.$/, "完成。"),
+      );
+    });
+    const article = await translateArticle(input(source), free, fetcher);
+    const translated = article
+      .version!.paragraphs[0].segments.map((s) => s.text)
+      .join("");
+    expect(queries[0]).toContain(String.raw`1\.`);
+    expect(queries[0]).toContain(String.raw`C:\\SDK\\tools.txt`);
+    expect(queries[0]).toContain(String.raw`\\.`);
+    expect(queries[0]).toContain("**then**");
+    expect(queries[0]).not.toContain("https://example.org");
+    expect(queries[0]).not.toContain("String.raw");
+    expect(translated).toContain(String.raw`C:\\SDK\\tools.txt`);
+    expect(translated).toContain(
+      String.raw`\![the guide](https://example.org/file.txt)`,
+    );
+    expect(translated).toContain("`String.raw`");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it("translates complete everyday paragraphs into Chinese without unnecessary retained words or glossary requests", async () => {
     const paragraphs = [
       "I missed the last bus, so I walked home in the rain. My neighbor brought me a warm bowl of soup.",
@@ -553,6 +622,24 @@ describe("extension free translation", () => {
 });
 
 describe("extension direct BYOK AI", () => {
+  it("sends readable punctuation to AI while retaining exact original text for source validation", async () => {
+    const markdown = String.raw`I'm a fan of these tools\. **Agentic workflows** can help with day\-to\-day work\!`;
+    const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
+      const request = JSON.parse(String(init?.body));
+      const data = JSON.parse(
+        request.messages.find((m: { role: string }) => m.role === "user")
+          .content,
+      );
+      expect(data.blocks[0].text).toBe(
+        "I'm a fan of these tools. **Agentic workflows** can help with day-to-day work!",
+      );
+      return envelope(aiResult(init));
+    });
+    const article = await translateArticle(input(markdown), ai, fetcher);
+    expect(article.version!.paragraphs[0].original).toBe(markdown);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   const professionalFixture = (): { source: string; result: Generation } => {
     const sentences = [
       "It is hard to self-correct when agentic workflows are pleasant.",
@@ -569,23 +656,25 @@ describe("extension direct BYOK AI", () => {
       // This domain concept is intentionally absent from the local glossary.
       ["metacognitive calibration", "元认知校准", 2],
     ] as const;
-    const terms: Generation["terms"] = words.map(([form, meaning, index], id) => ({
-      id: `t${id}`,
-      lemma: form,
-      partOfSpeech: "phrase",
-      meaning,
-      grammar: {
-        article: "",
-        plural: "",
-        infinitive: "",
-        currentForm: "",
-        note: "",
-      },
-      explanation: "语境含义",
-      example: sentences[index],
-      exampleTranslation: "用于验证选词的中文句子。",
-      category: "technical",
-    }));
+    const terms: Generation["terms"] = words.map(
+      ([form, meaning, index], id) => ({
+        id: `t${id}`,
+        lemma: form,
+        partOfSpeech: "phrase",
+        meaning,
+        grammar: {
+          article: "",
+          plural: "",
+          infinitive: "",
+          currentForm: "",
+          note: "",
+        },
+        explanation: "语境含义",
+        example: sentences[index],
+        exampleTranslation: "用于验证选词的中文句子。",
+        category: "technical",
+      }),
+    );
     const term = (index: number): Segment => ({
       type: "term",
       text: words[index][0],

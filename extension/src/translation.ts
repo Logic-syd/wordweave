@@ -16,6 +16,7 @@ import type { OccurrenceView, Word } from "../../src/lib/types";
 import type { ArticleDetail, ArticleInput, Retention } from "./protocol";
 import { freeTranslation } from "./free-translation";
 import { keepAIExpression } from "./retention-policy";
+import { translationProse } from "./translation-prose";
 import {
   inferAIProvider,
   validateProvider,
@@ -588,7 +589,7 @@ export async function translateArticle(
     return {
       ...source,
       id: block.id,
-      masked: rename(source.masked),
+      masked: translationProse(rename(source.masked)),
       protected: Object.fromEntries(
         Object.entries(source.protected).map(([token, value]) => [
           rename(token),

@@ -8,9 +8,9 @@
 
 当前聚焦英文网页翻译：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
 
-**当前自测版为 0.4.3，尚未提交应用商店。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
+**当前自测版为 0.4.4，尚未提交应用商店。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
 
-0.4.3 改为中文句式中优先保留完整专业术语，不保留 self、relax 等普通词或句子连接词，不拆开连字符词，也不为凑数填满保留量。免费版使用本地专业词表与译文匹配；AI 版采用同样的选词要求。更新会隔离旧版翻译缓存。包含 0.4.2 的弹窗宽度修复。更新自测版时，将新包内的文件覆盖到之前加载的插件目录，再在 `chrome://extensions` 的语境卡片上点击重新加载。
+0.4.4 修复译文句号前出现反斜杠的问题：在翻译前移除正文中不必要的 Markdown 标点转义，保留原文、格式、代码、链接和真实反斜杠。保留 0.4.3 的选词规则：中文句式中优先保留完整专业术语，不保留 self、relax 等普通词或句子连接词，不拆开连字符词，也不为凑数填满保留量。免费版使用本地专业词表与译文匹配；AI 版采用同样的选词要求。更新会隔离旧版翻译缓存。包含 0.4.2 的弹窗宽度修复。更新自测版时，将新包内的文件覆盖到之前加载的插件目录，再在 `chrome://extensions` 的语境卡片上点击重新加载。
 
 AI 保存前显示费用、数据去向和第三方服务的简短提示，可展开阅读[使用须知](USAGE.md)。点击「知晓并保存 AI 设置」即可保存，无需输入确认文字；免费翻译不增加确认步骤。弹窗底部也可随时打开完整说明。
 
@@ -81,9 +81,9 @@ The browser translation tool in **语境 · Wordweave**, maintained in the same 
 
 The extension focuses on translating English webpages into Chinese while retaining useful English expressions. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
 
-**The current test version is 0.4.3; it has not been submitted to the Chrome Web Store. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
+**The current test version is 0.4.4; it has not been submitted to the Chrome Web Store. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
 
-Version 0.4.3 retains complete professional terms within Chinese sentences. Everyday words, connectors and compound fragments stay in Chinese, with no minimum term quota. Free mode matches a local professional glossary; AI mode follows the same editorial policy. Old translation caches are isolated. Includes the 0.4.2 popup width fix. To update an unpacked test installation, replace the files in the existing extension directory, then reload Wordweave on `chrome://extensions`.
+Version 0.4.4 removes redundant prose punctuation escapes before translation so a period cannot turn into a visible backslash before Chinese punctuation. Original text, formatting, code, links and literal backslashes are preserved. Includes 0.4.3 professional-term selection within Chinese sentences. Everyday words, connectors and compound fragments stay in Chinese, with no minimum term quota. Free mode matches a local professional glossary; AI mode follows the same editorial policy. Old translation caches are isolated. Includes the 0.4.2 popup width fix. To update an unpacked test installation, replace the files in the existing extension directory, then reload Wordweave on `chrome://extensions`.
 
 Before saving AI settings, a short notice explains charges, data destinations, and third-party services, with expandable [usage details](USAGE.md#english). Select **Acknowledge and save AI settings** without typing a confirmation phrase. Free translation has no extra confirmation step. The full notice is also available from the popup footer.
 

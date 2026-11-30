@@ -27,6 +27,8 @@ const expression = "re-renders";
 const professionalSource = "Part of the reason it's hard to self-correct for this is that agentic workflows are pleasant. Getting fast, pleasant, often-correct answers is refreshing in a busy day, but that's also why it's easy to relax your vigilance.";
 // Captured from the real free provider during the 0.4.3 screenshot regression.
 const professionalChinese = "很难自我纠正的部分原因是代理工作流程令人愉快。在忙碌的一天中获得快速、愉快且经常正确的答案会令人耳目一新，但这也是为什么你很容易放松警惕。";
+const punctuationSource = "I'm a big fan of these tools. **My day-to-day work uses agents.** I'm not writing this to advocate for less agentic workflows!";
+const punctuationChinese = "我是这些工具的忠实粉丝。 **我的日常工作使用智能体。** 我写这篇文章并不是为了提倡减少智能体工作流！";
 const mode = "local-worker-content-harness";
 const checks = [], providerRequests = [], pageMessages = [], accessLevels = [], unexpectedRequests = [], mockErrors = [], workers = [];
 let store = {};
@@ -53,11 +55,14 @@ function noPrivateInput(value) {
     assert.ok(!value.includes(excluded), `Protected/excluded text reached provider: ${excluded}`);
 }
 function googleTranslation(source) {
-  const plain = source.replace(/\\([.\-])/g, "$1");
+  // Do not repair escaped punctuation in the fake service: doing so hid the
+  // production bug where Google preserved the slash but translated the period.
+  const plain = source;
   const dictionary = new Map([
     [sentence, "React 批量处理状态更新，以避免不必要的重新渲染。"],
     [expression, "重新渲染"], ["state updates", "状态更新"],
     [professionalSource, professionalChinese],
+    [punctuationSource, punctuationChinese],
     ["batches state updates", "批量处理状态更新"], ["unnecessary re-renders", "不必要的重新渲染"],
     ["React state updates", "React 状态更新"],
     ["I missed the last bus, so I walked home in the rain. My neighbor brought me a warm bowl of soup. 😀", "我错过了末班车，只能冒雨走回家。邻居给我送来一碗热汤。😀"],
@@ -229,7 +234,7 @@ try {
   fixtureServer = createServer((request, response) => {
     response.setHeader("Content-Type", "text/html; charset=utf-8");
     if (request.url === "/x-article") response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
-    response.end(request.url === "/x-article" ? xArticleHtml : request.url === "/x-feed" ? xFeedHtml : html);
+    response.end(request.url === "/x-article" ? xArticleHtml : ["/x-feed", "/punctuation"].includes(request.url) ? xFeedHtml : html);
   });
   fixtureUrl = await listen(fixtureServer); worker = createWorker();
   const config = await sendData({ type: "ww:config:get" });
@@ -519,6 +524,31 @@ try {
   await expect(professionalCard.locator(".meaning")).toContainText("代理工作流程");
   assert.equal(googleRequests - beforeProfessional, 1);
   report("Screenshot paragraph keeps only the complete agentic workflows term; self-correct and relax stay Chinese, and its word card needs no extra request");
+  await page.goto(`${fixtureUrl}/punctuation`);
+  await page.evaluate(() => {
+    const strong = document.createElement("strong");
+    strong.textContent = "My day-to-day work uses agents.";
+    document.querySelector("#first-post").replaceChildren(
+      document.createTextNode("I'm a big fan of these tools. "), strong,
+      document.createTextNode(" I'm not writing this to advocate for less agentic workflows!"),
+    );
+    document.querySelector("#reply-post").closest("article").remove();
+  });
+  const punctuationOriginal = await page.locator("#first-post").innerHTML();
+  const beforePunctuation = googleRequests;
+  await openController(); await generate();
+  const punctuated = page.locator("#first-post + [data-wordweave-post] [data-wordweave-learning]");
+  await expect(punctuated).toContainText("我是这些工具的忠实粉丝。");
+  await expect(punctuated).toContainText("我写这篇文章并不是为了提倡减少");
+  await expect(punctuated).toContainText("！");
+  await expect(punctuated).not.toContainText("\\");
+  await expect(punctuated.locator("strong")).toContainText("我的日常工作使用");
+  await expect(punctuated.getByRole("button", { name: "查看词卡：agentic workflows", exact: true })).toHaveCount(1);
+  assert.equal(await page.locator("#first-post").innerHTML(), punctuationOriginal);
+  assert.ok(pageMessages.filter((message) => message.type === "ww:job:start").at(-1).input.blocks[0].markdown.includes(String.raw`tools\.`));
+  assert.equal(googleRequests - beforePunctuation, 1);
+  await page.screenshot({ path: path.join(results, "punctuation-translation.png"), fullPage: true });
+  report("X DOM extraction keeps safe Markdown escaping internally, but translated Chinese punctuation has no stray slash; bold formatting, professional terms and original DOM survive");
   assert.ok(!JSON.stringify(store["wordweave.translation.cache"]).includes(secret)); assert.deepEqual(mockErrors, []); assert.deepEqual(unexpectedRequests, []); assert.ok(accessLevels.length >= 2);
   assert.ok(providerRequests.every((request) => request.origin === "https://translate.googleapis.com" || request.origin === providerUrl));
   const summary = {

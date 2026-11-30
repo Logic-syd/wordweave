@@ -903,7 +903,7 @@ describe("local worker transport and authorization", () => {
 });
 
 describe("local worker translation cache", () => {
-  it("does not reuse a completed translation from the old basic-word policy after updating", async () => {
+  it.each(["google-free-v5-inline-vocabulary-only", "google-free-v6-professional-terms"])("does not reuse a completed translation from old policy %s after updating", async (signature) => {
     const worker = createWorker();
     const job = success<Job>(await worker.send(startMessage));
     await completed(worker, job.id);
@@ -911,7 +911,7 @@ describe("local worker translation cache", () => {
       jobs: (Job & { providerSignature: string; fingerprint: string })[];
     };
     const old = cached.jobs[0];
-    old.providerSignature = "google-free-v5-inline-vocabulary-only";
+    old.providerSignature = signature;
     const bytes = await webcrypto.subtle.digest(
       "SHA-256",
       new TextEncoder().encode(
