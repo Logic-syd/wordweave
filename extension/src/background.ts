@@ -13,6 +13,7 @@ import {
 } from "./protocol";
 import { translateArticle, discoverModels } from "./translation";
 import { inferAIProvider, isAIProvider, validateProvider } from "./providers";
+import { initializeLauncher, launcherState, setLauncher } from "./launcher";
 
 const CONFIG_KEY = "wordweave.config";
 const CREDENTIAL_KEY = "wordweave.ai.session";
@@ -45,6 +46,7 @@ const storageReady = Promise.all([
   chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" }),
   chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" }),
 ]);
+initializeLauncher(storageReady);
 const running = new Map<string, Promise<void>>();
 const activeJobs = new Map<string, LocalJob>();
 const aiRequests = new Set<AbortController>();
@@ -614,6 +616,7 @@ async function handle(
       "ww:status",
       "ww:models:list",
       "ww:cache:clear",
+      "ww:launcher:set",
     ].includes(message.type) &&
     !trusted
   )
@@ -621,6 +624,12 @@ async function handle(
   await initialize();
   const msg = message as ExtensionMessage;
   switch (msg.type) {
+    case "ww:launcher:get":
+      return launcherState();
+    case "ww:launcher:set":
+      if (typeof msg.enabled !== "boolean")
+        throw new RequestError("悬浮按钮设置无效。", 400);
+      return setLauncher(msg.enabled);
     case "ww:config:get":
       return serial(async () => publicConfig(await config()));
     case "ww:config:set": {

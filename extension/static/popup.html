@@ -3,48 +3,117 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>语境 · 网页学习</title>
+    <title>语境 · 翻译</title>
     <link rel="stylesheet" href="ui.css" />
     <script src="popup.js" type="module"></script>
   </head>
   <body class="popup">
-    <header class="brand">
-      <img src="icons/icon-48.png" width="44" height="44" alt="" />
-      <div>
-        <h1>语境</h1>
-        <p>边读，边学一点英文。</p>
+    <main id="translation-view">
+      <header class="brand">
+        <img src="icons/icon-48.png" width="42" height="42" alt="" />
+        <div>
+          <h1>语境</h1>
+          <p>读懂，也记住。</p>
+        </div>
+        <span id="mode-badge" class="badge">免费翻译</span>
+      </header>
+      <div class="language-pair" aria-label="英文翻译为简体中文">
+        <div>
+          <small>原文</small><strong>英语 <span>EN</span></strong>
+        </div>
+        <span class="language-arrow" aria-hidden="true">→</span>
+        <div>
+          <small>译文</small><strong>简体中文 <span>中</span></strong>
+        </div>
       </div>
-      <span id="mode-badge" class="badge">免费翻译</span>
-    </header>
-    <p id="page-title" class="page-title">当前网页</p>
-    <div class="field inline-field">
-      <label for="retention">保留多少英文</label
-      ><select id="retention">
-        <option value="low">少一点</option>
-        <option value="medium" selected>适中</option>
-        <option value="high">多一点</option>
-      </select>
-    </div>
-    <div class="actions">
-      <button id="convert-article" class="primary" type="button">
-        翻译本页 <span aria-hidden="true">→</span>
-      </button>
-      <button id="convert-selection" type="button">翻译选中段落</button>
-      <p class="selection-hint">先划选英文，再翻译所在段落。</p>
-      <div class="view-actions">
-        <button id="restore" class="subtle" type="button">恢复原文</button>
-        <button id="show-translation" class="subtle" type="button">
-          显示翻译
+      <section class="quick-settings" aria-label="翻译设置">
+        <label class="service-row" for="translation-service">
+          <span class="service-symbol" id="service-symbol" aria-hidden="true"
+            >G</span
+          >
+          <span class="service-label">翻译服务</span>
+          <select id="translation-service">
+            <option value="free">Google · 免费</option>
+            <option value="ai">AI · 自己的 Key</option>
+          </select>
+        </label>
+        <div class="quick-row">
+          <label for="retention">保留多少英文</label
+          ><select id="retention">
+            <option value="low">少一点</option>
+            <option value="medium" selected>适中</option>
+            <option value="high">多一点</option>
+          </select>
+        </div>
+        <div class="quick-row">
+          <label for="gloss-mode">中文释义</label
+          ><select id="gloss-mode">
+            <option value="first" selected>首次出现时显示</option>
+            <option value="all">始终显示</option>
+            <option value="click">点击词语时显示</option>
+          </select>
+        </div>
+      </section>
+      <div class="actions">
+        <button id="convert-article" class="primary" type="button">
+          <span aria-hidden="true" class="translate-symbol"
+            >文<span>A</span></span
+          >翻译本页
         </button>
+        <div class="secondary-actions">
+          <button id="convert-selection" type="button">
+            <span aria-hidden="true">⌗</span>翻译选中段落
+          </button>
+          <button id="restore" type="button" disabled>
+            <span aria-hidden="true">↶</span>恢复原文
+          </button>
+          <button id="show-translation" type="button" hidden>
+            <span aria-hidden="true">↔</span>显示翻译
+          </button>
+        </div>
       </div>
-    </div>
-    <p id="status" class="status" role="status" aria-live="polite"></p>
-    <p id="privacy" class="privacy">点击翻译会将待译正文发给 Google。</p>
-    <footer>
-      <button id="settings" class="text-button" type="button">设置</button>
-    </footer>
-    <p class="privacy-link">
-      <a href="privacy.html" target="_blank" rel="noopener">隐私说明</a>
-    </p>
+      <p id="page-title" class="page-title">当前网页</p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <label class="launcher-setting" for="floating-enabled">
+        <span
+          ><strong>网页悬浮按钮</strong
+          ><small>在网页右侧，一键翻译</small></span
+        >
+        <input
+          id="floating-enabled"
+          type="checkbox"
+          role="switch"
+          aria-describedby="launcher-help"
+        />
+      </label>
+      <p id="launcher-help" class="launcher-help">
+        开启需允许在 HTTPS 网页显示，点击才翻译。
+      </p>
+      <p id="privacy" class="privacy">点击翻译，正文才会发送给 Google。</p>
+      <footer class="popup-footer">
+        <button id="settings" class="text-button" type="button">
+          <span aria-hidden="true">⚙</span>AI 设置</button
+        ><a href="privacy.html" target="_blank" rel="noopener"
+          >隐私说明<span aria-hidden="true"> ↗</span></a
+        >
+      </footer>
+    </main>
+    <section id="settings-view" hidden aria-label="AI 设置">
+      <header class="settings-navigation">
+        <button
+          id="back"
+          class="subtle"
+          type="button"
+          aria-label="返回翻译面板"
+        >
+          ←
+        </button>
+        <div>
+          <h2>AI 设置</h2>
+          <p>可选，使用你自己的 Key</p>
+        </div>
+      </header>
+      <iframe id="settings-frame" title="AI 服务与密钥设置"></iframe>
+    </section>
   </body>
 </html>

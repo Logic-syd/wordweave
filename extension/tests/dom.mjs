@@ -553,6 +553,7 @@ try {
         id: "fixture", getURL: () => "chrome-extension://fixture/",
         onMessage: { addListener: (listener) => { window.contentListener = listener; } },
         sendMessage: async (message) => {
+          if (message.type === "ww:launcher:get") return { ok: true, data: { enabled: false } };
           if (message.type === "ww:preferences:get") return { ok: true, data: { retention: "medium", glossMode: "first", translationMode: "free" } };
           if (message.type === "ww:job:start") { window.jobStarts++; input = message.input; return { ok: true, data: { id: "j1", status: "running" } }; }
           if (++polls === 1) return { ok: true, data: { id: "j1", status: "running", article: result(), revision: 1 } };

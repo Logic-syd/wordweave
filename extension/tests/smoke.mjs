@@ -146,10 +146,16 @@ function createWorker() {
       async getBytesInUse() { return Buffer.byteLength(JSON.stringify(store)); },
     } },
     permissions: {
+      onRemoved: { addListener() {} },
       contains: async ({ origins }) => origins.every((origin) => ["https://translate.googleapis.com/*", "http://127.0.0.1/*"].includes(origin)),
       remove: async () => true,
     },
-    tabs: { create: async () => ({ id: 8 }) },
+    scripting: {
+      getRegisteredContentScripts: async () => [],
+      registerContentScripts: async () => {},
+      unregisterContentScripts: async () => {},
+    },
+    tabs: { create: async () => ({ id: 8 }), query: async () => [], sendMessage: async () => ({ ok: true }) },
   };
   runInNewContext(backgroundCode, {
     chrome, fetch: providerFetch, crypto: webcrypto, URL, URLSearchParams, TextEncoder, TextDecoder,
@@ -436,6 +442,33 @@ try {
   await expect(page.locator("#first-post")).toContainText("This post has been edited by its author.");
   assert.equal(googleRequests - beforeFeed, 3);
   report("Explicitly translating newly loaded posts sends only the new post; display toggles reuse all batches, and an edited/recycled post discards its stale translation");
+  await page.goto(`${fixtureUrl}/floating`);
+  const floatingOriginal = await page.locator("article").innerHTML();
+  const beforeFloating = googleRequests;
+  await page.evaluate(await readFile(path.join(root, "extension/dist/content.js"), "utf8"));
+  await page.evaluate(() => {
+    for (const listener of window.__wordweaveSmokeListeners)
+      listener({ type: "ww:launcher:show", enabled: true }, { id: chrome.runtime.id, url: chrome.runtime.getURL("popup.html") }, () => {});
+  });
+  await expect(page.getByRole("button", { name: "语境：翻译本页", exact: true })).toBeVisible();
+  await page.locator(".launcher-button").dispatchEvent("click");
+  await page.waitForTimeout(100);
+  assert.equal(googleRequests, beforeFloating, "Displaying the launcher and synthetic page clicks must not send text");
+  await page.locator(".launcher-button").click();
+  await expect(page.locator('.launcher-button[data-state="translated"]')).toBeVisible({ timeout: 25000 });
+  await expect(page.locator(".panel")).toBeHidden();
+  const afterFloating = googleRequests;
+  assert.ok(afterFloating > beforeFloating);
+  await page.locator(".launcher-button").click();
+  await expect(page.locator('.launcher-button[data-state="original"]')).toBeVisible();
+  assert.equal(await page.locator("article").innerHTML(), floatingOriginal);
+  await page.locator(".launcher-button").click();
+  await expect(page.locator('.launcher-button[data-state="translated"]')).toBeVisible();
+  assert.equal(googleRequests, afterFloating, "Floating view toggles must reuse existing translations");
+  await page.screenshot({ path: path.join(results, "floating-button.png") });
+  await page.getByRole("button", { name: "本页隐藏悬浮按钮", exact: true }).click();
+  await expect(page.locator(".launcher")).toBeHidden();
+  report("Floating launcher sends nothing before a trusted click, translates once, restores/reuses the original result, keeps the panel quiet, and can be dismissed");
   await page.goto(`${fixtureUrl}/x-article`);
   const longArticleOriginal = await page.locator('[data-testid="twitterArticleReadView"]').innerHTML();
   const longArticleCode = await page.locator('pre').allTextContents();

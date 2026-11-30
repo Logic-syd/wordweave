@@ -55,6 +55,8 @@ export type ExtensionMessage =
   | { type: "ww:key:clear" }
   | { type: "ww:status" }
   | { type: "ww:models:list" }
+  | { type: "ww:launcher:get" }
+  | { type: "ww:launcher:set"; enabled: boolean }
   | { type: "ww:preferences:get" }
   | { type: "ww:preferences:set"; retention?: Retention; glossMode?: GlossMode }
   | {
@@ -66,10 +68,17 @@ export type ExtensionMessage =
   | { type: "ww:job:get"; id: string; afterRevision?: number }
   | { type: "ww:job:retry"; id: string }
   | { type: "ww:cache:clear" };
+export type PageState = {
+  phase: "original" | "translating" | "translated" | "error";
+  hasResult: boolean;
+};
 export type ContentMessage =
   | { type: "ww:open"; scope: "article" | "selection" }
   | { type: "ww:restore" }
-  | { type: "ww:show-translation" };
+  | { type: "ww:show-translation" }
+  | { type: "ww:page-state" }
+  | { type: "ww:launcher:show"; enabled: boolean }
+  | { type: "ww:gloss"; glossMode: GlossMode };
 
 export const DEFAULT_CONFIG: ExtensionConfig = {
   translationMode: "free",

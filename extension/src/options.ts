@@ -15,6 +15,9 @@ import {
   validateProvider,
 } from "./providers";
 
+const embedded = new URLSearchParams(location.search).get("popup") === "ai";
+if (embedded) document.body.classList.add("embedded");
+
 const form = document.querySelector<HTMLFormElement>("#config-form")!;
 const key = document.querySelector<HTMLInputElement>("#ai-key")!;
 const provider = document.querySelector<HTMLSelectElement>("#ai-provider")!;
@@ -172,7 +175,7 @@ function applyConfig(config: PublicExtensionConfig) {
   key.value = "";
   replacingKey = false;
   modes.forEach((radio) => {
-    radio.checked = radio.value === config.translationMode;
+    radio.checked = radio.value === (embedded ? "ai" : config.translationMode);
   });
   provider.value = savedConfig.aiProvider ?? "";
   base.value = config.aiBaseUrl;

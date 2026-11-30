@@ -2,6 +2,7 @@ import { extractPage, splitExtraction, type Extraction } from "./extract";
 import { ReadingReplacement } from "./render";
 import { WordCard } from "./word-card";
 import { button, ui, UI_STYLE, spriteIcon } from "./ui";
+import { FloatingButton, FLOATING_STYLE } from "./floating-button";
 import {
   sendMessage,
   type ContentMessage,
@@ -10,6 +11,7 @@ import {
   type Retention,
   type GlossMode,
   type ArticleDetail,
+  type PageState,
 } from "./protocol";
 
 declare global {
@@ -53,6 +55,9 @@ class ContentController {
   private opening = false;
   private requestEpoch = 0;
   private jobRetention: Retention = "medium";
+  private launcher: FloatingButton;
+  private quiet = false;
+  private launcherRevision = 0;
   constructor() {
     const host = ui("div");
     host.dataset.wordweaveUi = "";
@@ -61,7 +66,10 @@ class ContentController {
       "all:initial!important;position:fixed!important;z-index:2147483647!important;pointer-events:none!important;";
     this.root = host.attachShadow({ mode: "open" });
     this.root.append(
-      ui("style", UI_STYLE + ".panel,.word-card{pointer-events:auto}"),
+      ui(
+        "style",
+        UI_STYLE + FLOATING_STYLE + ".panel,.word-card{pointer-events:auto}",
+      ),
     );
     const top = ui("div", undefined, "row between");
     const brand = ui("div", undefined, "row");
@@ -87,10 +95,73 @@ class ContentController {
     this.panel.append(top, this.body);
     this.root.append(this.panel);
     this.card = new WordCard(this.root);
+    this.launcher = new FloatingButton(
+      () => void this.quickToggle(),
+      () => {
+        this.quiet = false;
+        this.panel.hidden = false;
+        this.collapse(false);
+        if (!this.extraction) {
+          this.body.replaceChildren(
+            button("翻译本页", () => void this.open("article"), "primary"),
+          );
+        }
+      },
+    );
+    this.root.append(this.launcher.element);
     document.documentElement.append(host);
     this.panel.hidden = true;
+    void sendMessage<{ enabled: boolean }>({ type: "ww:launcher:get" })
+      .then(({ enabled }) => {
+        if (this.launcherRevision === 0) this.showLauncher(enabled);
+      })
+      .catch(() => undefined);
   }
-  async open(scope: "article" | "selection") {
+  showLauncher(enabled: boolean) {
+    this.launcherRevision++;
+    this.launcher.show(enabled);
+  }
+  pageState(): PageState {
+    return {
+      phase:
+        this.failed || this.message.classList.contains("error")
+          ? "error"
+          : this.busy || this.opening
+            ? "translating"
+            : !this.restored && this.translatedCount > 0
+              ? "translated"
+              : "original",
+      hasResult: !!(
+        this.article ||
+        this.history.length ||
+        this.jobId ||
+        this.resumePolling
+      ),
+    };
+  }
+  applyGloss(glossMode: GlossMode) {
+    this.prefs.glossMode = glossMode;
+    this.replacement?.setGlossMode(glossMode);
+    this.history.forEach((entry) => entry.replacement?.setGlossMode(glossMode));
+    this.render();
+  }
+  private async quickToggle() {
+    this.resetForRoute();
+    if (this.pageState().phase === "error") {
+      this.panel.hidden = false;
+      this.quiet = false;
+      this.collapse(false);
+      return;
+    }
+    this.quiet = true;
+    if (!this.restored && (this.busy || this.opening || this.translatedCount))
+      this.restore();
+    else await this.open("article", true);
+    if (!this.message.classList.contains("error")) this.panel.hidden = true;
+    this.launcher.update(this.pageState());
+  }
+  async open(scope: "article" | "selection", quiet = false) {
+    this.quiet = quiet;
     this.panel.hidden = false;
     this.collapse(false);
     this.resetForRoute();
@@ -183,6 +254,7 @@ class ContentController {
       this.showError(error);
     } finally {
       this.opening = false;
+      this.launcher.update(this.pageState());
     }
   }
   restore() {
@@ -312,11 +384,17 @@ class ContentController {
     this.message.textContent =
       error instanceof Error ? error.message : "操作失败，请重试。";
     this.message.classList.add("error");
+    this.quiet = false;
+    this.panel.hidden = false;
+    this.collapse(false);
+    this.launcher.update(this.pageState());
   }
   private render() {
     this.body.replaceChildren();
     this.message.textContent = "";
     this.message.classList.remove("error");
+    this.launcher.update(this.pageState());
+    if (this.quiet && !this.failed) this.panel.hidden = true;
     if (this.restored) {
       const cached =
         this.article || this.history.length || this.jobId || this.resumePolling;
@@ -643,6 +721,7 @@ class ContentController {
       }
       this.busy = job.status === "pending" || job.status === "running";
       this.failed = job.status === "failed";
+      this.launcher.update(this.pageState());
       if (
         job.status === "succeeded" &&
         this.autoContinue &&
@@ -692,10 +771,26 @@ if (!window.__wordweaveContentInstalled) {
     (message: ContentMessage, sender, respond) => {
       if (
         sender.id !== chrome.runtime.id ||
-        !sender.url?.startsWith(chrome.runtime.getURL(""))
+        sender.tab ||
+        (sender.url !== undefined &&
+          !sender.url.startsWith(chrome.runtime.getURL("")))
       )
         return false;
-      if (message.type === "ww:open") {
+      if (message.type === "ww:page-state") {
+        respond({ ok: true, data: controller.pageState() });
+      } else if (
+        message.type === "ww:launcher:show" &&
+        typeof message.enabled === "boolean"
+      ) {
+        controller.showLauncher(message.enabled);
+        respond({ ok: true, data: null });
+      } else if (
+        message.type === "ww:gloss" &&
+        ["all", "first", "click"].includes(message.glossMode)
+      ) {
+        controller.applyGloss(message.glossMode);
+        respond({ ok: true, data: null });
+      } else if (message.type === "ww:open") {
         void controller.open(message.scope);
         respond({ ok: true, data: null });
       } else if (message.type === "ww:restore") {

@@ -1,6 +1,6 @@
 # 语境插件隐私说明 · Wordweave Extension Privacy Notice
 
-适用于 0.3.4 开发版，更新于 2026-11-30。本说明不适用于旧版安装包或独立网页版。
+适用于 0.4.0 开发版，更新于 2026-11-30。本说明不适用于旧版安装包或独立网页版。
 
 ## 简体中文
 
@@ -28,6 +28,8 @@
 
 ### 权限与删除
 
+网页悬浮按钮默认关闭。主动开启时会请求 `https://*/*` 权限，在 HTTPS 网页中注册仅顶层页面运行的内容脚本，用来显示按钮；显示按钮本身不提取或上传正文。点击后才按当前翻译服务发送待译内容。关闭开关会注销后续注入并隐藏已有按钮；已授予的网站权限需在 Chrome 扩展设置中另行撤销，撤销后按钮也会停用。按钮开关仅保存于本机。
+
 `activeTab` 和 `scripting` 用于点击后读取当前网页、展示或恢复译文；`storage` 用于设置、会话凭据和缓存。Google 域名权限支持免费翻译；配置 AI 时仅申请所选服务的域名权限。自定义服务要求 HTTPS，本机调试允许 localhost / 127.0.0.1 的 HTTP。
 
 设置中的「清除 Key」会删除保存的凭据并切回免费翻译，保留缓存。清除或替换 Key、改变接收地址或切回免费模式时，会停止相关 AI 翻译与模型列表查询，取消尚未发送的段落和重试，并尝试中断进行中的请求。已发送的请求无法撤回，服务商仍可能完成处理并计费；如需停用 Key，请到服务商控制台撤销。「清除翻译缓存」只删除当前翻译缓存，不删除旧版文章和收藏。卸载插件会删除全部插件本机数据；不会删除服务商已收到的数据。
@@ -36,7 +38,7 @@
 
 ## English
 
-Applies to development version 0.3.4, updated 2026-11-30. This notice does not cover older packages or the separate web app.
+Applies to development version 0.4.0, updated 2026-11-30. This notice does not cover older packages or the separate web app.
 
 ### Where content and keys are sent
 
@@ -61,6 +63,8 @@ Free-mode vocabulary selection and dictionary meanings use bundled data locally,
 Session storage is not an encrypted vault and cannot ensure key safety on a compromised device or extension. Records are not synchronized with the Wordweave website.
 
 ### Permissions and deletion
+
+The floating page button is off by default. Enabling it requests optional `https://*/*` access and registers a top-frame content script on HTTPS pages to display the button. Displaying it does not extract or upload page text; clicking translates through the currently selected service. Disabling unregisters future injection and hides existing buttons. Previously granted site access can be revoked separately in Chrome; revocation also disables the button. Its preference is stored locally.
 
 `activeTab` and `scripting` read the current page and display or restore text after your click. `storage` holds preferences, session credentials, and caches. Google host access enables free translation; configuring AI requests access only to the chosen provider's host. Custom endpoints require HTTPS, with HTTP allowed for localhost / 127.0.0.1 development.
 

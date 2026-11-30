@@ -8,8 +8,10 @@
 
 当前聚焦英文网页翻译：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
 
-**当前自测版为 0.3.4，尚未提交应用商店。生词只保留在译文对应位置，移除打断阅读的段后词表；保留 X 长文与保护标记恢复。**
+**当前自测版为 0.4.0，尚未提交应用商店。新增紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
 
+- 翻译服务、英文保留量和释义显示集中在浏览器图标弹窗；「AI 设置」在同一弹窗内打开，不需要另开标签页。
+- 开启「网页悬浮按钮」时，Chrome 会请求 `https://*/*` 网页访问权限。授权后在 HTTPS 页右侧显示小精灵；仅点击才读取并发送正文。再次点击恢复原文，再点显示已有译文，不重复请求。正常翻译只显示按钮状态，错误时展开提示；关闭开关停止后续页面注入，并隐藏已打开页面的按钮。浏览器中已授予的网站权限可在 Chrome 的扩展设置另行撤销。
 - 默认免费：Google 普通翻译；内置约 12,000 条常用词与词形数据，以及常见表达。不为挑词、释义或打开词卡额外请求网络。词典来源与许可见 [本地词典说明](data/README.md)。
 - 生词按段落挑选，英文保留量少／中／多分别最多显示 1／2／3 个，不再只集中在文章开头。仅把与译文可靠对应的英文嵌入正文；无法对应的词直接跳过，不追加独立词表，也不为凑数展示其他词典义。词频只能初步筛选，不代表用户一定不认识该词，也不保证覆盖所有词语。
 - 免费服务改动代码／链接保护标记时，会丢弃该次结果，只翻译周围文字，并由本地恢复原代码和链接。单段内容校验失败不阻止其余段落；网络、鉴权或限流错误仍停止排队请求。恢复失败的段落保留原文，并显示未完成状态。
@@ -75,9 +77,11 @@ The browser translation tool in **语境 · Wordweave**, maintained in the same 
 
 The extension focuses on translating English webpages into Chinese while retaining useful English expressions. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
 
-**The current test version is 0.3.4; it has not been submitted to the Chrome Web Store. Vocabulary stays inline with its matching translation; the paragraph-end word lists are removed. X article support and protection recovery remain available.**
+**The current test version is 0.4.0; it has not been submitted to the Chrome Web Store. Adds a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
 
 - **Free by default:** Google provides ordinary translation. About 12,000 bundled dictionary entries, inflections and common expressions supply vocabulary without additional network requests for selection, meanings or word cards. See [dictionary provenance and licensing](data/README.md).
+- **Compact controls:** Choose the translation service, English retention, and gloss display in the toolbar popup. Optional AI settings open inside the same popup.
+- **Floating button:** Enabling it requests optional `https://*/*` access. It appears on HTTPS pages but reads/sends text only after a click. Further clicks restore the original or reuse existing translations without new requests. Disabling stops future injection and hides existing buttons. Previously granted site access can be revoked separately in Chrome extension settings.
 - **Vocabulary throughout the article:** Low/medium/high retention shows up to 1/2/3 candidates per paragraph. Only reliably aligned English is embedded in Chinese. Unaligned candidates are skipped without separate lists or unrelated dictionary definitions. Frequency is an initial heuristic, not a prediction of what the user knows; coverage and contextual accuracy are not guaranteed.
 - **Code/link recovery:** If free translation damages protection markers, that answer is discarded. Only surrounding text is translated, with exact protected values restored locally. An invalid paragraph does not cancel later valid paragraphs; network, authentication and rate-limit failures still stop queued requests. Unrecoverable paragraphs remain original and report incomplete status.
 - **Full paragraphs:** The entire prose is translated before useful English expressions are retained. X long articles, posts and replies show a complete translation beneath each original block without moving native nodes. Ordinary webpages show the learning translation in place. Editors, navigation and code blocks are excluded. Article pages prioritize the body, never substituting sidebar headings or replies.

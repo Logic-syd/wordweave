@@ -408,4 +408,442 @@ input[readonly] {
   color: #626568;
 }
 /* Original/translation are a pair of display actions, not new translations. */
-.view-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.view-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Compact translation popup; shared controls keep the same rose palette. */
+.popup {
+  width: 370px;
+  max-width: 100vw;
+  max-height: 600px;
+  overflow-y: auto;
+  padding: 20px;
+  background: #fff;
+  color: #302b31;
+  line-height: 1.5;
+}
+.popup .brand {
+  margin: 0 0 18px;
+  gap: 10px;
+}
+.popup .brand h1 {
+  font-size: 21px;
+  letter-spacing: 0.02em;
+  margin: 0 0 2px;
+}
+.popup .brand p {
+  font-size: 11px;
+  color: #93858d;
+}
+.popup .badge {
+  font-size: 11px;
+  font-weight: 550;
+  color: #98536e;
+  background: #fbedf2;
+  padding: 5px 9px;
+}
+.language-pair {
+  display: grid;
+  grid-template-columns: 1fr 28px 1fr;
+  align-items: center;
+  margin-bottom: 14px;
+  gap: 6px;
+}
+.language-pair > div {
+  background: #f5f4f6;
+  border-radius: 14px;
+  padding: 10px 13px;
+}
+.language-pair small {
+  display: block;
+  color: #9b929a;
+  font-size: 10px;
+  margin-bottom: 2px;
+}
+.language-pair strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 17px;
+  font-weight: 600;
+}
+.language-pair strong span {
+  font-size: 11px;
+  color: #b2a9b0;
+  font-weight: 500;
+}
+.language-arrow {
+  text-align: center;
+  color: #b5a7b0;
+  font-size: 22px;
+}
+.quick-settings {
+  background: #f6f5f7;
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 15px;
+  padding: 4px 13px;
+}
+.service-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 53px;
+  border-bottom: 1px solid #eae7ec;
+}
+.service-symbol {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  border-radius: 8px;
+  color: #8f526d;
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.service-label {
+  color: #8c8089;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.popup select {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 18px 6px 4px;
+  color: #54434e;
+  max-width: 100%;
+  font-size: 12px;
+  min-height: 30px;
+}
+.service-row select {
+  flex: 1;
+  width: 0;
+  font-size: 13px;
+  text-align: right;
+  font-weight: 600;
+}
+.quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+}
+.quick-row label {
+  font-size: 12px;
+  color: #7b6f79;
+  white-space: nowrap;
+}
+.quick-row select {
+  max-width: 60%;
+  text-align: right;
+}
+.popup .actions {
+  gap: 8px;
+}
+.popup .actions .primary {
+  width: 100%;
+  min-height: 49px;
+  justify-content: center;
+  background: #f2a8c1;
+  border: 1px solid #ed9ab5;
+  color: #612c44;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 650;
+  box-shadow: 0 3px 8px #ec9bb626;
+}
+.popup .actions .primary:hover {
+  background: #ee98b6;
+}
+.translate-symbol {
+  position: relative;
+  font-size: 16px;
+  margin-right: 5px;
+  line-height: 1;
+}
+.translate-symbol span {
+  font-size: 12px;
+  position: relative;
+  top: 5px;
+  left: -2px;
+}
+.secondary-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.secondary-actions button {
+  min-height: 37px;
+  padding: 6px 8px;
+  border: 1px solid #eee9ed;
+  border-radius: 11px;
+  font-size: 12px;
+  color: #826d7a;
+  gap: 7px;
+}
+.secondary-actions button span {
+  font-size: 17px;
+  color: #b9869b;
+}
+.popup button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.popup .page-title {
+  background: none;
+  margin: 7px 2px 10px;
+  padding: 0;
+  color: #a59aa2;
+  text-align: center;
+  font-size: 10px;
+}
+.popup .status {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+}
+.popup .status:not(:empty) {
+  margin: 7px 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #faf2f5;
+  color: #8d526a;
+}
+.popup .status.error:not(:empty) {
+  background: #fff1ef;
+  color: #a44445;
+  border: 1px solid #f3d2d0;
+}
+.launcher-setting {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 11px;
+  border-top: 1px solid #f0ebef;
+  gap: 10px;
+  cursor: pointer;
+}
+.launcher-setting strong {
+  font-size: 12px;
+  font-weight: 550;
+  display: block;
+}
+.launcher-setting small {
+  font-size: 10px;
+  color: #a69aa4;
+  display: block;
+  margin-top: 2px;
+}
+.launcher-setting input {
+  appearance: none;
+  width: 34px;
+  height: 20px;
+  background: #d9d5db;
+  border-radius: 20px;
+  position: relative;
+  cursor: pointer;
+  margin: 0;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+.launcher-setting input:before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px #5c3e5120;
+  transition: transform 0.15s;
+}
+.launcher-setting input:checked {
+  background: #cf81a0;
+}
+.launcher-setting input:checked:before {
+  transform: translateX(14px);
+}
+.launcher-setting input:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.launcher-help {
+  font-size: 9px;
+  color: #aa9da7;
+  margin: 5px 0 10px;
+}
+.popup .privacy {
+  font-size: 10px;
+  color: #a3919d;
+  margin: 9px 0;
+  line-height: 1.5;
+}
+.popup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -20px -20px;
+  padding: 10px 20px;
+  background: #faf7f9;
+  border-top: 1px solid #f3edf1;
+}
+.popup-footer .text-button {
+  font-size: 12px;
+  color: #8f6278;
+  min-height: 25px;
+  gap: 6px;
+}
+.popup-footer a {
+  font-size: 10px;
+  color: #9f8e99;
+  text-decoration: none;
+}
+.settings-navigation {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  border-bottom: 1px solid #f0e8ed;
+  padding-bottom: 13px;
+  margin-bottom: 8px;
+}
+.settings-navigation h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.settings-navigation p {
+  font-size: 11px;
+  color: #9a8994;
+  margin: 3px 0 0;
+}
+.settings-navigation button {
+  min-height: 34px;
+  padding: 3px 8px;
+  font-size: 24px;
+}
+.popup iframe {
+  display: block;
+  border: 0;
+  width: 100%;
+  height: 477px;
+  background: #fff;
+}
+.options {
+  background: #faf7f9;
+}
+.settings-card {
+  border-color: #eee6ec;
+  box-shadow: 0 8px 32px #6b3b5710;
+  border-radius: 22px;
+}
+.options button.primary {
+  background: #efacc3;
+  color: #612d43;
+  border-color: #efacc3;
+  font-weight: 600;
+}
+.options button.primary:hover {
+  background: #e996b3;
+}
+.options .field input,
+.options .field select {
+  background: #faf8fa;
+  border-color: #e8e0e7;
+  border-radius: 11px;
+}
+.options .mode-picker label:has(:checked) {
+  background: #fbedf3;
+  border-color: #e5b2c6;
+}
+.options .credential-notice {
+  border-radius: 12px;
+  background: #faf2f6;
+  border-color: #efdae5;
+  color: #805769;
+}
+.options.embedded {
+  padding: 0;
+  background: #fff;
+}
+.embedded .settings-card {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 5px 2px;
+  margin: 0;
+  max-width: none;
+}
+.embedded .brand,
+.embedded .mode-picker,
+.embedded .preferences-grid,
+.embedded #free-description {
+  display: none;
+}
+.embedded .field {
+  margin-bottom: 16px;
+}
+.embedded .field label {
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.embedded .field input,
+.embedded .field select {
+  font-size: 13px;
+  min-height: 41px;
+}
+.embedded .credential-notice {
+  padding: 11px;
+  margin-bottom: 14px;
+  font-size: 11px;
+}
+.embedded .credential-notice strong {
+  font-size: 11px;
+}
+.embedded .credential-notice p {
+  font-size: 10px;
+  line-height: 1.65;
+  margin: 5px 0;
+}
+.embedded .help,
+.embedded .api-destination {
+  font-size: 10px;
+  line-height: 1.65;
+}
+.embedded .advanced {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+}
+.embedded .advanced summary {
+  font-size: 11px;
+}
+.embedded .button-row {
+  gap: 8px;
+}
+.embedded .button-row button {
+  font-size: 12px;
+  min-height: 38px;
+}
+.embedded .settings-footer {
+  margin-top: 17px;
+  padding-top: 13px;
+}
+.embedded .settings-footer p,
+.embedded .privacy-link {
+  font-size: 10px;
+}
+.embedded .status {
+  font-size: 11px;
+}
+.embedded .privacy-details {
+  margin-top: 14px;
+}
+.embedded .text-button {
+  font-size: 11px;
+}

@@ -197,6 +197,8 @@ function createWorker(
   const store = options.store ?? {};
   const sessionStore = options.sessionStore ?? {};
   const granted = new Set(options.granted ?? []);
+  let scripts: chrome.scripting.RegisteredContentScript[] = [];
+  let permissionsRemoved: (() => void) | undefined;
   let handler: Handler | undefined;
   const fetch = vi.fn(async () => {
     throw new Error("Unexpected website request or unmocked transport");
@@ -271,6 +273,7 @@ function createWorker(
       },
     },
     permissions: {
+      onRemoved: { addListener: (listener: () => void) => { permissionsRemoved = listener; } },
       contains: vi.fn(async ({ origins }: { origins: string[] }) =>
         origins.every((origin) => granted.has(origin)),
       ),
@@ -279,7 +282,16 @@ function createWorker(
         return true;
       }),
     },
-    tabs: { create: vi.fn(async (options: { url: string }) => options) },
+    scripting: {
+      getRegisteredContentScripts: vi.fn(async () => scripts),
+      registerContentScripts: vi.fn(async (values: chrome.scripting.RegisteredContentScript[]) => { scripts.push(...values); }),
+      unregisterContentScripts: vi.fn(async () => { scripts = []; }),
+    },
+    tabs: {
+      create: vi.fn(async (options: { url: string }) => options),
+      query: vi.fn(async () => [{ id: 7 }]),
+      sendMessage: vi.fn(async () => ({ ok: true })),
+    },
   };
   runInNewContext(workerCode, {
     chrome,
@@ -307,6 +319,7 @@ function createWorker(
     translate,
     discoverModels,
     granted,
+    permissionsRemoved: () => permissionsRemoved?.(),
     send: (message: unknown, sender: Sender = pageSender) =>
       new Promise<ExtensionResponse>((resolve) => {
         if (!handler) throw new Error("Missing worker message handler");
@@ -315,6 +328,37 @@ function createWorker(
   };
 }
 type Worker = ReturnType<typeof createWorker>;
+
+describe("optional page launcher", () => {
+  it("requires explicit UI opt-in and permission, registers persistently, and stops injection when disabled", async () => {
+    const worker = createWorker();
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: false });
+    expect(worker.chrome.scripting.registerContentScripts).not.toHaveBeenCalled();
+    expect(await worker.send({ type: "ww:launcher:set", enabled: true })).toMatchObject({ ok: false, status: 403 });
+    expect(await worker.send({ type: "ww:launcher:set", enabled: true }, uiSender)).toMatchObject({ ok: false });
+    worker.granted.add("https://*/*");
+    expect(success(await worker.send({ type: "ww:launcher:set", enabled: true }, uiSender))).toEqual({ enabled: true });
+    expect(worker.chrome.scripting.registerContentScripts).toHaveBeenCalledWith([expect.objectContaining({ matches: ["https://*/*"], js: ["content.js"], allFrames: false, persistAcrossSessions: true })]);
+    expect(worker.translate).not.toHaveBeenCalled();
+    expect(worker.fetch).not.toHaveBeenCalled();
+    const restarted = createWorker({ store: structuredClone(worker.store), granted: ["https://*/*"] });
+    expect(success(await restarted.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
+    expect(restarted.chrome.scripting.registerContentScripts).toHaveBeenCalledTimes(1);
+    expect(success(await worker.send({ type: "ww:launcher:set", enabled: false }, uiSender))).toEqual({ enabled: false });
+    expect(worker.chrome.scripting.unregisterContentScripts).toHaveBeenCalledTimes(1);
+    expect(worker.chrome.tabs.sendMessage).toHaveBeenLastCalledWith(7, { type: "ww:launcher:show", enabled: false });
+  });
+
+  it("hides the launcher and unregisters its script when the user revokes site access", async () => {
+    const worker = createWorker({ store: { "wordweave.launcher.enabled": true }, granted: ["https://*/*"] });
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
+    worker.granted.clear();
+    worker.permissionsRemoved();
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: false });
+    expect(worker.chrome.scripting.unregisterContentScripts).toHaveBeenCalledTimes(1);
+    expect(worker.translate).not.toHaveBeenCalled();
+  });
+});
 function success<T>(response: ExtensionResponse): T {
   expect(response).toMatchObject({ ok: true });
   if (!response.ok) throw new Error(response.error);

@@ -135,7 +135,7 @@ try {
       return route.continue();
     });
     await context.addInitScript(({ config, library, grantPermission, permissionDelay, baseURL }) => {
-      const state = window.__extensionUIFixture = {
+      const state = window.__extensionUIFixture = window.parent !== window ? window.parent.__extensionUIFixture : {
         config,
         library,
         messages: [],
@@ -146,6 +146,8 @@ try {
         tabMessages: [],
         openedTabs: [],
         closed: 0,
+        launcherEnabled: false,
+        pageState: { phase: "original", hasResult: false },
       };
       function publicConfig() {
         const settings = { ...state.config, hasApiKey: !!state.config.aiApiKey };
@@ -166,6 +168,8 @@ try {
             let data;
             switch (message.type) {
               case "ww:config:get": data = publicConfig(); break;
+              case "ww:launcher:get": data = { enabled: state.launcherEnabled }; break;
+              case "ww:launcher:set": state.launcherEnabled = message.enabled; data = { enabled: message.enabled }; break;
               case "ww:config:set":
                 state.config = { ...state.config, ...message.config, accessToken: "" };
                 data = publicConfig(); break;
@@ -192,14 +196,19 @@ try {
         },
         permissions: {
           request: (options) => {
-            state.permissionRequests.push({ ...options, gestureTurn: Boolean(window.event?.isTrusted && ["click", "submit"].includes(window.event.type)), userActivation: navigator.userActivation.isActive });
+            state.permissionRequests.push({ ...options, gestureTurn: Boolean(window.event?.isTrusted && ["click", "submit", "change"].includes(window.event.type)), userActivation: navigator.userActivation.isActive });
             return new Promise((resolvePermission) => setTimeout(() => resolvePermission(grantPermission), permissionDelay));
           },
           contains: async () => grantPermission,
         },
         tabs: {
           query: async () => [{ id: 42, title: "React state updates · fixture", url: "https://article.fixture.invalid/react" }],
-          sendMessage: async (tabId, message) => { state.tabMessages.push({ tabId, message }); return { ok: true }; },
+          sendMessage: async (tabId, message) => {
+            state.tabMessages.push({ tabId, message });
+            if (["ww:open", "ww:show-translation"].includes(message.type)) state.pageState = { phase: "translated", hasResult: true };
+            if (message.type === "ww:restore") state.pageState = { phase: "original", hasResult: true };
+            return { ok: true, data: state.pageState };
+          },
           create: async (options) => { state.openedTabs.push(options); return { id: 43, ...options }; },
         },
         scripting: {
@@ -481,25 +490,69 @@ try {
     assert.equal(state.optionsOpened, 0);
     assert.equal(state.config.retention, "high");
     assert.deepEqual(state.injectedScripts, [{ target: { tabId: 42 }, files: ["content.js"] }]);
-    assert.deepEqual(state.tabMessages, [{ tabId: 42, message: { type: "ww:open", scope: "article" } }]);
+    const actions = (messages) => messages.filter(({ message }) => ["ww:open", "ww:restore", "ww:show-translation"].includes(message.type));
+    assert.deepEqual(actions(state.tabMessages), [{ tabId: 42, message: { type: "ww:open", scope: "article" } }]);
     assert.equal(state.openedTabs.length, 0);
     await page.locator("#convert-selection").click();
-    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.tabMessages.length)).toBe(2);
+    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.closed)).toBe(2);
     state = await page.evaluate(() => window.__extensionUIFixture);
-    assert.deepEqual(state.tabMessages[1], { tabId: 42, message: { type: "ww:open", scope: "selection" } });
+    assert.deepEqual(actions(state.tabMessages)[1], { tabId: 42, message: { type: "ww:open", scope: "selection" } });
     assert.equal(state.permissionRequests.length, 0);
     const preferencesBeforeToggle = state.messages.filter((message) => message.type === "ww:preferences:set").length;
     await page.locator("#restore").click();
-    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.tabMessages.length)).toBe(3);
+    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.closed)).toBe(3);
     await page.locator("#show-translation").click();
-    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.tabMessages.length)).toBe(4);
+    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.closed)).toBe(4);
     state = await page.evaluate(() => window.__extensionUIFixture);
-    assert.deepEqual(state.tabMessages.slice(2).map((entry) => entry.message.type), ["ww:restore", "ww:show-translation"]);
+    assert.deepEqual(actions(state.tabMessages).slice(2).map((entry) => entry.message.type), ["ww:restore", "ww:show-translation"]);
     assert.equal(state.messages.filter((message) => message.type === "ww:preferences:set").length, preferencesBeforeToggle);
     await page.setViewportSize({ width: 390, height: 700 });
     await page.screenshot({ path: join(screenshots, "popup-free.png"), fullPage: true });
     assert.deepEqual(errors, []);
     assert.deepEqual(externalRequests, []);
+  });
+
+  await check("popup keeps AI setup inside the panel and never returns the saved key to the parent", async () => {
+    const { page, errors } = await fixture("/popup.html");
+    await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
+    await page.locator("#translation-service").selectOption("ai");
+    const settings = page.frameLocator("#settings-frame");
+    await expect(settings.locator("#ai-provider")).toBeVisible();
+    await settings.locator("#ai-provider").selectOption("openai");
+    await settings.locator("#ai-key").fill("fixture-only-popup-secret");
+    await settings.locator("#save").click();
+    await expect(settings.locator("#status")).toContainText("已保存");
+    await expect(settings.locator("#ai-key")).toHaveValue("");
+    await page.setViewportSize({ width: 390, height: 650 });
+    await page.screenshot({ path: join(screenshots, "popup-ai-settings.png"), fullPage: true });
+    await page.locator("#back").click();
+    await expect(page.locator("#mode-badge")).toHaveText("AI 翻译");
+    await expect(page.locator("#settings-frame")).not.toHaveAttribute("src", /options/);
+    const state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.equal(state.optionsOpened, 0);
+    assert.equal(state.openedTabs.length, 0);
+    assert.ok(!JSON.stringify(state.responses).includes("fixture-only-popup-secret"));
+    assert.deepEqual(errors, []);
+  });
+
+  await check("launcher opt-in requests site access in the gesture but never starts a translation; refusal keeps it off", async () => {
+    for (const grantPermission of [true, false]) {
+      const { page, errors } = await fixture("/popup.html", { grantPermission });
+      await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
+      await page.locator("#floating-enabled").check();
+      await expect(page.locator("#status")).toContainText(grantPermission ? "已开启" : "未开启");
+      const state = await page.evaluate(() => window.__extensionUIFixture);
+      assert.equal(state.launcherEnabled, grantPermission);
+      assert.equal(await page.locator("#floating-enabled").isChecked(), grantPermission);
+      assert.deepEqual(state.permissionRequests[0].origins, ["https://*/*"]);
+      assert.ok(state.permissionRequests[0].gestureTurn && state.permissionRequests[0].userActivation);
+      assert.equal(state.tabMessages.filter(({ message }) => message.type === "ww:open").length, 0);
+      if (grantPermission) {
+        await page.locator("#floating-enabled").uncheck();
+        await expect(page.locator("#status")).toContainText("已关闭");
+      }
+      assert.deepEqual(errors, []);
+    }
   });
 
   await check("the four-step install page copies browser management addresses and fits a mobile screen", async () => {
