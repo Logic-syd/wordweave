@@ -1,4 +1,4 @@
-import { extractPage, type Extraction } from "./extract";
+import { extractPage, splitExtraction, type Extraction } from "./extract";
 import { ReadingReplacement } from "./render";
 import { WordCard } from "./word-card";
 import { button, ui, UI_STYLE, spriteIcon } from "./ui";
@@ -33,6 +33,8 @@ class ContentController {
   private extraction: Extraction | null = null;
   private replacement: ReadingReplacement | null = null;
   private article: ArticleDetail | null = null;
+  private queued: Extraction[] = [];
+  private autoContinue = false;
   private history: {
     extraction: Extraction;
     article: ArticleDetail;
@@ -115,6 +117,8 @@ class ContentController {
       this.history = [];
       this.replacement = null;
       this.article = null;
+      this.queued = [];
+      this.autoContinue = false;
       this.extraction = null;
       this.busy = false;
       this.failed = false;
@@ -132,6 +136,7 @@ class ContentController {
     this.opening = true;
     try {
       const extraction = extractPage(scope);
+      const batches = splitExtraction(extraction);
       // Capture selection before asynchronous messaging can shift focus.
       const preferences = await sendMessage<ExtensionPreferences>({
         type: "ww:preferences:get",
@@ -141,7 +146,7 @@ class ContentController {
         entry.extraction.blocks.some((block) => block.element.isConnected),
       );
       // Bound the in-page result history as well as the background disk cache.
-      if (this.history.length >= 20)
+      if (this.history.length + (this.article ? 1 : 0) + batches.length > 20)
         throw new Error("本页已保留 20 组译文。请刷新网页后继续翻译新内容。");
       if (this.article && this.extraction)
         this.history.push({
@@ -149,7 +154,9 @@ class ContentController {
           article: this.article,
           replacement: this.replacement,
         });
-      this.extraction = extraction;
+      this.extraction = batches[0];
+      this.queued = batches.slice(1);
+      this.autoContinue = true;
       this.article = null;
       this.replacement = null;
       this.prefs = {
@@ -180,6 +187,7 @@ class ContentController {
   }
   restore() {
     this.requestEpoch++;
+    this.autoContinue = false;
     this.restoreSkipped = this.replacement?.restore() ?? 0;
     for (const entry of this.history) {
       this.restoreSkipped += entry.replacement?.restore() ?? 0;
@@ -249,6 +257,43 @@ class ContentController {
       )
     );
   }
+  private get translatedBodyCount() {
+    return (
+      (this.replacement?.bodyCount ?? 0) +
+      this.history.reduce(
+        (sum, entry) => sum + (entry.replacement?.bodyCount ?? 0),
+        0,
+      )
+    );
+  }
+  private get expectedBlocks() {
+    const blocks = [
+      ...this.history.map((entry) => entry.extraction),
+      ...(this.extraction ? [this.extraction] : []),
+      ...this.queued,
+    ]
+      .flatMap((entry) => entry.blocks)
+      .filter((block) => block.element.isConnected);
+    // X can reuse the same node for edited text. Only the latest snapshot of
+    // that element counts toward completion, not the stale history entry.
+    return [...new Map(blocks.map((block) => [block.element, block])).values()];
+  }
+  private async nextBatch() {
+    if (this.busy || !this.queued.length || this.restored) return;
+    if (this.article && this.extraction)
+      this.history.push({
+        extraction: this.extraction,
+        article: this.article,
+        replacement: this.replacement,
+      });
+    this.extraction = this.queued.shift()!;
+    this.article = null;
+    this.replacement = null;
+    this.jobId = null;
+    this.revision = -1;
+    this.failed = false;
+    await this.start();
+  }
   private collapse(collapsed: boolean) {
     this.panel.classList.toggle("collapsed", collapsed);
     this.minimize.textContent = collapsed ? "展开" : "收起";
@@ -287,13 +332,23 @@ class ContentController {
       return;
     }
     if (this.replacement || this.history.length) {
+      const expectedBody = this.expectedBlocks.filter(
+        (block) => !block.heading,
+      ).length;
+      const complete =
+        !this.queued.length &&
+        this.translatedCount === this.expectedBlocks.length &&
+        (this.translatedBodyCount > 0 ||
+          this.extraction?.scope === "selection");
       this.title.textContent = this.busy
         ? "语境 · 正在翻译"
         : this.failed
           ? "语境 · 部分翻译未完成"
-          : this.translatedCount
+          : complete
             ? "语境 · 翻译完成"
-            : "语境 · 未显示译文";
+            : this.translatedCount
+              ? "语境 · 正文尚未译完"
+              : "语境 · 未显示译文";
       const label = ui("label", "保留英文的释义");
       const select = ui("select");
       select.setAttribute("aria-label", "中文释义");
@@ -329,14 +384,34 @@ class ContentController {
             "primary",
           ),
         );
+      if (!this.busy && !this.failed && this.queued.length)
+        actions.append(
+          button(
+            "继续翻译剩余正文",
+            () => {
+              this.autoContinue = true;
+              void this.nextBatch();
+            },
+            "primary",
+          ),
+        );
       if (this.failed)
-        actions.append(button("重试翻译", () => void this.start(), "primary"));
+        actions.append(
+          button(
+            "重试翻译",
+            () => {
+              this.autoContinue = true;
+              void this.start();
+            },
+            "primary",
+          ),
+        );
       this.body.append(
         actions,
         label,
         ui(
           "p",
-          `${this.prefs.translationMode === "ai" ? "AI 翻译" : "免费翻译"} · 已翻译 ${this.translatedCount} 段完整正文。${this.replacement?.skipped ? ` ${this.replacement.skipped} 段已变化，保留原文。` : ""}`,
+          `${this.prefs.translationMode === "ai" ? "AI 翻译" : "免费翻译"} · 已翻译 ${this.translatedBodyCount} / ${expectedBody} 段正文。${this.queued.length ? `还有 ${this.queued.length} 批正文${this.autoContinue ? "等待处理" : "已暂停"}。` : ""}${this.replacement?.skipped ? ` ${this.replacement.skipped} 段已变化，保留原文。` : ""}`,
           "muted",
         ),
         this.message,
@@ -356,6 +431,14 @@ class ContentController {
         "muted",
       ),
     );
+    if (this.queued.length)
+      this.body.append(
+        ui(
+          "p",
+          `长文分 ${this.queued.length + 1} 批处理，按顺序翻译全部正文。`,
+          "notice",
+        ),
+      );
     if (this.extraction.skippedMultilineCode)
       this.body.append(
         ui(
@@ -419,7 +502,10 @@ class ContentController {
           : this.prefs.translationMode === "ai"
             ? "开始 AI 翻译"
             : "开始免费翻译",
-      () => void this.start(),
+      () => {
+        this.autoContinue = true;
+        void this.start();
+      },
       "primary",
     );
     start.disabled = this.busy;
@@ -445,8 +531,17 @@ class ContentController {
           block.element.innerHTML !== block.snapshot,
       )
     ) {
+      this.autoContinue = false;
+      this.render();
       this.showError(
         new Error("网页正文已经变化，请重新点击插件的「翻译本页」。"),
+      );
+      this.body.append(
+        button(
+          "重新识别正文",
+          () => void this.translateNew("article"),
+          "primary",
+        ),
       );
       return;
     }
@@ -532,6 +627,14 @@ class ContentController {
       }
       this.busy = job.status === "pending" || job.status === "running";
       this.failed = job.status === "failed";
+      if (
+        job.status === "succeeded" &&
+        this.autoContinue &&
+        this.queued.length
+      ) {
+        await this.nextBatch();
+        return;
+      }
       if ((!hadReplacement && this.replacement) || !this.busy) this.render();
       if (this.failed) {
         this.collapse(false);

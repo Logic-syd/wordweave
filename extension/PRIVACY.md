@@ -1,6 +1,6 @@
 # 语境插件隐私说明 · Wordweave Extension Privacy Notice
 
-适用于 0.3.0 开发版，更新于 2026-11-29。本说明不适用于旧版安装包或独立网页版。
+适用于 0.3.2 开发版，更新于 2026-11-30。本说明不适用于旧版安装包或独立网页版。
 
 ## 简体中文
 
@@ -34,7 +34,7 @@
 
 ## English
 
-Applies to development version 0.3.0, updated 2026-11-29. This notice does not cover older packages or the separate web app.
+Applies to development version 0.3.2, updated 2026-11-30. This notice does not cover older packages or the separate web app.
 
 ### Where content and keys are sent
 

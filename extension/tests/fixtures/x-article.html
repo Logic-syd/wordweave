@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Long article translation fixture</title>
+    <style>
+      body {
+        max-width: 760px;
+        margin: 24px auto;
+        font:
+          18px/1.6 system-ui,
+          sans-serif;
+        color: #242424;
+      }
+      .longform-unstyled {
+        margin: 20px 0;
+      }
+      [data-testid="twitter-article-title"] {
+        font-size: 32px;
+        font-weight: 700;
+      }
+      aside,
+      nav,
+      [role="group"] {
+        color: #687684;
+        font-size: 14px;
+      }
+      pre {
+        white-space: pre-wrap;
+        background: #eee;
+        padding: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Original test prose. DOM shape checked against a public saved X article;
+         provenance and actual-live-page limitations: docs/extension-release.md. -->
+    <nav><p>Home Explore Notifications</p></nav>
+    <main>
+      <h2 id="interface-heading">Article</h2>
+      <div data-testid="twitterArticleReadView">
+        <div data-testid="twitter-article-title">
+          Critical thinking while using assistants
+        </div>
+        <div role="group">
+          <button id="like-article">Like</button><span>123 views</span>
+        </div>
+        <div data-testid="twitterArticleRichTextView">
+          <div data-testid="longformRichTextComponent">
+            <div
+              class="public-DraftEditor-content"
+              contenteditable="false"
+              role="textbox"
+            >
+              <div class="longform-unstyled" data-block="true">
+                <div id="paragraph-one" class="public-DraftStyleDefault-block">
+                  <span>A fast answer can still be wrong.</span>
+                  <span>Read the evidence before you accept it.</span>
+                </div>
+              </div>
+              <div class="longform-unstyled" data-block="true">
+                <div id="paragraph-two" class="public-DraftStyleDefault-block">
+                  <span style="font-weight: bold"
+                    >Choose one important claim</span
+                  ><span> and check it against the </span
+                  ><a id="source-link" href="https://example.org/evidence"
+                    >original source</a
+                  ><span>.</span>
+                </div>
+              </div>
+              <h2 data-testid="longform-header" data-block="true">
+                <div class="public-DraftStyleDefault-block">
+                  <span>Make room for questions</span>
+                </div>
+              </h2>
+              <ul>
+                <li data-block="true">
+                  <div class="public-DraftStyleDefault-block">
+                    <span
+                      >Ask which assumptions could change the conclusion.</span
+                    >
+                  </div>
+                </li>
+              </ul>
+              <div data-block="true">
+                <div data-testid="markdown-code-block">
+                  <span>JavaScript</span><button>Copy code</button>
+                  <pre><code id="protected-code">console.log('preserve code');</code></pre>
+                </div>
+              </div>
+              <div class="longform-unstyled" data-block="true">
+                <div id="paragraph-last" class="public-DraftStyleDefault-block">
+                  <span
+                    >Write down your own reasoning before moving to the next
+                    task.</span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div contenteditable="true" role="textbox">
+        <div class="public-DraftStyleDefault-block">
+          Private unsent draft must never reach translation.
+        </div>
+      </div>
+      <article>
+        <div data-testid="tweetText">
+          A reply outside the article must not replace the article body.
+        </div>
+      </article>
+    </main>
+    <aside>
+      <h2>What's happening</h2>
+      <p>Trending terms and recommendations</p>
+    </aside>
+  </body>
+</html>

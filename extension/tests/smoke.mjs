@@ -212,7 +212,12 @@ try {
   providerUrl = await listen(providerServer);
   const html = await readFile(path.join(root, "extension/tests/fixtures/article.html"));
   const xFeedHtml = await readFile(path.join(root, "extension/tests/fixtures/x-feed.html"));
-  fixtureServer = createServer((request, response) => { response.setHeader("Content-Type", "text/html; charset=utf-8"); response.end(request.url === "/x-feed" ? xFeedHtml : html); });
+  const xArticleHtml = await readFile(process.env.WORDWEAVE_X_SNAPSHOT || path.join(root, "extension/tests/fixtures/x-article.html"));
+  fixtureServer = createServer((request, response) => {
+    response.setHeader("Content-Type", "text/html; charset=utf-8");
+    if (request.url === "/x-article") response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
+    response.end(request.url === "/x-article" ? xArticleHtml : request.url === "/x-feed" ? xFeedHtml : html);
+  });
   fixtureUrl = await listen(fixtureServer); worker = createWorker();
   const config = await sendData({ type: "ww:config:get" });
   assert.equal(config.translationMode, "free"); assert.equal(config.hasApiKey, false); assert.ok(!("aiApiKey" in config));
@@ -248,7 +253,7 @@ try {
   const originalCode = await page.locator("#code").textContent();
   const originalHref = await page.locator("#original-link").getAttribute("href");
   async function openController(selection = false) {
-    if (!(await page.evaluate(() => window.__wordweaveContentInstalled))) await page.addScriptTag({ path: path.join(root, "extension/dist/content.js") });
+    if (!(await page.evaluate(() => window.__wordweaveContentInstalled))) await page.evaluate(await readFile(path.join(root, "extension/dist/content.js"), "utf8"));
     await page.evaluate((scope) => {
       for (const listener of window.__wordweaveSmokeListeners)
         listener({ type: "ww:open", scope }, { id: chrome.runtime.id, url: chrome.runtime.getURL("popup.html") }, () => {});
@@ -405,6 +410,33 @@ try {
   await expect(page.locator("#first-post")).toContainText("This post has been edited by its author.");
   assert.equal(googleRequests - beforeFeed, 3);
   report("Explicitly translating newly loaded posts sends only the new post; display toggles reuse all batches, and an edited/recycled post discards its stale translation");
+  await page.goto(`${fixtureUrl}/x-article`);
+  const longArticleOriginal = await page.locator('[data-testid="twitterArticleReadView"]').innerHTML();
+  const longArticleCode = await page.locator('pre').allTextContents();
+  const longArticleTitle = await page.locator('[data-testid="twitter-article-title"]').textContent();
+  const beforeArticleJobs = pageMessages.filter((m) => m.type === "ww:job:start").length;
+  await openController(); await generate();
+  const articleInputs = pageMessages.filter((m) => m.type === "ww:job:start").slice(beforeArticleJobs).map((m) => m.input);
+  const articleBlocks = articleInputs.flatMap((i) => i.blocks);
+  const expectedArticleBlocks = process.env.WORDWEAVE_X_SNAPSHOT ? 102 : 6;
+  assert.equal(articleBlocks.length, expectedArticleBlocks);
+  assert.equal(articleInputs.length, process.env.WORDWEAVE_X_SNAPSHOT ? 2 : 1);
+  assert.ok(articleInputs.every((i) => i.blocks.length <= 80 && i.blocks.reduce((n, b) => n + b.markdown.length, 0) <= 20000));
+  assert.equal(new Set(articleBlocks.map((b) => b.id)).size, expectedArticleBlocks);
+  await expect(page.locator('[data-wordweave-learning]')).toHaveCount(expectedArticleBlocks);
+  assert.equal(await page.locator('[data-testid="twitter-article-title"]').textContent(), longArticleTitle);
+  assert.deepEqual(await page.locator('pre').allTextContents(), longArticleCode);
+  assert.doesNotMatch(articleBlocks.map((b) => b.markdown).join("\n"), /^(#+ (Article|What's happening|Trending now|Conversation)|Private unsent draft|A reply outside)/m);
+  const beforeArticleToggle = googleRequests;
+  await restore();
+  assert.equal(await page.locator('[data-testid="twitterArticleReadView"]').innerHTML(), longArticleOriginal);
+  await page.getByRole("button", { name: "显示翻译", exact: true }).click();
+  await expect(page.locator('[data-wordweave-learning]')).toHaveCount(expectedArticleBlocks);
+  assert.equal(googleRequests, beforeArticleToggle);
+  // Screenshot caret hiding can add an empty style attribute to readonly
+  // Draft editors. Capture after checking exact source restoration.
+  await page.screenshot({ path: path.join(results, "x-article-translated.png") });
+  report(`X long article translates all ${expectedArticleBlocks} blocks in ${articleInputs.length} batch(es), keeps native DOM/code, excludes sidebar/replies, and reuses results on display toggle (${process.env.WORDWEAVE_X_SNAPSHOT ? "independent saved real-page HTML" : "authored DOM fixture"}; provider responses mocked)`);
   assert.ok(!JSON.stringify(store["wordweave.translation.cache"]).includes(secret)); assert.deepEqual(mockErrors, []); assert.deepEqual(unexpectedRequests, []); assert.ok(accessLevels.length >= 2);
   assert.ok(providerRequests.every((request) => request.origin === "https://translate.googleapis.com" || request.origin === providerUrl));
   const summary = {

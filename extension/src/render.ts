@@ -199,12 +199,14 @@ export class ReadingReplacement {
         toggle.className = "term-toggle";
         toggle.setAttribute("aria-label", "切换本段原文与学习版");
         const original = document.createDocumentFragment();
-        // React owns the post's children. Keep them in place and add a bilingual
-        // result beneath the post, otherwise a later X update can fail when
+        // React owns the X post/article's children. Keep them in place and add
+        // a bilingual result beneath each block, otherwise an X update can fail when
         // React tries to edit/remove a node we moved into a fragment.
-        const postHost = block.element.matches(POST_SELECTOR)
-          ? element("div")
-          : undefined;
+        const postHost =
+          block.presentation === "parallel" ||
+          block.element.matches(POST_SELECTOR)
+            ? element("div")
+            : undefined;
         const parent = postHost ?? block.element;
         if (postHost) {
           postHost.dataset.wordweavePost = block.id;
@@ -286,6 +288,11 @@ export class ReadingReplacement {
   }
   get count() {
     return this.records.filter((record) => this.intact(record)).length;
+  }
+  get bodyCount() {
+    return this.records.filter(
+      (record) => !record.block.heading && this.intact(record),
+    ).length;
   }
   private makeTerm(segment: SavedSegment) {
     const occurrence = segment.occurrenceId

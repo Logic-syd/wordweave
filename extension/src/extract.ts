@@ -1,20 +1,30 @@
 export const MAX_BLOCKS = 80;
 export const MAX_CHARACTERS = 20000;
+const MAX_ARTICLE_BLOCKS = 240;
+const MAX_ARTICLE_CHARACTERS = 60000;
 // X renders posts/replies as nested div/span trees, not semantic paragraphs.
 // Restrict feed extraction to the post body so names, timestamps and controls
 // do not get mistaken for the text the user wants translated.
 export const POST_SELECTOR = '[data-testid="tweetText"]';
+export const X_ARTICLE_BODY_SELECTOR =
+  '[data-testid="twitterArticleRichTextView"],[data-testid="longformRichTextComponent"]';
+const X_ARTICLE_TITLE_SELECTOR =
+  '[data-testid="twitter-article-title"],[data-article-part="title"]';
+const X_ARTICLE_VIEW_SELECTOR = '[data-testid="twitterArticleReadView"]';
 const BLOCK_SELECTOR = `p,h1,h2,h3,h4,h5,h6,li,blockquote,${POST_SELECTOR}`;
+const RICH_BLOCK_SELECTOR = `${BLOCK_SELECTOR},[data-block=true],.longform-unstyled,.public-DraftStyleDefault-block,[data-testid="longform-header"]`;
 const EXCLUDED =
-  "nav,header,footer,aside,form,button,input,textarea,select,pre,script,style,noscript,[role=textbox],[contenteditable]:not([contenteditable=false]),[hidden],[aria-hidden=true],[inert],[data-wordweave-ui]";
+  'nav,[role=navigation],header,footer,aside,[role=complementary],form,button,input,textarea,select,pre,script,style,noscript,[data-testid="markdown-code-block"],[data-testid="User-Name"],[role=textbox]:not([contenteditable=false]):not([aria-readonly=true]),[contenteditable]:not([contenteditable=false]),[hidden],[aria-hidden=true],[inert],[data-wordweave-ui]';
 const INTERACTIVE =
-  "button,[role=button],input,textarea,select,iframe,video,audio,svg,canvas,details";
+  'button,[role=button],input,textarea,select,pre,[data-testid="markdown-code-block"],iframe,video,audio,svg,canvas,details';
 
 export type ExtractedBlock = {
   id: string;
   markdown: string;
   element: HTMLElement;
   snapshot: string;
+  heading: boolean;
+  presentation: "replace" | "parallel";
 };
 export type Extraction = {
   title: string;
@@ -23,6 +33,7 @@ export type Extraction = {
   characters: number;
   skippedMultilineCode: number;
   scope: "article" | "selection";
+  contentType: "web" | "x-post" | "x-article";
 };
 
 function escapeMarkdown(text: string) {
@@ -63,32 +74,45 @@ function inlineMarkdown(node: Node): string {
       /* An invalid link remains readable text. */
     }
   }
-  if (["STRONG", "B"].includes(node.tagName) && content.trim())
+  if (
+    (["STRONG", "B"].includes(node.tagName) ||
+      node.style.fontWeight === "bold" ||
+      Number(node.style.fontWeight) >= 600) &&
+    content.trim()
+  )
     return `**${content}**`;
-  if (["EM", "I"].includes(node.tagName) && content.trim())
+  if (
+    (["EM", "I"].includes(node.tagName) || node.style.fontStyle === "italic") &&
+    content.trim()
+  )
     return `*${content}*`;
   return content;
 }
 
-function candidates(root: Element) {
-  return Array.from(root.querySelectorAll<HTMLElement>(BLOCK_SELECTOR)).filter(
+function translated(element: Element) {
+  return (
+    !!element.querySelector(
+      "[data-wordweave-learning],[data-wordweave-toggle]",
+    ) || !!element.nextElementSibling?.matches("[data-wordweave-post]")
+  );
+}
+
+function candidates(
+  root: Element,
+  selector = BLOCK_SELECTOR,
+  includeTranslated = false,
+) {
+  return Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
     (element) => {
       if (element.closest(EXCLUDED) || element.querySelector(INTERACTIVE))
         return false;
-      if (
-        element.querySelector(
-          "[data-wordweave-learning],[data-wordweave-toggle]",
-        )
-      )
-        return false;
-      if (element.nextElementSibling?.matches("[data-wordweave-post]"))
-        return false;
+      if (!includeTranslated && translated(element)) return false;
       const post = element.closest(POST_SELECTOR);
       if (post && post !== element) return false;
       // An emoji image is part of a post's text; a photo/card is not prose.
       if (element.querySelector("img") && !post) return false;
       // Only replace leaf blocks. A list item wrapping paragraphs must stay intact.
-      if (!post && element.querySelector(BLOCK_SELECTOR)) return false;
+      if (!post && element.querySelector(selector)) return false;
       if (
         element.getClientRects().length === 0 ||
         getComputedStyle(element).visibility === "hidden"
@@ -102,6 +126,38 @@ function candidates(root: Element) {
   );
 }
 
+function headingLevel(element: HTMLElement) {
+  if (element.matches(X_ARTICLE_TITLE_SELECTOR)) return 1;
+  const heading = element.closest("h1,h2,h3,h4,h5,h6");
+  if (heading) return Number(heading.tagName[1]);
+  return element.closest('[data-testid="longform-header"]') ? 2 : 0;
+}
+
+/** Verify prose coverage before any provider request; a title alone is not an article. */
+function assertRichTextCoverage(root: HTMLElement, blocks: HTMLElement[]) {
+  let missing = 0;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node: Node | null;
+  while ((node = walker.nextNode())) {
+    const parent = node.parentElement;
+    if (
+      !parent ||
+      parent.closest(`${EXCLUDED},code,[role=button]`) ||
+      !parent.getClientRects().length ||
+      getComputedStyle(parent).visibility === "hidden"
+    )
+      continue;
+    const letters = (node.textContent?.match(/[a-zA-Z]/g) ?? []).length;
+    if (!blocks.some((block) => block.contains(node))) missing += letters;
+  }
+  // A percentage threshold would hide entire missing paragraphs in a long
+  // article. Allow only small non-prose labels, independent of article length.
+  if (missing > 24)
+    throw new Error(
+      "X 长文正文识别不完整，已停止翻译。请等页面加载后重试；若仍失败，请反馈页面链接。",
+    );
+}
+
 export function extractPage(
   scope: "article" | "selection",
   selection = window.getSelection(),
@@ -109,19 +165,47 @@ export function extractPage(
   if (!["http:", "https:"].includes(location.protocol))
     throw new Error("请在普通 HTTP 或 HTTPS 文章网页上使用语境。");
   let elements: HTMLElement[];
-  if (scope === "selection") {
-    if (!selection || selection.isCollapsed || !selection.rangeCount)
-      throw new Error("请先选中一些英文正文，再从插件选择「转换选中段落」。");
-    const ranges = Array.from({ length: selection.rangeCount }, (_, i) =>
-      selection.getRangeAt(i).cloneRange(),
+  let contentType: Extraction["contentType"] = "web";
+  const xPage = /(^|\.)(x|twitter)\.com$/i.test(location.hostname);
+  const articleScope = `${X_ARTICLE_BODY_SELECTOR},${X_ARTICLE_VIEW_SELECTOR} .public-DraftEditor-content[contenteditable=false]`;
+  const roots = Array.from(
+    document.querySelectorAll<HTMLElement>(articleScope),
+  ).filter(
+    (root) =>
+      !root.parentElement?.closest(articleScope) &&
+      !root.closest(EXCLUDED) &&
+      root.getClientRects().length > 0,
+  );
+  const articlePresent = !!document.querySelector(
+    `${articleScope},${X_ARTICLE_VIEW_SELECTOR},${X_ARTICLE_TITLE_SELECTOR}`,
+  );
+  const postsPresent = !!document.querySelector(POST_SELECTOR);
+  if (articlePresent) {
+    contentType = "x-article";
+    const prose = roots.flatMap((root) => {
+      const all = candidates(root, RICH_BLOCK_SELECTOR, true);
+      if (scope === "article") assertRichTextCoverage(root, all);
+      return all.filter((element) => !translated(element));
+    });
+    const titles = Array.from(
+      document.querySelectorAll<HTMLElement>(X_ARTICLE_TITLE_SELECTOR),
+    ).filter(
+      (title) =>
+        !title.closest(EXCLUDED) &&
+        title.getClientRects().length > 0 &&
+        !translated(title),
     );
-    elements = candidates(document.body).filter((element) =>
-      ranges.some((range) => range.intersectsNode(element)),
+    elements = [...new Set([...titles, ...prose])].sort((a, b) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
     );
+    if (scope === "article" && !prose.some((element) => !headingLevel(element)))
+      throw new Error(
+        "没有找到尚未翻译的 X 长文正文。请等正文加载出来后重试；界面标题不会被当作文章翻译。",
+      );
+  } else if (xPage || postsPresent) {
+    contentType = "x-post";
+    elements = candidates(document.body, POST_SELECTOR);
   } else {
-    const posts = candidates(document.body).filter((element) =>
-      element.matches(POST_SELECTOR),
-    );
     const roots = Array.from(
       document.querySelectorAll("article,main,[role=main]"),
     );
@@ -135,11 +219,22 @@ export function extractPage(
         ),
       }))
       .sort((a, b) => b.score - a.score);
-    elements = document.querySelector(POST_SELECTOR)
-      ? posts
-      : scored[0]?.elements.length
-        ? scored[0].elements
-        : candidates(document.body);
+    elements =
+      scope === "selection"
+        ? candidates(document.body)
+        : scored[0]?.elements.length
+          ? scored[0].elements
+          : candidates(document.body);
+  }
+  if (scope === "selection") {
+    if (!selection || selection.isCollapsed || !selection.rangeCount)
+      throw new Error("请先选中一些英文正文，再从插件选择「翻译选中段落」。");
+    const ranges = Array.from({ length: selection.rangeCount }, (_, i) =>
+      selection.getRangeAt(i).cloneRange(),
+    );
+    elements = elements.filter((element) =>
+      ranges.some((range) => range.intersectsNode(element)),
+    );
   }
   if (!elements.length)
     throw new Error(
@@ -161,14 +256,16 @@ export function extractPage(
       const content = Array.from(element.childNodes, inlineMarkdown)
         .join("")
         .trim();
-      const heading = /^H[1-6]$/.test(element.tagName)
-        ? `${"#".repeat(Number(element.tagName[1]))} `
-        : "";
+      const level = headingLevel(element);
+      const heading = level ? `${"#".repeat(level)} ` : "";
       return {
         id: `b${index}`,
         markdown: heading + content,
         element,
         snapshot: element.innerHTML,
+        heading: !!level,
+        presentation:
+          contentType === "web" ? ("replace" as const) : ("parallel" as const),
       };
     })
     .filter((block) => block.markdown.trim());
@@ -176,9 +273,12 @@ export function extractPage(
     (sum, block) => sum + block.markdown.length,
     0,
   );
-  if (blocks.length > MAX_BLOCKS || characters > MAX_CHARACTERS)
+  const longArticle = contentType === "x-article" && scope === "article";
+  const maxBlocks = longArticle ? MAX_ARTICLE_BLOCKS : MAX_BLOCKS;
+  const maxCharacters = longArticle ? MAX_ARTICLE_CHARACTERS : MAX_CHARACTERS;
+  if (blocks.length > maxBlocks || characters > maxCharacters)
     throw new Error(
-      `找到 ${blocks.length} 段、${characters.toLocaleString()} 个字符，超过单次 ${MAX_BLOCKS} 段 / ${MAX_CHARACTERS.toLocaleString()} 字符上限。请选中较短的一节后再试，正文没有被截断。`,
+      `找到 ${blocks.length} 段、${characters.toLocaleString()} 个字符，超过单次 ${maxBlocks} 段 / ${maxCharacters.toLocaleString()} 字符上限。请选中较短的一节后再试，正文没有被截断。`,
     );
   return {
     title: (document.title.trim() || "网页学习文章").slice(0, 120),
@@ -187,5 +287,33 @@ export function extractPage(
     characters,
     skippedMultilineCode,
     scope,
+    contentType,
   };
+}
+
+/** Provider limits stay unchanged. Long X articles are sent in ordered batches. */
+export function splitExtraction(extraction: Extraction): Extraction[] {
+  const batches: Extraction[] = [];
+  let blocks: ExtractedBlock[] = [],
+    characters = 0;
+  const flush = () => {
+    if (blocks.length) batches.push({ ...extraction, blocks, characters });
+    blocks = [];
+    characters = 0;
+  };
+  for (const block of extraction.blocks) {
+    if (block.markdown.length > MAX_CHARACTERS)
+      throw new Error(
+        "一个段落超过 20,000 字符，请选取较短正文。正文没有被截断。",
+      );
+    if (
+      blocks.length >= MAX_BLOCKS ||
+      characters + block.markdown.length > MAX_CHARACTERS
+    )
+      flush();
+    blocks.push(block);
+    characters += block.markdown.length;
+  }
+  flush();
+  return batches;
 }
