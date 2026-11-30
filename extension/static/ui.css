@@ -315,6 +315,32 @@ a {
 .advanced-body .field:last-child {
   margin-bottom: 5px;
 }
+.api-use-notice {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #efdae5;
+  border-radius: 12px;
+  background: #faf2f6;
+  color: #754c60;
+  font-size: 12px;
+  line-height: 1.75;
+}
+.api-use-notice p {
+  margin: 0;
+}
+.api-use-notice details {
+  margin-top: 6px;
+}
+.api-use-notice summary {
+  font-weight: 600;
+}
+.api-use-notice ul {
+  margin: 10px 0;
+  padding-left: 18px;
+}
+.api-use-notice li + li {
+  margin-top: 8px;
+}
 .settings-footer {
   border-top: 1px solid #eee6e0;
   margin-top: 28px;
@@ -703,8 +729,13 @@ input[readonly] {
 }
 .popup-footer a {
   font-size: 10px;
-  color: #9f8e99;
+  color: #75636e;
   text-decoration: none;
+}
+.popup-policy-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 .settings-navigation {
   display: flex;
@@ -825,6 +856,11 @@ input[readonly] {
 }
 .embedded .button-row {
   gap: 8px;
+}
+.embedded .api-use-notice {
+  padding: 10px 11px;
+  font-size: 11px;
+  margin-bottom: 12px;
 }
 .embedded .button-row button {
   font-size: 12px;

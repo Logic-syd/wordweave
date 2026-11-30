@@ -130,6 +130,7 @@ function updateMode() {
     });
   document.querySelector<HTMLElement>("#ai-settings")!.hidden = !ai;
   document.querySelector<HTMLElement>("#free-description")!.hidden = ai;
+  document.querySelector<HTMLElement>("#api-use-notice")!.hidden = !ai;
   const configured = hasSavedKey();
   const enteringKey = !configured || replacingKey;
   key.required = ai && enteringKey;
@@ -146,7 +147,7 @@ function updateMode() {
   base.disabled = !ai || busy || !ready;
   model.disabled = !ai || busy || !ready;
   test.hidden = !ai;
-  save.textContent = ai ? "保存 AI 设置" : "使用免费翻译";
+  save.textContent = ai ? "知晓并保存 AI 设置" : "使用免费翻译";
 }
 function values(): ExtensionConfigUpdate {
   const ai = selectedMode() === "ai";

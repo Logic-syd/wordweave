@@ -8,7 +8,9 @@
 
 当前聚焦英文网页翻译：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
 
-**当前自测版为 0.4.0，尚未提交应用商店。新增紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
+**当前自测版为 0.4.1，尚未提交应用商店。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
+
+AI 保存前显示费用、数据去向和第三方服务的简短提示，可展开阅读[使用须知](USAGE.md)。点击「知晓并保存 AI 设置」即可保存，无需输入确认文字；免费翻译不增加确认步骤。弹窗底部也可随时打开完整说明。
 
 - 翻译服务、英文保留量和释义显示集中在浏览器图标弹窗；「AI 设置」在同一弹窗内打开，不需要另开标签页。
 - 开启「网页悬浮按钮」时，Chrome 会请求 `https://*/*` 网页访问权限。授权后在 HTTPS 页右侧显示小精灵；仅点击才读取并发送正文。再次点击恢复原文，再点显示已有译文，不重复请求。正常翻译只显示按钮状态，错误时展开提示；关闭开关停止后续页面注入，并隐藏已打开页面的按钮。浏览器中已授予的网站权限可在 Chrome 的扩展设置另行撤销。
@@ -77,7 +79,9 @@ The browser translation tool in **语境 · Wordweave**, maintained in the same 
 
 The extension focuses on translating English webpages into Chinese while retaining useful English expressions. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
 
-**The current test version is 0.4.0; it has not been submitted to the Chrome Web Store. Adds a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
+**The current test version is 0.4.1; it has not been submitted to the Chrome Web Store. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
+
+Before saving AI settings, a short notice explains charges, data destinations, and third-party services, with expandable [usage details](USAGE.md#english). Select **Acknowledge and save AI settings** without typing a confirmation phrase. Free translation has no extra confirmation step. The full notice is also available from the popup footer.
 
 - **Free by default:** Google provides ordinary translation. About 12,000 bundled dictionary entries, inflections and common expressions supply vocabulary without additional network requests for selection, meanings or word cards. See [dictionary provenance and licensing](data/README.md).
 - **Compact controls:** Choose the translation service, English retention, and gloss display in the toolbar popup. Optional AI settings open inside the same popup.
