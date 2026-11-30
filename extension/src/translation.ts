@@ -14,7 +14,7 @@ import {
 } from "../../src/lib/schemas";
 import type { OccurrenceView, Word } from "../../src/lib/types";
 import type { ArticleDetail, ArticleInput, Retention } from "./protocol";
-import { freeTranslation, type FreeGeneration } from "./free-translation";
+import { freeTranslation } from "./free-translation";
 import {
   inferAIProvider,
   validateProvider,
@@ -558,12 +558,8 @@ export async function translateArticle(
   });
   const partialParagraphs = new Map<string, Generation["paragraphs"][number]>();
   const partialTerms = new Map<string, Generation["terms"][number]>();
-  const partialReferences = new Map<
-    string,
-    Extract<Segment, { type: "term" }>[]
-  >();
   let emitQueue: Promise<void> = Promise.resolve();
-  const emit = (generation: FreeGeneration): Promise<void> => {
+  const emit = (generation: Generation): Promise<void> => {
     if (!context.onPartial) return Promise.resolve();
     const pending = emitQueue.then(async () => {
       context.signal?.throwIfAborted();
@@ -571,17 +567,12 @@ export async function translateArticle(
         partialParagraphs.set(paragraph.id, paragraph),
       );
       generation.terms.forEach((term) => partialTerms.set(term.id, term));
-      for (const [sourceId, references] of Object.entries(
-        generation.referenceTerms ?? {},
-      ))
-        partialReferences.set(sourceId, references);
       const partial = await makeArticle(
         valid.data,
         blocks,
         {
           title: generation.title,
           terms: [...partialTerms.values()],
-          referenceTerms: Object.fromEntries(partialReferences),
           paragraphs: blocks.flatMap((block) =>
             partialParagraphs.has(block.id)
               ? [partialParagraphs.get(block.id)!]
@@ -596,7 +587,7 @@ export async function translateArticle(
     emitQueue = pending;
     return pending;
   };
-  let result: FreeGeneration;
+  let result: Generation;
   if (context.mode === "ai")
     result = await aiTranslation(blocks, context, fetcher, emit);
   else {
@@ -607,15 +598,9 @@ export async function translateArticle(
       (completed, total) =>
         context.onProgress?.({ stage: "translating", completed, total }),
       async (generation, source) =>
-        emit({
-          ...restoreAndValidate(generation, [source]),
-          referenceTerms: generation.referenceTerms,
-        }),
+        emit(restoreAndValidate(generation, [source])),
     );
-    result = {
-      ...restoreAndValidate(generated, blocks),
-      referenceTerms: generated.referenceTerms,
-    };
+    result = restoreAndValidate(generated, blocks);
   }
   await emitQueue;
   context.signal?.throwIfAborted();
@@ -625,7 +610,7 @@ export async function translateArticle(
 async function makeArticle(
   input: ArticleInput,
   blocks: SourceBlock[],
-  result: FreeGeneration,
+  result: Generation,
   context: TranslationContext,
 ): Promise<ArticleDetail> {
   const positions = new Map(blocks.map((block, index) => [block.id, index]));
@@ -653,11 +638,10 @@ async function makeArticle(
     const saveTerm = (
       segment: Extract<Segment, { type: "term" }>,
       index: number,
-      reference = false,
     ) => {
       const word = words.get(segment.termId);
       if (!word) throw new TranslationError("词卡与正文不对应，已保留原文。");
-      const id = `${context.id}-${reference ? "r" : "o"}${position}-${index}`;
+      const id = `${context.id}-o${position}-${index}`;
       occurrences.push({
         id,
         vocabularyId: word.id,
@@ -681,13 +665,6 @@ async function makeArticle(
           return saveTerm(segment, index);
         },
       ),
-      ...((result.referenceTerms?.[paragraph.id]?.length ?? 0) > 0
-        ? {
-            referenceSegments: result.referenceTerms![paragraph.id].map(
-              (segment, index) => saveTerm(segment, index, true),
-            ),
-          }
-        : {}),
     };
   });
   const article: ArticleDetail = {

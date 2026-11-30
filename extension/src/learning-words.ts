@@ -3,6 +3,11 @@ import type { Term } from "../../src/lib/schemas";
 
 type Entry = [string[], Term["partOfSpeech"], number, string[]];
 const dictionary = data as unknown as Record<string, Entry>;
+// Additional technical senses are eligible only when found in the translation.
+// Do not assume every agent is an AI, or fall back to an unrelated first sense.
+const technicalMeanings: Record<string, string[]> = {
+  agent: ["智能体", "代理程序"],
+};
 const forms = new Map<string, string | null>();
 for (const [lemma, entry] of Object.entries(dictionary))
   for (const form of entry[3]) {
@@ -31,5 +36,10 @@ export function learningWord(text: string) {
   const lemma = Object.hasOwn(dictionary, word) ? word : forms.get(word);
   if (!lemma) return null;
   const entry = dictionary[lemma];
-  return { lemma, meanings: entry[0], partOfSpeech: entry[1], rank: entry[2] };
+  return {
+    lemma,
+    meanings: [...(technicalMeanings[lemma] ?? []), ...entry[0]],
+    partOfSpeech: entry[1],
+    rank: entry[2],
+  };
 }

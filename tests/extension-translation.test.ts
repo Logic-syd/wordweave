@@ -414,12 +414,12 @@ describe("extension free translation", () => {
       );
     });
     const article = await translateArticle(input(), free, fetcher);
-    expect(article.version!.paragraphs[0].referenceSegments).toHaveLength(2);
-    expect(article.version!.occurrences.every((item) => item.word.explanation.startsWith("词典参考"))).toBe(true);
+    expect(article.version!.paragraphs[0]).not.toHaveProperty("referenceSegments");
+    expect(article.version!.occurrences).toEqual([]);
     expect(article.version!.paragraphs[0].segments).toEqual([
       { type: "text", text: "React 合并多次更新以减少绘制工作。" },
     ]);
-    expect(article.version!.coverage.newWords).toContain("state updates");
+    expect(article.version!.coverage.newWords).toEqual([]);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 

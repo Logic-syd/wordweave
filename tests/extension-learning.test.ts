@@ -31,7 +31,7 @@ describe("free contextual vocabulary", () => {
     expect(learningWord("zzmadeupwordzz")).toBeNull();
   });
 
-  it("retains general expressions in prose and separates unaligned definitions as dictionary references", async () => {
+  it("retains aligned expressions inside prose and omits unaligned dictionary definitions", async () => {
     const fetcher = vi.fn<typeof fetch>(async () =>
       google("批判性思维需要好奇心，也需要保持审慎。"),
     );
@@ -48,12 +48,13 @@ describe("free contextual vocabulary", () => {
         .version!.paragraphs[0].segments.filter((s) => s.type === "term")
         .map((s) => s.text),
     ).toEqual(["Critical thinking", "curiosity"]);
-    const refs = article.version!.paragraphs[0].referenceSegments!;
-    expect(refs.map((s) => s.text)).toEqual(["skepticism"]);
-    expect(
-      article.version!.occurrences.find((o) => o.form === "skepticism")?.word
-        .explanation,
-    ).toContain("词典参考");
+    expect(article.version!.paragraphs[0]).not.toHaveProperty(
+      "referenceSegments",
+    );
+    expect(article.version!.occurrences.map((o) => o.form)).toEqual([
+      "Critical thinking",
+      "curiosity",
+    ]);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
@@ -69,7 +70,7 @@ describe("free contextual vocabulary", () => {
       ["high", 3],
     ] as [Retention, number][]) {
       const fetcher = vi.fn<typeof fetch>(async () =>
-        google("批判性思维需要好奇心和怀疑精神。"),
+        google("批判性思维需要好奇心和怀疑论。"),
       );
       const article = await translateArticle(
         input(blocks),
@@ -84,7 +85,7 @@ describe("free contextual vocabulary", () => {
     }
   });
 
-  it("keeps ambiguous Chinese wording unchanged but still offers the source expression's reference card", async () => {
+  it("keeps ambiguous Chinese wording unchanged without adding a separate vocabulary list", async () => {
     const fetcher = vi.fn<typeof fetch>(async () =>
       google("好奇心不是别人的好奇心。"),
     );
@@ -96,12 +97,53 @@ describe("free contextual vocabulary", () => {
     expect(article.version!.paragraphs[0].segments).toEqual([
       { type: "text", text: "好奇心不是别人的好奇心。" },
     ]);
-    expect(
-      article.version!.paragraphs[0].referenceSegments?.some(
-        (s) => s.text === "Curiosity",
-      ),
-    ).toBe(true);
+    expect(article.version!.paragraphs[0]).not.toHaveProperty(
+      "referenceSegments",
+    );
+    expect(article.version!.occurrences).toEqual([]);
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("matches the translated sense of agents and never appends its unrelated dictionary meaning to a heading", async () => {
+    for (const translation of [
+      "代理工作时的批判性思维",
+      "智能体工作时的批判性思维",
+    ]) {
+      const fetcher = vi.fn<typeof fetch>(async () => google(translation));
+      const article = await translateArticle(
+        input(["# Critical thinking when agents do the work"]),
+        { ...context, retention: "high" },
+        fetcher,
+      );
+      expect(readable(article)).toEqual(["# " + translation]);
+      expect(article.version!.paragraphs[0]).not.toHaveProperty(
+        "referenceSegments",
+      );
+      expect(
+        article.version!.occurrences.some(
+          (o) => o.form === "Critical thinking",
+        ),
+      ).toBe(true);
+      const agent = article.version!.occurrences.find(
+        (o) => o.form === "agents",
+      );
+      if (translation.startsWith("智能体")) {
+        expect(agent?.meaning).toBe("智能体");
+        expect(agent?.word.meaning).toBe("智能体");
+      } else expect(agent).toBeUndefined();
+      expect(JSON.stringify(article)).not.toContain("代理商");
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    }
+    // A technical sense must not replace a different sense actually used in Chinese.
+    const article = await translateArticle(
+      input(["The travel agent booked our holiday."]),
+      context,
+      async () => google("旅行代理商预订了我们的假期。"),
+    );
+    expect(
+      article.version!.occurrences.find((o) => o.form === "agent")?.meaning,
+    ).toBe("代理商");
+    expect(readable(article)).toEqual(["旅行代理商预订了我们的假期。"]);
   });
 
   it("never extracts learning words from protected code or link labels and does not invent words for basic prose", async () => {

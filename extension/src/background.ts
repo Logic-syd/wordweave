@@ -274,7 +274,7 @@ async function digest(value: string): Promise<string> {
 }
 async function providerSignature(value: ExtensionConfig) {
   return value.translationMode === "free"
-    ? "google-free-v4-local-vocabulary-safe-protection"
+    ? "google-free-v5-inline-vocabulary-only"
     : digest(
         JSON.stringify({
           provider: `native-providers-v3:${value.aiProvider}`,

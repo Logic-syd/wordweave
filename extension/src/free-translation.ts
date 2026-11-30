@@ -31,9 +31,6 @@ type Candidate = {
   meanings: string[];
   partOfSpeech: Term["partOfSpeech"];
 };
-export type FreeGeneration = Generation & {
-  referenceTerms?: Record<string, Extract<Segment, { type: "term" }>[]>;
-};
 export function selectExpressions(
   block: SourceBlock,
   retention: Retention,
@@ -153,13 +150,13 @@ export async function freeTranslation(
   retention: Retention,
   fetcher: typeof fetch,
   onProgress?: (completed: number, total: number) => void,
-  onParagraph?: (result: FreeGeneration, source: SourceBlock) => Promise<void>,
-): Promise<FreeGeneration> {
+  onParagraph?: (result: Generation, source: SourceBlock) => Promise<void>,
+): Promise<Generation> {
   const queue = requestQueue(2);
   const controller = new AbortController();
   const textCache = new Map<string, Promise<string>>();
   // A per-paragraph budget prevents the introduction from consuming all words.
-  // Both dictionary selection and reference cards stay entirely local.
+  // Dictionary selection stays entirely local; unmatched candidates are omitted.
   const candidates = new Map<string, Candidate[]>();
   const wordLimit = { low: 1, medium: 2, high: 3 }[retention];
   for (const block of blocks) {
@@ -206,7 +203,6 @@ export async function freeTranslation(
     if (!textCache.has(text)) textCache.set(text, requestTranslation(text));
     return textCache.get(text)!;
   };
-  const referenceTerms: NonNullable<FreeGeneration["referenceTerms"]> = {};
   const translateProtected = async (block: SourceBlock) => {
     const heading =
       block.kind === "heading"
@@ -259,18 +255,15 @@ export async function freeTranslation(
     paragraph: Generation["paragraphs"][number],
     block: SourceBlock,
     terms: Term[] = [],
-    references: Extract<Segment, { type: "term" }>[] = [],
   ) => {
     await onParagraph?.(
       {
         title: "免费翻译",
         terms,
         paragraphs: [paragraph],
-        referenceTerms: { [block.id]: references },
       },
       block,
     );
-    referenceTerms[block.id] = references;
     onProgress?.(++completed, blocks.length);
     return paragraph;
   };
@@ -360,11 +353,7 @@ export async function freeTranslation(
         }
         const segments: Segment[] = [];
         const paragraphTerms: Term[] = [];
-        const createTerm = (
-          candidate: Candidate,
-          meaning: string,
-          reference = false,
-        ) => {
+        const createTerm = (candidate: Candidate, meaning: string) => {
           const termId = `f${index}_${paragraphTerms.length}`;
           paragraphTerms.push({
             id: termId,
@@ -378,9 +367,8 @@ export async function freeTranslation(
               currentForm: "",
               note: "",
             },
-            explanation: reference
-              ? "词典参考 · 这个词出现在本段原文中。未确认它与中文译词的对应位置，因此单独列出；这些是词典义，请结合原句理解。"
-              : "免费翻译 · 英文表达与本段中文译文匹配。释义未经过 AI 分析，请结合原句理解。",
+            explanation:
+              "免费翻译 · 英文表达与本段中文译文匹配。释义未经过 AI 分析，请结合原句理解。",
             example: candidate.sentence,
             exampleTranslation: "",
             category: "general",
@@ -407,26 +395,11 @@ export async function freeTranslation(
         }
         if (cursor < chinese.length || !segments.length)
           segments.push({ type: "text", text: chinese.slice(cursor) });
-        const matched = new Set(matches.map((match) => match.candidate.lemma));
-        const references = (candidates.get(block.id) ?? [])
-          .filter((candidate) => !matched.has(candidate.lemma))
-          .slice(0, wordLimit - matches.length)
-          .map((candidate) => {
-            const meaning = candidate.meanings.join("；");
-            return {
-              type: "term" as const,
-              text: candidate.text,
-              termId: createTerm(candidate, meaning, true),
-              meaning,
-              sentence: candidate.sentence,
-            };
-          });
         terms.push(...paragraphTerms);
         return await emit(
           { id: block.id, original: block.original, segments },
           block,
           paragraphTerms,
-          references,
         );
       } catch (error) {
         // Invalid paragraph data must not cancel otherwise valid paragraphs.
@@ -449,5 +422,5 @@ export async function freeTranslation(
   const paragraphs = settled.flatMap((result) =>
     result.status === "fulfilled" ? [result.value] : [],
   );
-  return { title: "免费翻译", terms, paragraphs, referenceTerms };
+  return { title: "免费翻译", terms, paragraphs };
 }

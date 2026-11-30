@@ -1,24 +1,7 @@
-import type {
-  ArticleDetail as BaseArticleDetail,
-  UserWord,
-} from "../../src/lib/types";
-import type { Segment } from "../../src/lib/schemas";
+import type { ArticleDetail, UserWord } from "../../src/lib/types";
 import type { AIProvider } from "./providers";
 
-export type { UserWord };
-type BaseVersion = NonNullable<BaseArticleDetail["version"]>;
-export type ArticleDetail = Omit<BaseArticleDetail, "version"> & {
-  version:
-    | (Omit<BaseVersion, "paragraphs"> & {
-        paragraphs: (BaseVersion["paragraphs"][number] & {
-          /** Dictionary references that could not be safely aligned inside Chinese. */
-          referenceSegments?: (Extract<Segment, { type: "term" }> & {
-            occurrenceId: string;
-          })[];
-        })[];
-      })
-    | null;
-};
+export type { ArticleDetail, UserWord };
 
 export type Retention = "low" | "medium" | "high";
 export type GlossMode = "all" | "first" | "click";

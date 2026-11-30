@@ -398,14 +398,15 @@ try {
   assert.equal(feedInput.blocks.length, 2);
   assert.ok(!JSON.stringify(feedInput).match(/unsent draft|Notifications|Trending terms|123 views|@alice/));
   report("X-shaped div/span posts and replies send complete prose, including sentences with no glossary match; native post nodes and buttons remain intact");
-  await page.getByRole("button", { name: "查看词卡：soup", exact: true }).click();
-  const dictionaryCard = page.getByRole("dialog", { name: "词卡：soup", exact: true });
-  await expect(dictionaryCard).toContainText("词典参考");
+  await expect(page.locator("[data-wordweave-learning]").filter({ hasText: "本段生词" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "查看词卡：soup", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "查看词卡：neighbor", exact: true }).click();
+  const dictionaryCard = page.getByRole("dialog", { name: "词卡：neighbor", exact: true });
   await expect(dictionaryCard).toContainText("My neighbor brought me a warm bowl of soup.");
-  await expect(dictionaryCard.locator(".meaning")).toContainText("汤");
+  await expect(dictionaryCard.locator(".meaning")).toContainText("邻居");
   await page.getByRole("button", { name: "关闭词卡", exact: true }).click();
   assert.equal(googleRequests - beforeFeed, 2, "Dictionary cards must not send glossary requests");
-  report("General vocabulary appears in translated prose and separate dictionary references; a reference word opens the correct card and original sentence without network requests");
+  report("Vocabulary stays inline without a separate list; an aligned word opens the matching meaning and original sentence without network requests");
   await page.evaluate(() => {
     const article = document.createElement("article");
     article.innerHTML = '<div id="new-post" data-testid="tweetText" lang="en"><span>The library will stay open until midnight during exam week. Bring your student card.</span></div>';
