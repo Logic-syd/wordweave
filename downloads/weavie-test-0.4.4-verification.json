@@ -1,0 +1,24 @@
+{
+  "source": "1179bb05feaa2be1b37c8e15c64fd8309e7c6fbb",
+  "version": "0.4.4",
+  "entries": 18,
+  "bytes": 578381,
+  "sha256": "39dfef4339e4bd163c5bce807170bf54d4db5199d9b9ddb49b38856412f5724a",
+  "checks": [
+    "Punctuation regression fails before fix and passes after fix",
+    "81 extension unit/worker/translation checks",
+    "18 local integration checks using distributed bundles and fixture HTTP providers",
+    "full and extension TypeScript, changed-file lint, unpacked build",
+    "archive content, version, permissions, local assets and credential-pattern scan"
+  ],
+  "real_free_translation": {
+    "mode": "free",
+    "requests": 1,
+    "paid_api_requests": 0,
+    "source": "I'm a big fan of these tools\\. I'm not writing this to advocate for less agentic workflows\\.",
+    "sentText": "I'm a big fan of these tools. I'm not writing this to advocate for less agentic workflows.",
+    "learningText": "我是这些工具的忠实粉丝。我写这篇文章并不是为了提倡不太代理的工作流程。",
+    "retained_terms": []
+  },
+  "limitations": "Chrome runtime/storage/permissions are test doubles. Native MV3 installation, permission dialogs and signed-in X were not tested. Browser integration uses fixture translations; the separate real free-provider result is recorded above. No paid API calls."
+}
