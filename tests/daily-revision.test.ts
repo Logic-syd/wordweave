@@ -1,0 +1,208 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import seed from "../src/content/daily-seed.json";
+import { generationSchema } from "../src/lib/schemas";
+import { parseSource } from "../src/lib/markdown";
+import { learningEnglishWords } from "../src/lib/daily-publication";
+import { DailyModel } from "../scripts/daily-model";
+import {
+  applyDailyRevision,
+  issuesForLevel,
+  reviseDailyVersion,
+} from "../scripts/daily-revision";
+
+const article = seed[0].articles[0];
+const source = article.sourceText;
+const blocks = parseSource(source);
+const candidate = () =>
+  generationSchema.parse(structuredClone(article.versions.medium.content));
+function patch() {
+  const draft = candidate();
+  const paragraph = draft.paragraphs.find(
+    (p) =>
+      blocks.some(
+        (b) =>
+          b.id === p.id &&
+          b.kind === "paragraph" &&
+          !Object.keys(b.protected).length,
+      ) && p.segments.some((s) => s.type === "term"),
+  )!;
+  const term = paragraph.segments.find((s) => s.type === "term")!;
+  if (term.type !== "term") throw new Error("Fixture needs a word card.");
+  term.meaning += "（语境释义）";
+  const definition = draft.terms.find((t) => t.id === term.termId)!;
+  definition.meaning = term.meaning;
+  return { paragraphs: [paragraph], terms: [definition] };
+}
+const limits = {
+  minimum: 20,
+  issues: ["Fix the word-card meaning in medium."],
+};
+let directory: string;
+beforeEach(() => {
+  directory = mkdtempSync(join(tmpdir(), "daily-revision-test-"));
+  vi.stubEnv("DAILY_DEEPSEEK_API_KEY", "fixture-revision-key");
+  vi.stubEnv("DAILY_DEEPSEEK_MODEL", "fixture-model");
+  vi.stubEnv("DAILY_DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1");
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  rmSync(directory, { recursive: true, force: true });
+});
+function completion(value: unknown) {
+  return Response.json({
+    id: "fixture-revision-response",
+    model: "fixture-model",
+    choices: [
+      { finish_reason: "stop", message: { content: JSON.stringify(value) } },
+    ],
+    usage: { prompt_tokens: 20, completion_tokens: 10 },
+  });
+}
+
+describe("bounded daily editorial revisions", () => {
+  it("repairs only the named levels, while shared issues apply to each level", () => {
+    const issues = ["p0019（high 档）释义遗漏", "p0028（medium 档）否定遗漏"];
+    expect(issuesForLevel(issues, "low")).toEqual([]);
+    expect(issuesForLevel(issues, "medium")).toEqual([issues[1]]);
+    expect(issuesForLevel(issues, "high")).toEqual([issues[0]]);
+    expect(issuesForLevel(["所有档位都缺少否定"], "low")).toHaveLength(1);
+  });
+  it("updates the specified paragraph and card while preserving the source and other paragraphs", () => {
+    const draft = candidate();
+    const before = JSON.stringify(draft);
+    const change = patch();
+    const result = applyDailyRevision(source, draft, change, limits);
+    expect(JSON.stringify(draft)).toBe(before);
+    expect(result.paragraphs.map((p) => p.original)).toEqual(
+      draft.paragraphs.map((p) => p.original),
+    );
+    expect(result.terms.find((t) => t.id === change.terms[0].id)?.meaning).toBe(
+      change.terms[0].meaning,
+    );
+    for (const paragraph of draft.paragraphs)
+      if (paragraph.id !== change.paragraphs[0].id)
+        expect(result.paragraphs.find((p) => p.id === paragraph.id)).toEqual(
+          paragraph,
+        );
+  });
+  it("rejects missing, duplicate, code, or damaged protected paragraphs", () => {
+    const draft = candidate();
+    const change = patch();
+    expect(() =>
+      applyDailyRevision(
+        source,
+        draft,
+        { ...change, paragraphs: [{ ...change.paragraphs[0], id: "missing" }] },
+        limits,
+      ),
+    ).toThrow("existing prose");
+    expect(() =>
+      applyDailyRevision(
+        source,
+        draft,
+        { ...change, paragraphs: [change.paragraphs[0], change.paragraphs[0]] },
+        limits,
+      ),
+    ).toThrow("distinct");
+    const withCode = source + "\n\n```js\nconst value = 42;\n```";
+    const code = parseSource(withCode).at(-1)!;
+    expect(() =>
+      applyDailyRevision(
+        withCode,
+        draft,
+        {
+          terms: [],
+          paragraphs: [
+            { id: code.id, segments: [{ type: "text", text: "changed" }] },
+          ],
+        },
+        limits,
+      ),
+    ).toThrow("existing prose");
+    const protectedBlock = blocks.find((b) => Object.keys(b.protected).length)!;
+    expect(() =>
+      applyDailyRevision(
+        source,
+        draft,
+        {
+          terms: [],
+          paragraphs: [
+            {
+              id: protectedBlock.id,
+              segments: [{ type: "text", text: "丢失保护内容" }],
+            },
+          ],
+        },
+        limits,
+      ),
+    ).toThrow();
+  });
+  it("rejects invented word-card quotes and insufficient retention", () => {
+    const change = patch();
+    const word = change.paragraphs[0].segments.find((s) => s.type === "term")!;
+    if (word.type === "term")
+      word.sentence = "This sentence was never in the original article.";
+    expect(() =>
+      applyDailyRevision(source, candidate(), change, limits),
+    ).toThrow("original sentence");
+    expect(() =>
+      applyDailyRevision(source, candidate(), patch(), {
+        ...limits,
+        minimum: learningEnglishWords(candidate(), source) + 100,
+      }),
+    ).toThrow("English words");
+  });
+  it("reuses a validated revision but rechecks a changed draft", async () => {
+    const fetcher = vi.fn(async () => completion(patch()));
+    vi.stubGlobal("fetch", fetcher);
+    let model = new DailyModel(directory);
+    const run = (draft = candidate()) =>
+      reviseDailyVersion(
+        model,
+        "1",
+        "medium",
+        source,
+        draft,
+        limits,
+        AbortSignal.timeout(5000),
+      );
+    await run();
+    model = new DailyModel(directory);
+    await run();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const changed = candidate();
+    changed.title += " updated";
+    await run(changed);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(model.statistics().requests).toBe(2);
+  });
+  it("does not checkpoint invalid repairs or reset their request count", async () => {
+    const change = patch();
+    change.paragraphs[0].id = "unknown";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => completion(change)),
+    );
+    const model = new DailyModel(directory);
+    await expect(
+      reviseDailyVersion(
+        model,
+        "1",
+        "medium",
+        source,
+        candidate(),
+        limits,
+        AbortSignal.timeout(5000),
+      ),
+    ).rejects.toThrow("existing prose");
+    const journal = JSON.parse(
+      readFileSync(join(directory, "journal.json"), "utf8"),
+    );
+    expect(journal.checkpoints).toEqual({});
+    expect(journal.attempts).toBe(1);
+  });
+});

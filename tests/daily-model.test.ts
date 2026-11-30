@@ -28,6 +28,58 @@ function success(content = '{"text":"public article"}') {
   });
 }
 describe("private daily publisher", () => {
+  it("checks a real credential and model without generating or changing the day's budget", async () => {
+    const fetcher = vi.fn(async () =>
+      Response.json({ data: [{ id: "fixture-model" }] }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const model = new DailyModel(directory);
+    await model.checkpoint("previous", schema, async () => ({
+      text: "saved draft",
+    }));
+    const before = readFileSync(join(directory, "journal.json"), "utf8");
+    await model.checkAccess();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledWith(
+      "https://api.deepseek.com/v1/models",
+      expect.objectContaining({
+        method: "GET",
+        redirect: "error",
+        headers: { Accept: "application/json", Authorization: `Bearer ${key}` },
+      }),
+    );
+    expect(
+      (fetcher.mock.calls[0] as unknown as [string, RequestInit])[1].body,
+    ).toBeUndefined();
+    expect(model.statistics().requests).toBe(0);
+    expect(readFileSync(join(directory, "journal.json"), "utf8")).toBe(before);
+  });
+  it("stops on rejected credentials without leaking the response or calling a model", async () => {
+    const fetcher = vi.fn(async () =>
+      Response.json({ error: { message: key } }, { status: 401 }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const model = new DailyModel(directory);
+    const failure = await model.checkAccess().catch((error: unknown) => error);
+    expect(failure).toMatchObject({ kind: "authentication", retryable: false });
+    expect((failure as Error).message).toContain("DAILY_DEEPSEEK_API_KEY");
+    expect((failure as Error).message).not.toContain(key);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(model.statistics().requests).toBe(0);
+  });
+  it("rejects unavailable models before generating any article", async () => {
+    const fetcher = vi.fn(async () =>
+      Response.json({ data: [{ id: "different-model" }] }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const model = new DailyModel(directory);
+    await expect(model.checkAccess()).rejects.toMatchObject({
+      kind: "configuration",
+      retryable: false,
+    });
+    expect(model.statistics().requests).toBe(0);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
   it("resumes a successful checkpoint without billing twice or saving the key", async () => {
     const fetcher = vi.fn(async () => success());
     vi.stubGlobal("fetch", fetcher);

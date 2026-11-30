@@ -1,8 +1,8 @@
 # 免费每日阅读 / Free daily reading
 
-英语每日两篇原创长文，每篇至少 1,000 个英文正文词。站主的 DeepSeek 在发布前生成英文原稿、三档语境学习版，再做逐段润色和独立审校。读者免费阅读，无需 Key；个人文章生成仍使用读者自己的 Key。
+英语每日两篇原创长文，每篇至少 1,000 个英文正文词。站主的 DeepSeek 在发布前生成英文原稿和基础译文，再据此编辑三档语境学习版、逐段润色并独立审校；不为每档重复分块翻译原稿。读者免费阅读，无需 Key；个人文章生成仍使用读者自己的 Key。
 
-Two original English long reads per day, each with at least 1,000 prose words. The owner's DeepSeek account prepares the source, all three learning levels, a prose editing pass and a separate editorial review. Reading is free and needs no key. Personal article generation remains BYOK.
+Two original English long reads per day, each with at least 1,000 prose words. The owner's DeepSeek account prepares the source and one base translation, then edits the three learning levels and performs a separate editorial review. It does not retranslate every source chunk for each level. Reading is free and needs no key. Personal article generation remains BYOK.
 
 ## 启用自动发布 / Enable scheduled publishing
 
@@ -17,9 +17,21 @@ Two original English long reads per day, each with at least 1,000 prose words. T
 
 Use a **secret** for the key, not a plain repository variable or a browser/Netlify variable. Domain-bound credential placeholders from a managed development environment cannot be copied to Actions. Obtain the actual key from DeepSeek. Model identifiers are configurable rather than hard-coded.
 
-随后打开 Actions → **Prepare daily reading** → **Run workflow**。日期留空使用柏林当天。第一次手动运行成功后，每天 UTC 03:17 调度；GitHub 可能延迟运行，公开仓库长期无活动时也可能停用定时任务。可以查看失败日志后重跑，同日期已完成的版本不会重复调用模型。
+随后打开 Actions → **Prepare daily reading** → **Run workflow**。日期留空使用柏林当天；填写过去日期只检查或补那一天，不代表今天已生成。任务标题和运行摘要会显示目标日期及累计用量。第一次应确认当天两篇文章出现在公开清单中，而不只是看到绿色的运行状态。
 
-Run **Prepare daily reading** once from Actions, leaving the date blank for today in Berlin. The cron runs at 03:17 UTC, subject to GitHub scheduling delays or inactivity-based disabling. Inspect failed logs before rerunning. An already completed date makes no model calls.
+更新 Key 后可先勾选 **Only check DeepSeek credentials and model** 运行，只验证鉴权和模型可用性，不生成或发布文章。
+
+每天 UTC 03:17 首次调度，06:17、09:17 为备用（柏林冬季 04:17、07:17、10:17，夏季顺延一小时）。同日任务串行，已发布的日期复用成品，不重复生成；未完成阶段复用该日期缓存检查点与预算。GitHub 可能延迟运行，公开仓库长期无活动时也可能停用定时任务，因此这些时间不是准时发布保证。
+
+每次作业先通过官方模型列表接口检查 Key 和配置的模型，不发送文章、不发起生成请求；即使旧文章已经存在，也会检查当前凭据。鉴权失败请更新 Actions 中的 `DAILY_DEEPSEEK_API_KEY`，模型不可用请核对 `DAILY_DEEPSEEK_MODEL`。云环境能调用 DeepSeek 不代表 GitHub Actions 的独立密钥也有效。
+
+Run **Prepare daily reading** once from Actions, leaving the date blank for today in Berlin. A past date checks or prepares only that edition, not today's. The run title and summary show the target date and cumulative usage. Verify that today's two articles appear in the public index, rather than relying only on a green workflow status.
+
+After updating the key, select **Only check DeepSeek credentials and model** to verify access without generating or publishing content.
+
+The primary cron runs at 03:17 UTC, with recovery runs at 06:17 and 09:17 (04:17, 07:17 and 10:17 Berlin in winter; one hour later in summer). Runs are serialized. Published dates reuse their editions without generating again; unfinished stages reuse the date's cached checkpoints and budget. GitHub may delay schedules or disable them after repository inactivity; these times are not guaranteed publication deadlines.
+
+Every job first checks the key and configured model against the official model-list endpoint, without sending articles or making generation requests. This check also runs when an older edition already exists. Update the Actions secret `DAILY_DEEPSEEK_API_KEY` for authentication failures, or check `DAILY_DEEPSEEK_MODEL` if the model is unavailable. Working credentials in the cloud development environment do not establish that GitHub Actions' separate secret is valid.
 
 代码在 `main`，公开内容在独立 `daily-content` 分支（首次内容分支需先存在）：
 
@@ -47,12 +59,16 @@ After `npm ci`, configure the server-side `DAILY_DEEPSEEK_*` variables, or use t
 ## 发布约束 / Publication checks
 
 - 原稿需 1,100–1,700 英文正文词，最终成品至少 1,000 词。代码不计入篇幅，不交给翻译模型改写；行内代码、链接和段落对应均验证。
-- 三档分别生成并润色，实际英文保留量递增。词卡必须出现在正文，原句对应原段；引用词形匹配原句。评分和结构不能代替人工核实所有事实。首期另有一处否定句校对，记录在 `src/content/daily-editorial-edits.json`，应用修正后重新审校。
+- 三档共用基础译文，分别编辑润色，实际英文保留量递增。词卡必须出现在正文，原句对应原段；引用词形匹配原句。评分和结构不能代替人工核实所有事实。首期另有一处否定句校对，记录在 `src/content/daily-editorial-edits.json`，应用修正后重新审校。
 - 独立审校通过且没有阻止发布的问题，两篇才一起写出。失败不会覆盖旧成品；日期发布后不可改写，修订请使用新期次。
+- 审校未通过或三档英文保留量未拉开时，每篇最多进行两轮针对性修订，复用原稿和已有翻译，只修改相关档位的段落与词卡。修订仍须通过原文引用、代码／链接保护和保留量检查；审校检查点绑定具体正文，修改后的正文必须重新审校。所有修订和重审请求计入同一日期的原有预算，不清空计数。两轮后仍不合格则停止发布。
+- 润色只缓存校验合格的完整版本；结构或保护标记不合格的草稿不缓存为可复用结果，避免后续任务反复读取同一份坏草稿而无法恢复。
 - 每日期 journal 上限 **50 次模型请求、1,200,000 输入字符**，每次输入最多 160,000 字符、输出最多 12,000 tokens / 2 MiB。整次作业 24 分钟、单请求 120 秒，普通失败有限重试，遇到鉴权、余额、拒绝或不可重试错误停止。这些是保护上限，不是每日预估用量或精确账单；供应商可能对失败调用收费。
 - Actions 缓存只保存该日期的 journal，重跑复用成功阶段；缓存被删除、失效或换日期会失去该日期预算记录，不能代替供应商账户的消费限制。定期查看 DeepSeek 余额与实际用量。
 
 Drafts target 1,100–1,700 English prose words. Publication requires at least 1,000, exact protected content and paragraph alignment, real word-card occurrences, increasing English retention, and a passing separate editorial review. Both articles publish atomically; existing editions are immutable. Review is model-based and does not establish perfect linguistic or factual accuracy.
+
+Each article allows at most two targeted repair rounds for editorial issues or insufficient separation between retention levels. Repairs reuse the source and translations, changing only the relevant paragraphs and cards. Source quotations, protected content and retention remain validated. Reviews are checkpointed against the exact text, so changed content must be reviewed again. Repairs and reviews count against the same persisted daily budget; counters are never reset. An article that still fails is not published. Polishing checkpoints only validated complete versions, so structurally invalid drafts cannot repeatedly block recovery runs.
 
 The persisted daily journal caps requests at **50**, total input characters at **1,200,000**, per-request input at 160,000 characters, and output at 12,000 tokens / 2 MiB. Jobs have a 24-minute deadline and 120-second request timeout, with bounded retries and terminal handling for authentication, balance, refusal and non-retryable errors. These caps are not usage forecasts or a precise monetary budget; failed requests may be billed. Actions caches preserve completed stages and counters, but cache deletion/expiry or a different date can reset available state. Monitor actual provider usage and account limits.
 

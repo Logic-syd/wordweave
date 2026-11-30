@@ -129,6 +129,55 @@ export class DailyModel {
       outputTokens: this.journal.calls.reduce((n, c) => n + c.outputTokens, 0),
     };
   }
+  /** Check the actual credential, even when a published edition skips generation. */
+  async checkAccess(signal?: AbortSignal) {
+    let response: Response;
+    try {
+      response = await fetch(
+        this.endpoint.replace(/\/chat\/completions$/, "/models"),
+        {
+          method: "GET",
+          redirect: "error",
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${this.key}`,
+          },
+          signal: signal
+            ? AbortSignal.any([signal, AbortSignal.timeout(15000)])
+            : AbortSignal.timeout(15000),
+        },
+      );
+    } catch {
+      throw new ModelRequestError(
+        "无法检查 DeepSeek 访问权限；尚未发起文章生成请求。",
+        "network",
+        false,
+      );
+    }
+    const body = await readModelResponse(response, 256 * 1024);
+    if (!response.ok) {
+      const error = providerRequestError(response, body);
+      if (error.kind === "authentication")
+        throw new ModelRequestError(
+          "DeepSeek 拒绝了每日阅读的凭据。请更新 GitHub Actions 的 DAILY_DEEPSEEK_API_KEY Secret；Actions 不会继承云环境中的密钥。尚未发起文章生成请求。",
+          "authentication",
+          false,
+        );
+      throw error;
+    }
+    const models = z
+      .object({ data: z.array(z.object({ id: z.string() })) })
+      .safeParse(body);
+    if (
+      !models.success ||
+      !models.data.data.some((entry) => entry.id === this.model)
+    )
+      throw new ModelRequestError(
+        "DeepSeek 模型列表中没有配置的模型。请核对 DAILY_DEEPSEEK_MODEL；尚未发起文章生成请求。",
+        "configuration",
+        false,
+      );
+  }
   async request<T>(
     stage: string,
     schema: z.ZodType<T>,
