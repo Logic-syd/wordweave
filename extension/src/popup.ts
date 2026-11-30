@@ -16,6 +16,7 @@ const service = document.querySelector<HTMLSelectElement>(
   "#translation-service",
 )!;
 const floating = document.querySelector<HTMLInputElement>("#floating-enabled")!;
+floating.disabled = true;
 const frame = document.querySelector<HTMLIFrameElement>("#settings-frame")!;
 const actionControls = [
   ...document.querySelectorAll<HTMLButtonElement>(".actions button"),
@@ -85,6 +86,7 @@ const initialized = Promise.all([
   document.querySelector("#page-title")!.textContent =
     currentTab?.title || "当前网页";
   await readPageState();
+  floating.disabled = false;
 });
 void initialized.catch((error: unknown) =>
   show(
@@ -178,52 +180,53 @@ service.addEventListener("change", () => {
 floating.addEventListener("change", () => {
   const enabled = floating.checked;
   floating.disabled = true;
-  // Request optional page access in the click gesture, before any await.
+  const requestId = crypto.randomUUID();
+  // Dispatch intent before the browser can destroy this popup. Do not await it:
+  // permissions.request must still run directly in the checkbox gesture.
+  const prepared = enabled
+    ? sendMessage({
+        type: "ww:launcher:prepare",
+        requestId,
+        tabId: currentTab?.id,
+      })
+    : Promise.resolve();
   const permission = enabled
     ? chrome.permissions.request({ origins: ["https://*/*"] })
     : Promise.resolve(true);
-  void permission
-    .then(async (granted) => {
-      if (!granted) throw new Error("未开启悬浮按钮，仍可点上方按钮翻译。");
-      const saved = await sendMessage<{ enabled: boolean }>({
-        type: "ww:launcher:set",
-        enabled,
-      });
+  void Promise.all([prepared, permission])
+    .then(async ([, granted]) => {
+      const saved = await sendMessage<{ enabled: boolean }>(
+        enabled
+          ? { type: "ww:launcher:permission", requestId, granted }
+          : { type: "ww:launcher:set", enabled: false },
+      );
       floating.checked = saved.enabled;
-      await initialized;
-      if (currentTab?.id && /^https:\/\//.test(currentTab.url ?? "")) {
-        if (saved.enabled) {
-          try {
-            await chrome.scripting.executeScript({
-              target: { tabId: currentTab.id },
-              files: ["content.js"],
-            });
-          } catch {
-            show("已开启。当前页不允许插件运行，请打开普通英文网页。 ");
-            return;
-          }
-        }
-        await chrome.tabs
-          .sendMessage(currentTab.id, {
-            type: "ww:launcher:show",
-            enabled: saved.enabled,
-          })
-          .catch(() => undefined);
-      }
+      if (!granted) throw new Error("未开启悬浮按钮，仍可点上方按钮翻译。");
       show(
         saved.enabled
           ? "已开启。网页右侧点小精灵即可翻译。"
           : "悬浮按钮已关闭。",
       );
     })
-    .catch((error) => {
-      floating.checked = !enabled;
+    .catch(async (error) => {
+      await prepared.catch(() => undefined);
+      if (enabled)
+        await sendMessage({
+          type: "ww:launcher:permission",
+          requestId,
+          granted: false,
+        }).catch(() => undefined);
+      const actual = await sendMessage<{ enabled: boolean }>({
+        type: "ww:launcher:get",
+      }).catch(() => ({ enabled: !enabled }));
+      floating.checked = actual.enabled;
       show(error instanceof Error ? error.message : "无法开启，请重试。", true);
     })
     .finally(() => {
       floating.disabled = false;
     });
 });
+
 async function invoke(message: ContentMessage) {
   pending = true;
   refreshActions();

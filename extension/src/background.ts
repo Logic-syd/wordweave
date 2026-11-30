@@ -13,7 +13,13 @@ import {
 } from "./protocol";
 import { translateArticle, discoverModels } from "./translation";
 import { inferAIProvider, isAIProvider, validateProvider } from "./providers";
-import { initializeLauncher, launcherState, setLauncher } from "./launcher";
+import {
+  initializeLauncher,
+  launcherState,
+  setLauncher,
+  prepareLauncher,
+  finishLauncherPermission,
+} from "./launcher";
 
 const CONFIG_KEY = "wordweave.config";
 const CREDENTIAL_KEY = "wordweave.ai.session";
@@ -617,6 +623,8 @@ async function handle(
       "ww:models:list",
       "ww:cache:clear",
       "ww:launcher:set",
+      "ww:launcher:prepare",
+      "ww:launcher:permission",
     ].includes(message.type) &&
     !trusted
   )
@@ -626,6 +634,19 @@ async function handle(
   switch (msg.type) {
     case "ww:launcher:get":
       return launcherState();
+    case "ww:launcher:prepare":
+      identifier(msg.requestId);
+      if (
+        msg.tabId !== undefined &&
+        (!Number.isSafeInteger(msg.tabId) || msg.tabId < 0)
+      )
+        throw new RequestError("网页编号无效。", 400);
+      return prepareLauncher(msg.requestId, msg.tabId);
+    case "ww:launcher:permission":
+      identifier(msg.requestId);
+      if (typeof msg.granted !== "boolean")
+        throw new RequestError("授权结果无效。", 400);
+      return finishLauncherPermission(msg.requestId, msg.granted);
     case "ww:launcher:set":
       if (typeof msg.enabled !== "boolean")
         throw new RequestError("悬浮按钮设置无效。", 400);

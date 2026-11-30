@@ -37,6 +37,7 @@ const sessionStore = {};
 let worker, browser, context, providerServer, fixtureServer, temporary;
 let providerUrl, fixtureUrl, backgroundCode, storageFile;
 let googleMode = "valid", aiMode = "valid";
+let launcherPage, launcherGranted = false, permissionPromptCalls = 0;
 let googleRequests = 0, aiRequests = 0, modelsRequests = 0;
 const uiSender = { id: extensionId, url: `${extensionUrl}options.html` };
 const pageSender = (url) => ({ id: extensionId, url, frameId: 0, tab: { id: 7, url } });
@@ -118,9 +119,11 @@ async function saveStore(values) {
   await writeFile(storageFile, JSON.stringify(store), { mode: 0o600 });
 }
 function createWorker() {
-  let listener, accessLevelSet = false;
+  let listener, permissionAdded, accessLevelSet = false;
+  let registeredScripts = [];
   const timers = new Set();
   const instance = {
+    grantPageAccess() { launcherGranted = true; permissionAdded?.({ origins: ["https://*/*"] }); },
     send(message, sender = uiSender) {
       return new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error(`Worker message timed out: ${message.type}`)), 12000);
@@ -157,16 +160,35 @@ function createWorker() {
       async getBytesInUse() { return Buffer.byteLength(JSON.stringify(store)); },
     } },
     permissions: {
+      onAdded: { addListener(listener) { permissionAdded = listener; } },
       onRemoved: { addListener() {} },
-      contains: async ({ origins }) => origins.every((origin) => ["https://translate.googleapis.com/*", "http://127.0.0.1/*"].includes(origin)),
+      contains: async ({ origins }) => origins.every((origin) => ["https://translate.googleapis.com/*", "http://127.0.0.1/*"].includes(origin) || (launcherGranted && origin === "https://*/*")),
       remove: async () => true,
     },
     scripting: {
-      getRegisteredContentScripts: async () => [],
-      registerContentScripts: async () => {},
-      unregisterContentScripts: async () => {},
+      getRegisteredContentScripts: async () => registeredScripts,
+      registerContentScripts: async (scripts) => { registeredScripts.push(...scripts); },
+      unregisterContentScripts: async () => { registeredScripts = []; },
+      executeScript: async ({ target, files }) => {
+        assert.equal(target.tabId, 7); assert.deepEqual(Array.from(files), ["content.js"]);
+        assert.ok(launcherPage);
+        await launcherPage.addScriptTag({ path: path.join(root, "extension/dist/content.js") });
+        return [];
+      },
     },
-    tabs: { create: async () => ({ id: 8 }), query: async () => [], sendMessage: async () => ({ ok: true }) },
+    tabs: {
+      create: async () => ({ id: 8 }),
+      query: async () => launcherPage ? [{ id: 7, url: launcherPage.url() }] : [],
+      get: async (id) => { assert.equal(id, 7); return { id, url: launcherPage.url() }; },
+      sendMessage: async (tabId, message) => {
+        if (!launcherPage) return { ok: true };
+        assert.equal(tabId, 7);
+        return launcherPage.evaluate(({ message, id, base }) => new Promise(resolve => {
+          for (const listener of window.__wordweaveSmokeListeners)
+            listener(message, { id, url: base + "background.js" }, resolve);
+        }), { message, id: extensionId, base: extensionUrl });
+      },
+    },
   };
   runInNewContext(backgroundCode, {
     chrome, fetch: providerFetch, crypto: webcrypto, URL, URLSearchParams, TextEncoder, TextDecoder,
@@ -258,7 +280,7 @@ try {
   });
   await context.exposeBinding("__wordweaveSmokeMessage", async (source, message) => {
     pageMessages.push(structuredClone(message));
-    const response = await worker.send(message, pageSender(source.page.url()));
+    const response = await worker.send(message, source.page.url().startsWith("https://popup.fixture.invalid/") ? { id: extensionId, url: `${extensionUrl}popup.html` } : pageSender(source.page.url()));
     assert.ok(!JSON.stringify(response).includes(secret), "AI secret leaked to content response"); return response;
   });
   await context.addInitScript(({ id, base }) => {
@@ -576,6 +598,51 @@ try {
   await expect(mixed.locator('button[aria-label^="查看词卡："]')).toHaveCount(6);
   assert.equal(googleRequests - beforeDensity, 1);
   report("User's 113-word paragraph shows six English expressions across the Chinese translation at medium, preserves original DOM, and toggles without extra provider calls");
+  // Model the popup's destruction by closing its actual Chromium page while
+  // the mocked permission promise is unresolved. The real worker/content bundles
+  // must finish from onAdded, without any permission callback from that page.
+  await context.route("https://launcher.fixture.invalid/**", route => route.fulfill({ contentType: "text/html", body: html }));
+  await context.route("https://popup.fixture.invalid/**", async route => {
+    const name = new URL(route.request().url()).pathname.slice(1);
+    if (!["popup.html", "popup.js", "ui.css", "icons/icon.svg"].includes(name))
+      return route.fulfill({ status: 404, body: "" });
+    const contentType = name.endsWith(".js") ? "application/javascript" : name.endsWith(".css") ? "text/css" : name.endsWith(".svg") ? "image/svg+xml" : "text/html";
+    return route.fulfill({ contentType, body: await readFile(path.join(root, "extension/dist", name)) });
+  });
+  await context.exposeBinding("__launcherPermissionPrompt", (_source, details) => {
+    assert.deepEqual(details.origins, ["https://*/*"]);
+    assert.equal(details.userActivation, true);
+    permissionPromptCalls++;
+    return new Promise(() => {}); // Never resolve into the destroyed popup.
+  });
+  launcherPage = await context.newPage();
+  await launcherPage.goto("https://launcher.fixture.invalid/article");
+  const popup = await context.newPage();
+  await popup.addInitScript(() => {
+    chrome.tabs = {
+      query: async () => [{ id: 7, url: "https://launcher.fixture.invalid/article", title: "One-click launcher regression" }],
+      sendMessage: async () => ({ ok: true, data: { phase: "original", hasResult: false } }),
+    };
+    chrome.permissions = { request: options => window.__launcherPermissionPrompt({ ...options, userActivation: navigator.userActivation.isActive }) };
+  });
+  await popup.goto("https://popup.fixture.invalid/popup.html");
+  const beforeGrant = providerRequests.length;
+  await popup.locator("#floating-enabled").check();
+  await until(() => sessionStore["wordweave.launcher.pending"], "launcher intent persisted before popup destruction");
+  await expect(launcherPage.locator(".launcher-button")).toHaveCount(0);
+  assert.notEqual(store["wordweave.launcher.enabled"], true);
+  await popup.close();
+  worker.grantPageAccess();
+  await expect(launcherPage.locator(".launcher-button")).toBeVisible();
+  await expect(launcherPage.locator(".panel")).toBeHidden();
+  assert.equal((await sendData({ type: "ww:launcher:get" })).enabled, true);
+  assert.equal(permissionPromptCalls, 1);
+  assert.equal(providerRequests.length, beforeGrant);
+  await launcherPage.screenshot({ path: path.join(results, "launcher-after-permission.png") });
+  await sendData({ type: "ww:launcher:set", enabled: false });
+  await expect(launcherPage.locator(".launcher")).toBeHidden();
+  assert.equal(providerRequests.length, beforeGrant);
+  report("One checkbox click persists opt-in; after destroying the popup, a grant event makes the floating button visible on the original page without any callback, second click, or translation request");
   assert.ok(!JSON.stringify(store["wordweave.translation.cache"]).includes(secret)); assert.deepEqual(mockErrors, []); assert.deepEqual(unexpectedRequests, []); assert.ok(accessLevels.length >= 2);
   assert.ok(providerRequests.every((request) => request.origin === "https://translate.googleapis.com" || request.origin === providerUrl));
   const summary = {

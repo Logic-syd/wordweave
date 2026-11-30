@@ -148,6 +148,7 @@ try {
         openedTabs: [],
         closed: 0,
         launcherEnabled: false,
+        launcherPending: null,
         pageState: { phase: "original", hasResult: false },
       };
       function publicConfig() {
@@ -171,6 +172,13 @@ try {
               case "ww:config:get": data = publicConfig(); break;
               case "ww:launcher:get": data = { enabled: state.launcherEnabled }; break;
               case "ww:launcher:set": state.launcherEnabled = message.enabled; data = { enabled: message.enabled }; break;
+              case "ww:launcher:prepare": state.launcherPending = message; data = { enabled: false }; break;
+              case "ww:launcher:permission":
+                if (state.launcherPending?.requestId === message.requestId) {
+                  state.launcherEnabled = message.granted;
+                  state.launcherPending = null;
+                }
+                data = { enabled: state.launcherEnabled }; break;
               case "ww:config:set":
                 state.config = { ...state.config, ...message.config, accessToken: "" };
                 data = publicConfig(); break;
@@ -590,6 +598,9 @@ try {
       await expect(page.locator("#status")).toContainText(grantPermission ? "已开启" : "未开启");
       const state = await page.evaluate(() => window.__extensionUIFixture);
       assert.equal(state.launcherEnabled, grantPermission);
+      assert.equal(state.messages.filter(m => m.type === "ww:launcher:prepare").length, 1);
+      assert.equal(state.messages.filter(m => m.type === "ww:launcher:permission")[0].granted, grantPermission);
+      assert.equal(state.injectedScripts.length, 0, "The popup must let the worker inject after permission");
       assert.equal(await page.locator("#floating-enabled").isChecked(), grantPermission);
       assert.deepEqual(state.permissionRequests[0].origins, ["https://*/*"]);
       assert.ok(state.permissionRequests[0].gestureTurn && state.permissionRequests[0].userActivation);

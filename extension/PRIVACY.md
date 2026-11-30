@@ -1,6 +1,6 @@
 # 语境插件隐私说明 · Wordweave Extension Privacy Notice
 
-适用于 0.4.5 开发版，更新于 2026-11-30。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
+适用于 0.4.6 开发版，更新于 2026-11-30。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
 
 ## 简体中文
 
@@ -17,6 +17,8 @@
 免费模式的生词筛选与词典释义使用插件内置数据，在本机完成，不为打开词卡或查词额外发送请求。代码或链接保护标记被服务改写时，可能另行发送本段周围的文字重试；原代码及链接仍由本地保存和恢复。
 
 ### 本机存储
+
+启用悬浮按钮时，授权操作编号和当前标签页编号仅暂存在浏览器会话内，供后台在弹窗关闭后完成本次授权。待处理操作在 5 分钟后失效；完成或取消后清除，不发送到外部服务。
 
 - API Key 仅存于扩展的 `chrome.storage.session` 会话存储，仅插件受信任页面和后台可访问，不写入长期设置或翻译缓存。关闭设置页、后台暂时休眠不会清除 Key；重启浏览器、禁用、更新或重新加载插件后需重新填写。
 - 设置页和弹窗通过消息只获取“已配置”状态，不获取保存的完整 Key。保存后清空输入框；普通偏好修改不要求重新填写 Key。只有用户输入新 Key 时才向后台提交凭据。
@@ -38,7 +40,7 @@
 
 ## English
 
-Applies to development version 0.4.5, updated 2026-11-30. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
+Applies to development version 0.4.6, updated 2026-11-30. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
 
 ### Where content and keys are sent
 
@@ -53,6 +55,8 @@ Clicking pronunciation sends the word to the browser or operating system's Engli
 Free-mode vocabulary selection and dictionary meanings use bundled data locally, without extra lookup or word-card requests. If the service alters code/link protection markers, surrounding prose from that paragraph may be sent again; the original protected code and links are kept and restored locally.
 
 ### Local storage
+
+When enabling the floating button, a request identifier and current tab identifier are held only in session storage so the background can finish after the popup closes. Pending intent expires after five minutes and is cleared on completion or cancellation. These identifiers are not sent to external services.
 
 - Keys are held only in the extension's `chrome.storage.session`, accessible to trusted extension pages and the background worker. They are not written to persistent preferences or translation caches. Closing settings or suspending the worker does not clear the key. Restarting the browser, disabling, updating, or reloading the extension requires entering it again.
 - Settings and popup messages return only whether a key is configured, never the saved key itself. Saving clears the input. Preference changes do not require re-entering a key; credentials are submitted to the worker only when you enter a new key.

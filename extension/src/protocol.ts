@@ -57,6 +57,8 @@ export type ExtensionMessage =
   | { type: "ww:models:list" }
   | { type: "ww:launcher:get" }
   | { type: "ww:launcher:set"; enabled: boolean }
+  | { type: "ww:launcher:prepare"; requestId: string; tabId?: number }
+  | { type: "ww:launcher:permission"; requestId: string; granted: boolean }
   | { type: "ww:preferences:get" }
   | { type: "ww:preferences:set"; retention?: Retention; glossMode?: GlossMode }
   | {

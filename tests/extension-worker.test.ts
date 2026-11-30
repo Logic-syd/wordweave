@@ -199,6 +199,7 @@ function createWorker(
   const granted = new Set(options.granted ?? []);
   let scripts: chrome.scripting.RegisteredContentScript[] = [];
   let permissionsRemoved: (() => void) | undefined;
+  let permissionsAdded: (() => void) | undefined;
   let handler: Handler | undefined;
   const fetch = vi.fn(async () => {
     throw new Error("Unexpected website request or unmocked transport");
@@ -273,6 +274,7 @@ function createWorker(
       },
     },
     permissions: {
+      onAdded: { addListener: (listener: () => void) => { permissionsAdded = listener; } },
       onRemoved: { addListener: (listener: () => void) => { permissionsRemoved = listener; } },
       contains: vi.fn(async ({ origins }: { origins: string[] }) =>
         origins.every((origin) => granted.has(origin)),
@@ -283,13 +285,15 @@ function createWorker(
       }),
     },
     scripting: {
+      executeScript: vi.fn(async () => []),
       getRegisteredContentScripts: vi.fn(async () => scripts),
       registerContentScripts: vi.fn(async (values: chrome.scripting.RegisteredContentScript[]) => { scripts.push(...values); }),
       unregisterContentScripts: vi.fn(async () => { scripts = []; }),
     },
     tabs: {
       create: vi.fn(async (options: { url: string }) => options),
-      query: vi.fn(async () => [{ id: 7 }]),
+      get: vi.fn(async (id: number) => ({ id, url: "https://developer.example/react" })),
+      query: vi.fn(async () => [{ id: 7, url: "https://developer.example/react" }]),
       sendMessage: vi.fn(async () => ({ ok: true })),
     },
   };
@@ -320,6 +324,7 @@ function createWorker(
     discoverModels,
     granted,
     permissionsRemoved: () => permissionsRemoved?.(),
+    permissionsAdded: () => permissionsAdded?.(),
     send: (message: unknown, sender: Sender = pageSender) =>
       new Promise<ExtensionResponse>((resolve) => {
         if (!handler) throw new Error("Missing worker message handler");
@@ -330,6 +335,73 @@ function createWorker(
 type Worker = ReturnType<typeof createWorker>;
 
 describe("optional page launcher", () => {
+  const prepare = { type: "ww:launcher:prepare", requestId: "click-1", tabId: 7 };
+  const pendingKey = "wordweave.launcher.pending";
+  const permissionResult = (granted: boolean, requestId = "click-1") => ({ type: "ww:launcher:permission", requestId, granted });
+
+  it("finishes from the browser grant event after the popup has gone, injecting the original tab without another click", async () => {
+    const worker = createWorker();
+    expect(success(await worker.send(prepare, uiSender))).toEqual({ enabled: false });
+    expect(worker.chrome.scripting.executeScript).not.toHaveBeenCalled();
+    worker.granted.add("https://*/*");
+    worker.permissionsAdded(); // No popup callback or second set message.
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
+    expect(worker.chrome.scripting.executeScript).toHaveBeenCalledWith({ target: { tabId: 7 }, files: ["content.js"] });
+    expect(worker.chrome.tabs.sendMessage).toHaveBeenCalledWith(7, { type: "ww:launcher:show", enabled: true });
+    expect(worker.sessionStore[pendingKey]).toBeUndefined();
+    expect(worker.translate).not.toHaveBeenCalled();
+    expect(worker.fetch).not.toHaveBeenCalled();
+    worker.permissionsAdded();
+    expect(success(await worker.send(permissionResult(true), uiSender))).toEqual({ enabled: true });
+    expect(worker.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
+  });
+
+  it("handles a grant arriving before intent and reuses an existing grant without a second activation", async () => {
+    const worker = createWorker({ granted: ["https://*/*"] });
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: false });
+    expect(success(await worker.send(prepare, uiSender))).toEqual({ enabled: true });
+    expect(success(await worker.send(permissionResult(true), uiSender))).toEqual({ enabled: true });
+    expect(worker.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
+  });
+
+  it("resumes a pending opt-in after worker restart without depending on the popup", async () => {
+    const worker = createWorker();
+    await worker.send(prepare, uiSender);
+    const restarted = createWorker({ store: structuredClone(worker.store), sessionStore: structuredClone(worker.sessionStore), granted: ["https://*/*"] });
+    expect(success(await restarted.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
+    expect(restarted.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
+    expect(restarted.translate).not.toHaveBeenCalled();
+  });
+
+  it.each(["denied", "expired", "disabled"])("does not activate a %s request when a later permission event arrives", async (reason) => {
+    const worker = createWorker();
+    await worker.send(prepare, uiSender);
+    if (reason === "denied") await worker.send(permissionResult(false), uiSender);
+    if (reason === "expired") (worker.sessionStore[pendingKey] as { expiresAt: number }).expiresAt = Date.now() - 1;
+    if (reason === "disabled") await worker.send({ type: "ww:launcher:set", enabled: false }, uiSender);
+    worker.granted.add("https://*/*");
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: false });
+    expect(worker.chrome.scripting.executeScript).not.toHaveBeenCalled();
+    expect(worker.sessionStore[pendingKey]).toBeUndefined();
+  });
+
+  it("rejects page opt-ins and forged grants; stale callbacks cannot cancel a newer user request", async () => {
+    const worker = createWorker();
+    for (const message of [prepare, permissionResult(true)])
+      expect(await worker.send(message)).toMatchObject({ ok: false, status: 403 });
+    expect(await worker.send({ ...prepare, tabId: -1 }, uiSender)).toMatchObject({ ok: false, status: 400 });
+    await worker.send(prepare, uiSender);
+    expect(success(await worker.send(permissionResult(true), uiSender))).toEqual({ enabled: false });
+    await worker.send({ ...prepare, requestId: "click-2" }, uiSender);
+    await worker.send(permissionResult(false), uiSender);
+    worker.granted.add("https://*/*");
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
+    expect(worker.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
+  });
+
   it("requires explicit UI opt-in and permission, registers persistently, and stops injection when disabled", async () => {
     const worker = createWorker();
     expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: false });

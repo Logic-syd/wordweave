@@ -8,7 +8,9 @@
 
 当前聚焦英文网页翻译：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
 
-**当前自测版为 0.4.5，尚未提交应用商店。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
+**当前自测版为 0.4.6，尚未提交应用商店。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
+
+0.4.6 修复悬浮按钮首次授权后需要重开弹窗、再次点击的问题。开启意图先交给后台，浏览器授权事件由后台接手保存开关并立即在原标签页显示按钮，即使弹窗已经关闭也能完成。拒绝、关闭或过期的请求不会启用按钮；开启按钮不会自动翻译正文。
 
 0.4.5 按原文长度分配英文密度：少／中／多分别约每 35／20／12 个词保留一个英文词或完整词组，分散在段首、段中、段尾。优先专业术语，不足时补充有学习价值的动词、名词和搭配；简单词、连接词和句子结构仍译为中文。免费模式在本地对齐词汇；AI 模式同时接收逐段密度目标，输出过少时本地补充，不为补词额外请求 AI。更新隔离旧翻译缓存。保留 0.4.4 的反斜杠修复和 0.4.2 的弹窗宽度修复。更新自测版时，将新包内的文件覆盖到之前加载的插件目录，在 `chrome://extensions` 点击重新加载，并刷新网页后再翻译。
 
@@ -81,7 +83,9 @@ The browser translation tool in **语境 · Wordweave**, maintained in the same 
 
 The extension focuses on translating English webpages into Chinese while retaining useful English expressions. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
 
-**The current test version is 0.4.5; it has not been submitted to the Chrome Web Store. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
+**The current test version is 0.4.6; it has not been submitted to the Chrome Web Store. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
+
+Version 0.4.6 completes floating-button opt-in in the background when page access is granted, even if the native permission prompt destroys the popup. It saves the setting and injects into the original tab without reopening or clicking again. Denied, cancelled and expired requests do not enable the button. Enabling it does not start translation.
 
 Version 0.4.5 distributes retained English throughout each paragraph, aiming for one word or complete expression per 35/20/12 source words at low/medium/high. Domain terms take priority, with useful verbs, nouns and collocations filling sparse sections. Basic words, connectors and sentence structure stay Chinese. AI requests include per-block density targets; local alignment fills sparse AI output without extra provider calls. Old translation caches are isolated. Includes the 0.4.4 punctuation-escape and 0.4.2 popup-width fixes. Replace files in the existing unpacked extension directory, reload Wordweave on `chrome://extensions`, and refresh the webpage before translating again.
 
