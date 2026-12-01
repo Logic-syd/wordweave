@@ -1,11 +1,12 @@
 name: Prepare daily reading
-run-name: "Daily reading · ${{ inputs.date || 'today (Europe/Berlin)' }}"
+run-name: "${{ inputs.check_only && 'Check DeepSeek access' || 'Publish daily reading' }} · ${{ inputs.date || 'today (Europe/Berlin)' }}"
 on:
   schedule:
-    # Primary plus two recovery runs. Completed dates make no generation calls.
-    # 04:17 / 07:17 / 10:17 Berlin in winter; one hour later in summer.
+    # Primary plus recovery runs through the evening. Published dates are reused.
+    # 04:17 Berlin in winter, then every three hours through 22:17.
+    # Summer times are one hour later; unfinished runs share the daily budget.
     # GitHub schedules are best-effort, not a guaranteed publication deadline.
-    - cron: "17 3,6,9 * * *"
+    - cron: "17 3,6,9,12,15,18,21 * * *"
   workflow_dispatch:
     inputs:
       date:
