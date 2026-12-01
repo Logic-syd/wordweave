@@ -156,6 +156,14 @@ describe("bounded daily editorial revisions", () => {
       }),
     ).toThrow("English words");
   });
+  it("rejects appending the entire original paragraph to pad English retention", () => {
+    const change = patch();
+    const paragraph = change.paragraphs[0];
+    paragraph.segments.push({ type: "text", text: " " + paragraph.original });
+    expect(() =>
+      applyDailyRevision(source, candidate(), change, limits),
+    ).toThrow("copies its entire English source");
+  });
   it("reuses a validated revision but rechecks a changed draft", async () => {
     const fetcher = vi.fn(async () => completion(patch()));
     vi.stubGlobal("fetch", fetcher);
