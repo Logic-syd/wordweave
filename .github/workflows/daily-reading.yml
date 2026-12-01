@@ -21,6 +21,11 @@ on:
         description: "Explicit one-run recovery allowance: at most 3 calls and 100,000 extra daily input characters; keeps the 50-call daily cap"
         default: false
         type: boolean
+      recovery_requests:
+        description: "Maximum calls in this recovery run (within the unchanged cumulative input allowance)"
+        default: "3"
+        type: choice
+        options: ["1", "2", "3"]
 
 permissions:
   contents: write
@@ -76,10 +81,11 @@ jobs:
         env:
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
           RECOVERY_ALLOWANCE: ${{ inputs.recovery_allowance }}
+          RECOVERY_REQUESTS: ${{ inputs.recovery_requests }}
         run: |
           args=(--date "$PUBLICATION_DATE")
           if [[ "$RECOVERY_ALLOWANCE" == 'true' ]]; then
-            args+=(--recovery-allowance)
+            args+=(--recovery-allowance --recovery-requests "${RECOVERY_REQUESTS:-3}")
           fi
           npm run daily:generate -- "${args[@]}"
       - uses: actions/cache/save@v4

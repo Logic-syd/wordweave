@@ -20,9 +20,14 @@ import { polishDailyVersion } from "./daily-polish";
 import { issuesForLevel, reviseDailyVersion } from "./daily-revision";
 import {
   dailyReviewInstruction,
+  dailyReviewInput,
   needsDailyCardPolicyReview,
 } from "./daily-review";
 import editorialEdits from "../src/content/daily-editorial-edits.json";
+import {
+  applyDailyEditorialCorrections,
+  dailyVersionsFingerprint,
+} from "./daily-editorial";
 import { generateTranslated } from "../src/lib/generation-engine";
 import { GenerationRetryBudget } from "../src/lib/generation-limits";
 import { ModelRequestError } from "../src/lib/model-errors";
@@ -138,6 +143,9 @@ async function main() {
     process.env.LLM_MAX_REFUSAL_CALLS = "0";
     const model = new DailyModel(directory, {
       recoveryAllowance: args.includes("--recovery-allowance"),
+      recoveryRequests: Number(
+        z.enum(["1", "2", "3"]).parse(option("--recovery-requests", "3")),
+      ),
     });
     const articles: DailyArticle[] = [];
     const topics = topicsForDay(day);
@@ -171,7 +179,7 @@ async function main() {
         draft.markdown.trim() +
         `\n\nFurther reading: [Official documentation](${reference}).`;
       const blocks = parseSource(sourceText);
-      const versions = {} as DailyArticle["versions"];
+      let versions = {} as DailyArticle["versions"];
       // Generate medium first so other levels can reuse its expression senses.
       for (const retention of ["medium", "low", "high"] as const) {
         const stage = `${prefix}.${retention}`;
@@ -283,17 +291,13 @@ async function main() {
       let reviewStage = "";
       let review!: DailyArticle["review"]["result"];
       for (let revisionRound = 0; revisionRound <= 2; revisionRound++) {
-        const fingerprint = createHash("sha256")
-          .update(
-            JSON.stringify({
-              sourceText,
-              versions: publicationLevels.map(
-                (level) => versions[level].content,
-              ),
-            }),
-          )
-          .digest("hex")
-          .slice(0, 20);
+        versions = applyDailyEditorialCorrections(
+          day,
+          slot + 1,
+          sourceText,
+          versions,
+        );
+        const fingerprint = dailyVersionsFingerprint(sourceText, versions);
         // A review of an earlier text must never approve its changed revision.
         reviewStage = `${prefix}.review-v4-${fingerprint}`;
         const requestReview = (stage: string) =>
@@ -302,39 +306,7 @@ async function main() {
               stage,
               editorialReviewSchema,
               dailyReviewInstruction,
-              {
-                source: blocks
-                  .filter((b) => b.kind !== "code")
-                  .map((b) => ({ id: b.id, text: b.masked })),
-                versions: Object.fromEntries(
-                  publicationLevels.map((level) => [
-                    level,
-                    {
-                      terms: versions[level].content.terms,
-                      paragraphs: versions[level].content.paragraphs
-                        .filter(
-                          (p) =>
-                            blocks.find((b) => b.id === p.id)?.kind !== "code",
-                        )
-                        .map((p) => ({
-                          id: p.id,
-                          text: p.segments.map((s) => s.text).join(""),
-                          cards: p.segments.flatMap((s) =>
-                            s.type === "term"
-                              ? [
-                                  {
-                                    termId: s.termId,
-                                    form: s.text,
-                                    meaning: s.meaning,
-                                  },
-                                ]
-                              : [],
-                          ),
-                        })),
-                    },
-                  ]),
-                ),
-              },
+              dailyReviewInput(sourceText, versions),
               signal,
             ),
           );

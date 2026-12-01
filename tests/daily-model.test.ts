@@ -256,4 +256,28 @@ describe("private daily publisher", () => {
     }
     expect(fetcher).not.toHaveBeenCalled();
   });
+  it("can restrict a resumed recovery to the one remaining authorized request", async () => {
+    writeFileSync(
+      join(directory, "journal.json"),
+      JSON.stringify({
+        version: 1,
+        attempts: 42,
+        inputCharacters: 1278931,
+        calls: [],
+        checkpoints: {},
+      }),
+    );
+    const fetcher = vi.fn(async () => success());
+    vi.stubGlobal("fetch", fetcher);
+    const model = new DailyModel(directory, {
+      recoveryAllowance: true,
+      recoveryRequests: 1,
+    });
+    await model.request("final-review", schema, "JSON", {});
+    await expect(model.request("extra", schema, "JSON", {})).rejects.toThrow(
+      "budget",
+    );
+    expect(model.statistics().requests).toBe(43);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
 });

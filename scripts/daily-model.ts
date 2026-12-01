@@ -42,7 +42,7 @@ export class DailyModel {
   private inputLimit: number;
   constructor(
     directory: string,
-    options: { recoveryAllowance?: boolean } = {},
+    options: { recoveryAllowance?: boolean; recoveryRequests?: number } = {},
   ) {
     this.key =
       process.env.DAILY_DEEPSEEK_API_KEY || process.env.LLM_API_KEY || "";
@@ -91,7 +91,16 @@ export class DailyModel {
     // Explicit, manual recovery only: preserve the recorded totals and the
     // absolute 50-request cap. Ordinary scheduled runs retain the original limit.
     this.requestLimit = options.recoveryAllowance
-      ? Math.min(50, this.journal.attempts + 3)
+      ? Math.min(
+          50,
+          this.journal.attempts +
+            z
+              .number()
+              .int()
+              .min(1)
+              .max(3)
+              .parse(options.recoveryRequests ?? 3),
+        )
       : 50;
     this.inputLimit = options.recoveryAllowance ? 1300000 : 1200000;
   }

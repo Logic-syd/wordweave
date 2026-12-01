@@ -1,0 +1,143 @@
+[
+  {
+    "date": "2026-12-01",
+    "slot": 2,
+    "expectedFingerprint": "13c551e5aab6389bfa85",
+    "reason": "Human editing of the existing DeepSeek draft: keep the Chinese sentence structure, replace whole English sentences with inline source phrases, restore explicit subjects and the user-combination qualifier. Requires a fresh independent DeepSeek review before publication.",
+    "edits": [
+      {
+        "level": "low",
+        "paragraphId": "p0011",
+        "segmentIndex": 0,
+        "before": "修复听起来很简单，但时机很关键。如果 Priya 记住打开对话框的那个按钮，并在关闭后对它调用 focus，这个调用可能发生在对话框真正消失之前，或者页面就绪之前。结果可能不一致。更可靠的做法是记住触发元素，关闭对话框，并在关闭",
+        "after": "修复听起来很简单，但时机很关键。如果 Priya 记住打开对话框的那个按钮，并在关闭操作已经 后对它调用 focus，这个调用可能发生在对话框真正消失之前，或者页面就绪之前。结果可能不一致。更可靠的做法是记住触发元素，关闭对话框，并在关闭操作已经 "
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0011",
+        "segmentIndex": 2,
+        "before": "之后运行的步骤中恢复焦点。",
+        "after": " 之后运行的步骤中恢复焦点。"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0011",
+        "segmentIndex": 0,
+        "before": "修复听起来很简单，但时机很关键。如果 Priya 记住打开对话框的那个按钮，并在关闭后对它调用 focus，这个调用可能发生在对话框真正消失之前，或者页面就绪之前。结果可能不一致。更可靠的做法是记住触发元素，关闭对话框，并在关闭",
+        "after": "修复听起来很简单，但时机很关键。如果 Priya 记住打开对话框的那个按钮，并在关闭操作已经 后对它调用 focus，这个调用可能发生在对话框真正消失之前，或者页面就绪之前。结果可能不一致。更可靠的做法是记住触发元素，关闭对话框，并在关闭操作已经 "
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0011",
+        "segmentIndex": 2,
+        "before": "之后运行的步骤中恢复焦点。",
+        "after": " 之后运行的步骤中恢复焦点。"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0010",
+        "segmentIndex": 0,
+        "before": "当对话框从页面上被移除时，位于被移除元素上的焦点就丢失了。浏览器随后通常会",
+        "after": "当对话框从页面上被移除时，位于被移除元素上的焦点就丢失了。浏览器随后通常 "
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0010",
+        "segmentIndex": 2,
+        "before": "文档 body。这就是 Priya 的同事最终跑到页面顶部的原因：对话框里的保存按钮原本拥有焦点，对话框被移除，而没有任何东西告诉浏览器接下来该去哪里。",
+        "after": " 文档 body。这就是 Priya 的同事最终跑到页面顶部的原因：对话框里的保存按钮原本拥有焦点，对话框被移除，而没有任何东西告诉浏览器接下来该去哪里。"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0025",
+        "segmentIndex": 4,
+        "before": "，并让实现保持",
+        "after": " their users rely on，并让实现保持"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0002",
+        "segmentIndex": 0,
+        "before": "A dialog looks simple on a design mockup：一个面板浮现在页面上，用户填写内容，然后它消失。但对键盘和屏幕阅读器用户来说，真正重要的部分却是看不见的。When the panel opens, where does focus go? 在它打开期间，焦点能否逃逸到背后的页面？When it closes, where does the user land? 这些问题决定了对话框是像界面中正常的一部分，还是像一个陷阱。",
+        "after": "在 design mockup 上，对话框看起来很简单：一个面板浮现在页面上，用户填写内容，然后它消失。但对 keyboard and screen reader users 来说，真正重要的部分却是看不见的。面板打开时，focus 去哪里？面板打开期间，focus 会不会 escape to the page behind it？面板关闭时，用户又落在哪里？这些问题决定了对话框像是 a normal part of the interface，还是一个 trap。"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0003",
+        "segmentIndex": 2,
+        "before": "，以及调查焦点问题的实用方法。It does not describe any specific library or browser version，也不声称某一种做法永远正确。Focus management depends on context，其中有些部分确实仍然不确定。",
+        "after": "，以及 investigate focus problems 的实用方法。本文不描述任何 specific library or browser version，也不声称某一种做法总是正确。Focus management 取决于 context，其中有些部分确实仍然不确定。"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0005",
+        "segmentIndex": 0,
+        "before": "Imagine a small software company, Northwind Tools, building an internal dashboard。一位名叫 Priya 的开发者添加了一个“通知设置”对话框。It opens from a button in the header，里面有几个复选框和一个保存按钮，并在用户保存或按下 Escape 键时关闭。",
+        "after": "设想一家名为 Northwind Tools 的 small software company 正在构建一个 internal dashboard。一位名叫 Priya 的 developer 添加了一个“通知设置” dialog。用户通过 a button in the header 打开这个对话框，里面有几个 checkboxes 和一个 Save button；用户保存或按下 Escape 时，对话框就会关闭。"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0006",
+        "segmentIndex": 0,
+        "before": "On Priya's machine, everything works。她点击按钮，对话框出现，她点击 Save，它就关闭了。Then a colleague who uses a keyboard reports something odd：对话框关闭后，按 Tab 键会跳到页面顶部，而不是回到设置按钮。Another colleague using a screen reader says the dialog is announced，但关闭之后，页面似乎从头开始了。",
+        "after": "在 Priya 的机器上，一切正常：她点击按钮，对话框出现；她点击 Save，对话框就关闭了。随后，一位使用 keyboard 的 colleague 报告了一个奇怪的现象：对话框关闭后，按 Tab 会跳到 the top of the page，而不是 returning to the settings button。另一位使用 a screen reader 的同事说，对话框会被朗读出来，但关闭对话框后，页面似乎又从头开始了。"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0009",
+        "segmentIndex": 0,
+        "before": "When an element becomes visible and is focusable, browsers sometimes move focus to it automatically。用内置方法打开的原生对话框就是一个常见例子：焦点通常落在其中第一个可获得焦点的元素上，如果里面没有能获得焦点的元素，就落在对话框本身。This behavior is helpful, but it is not a complete focus strategy。它不决定对话框打开期间会发生什么，也不总能在之后恢复焦点。",
+        "after": "当一个 element 变为 visible 且能获得焦点时，浏览器有时会自动 move focus to it。用 built-in method 打开的 native dialog 就是一个常见例子：焦点通常落在里面的 first focusable element 上；如果里面没有元素能获得焦点，焦点就落在对话框本身。这种行为很有帮助，但并不是 a complete focus strategy：它不决定对话框打开期间会发生什么，也不总能在关闭后 restore focus。"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0010",
+        "segmentIndex": 0,
+        "before": "When the dialog is removed from the page, focus on the removed element is lost。浏览器随后通常会",
+        "after": "当 dialog 从页面上被移除时，原先位于被移除元素上的 focus 就会丢失。浏览器随后通常 "
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0010",
+        "segmentIndex": 2,
+        "before": "文档 body。That is why Priya's colleague ends up at the top of the page：对话框里的保存按钮原本拥有焦点，对话框被移除，而没有任何东西告诉浏览器接下来该去哪里。",
+        "after": " 文档 body。这就是 Priya 的同事最终跑到 the top of the page 的原因：对话框里的 Save button 原本拥有焦点，对话框被移除，而没有任何东西告诉浏览器接下来该去哪里。"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0011",
+        "segmentIndex": 0,
+        "before": "The fix sounds trivial, but the timing matters。如果 Priya 记住打开对话框的那个按钮，并在关闭后对它调用 focus，这个调用可能发生在对话框真正消失之前，或者页面就绪之前。The result can be inconsistent。更可靠的做法是记住触发元素，关闭对话框，并在关闭",
+        "after": "修复听起来很 trivial，但 timing 很关键。如果 Priya 记住打开对话框的那个 button，并在关闭后对它调用 focus，这个调用可能发生在对话框真正消失之前，或页面就绪之前，因此结果可能 inconsistent。更可靠的 pattern 是记住 opener、关闭对话框，并在关闭操作已经 "
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0011",
+        "segmentIndex": 2,
+        "before": "之后运行的步骤中恢复焦点。",
+        "after": " 之后运行的步骤中恢复焦点。"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0024",
+        "segmentIndex": 1,
+        "before": "通常是正确的默认做法，但并非总是如此。If the action inside the dialog changes the page significantly, returning to the original button may be confusing。如果打开它的元素已不存在，焦点需要一个合理的兜底位置，比如标题或主区域。Deciding this requires judgment about the user's task, not just a rule。",
+        "after": " 通常是正确的默认做法，但并非总是如此。如果对话框内的 action 显著改变了页面，returning to the original button 可能会让人困惑。另外，如果 opener 已不存在，焦点需要 a sensible fallback，比如 heading 或 main region。作出这个决定需要对 the user's task 作出 judgment，不能只套用一条 rule。"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0025",
+        "segmentIndex": 0,
+        "before": "时机和辅助技术方面也存在不确定性。Different browsers and screen readers may announce a dialog at different moments，而在一种组合下有效的焦点移动在另一种组合下可能表现不同。This does not mean focus management is hopeless; it means the team should ",
+        "after": "timing 和 assistive technology 方面也存在不确定性：不同 browsers and screen readers 可能在不同时间 announce a dialog；某次 focus move 在一种 combination 下有效，在另一种组合下却可能表现不同。这并不意味着 focus management 没有希望；团队应 "
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0025",
+        "segmentIndex": 2,
+        "before": " their users rely on，并让实现保持",
+        "after": " their users rely on，并让实现保持 "
+      }
+    ]
+  }
+]
