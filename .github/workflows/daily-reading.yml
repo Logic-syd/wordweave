@@ -119,7 +119,15 @@ jobs:
             const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
             const tokens = journal.calls.reduce((sum, call) => sum + call.inputTokens + call.outputTokens, 0);
             lines.push(`当日检查点累计生成请求尝试 / Cumulative generation attempts: ${journal.attempts}/50. Recorded tokens: ${tokens}.`);
+            const reviews = new Map();
+            for (const [stage, value] of Object.entries(journal.checkpoints ?? {})) {
+              if (!/^\d+\.review-v4-/.test(stage) || !value || typeof value !== 'object') continue;
+              reviews.set(stage.split('.')[0], { approved: value.approved, fidelity: value.fidelity, naturalness: value.naturalness, learningValue: value.learningValue, issues: Array.isArray(value.issues) ? value.issues.slice(0, 12) : [] });
+            }
+            for (const [article, review] of reviews)
+              lines.push(`最近审校记录 / Latest saved review for article ${article}: ${JSON.stringify(review)}`);
           }
           lines.push('模型列表检查不生成文章；请求尝试和记录 tokens 不是服务商的最终账单。 / Model-list checks do not generate content. Attempts and recorded tokens are not a billing statement.');
+          console.log(lines.join('\n\n'));
           appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n\n') + '\n');
           NODE
