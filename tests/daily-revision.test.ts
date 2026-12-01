@@ -212,17 +212,40 @@ describe("bounded daily editorial revisions", () => {
         .body as string,
     );
     const data = JSON.parse(request.messages[1].content);
-    expect(data.retentionPlan).toEqual({
+    expect(data.retentionPlan).toMatchObject({
       currentWords,
       minimum: currentWords + 63,
       additionalWordsNeeded: 63,
     });
+    const plan = data.retentionPlan.paragraphs as {
+      id: string;
+      currentEnglishWords: number;
+      minimumEnglishWords: number;
+    }[];
+    expect(plan.length).toBeGreaterThan(1);
+    expect(plan.length).toBeLessThanOrEqual(8);
+    expect(new Set(plan.map((p) => p.id)).size).toBe(plan.length);
+    expect(
+      plan.reduce(
+        (sum, p) => sum + p.minimumEnglishWords - p.currentEnglishWords,
+        0,
+      ),
+    ).toBeGreaterThanOrEqual(63);
+    for (const paragraph of plan) {
+      expect(blocks.find((b) => b.id === paragraph.id)?.kind).not.toBe(
+        "heading",
+      );
+      expect(paragraph.minimumEnglishWords).toBeGreaterThan(
+        paragraph.currentEnglishWords,
+      );
+    }
     expect(data.issues).toEqual([
       "high p0025: remove the duplicate translation.",
     ]);
     expect(request.messages[0].content).toContain(
       "独立于 issues 中局部句子问题",
     );
+    expect(request.messages[0].content).toContain("普通 type=text");
   });
   it("does not checkpoint invalid repairs or reset their request count", async () => {
     const change = patch();

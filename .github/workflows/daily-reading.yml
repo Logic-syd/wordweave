@@ -118,7 +118,7 @@ jobs:
           if (/^\d{4}-\d{2}-\d{2}$/.test(date) && existsSync(journalPath)) {
             const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
             const tokens = journal.calls.reduce((sum, call) => sum + call.inputTokens + call.outputTokens, 0);
-            lines.push(`当日检查点累计生成请求尝试 / Cumulative generation attempts: ${journal.attempts}/50. Recorded tokens: ${tokens}.`);
+            lines.push(`当日检查点累计生成请求尝试 / Cumulative generation attempts: ${journal.attempts}/50. Recorded tokens: ${tokens}. Input characters: ${journal.inputCharacters}/1200000.`);
             const reviews = new Map();
             for (const [stage, value] of Object.entries(journal.checkpoints ?? {})) {
               if (!/^\d+\.review-v4-/.test(stage) || !value || typeof value !== 'object') continue;
