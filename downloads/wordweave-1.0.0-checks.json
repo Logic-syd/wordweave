@@ -1,0 +1,34 @@
+{
+  "version": "1.0.0",
+  "packageChecks": "passed",
+  "sha256": "f534aa224c19b6ceb3a8724b4156aa4e488f7504a853fe0ba31b4fbe53ae4e85",
+  "bytes": 603406,
+  "storeKitSha256": "2f0568500174192567936ac4dc6ccfc530902ee7374f1cc8833a2fa6b33f4382",
+  "files": [
+    "ECDICT-LICENSE.txt",
+    "THIRD_PARTY_NOTICES.txt",
+    "background.js",
+    "content.js",
+    "icons/icon-128.png",
+    "icons/icon-16.png",
+    "icons/icon-32.png",
+    "icons/icon-48.png",
+    "icons/icon.svg",
+    "manifest.json",
+    "options.html",
+    "options.js",
+    "popup.html",
+    "popup.js",
+    "privacy.html",
+    "ui.css",
+    "usage.html"
+  ],
+  "submissionStatus": "not-submitted",
+  "outstanding": [
+    "Test native Chrome MV3 install, permissions, worker suspension and upgrades.",
+    "Create the first Chrome Web Store item, upload this package and complete the publisher's verified account details.",
+    "Submit for Chrome Web Store review; passing local checks does not mean store approval or publication."
+  ],
+  "sourceCommit": "dc25e5a",
+  "sourceTag": "extension-v1.0.0"
+}
