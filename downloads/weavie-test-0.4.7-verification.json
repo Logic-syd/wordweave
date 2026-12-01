@@ -1,0 +1,28 @@
+{
+  "source": "8f1278457ba14663883c76302ce973c29aec3c19",
+  "version": "0.4.7",
+  "entries": 18,
+  "bytes": 582540,
+  "sha256": "986c6804c28fe3dc7344a6fd8e1c4631d8a25fe061976b46ffc870c79120dee7",
+  "checks": [
+    "111 extension unit/worker/translation checks",
+    "21 local integration checks using distributed popup/options/background/content bundles and fixture HTTP providers",
+    "16 popup/settings/browser UI checks with explicit Chrome API test doubles",
+    "full and extension TypeScript, changed-file lint, unpacked build",
+    "archive content, version, permissions, local assets and credential-pattern scan"
+  ],
+  "ai_permission_regression": {
+    "key_entered_once": true,
+    "one_save_one_permission_prompt": true,
+    "popup_and_options_iframe_destroyed_before_permission_result": true,
+    "permission_callback_never_resolved_into_popup": true,
+    "grant_event_saves_credential_in_background": true,
+    "reopened_settings_show_configured_without_returning_key": true,
+    "credential_in_trusted_session_only": true,
+    "provider_requests_on_save": 0,
+    "denial_expiry_clear_replacement_and_worker_resume_unit_coverage": true
+  },
+  "external_provider_requests": 0,
+  "paid_api_requests": 0,
+  "limitations": "Chrome runtime/storage/permissions are test doubles. The browser test closes the real popup HTML and options iframe in Chromium before a mocked permission event; the distributed background then saves the session credential. Native MV3 installation, native permission dialogs and signed-in X were not tested. No store submission."
+}
