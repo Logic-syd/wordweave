@@ -1,9 +1,36 @@
 {
-  "version": "0.2.1",
-  "settingsScreenshot": "Shipped options.html, options.js and ui.css. Initial config read bridged to DEFAULT_CONFIG. No translation results, credentials or account data. This is a settings UI preview, not native-extension or provider verification.",
+  "version": "1.0.0",
+  "translation": "Original sample prose; recorded actual Google free translation, rendered by this release's extractor, reading renderer and word card. No AI request or invented translation result. This local demonstration is not a native-extension installation check.",
+  "translationCapturedAt": "2026-12-01T16:00:31.655Z",
+  "translationSha256": "4aa31116ef9c47a96073460328be989bf10f6599e14caa75e16ff0e4d192294a",
+  "displayed": {
+    "paragraphs": 3,
+    "wordCards": 5
+  },
+  "controls": "Shipped popup.html/popup.js/ui.css inside a local presentation frame; initial chrome.* reads bridged to empty free-mode settings. No credentials or account data.",
   "promo": "Existing project sprite and factual product copy rendered locally.",
+  "shippedFilesSha256": {
+    "manifest.json": "c0eee57095b762fba386059c39dace397fc67e5771c318258f0ff0e70ead1ce6",
+    "background.js": "664419db2b13aaa30f4b1b80a221e22ddfe904572ef12bc0c8dd9eb3229f2713",
+    "content.js": "c0aebd669ef8f88ba118b6bcf848de4a366d4bdd318d6684dfc51a1342e807d0",
+    "popup.js": "39ad110ecd59a108e26e5a7a08b21e02f0c87d3784729a1667c0f53350803480",
+    "options.js": "98ef5295d416bd657e1b9218b0e8b1a2aec42eacc22ab83867241d8287cfc578",
+    "ui.css": "acd20b049bf7ff0b000f79b41d1af1c6fcb8336fdbb890b6f6650fe2e979f076",
+    "popup.html": "db22d2168be0187a03517a74e02af204ebbc0c763a90225aeeefeb70cacf1bf5",
+    "options.html": "baada65db208a3758596a4f998aea3cdacb03b20d1e9efe88eef5258d39b273b",
+    "privacy.html": "6a5e123b474b9791d71526b35195b93068025fd0fabc658acfe6df04989ea361",
+    "usage.html": "e0e67d3bd6f1f689d61bf77940ca6280496b125194a1f0722c58dea5713abd4c"
+  },
   "sizes": {
-    "settings-1280x800.png": [
+    "reading-1280x800.png": [
+      1280,
+      800
+    ],
+    "word-card-1280x800.png": [
+      1280,
+      800
+    ],
+    "controls-1280x800.png": [
       1280,
       800
     ],

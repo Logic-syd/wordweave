@@ -1,8 +1,12 @@
 # 语境插件隐私说明 · Wordweave Extension Privacy Notice
 
-适用于 0.4.8 开发版，更新于 2026-12-01。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
+适用于 1.0.0，更新于 2026-12-01。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
 
 ## 简体中文
+
+### 用途限制
+
+语境仅为用户主动选择的翻译、阅读辅助和本机设置／缓存处理数据。不出售用户数据，不用于广告、用户画像、信用评估或放贷决定，不为与这些功能无关的目的转移数据。语境运营者不接收正文或 Key；用户选择的第三方翻译服务会按下文所述接收请求。插件的数据使用与传输遵循 [Chrome 网上应用店用户数据政策](https://developer.chrome.com/docs/webstore/program-policies/user-data/)，包括 Limited Use 要求。
 
 ### 正文与 Key 的去向
 
@@ -42,7 +46,11 @@
 
 ## English
 
-Applies to development version 0.4.8, updated 2026-12-01. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
+Applies to version 1.0.0, updated 2026-12-01. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
+
+### Limited use
+
+Wordweave handles data only for user-initiated translation, reading assistance, and local preferences/cache. It does not sell user data, use it for advertising, profiling, creditworthiness or lending decisions, or transfer it for unrelated purposes. Wordweave's operator does not receive page content or keys; the translation provider chosen by the user receives requests as described below. The extension's use and transfer of data complies with the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data/), including its Limited Use requirements.
 
 ### Where content and keys are sent
 

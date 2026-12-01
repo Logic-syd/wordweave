@@ -20,8 +20,10 @@ const expected = new Set([
   "popup.html",
   "options.html",
   "privacy.html",
+  "usage.html",
   "ui.css",
   "THIRD_PARTY_NOTICES.txt",
+  "ECDICT-LICENSE.txt",
   "icons/icon.svg",
   ...[16, 32, 48, 128].map((size) => `icons/icon-${size}.png`),
 ]);
@@ -61,7 +63,7 @@ for (const name of Object.keys(files)) {
   if (!/\.(?:json|js|html|txt|css|svg)$/.test(name)) continue;
   const text = decode(name);
   assert.ok(
-    !/sk-[a-zA-Z0-9_-]{24,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(
+    !/sk-[a-zA-Z0-9_-]{24,}|github_pat_[a-zA-Z0-9_]{20,}|gh[pousr]_[a-zA-Z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(
       text,
     ),
     `Potential credential in ${name}`,
@@ -91,6 +93,8 @@ assert.ok(
   decode("privacy.html").includes(`插件 ${manifest.version}`),
   "Privacy version does not match manifest",
 );
+assert.ok(decode("usage.html").includes(`插件 ${manifest.version}`));
+assert.ok(decode("ECDICT-LICENSE.txt").includes("MIT"));
 assert.ok(decode("THIRD_PARTY_NOTICES.txt").includes("License:"));
 const sha256 = createHash("sha256").update(archive).digest("hex");
 const directory = path.join(root, "release", `v${manifest.version}`);
@@ -100,6 +104,7 @@ await writeFile(path.join(directory, filename), archive);
 const storeKit = await readFile(
   path.resolve(root, "../public/downloads/wordweave-chrome-store-kit.zip"),
 );
+const storeKitSha256 = createHash("sha256").update(storeKit).digest("hex");
 assert.deepEqual(
   Buffer.from(unzipSync(storeKit)[filename]),
   archive,
@@ -111,7 +116,7 @@ await writeFile(
 );
 await writeFile(
   path.join(directory, "SHA256SUMS.txt"),
-  `${sha256}  ${filename}\n`,
+  `${sha256}  ${filename}\n${storeKitSha256}  wordweave-chrome-store-kit.zip\n`,
 );
 await writeFile(
   path.join(directory, "checks.json"),
@@ -121,12 +126,13 @@ await writeFile(
       packageChecks: "passed",
       sha256,
       bytes: archive.byteLength,
+      storeKitSha256,
       files: Object.keys(files).sort(),
       submissionStatus: "not-submitted",
       outstanding: [
-        "Confirm the free translation provider's terms, availability and rate limits.",
         "Test native Chrome MV3 install, permissions, worker suspension and upgrades.",
-        "Settings UI screenshot and promo image are prepared; verify the public privacy URL and complete developer registration.",
+        "Create the first Chrome Web Store item, upload this package and complete the publisher's verified account details.",
+        "Submit for Chrome Web Store review; passing local checks does not mean store approval or publication.",
       ],
     },
     null,
@@ -138,5 +144,5 @@ console.log(
 );
 console.log(`SHA-256: ${sha256}`);
 console.log(
-  "安装包、文案、图标与商店图片已打包；尚未提交商店，真实翻译服务和 Chrome 原生安装待实机确认。",
+  "安装包、文案、图标与商店图片已打包；尚未提交商店或通过审核。原生 Chrome 安装流程仍需个人 Chrome 确认。",
 );

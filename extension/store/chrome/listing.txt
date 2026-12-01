@@ -2,27 +2,74 @@
 语境 · 在网页里学英语
 
 简介
-把英文网页变成中英结合的学习材料。默认免费翻译，可选自带 AI Key；已完成的段落即时显示，点击表达查看释义。
+翻译英文网页并保留有用表达，完成的段落即时显示。默认免费，可选使用自己的 AI Key。
 
 详细介绍
-读英文文章太累，又不想完全跳过英文？
+读英文文章时，既想顺畅理解，也想记住有用的表达？
 
-打开文章，点击「翻译本页」，边读中文边学英文表达。也可以划选几段后翻译，随时恢复原文，已完成的段落先显示，点击表达查看释义和原句。
+语境把英文网页转换成中文句式，在正文中穿插值得学习的英文词或完整词组。点击表达，查看语境释义、原句和发音。
 
-• 免费模式：使用 Google 普通翻译，按规则保留能对应的英文表达。
-• AI 模式：使用你自己的模型 API Key，生成更灵活的学习版，费用由对应服务商收取。
-• 本机缓存：相同内容复用译文，旧缓存自动清理。无需账号或邀请码。
-• 主动翻译：只在点击翻译时发送待译正文给所选服务。AI 设置中的模型列表查询也会连接所选服务。
+主要功能
+• 整页或选中段落翻译，已完成的内容逐段显示。
+• 英文保留密度可选少、中、多；中文释义可选始终、首次或点击显示。
+• 优先保留专业术语和实用表达，词卡直接出现在对应位置。
+• 随时恢复原文、显示已有译文；来回切换复用结果，不重复请求翻译。
+• 可选的网页悬浮按钮，点击后才翻译。
+• 支持普通英文网页及 X 的帖子和长文章；长文分批处理。
 
-免费服务可能因网络、限流或接口变化而不可用，不承诺无限次或持续可用，不会自动切换成付费 AI。无法匹配的表达会保留为普通译文。译文和讲解可能有误，可以逐段对照原文。
+免费基础功能，AI 自由选择
+默认使用 Google 免费翻译，无需语境账号或 API Key。AI 是可选功能，可连接自己的 GPT / OpenAI、Claude / Anthropic、Grok / xAI、DeepSeek 或自定义兼容服务，API 费用由对应服务商收取。免费模式失败不会自动切换到付费 AI。
 
-适用于电脑 Chrome 上的普通英文网页。暂不支持 PDF、浏览器设置页、iframe 和复杂交互应用。长文章可以划选一节后翻译。设置中可清除翻译缓存或删除已保存的 Key。
+数据与密钥
+只有主动翻译时才把待译内容发给所选翻译服务。API Key 直接发给对应 AI 服务商，不经过语境服务器，不交给网页。Key 仅保留在浏览器会话中，重启浏览器或更新插件后需重新填写。偏好与有限翻译缓存保存在本机，不通过浏览器账号同步。模型查询、语音及第三方服务的数据处理详见隐私说明。
 
-支持页面
+使用范围
+当前面向英文网页阅读。暂不支持 PDF、图片文字识别、视频字幕、输入框翻译和其他源语言。网页结构或服务状态可能影响效果；免费服务可能限流或不可用，不承诺无限量或持续可用。译文与释义可能有误，重要内容请对照原文。
+
+单一用途
+帮助中文使用者翻译英文网页并在阅读中学习保留的英文表达；词卡、发音和密度设置均服务于这一阅读用途。
+
+隐私说明网址
+https://github.com/Logic-syd/wordweave/blob/extension-v1.0.0/extension/PRIVACY.md
+
+支持网址
 https://github.com/Logic-syd/wordweave/issues
 
 网站
-https://wordweave-production.up.railway.app/extension
+https://github.com/Logic-syd/wordweave/blob/extension-v1.0.0/extension/README.md
 
-隐私说明（提交前确认线上已部署到 0.2.1，且无需登录即可访问）
-https://wordweave-production.up.railway.app/extension/privacy
+权限用途：activeTab
+用户点击插件后，读取当前标签页中主动选择翻译的英文正文或选区，用于网页翻译和语境词卡。
+
+权限用途：scripting
+在用户操作后注入安装包内的内容脚本，用于提取正文、展示译文和词卡、恢复原文；也用于用户授权后的悬浮按钮。
+
+权限用途：storage
+在本机保存翻译偏好、服务地址／模型和有限翻译缓存；API Key 仅存于受信任的 chrome.storage.session，不写入长期存储，不通过浏览器同步。
+
+权限用途：https://translate.googleapis.com/*
+仅在用户主动使用免费翻译时，将待译文字通过 HTTPS 发送给 Google 翻译服务。
+
+权限用途：https://*/*（可选）
+配置 AI 时按用户选择申请具体服务域名权限。只有用户开启全局网页悬浮按钮时才申请所有 HTTPS 网页权限，在顶层页面显示按钮；显示按钮本身不读取或上传正文，点击才翻译。
+
+权限用途：http://localhost/*、http://127.0.0.1/*（可选）
+仅供用户主动连接自己运行的本机模型服务；按配置申请具体地址，不扫描本机服务。
+
+审核说明
+无需语境账号、邀请码或登录。安装后打开普通英文文章，点击插件图标，再点“翻译本页”；默认免费服务会发送所选正文给 translate.googleapis.com，完成的段落直接显示。点击保留的英文表达查看词卡，点“恢复原文”再“显示翻译”应复用结果。选中正文后可点“翻译选中段落”。
+
+开启“网页悬浮按钮”会请求可选 HTTPS 网站权限；授权后按钮出现，只有点击才发送正文。
+
+AI 为可选自带 Key 功能：在“AI 设置”选择服务商，填写自己的有效 API Key，阅读提示并保存；仅请求所选域名权限。保存不调用模型，测试连接只查询模型。清除 Key 会切回免费模式。Key 不会回显或写入长期存储，重启浏览器／更新插件后需重新填写。
+
+远程响应只作为经过校验的翻译文字／JSON 使用，不下载或执行远程代码。网络、鉴权或限流失败会显示错误并保留原文，不会自动切换收费服务。
+
+英文介绍（可选语言版本）
+Wordweave helps Chinese-speaking readers understand English webpages while learning useful expressions. It translates sentence structure into Chinese and retains selected English terms inline. Click an expression for its contextual meaning, original sentence and pronunciation.
+
+Translate a page or selected paragraphs; choose low, medium or high English retention; restore originals or reuse an existing translation without another request. An optional floating button offers one-click access. Supports ordinary English pages and X posts/articles, with long text handled in batches.
+
+Free translation is available without an account or API key. Optional AI translation supports your own OpenAI, Anthropic, xAI, DeepSeek or compatible service, billed by that provider. Keys are session-only and go directly to the chosen provider, never to Wordweave servers or the webpage. Preferences and bounded translation caches stay local.
+
+Currently English-to-Chinese only. PDFs, OCR, video subtitles and input-field translation are not supported. Provider availability and page structure can affect results; translation and explanations may contain mistakes. See the privacy notice for data flows and deletion.

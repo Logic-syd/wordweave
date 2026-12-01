@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { zipSync } from "fflate";
+import { unzipSync, zipSync } from "fflate";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -20,6 +21,34 @@ export async function makeChromeStoreKit(extensionArchive) {
     manifest.version,
     "Refresh store assets for the current extension version",
   );
+  const hash = (value) => createHash("sha256").update(value).digest("hex");
+  const packaged = unzipSync(extensionArchive);
+  for (const [filename, expectedHash] of Object.entries(
+    provenance.shippedFilesSha256,
+  )) {
+    assert.ok(packaged[filename], `Missing screenshot source: ${filename}`);
+    assert.equal(
+      hash(packaged[filename]),
+      expectedHash,
+      `Refresh screenshots after changing ${filename}`,
+    );
+  }
+  assert.equal(
+    hash(await readFile(path.join(store, "demo-translation.json"))),
+    provenance.translationSha256,
+  );
+  const listing = JSON.parse(
+    await readFile(path.join(store, "listing.json"), "utf8"),
+  );
+  assert.equal(listing.version, manifest.version);
+  assert.equal(listing.name, manifest.name);
+  assert.equal(listing.summary, manifest.description);
+  assert.deepEqual(Object.keys(provenance.sizes).sort(), [
+    "controls-1280x800.png",
+    "promo-440x280.png",
+    "reading-1280x800.png",
+    "word-card-1280x800.png",
+  ]);
   const files = {};
   const add = (name, contents) => {
     files[name] = [
@@ -27,7 +56,13 @@ export async function makeChromeStoreKit(extensionArchive) {
       { mtime: new Date("2026-01-01T00:00:00Z") },
     ];
   };
-  for (const filename of ["START-HERE.txt", "listing.txt", "submission.md"])
+  for (const filename of [
+    "START-HERE.html",
+    "START-HERE.txt",
+    "listing.json",
+    "listing.txt",
+    "submission.md",
+  ])
     add(filename, await readFile(path.join(store, filename)));
   for (const [filename, [width, height]] of Object.entries(provenance.sizes)) {
     assert.equal(path.basename(filename), filename);
@@ -47,5 +82,11 @@ export async function makeChromeStoreKit(extensionArchive) {
     Buffer.from(JSON.stringify(provenance, null, 2) + "\n"),
   );
   add(`wordweave-chrome-${manifest.version}.zip`, extensionArchive);
+  add(
+    "SHA256SUMS.txt",
+    Buffer.from(
+      `${hash(extensionArchive)}  wordweave-chrome-${manifest.version}.zip\n`,
+    ),
+  );
   return zipSync(files, { level: 9 });
 }

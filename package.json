@@ -36,7 +36,8 @@
     "test:practice:browser": "node tests/practice.browser.mjs",
     "test:byok:browser": "node tests/browser-byok.mjs",
     "test:auth:http": "node tests/auth-http-smoke.mjs",
-    "extension:release": "npm run extension:build && node extension/scripts/release.mjs",
+    "extension:assets": "node extension/scripts/store-assets.mjs && node extension/scripts/store-guide.mjs",
+    "extension:release": "npm run extension:dev && npm run extension:assets && npm run extension:build && node extension/scripts/release.mjs",
     "test:reading": "vitest run tests/readalong.test.ts"
   },
   "dependencies": {
