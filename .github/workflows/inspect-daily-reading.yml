@@ -1,0 +1,55 @@
+name: Inspect saved daily reading
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Existing publication date (YYYY-MM-DD); no model calls"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: daily-reading-publisher
+  cancel-in-progress: false
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate date
+        id: day
+        env:
+          REQUESTED_DATE: ${{ inputs.date }}
+        run: |
+          python3 - <<'PY'
+          import datetime, os
+          value = os.environ['REQUESTED_DATE']
+          assert datetime.date.fromisoformat(value).isoformat() == value
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'value={value}\n')
+          PY
+      - uses: actions/cache/restore@v4
+        with:
+          path: .local/daily-publisher/${{ steps.day.outputs.value }}/journal.json
+          key: inspect-daily-${{ github.run_id }}
+          restore-keys: daily-editor-v1-${{ steps.day.outputs.value }}-
+      - name: Export generated drafts and review results only
+        env:
+          PUBLICATION_DATE: ${{ steps.day.outputs.value }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          day = os.environ['PUBLICATION_DATE']
+          journal = json.loads(pathlib.Path(f'.local/daily-publisher/{day}/journal.json').read_text())
+          selected = {key: value for key, value in journal['checkpoints'].items()
+                      if re.fullmatch(r'\d+\.(?:source|(?:low|medium|high)\.(?:polish-v1|revision-v2-[a-f0-9]+)|review-v[45]-[a-f0-9]+)', key)}
+          report = {'date': day, 'attempts': journal['attempts'], 'inputCharacters': journal['inputCharacters'], 'drafts': selected}
+          pathlib.Path('daily-reading-inspection.json').write_text(json.dumps(report, ensure_ascii=False))
+          print(f"Exported {len(selected)} generated checkpoints; no credentials, request headers, or model calls.")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daily-reading-inspection-${{ steps.day.outputs.value }}
+          path: daily-reading-inspection.json
+          if-no-files-found: error
+          retention-days: 1
