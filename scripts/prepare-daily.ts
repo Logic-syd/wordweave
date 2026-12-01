@@ -12,6 +12,10 @@ import { resolve, join } from "node:path";
 import { z } from "zod";
 import { DailyModel } from "./daily-model";
 import { topicsForDay } from "./daily-topics";
+import {
+  dailySourceSchema as draftSchema,
+  validateDailySource,
+} from "./daily-source";
 import { polishDailyVersion } from "./daily-polish";
 import { issuesForLevel, reviseDailyVersion } from "./daily-revision";
 import editorialEdits from "../src/content/daily-editorial-edits.json";
@@ -53,33 +57,6 @@ const directory = resolve(option("--work", `.local/daily-publisher/${day}`));
 const path = join(output, "editions", `${day}.json`);
 const indexPath = join(output, "index.json");
 const signal = AbortSignal.timeout(24 * 60_000);
-const draftSchema = z.object({
-  title: z.string().min(1).max(120),
-  markdown: z.string().min(4000).max(20000),
-});
-
-function sourceValid(markdown: string) {
-  const blocks = parseSource(markdown);
-  const words = englishProseWordCount(blocks);
-  if (words < 1100 || words > 1700)
-    throw new Error(
-      `The draft has ${words} English prose words; write 1,200–1,500 words.`,
-    );
-  if (
-    blocks.length < 8 ||
-    blocks.length > 55 ||
-    blocks.some((b) => b.kind === "html")
-  )
-    throw new Error("Use 8–55 Markdown blocks, with no HTML.");
-  const prose = blocks
-    .filter((b) => b.kind !== "code")
-    .map((b) => b.original)
-    .join(" ");
-  if (/\p{Script=Han}/u.test(prose) || /https?:\/\/|!\[/.test(prose))
-    throw new Error(
-      "The draft must be English prose without external links or images; references are added by the publisher.",
-    );
-}
 async function bounded<T>(action: (feedback?: string) => Promise<T>) {
   try {
     return await action();
@@ -180,7 +157,7 @@ async function main() {
               },
               signal,
             );
-            sourceValid(result.markdown);
+            validateDailySource(result.markdown);
             return result;
           }),
       );

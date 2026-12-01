@@ -66,7 +66,7 @@ For an explicitly requested single-article edition, add `--articles 1` while kee
 
 ## 发布约束 / Publication checks
 
-- 原稿需 1,100–1,700 英文正文词，最终成品至少 1,000 词。代码不计入篇幅，不交给翻译模型改写；行内代码、链接和段落对应均验证。
+- 原稿目标为 1,200–1,500 英文正文词，实际验收范围为 1,000–1,700 词；最终成品同样至少 1,000 词。达到千词要求的稿件不会仅因不足 1,100 词而被丢弃。代码不计入篇幅，不交给翻译模型改写；行内代码、链接和段落对应均验证。
 - 三档共用基础译文，分别编辑润色，实际英文保留量递增。词卡必须出现在正文，原句对应原段；引用词形匹配原句。评分和结构不能代替人工核实所有事实。首期另有一处否定句校对，记录在 `src/content/daily-editorial-edits.json`，应用修正后重新审校。
 - 独立审校通过且没有阻止发布的问题，所请求的篇数才一起写出（定时任务默认两篇；明确要求的单篇试发为一篇）。失败不会覆盖旧成品；日期发布后不可改写，修订请使用新期次。
 - 审校未通过或三档英文保留量未拉开时，每篇最多进行两轮针对性修订，复用原稿和已有翻译，只修改相关档位的段落与词卡。修订仍须通过原文引用、代码／链接保护和保留量检查；审校检查点绑定具体正文，修改后的正文必须重新审校。所有修订和重审请求计入同一日期的原有预算，不清空计数。两轮后仍不合格则停止发布。
@@ -74,7 +74,7 @@ For an explicitly requested single-article edition, add `--articles 1` while kee
 - 每日期 journal 上限 **50 次模型请求、1,200,000 输入字符**，每次输入最多 160,000 字符、输出最多 12,000 tokens / 2 MiB。整次作业 24 分钟、单请求 120 秒，普通失败有限重试，遇到鉴权、余额、拒绝或不可重试错误停止。这些是保护上限，不是每日预估用量或精确账单；供应商可能对失败调用收费。
 - Actions 缓存只保存该日期的 journal，重跑复用成功阶段；缓存被删除、失效或换日期会失去该日期预算记录，不能代替供应商账户的消费限制。定期查看 DeepSeek 余额与实际用量。
 
-Drafts target 1,100–1,700 English prose words. Publication requires at least 1,000, exact protected content and paragraph alignment, real word-card occurrences, increasing English retention, and a passing separate editorial review. The requested edition publishes atomically (two articles by default, or one when explicitly requested); existing editions are immutable. Review is model-based and does not establish perfect linguistic or factual accuracy.
+Drafts target 1,200–1,500 English prose words, with an accepted range of 1,000–1,700. A valid thousand-word draft is not discarded merely for falling below 1,100. Publication requires at least 1,000, exact protected content and paragraph alignment, real word-card occurrences, increasing English retention, and a passing separate editorial review. The requested edition publishes atomically (two articles by default, or one when explicitly requested); existing editions are immutable. Review is model-based and does not establish perfect linguistic or factual accuracy.
 
 Each article allows at most two targeted repair rounds for editorial issues or insufficient separation between retention levels. Repairs reuse the source and translations, changing only the relevant paragraphs and cards. Source quotations, protected content and retention remain validated. Reviews are checkpointed against the exact text, so changed content must be reviewed again. Repairs and reviews count against the same persisted daily budget; counters are never reset. An article that still fails is not published. Polishing checkpoints only validated complete versions, so structurally invalid drafts cannot repeatedly block recovery runs.
 
