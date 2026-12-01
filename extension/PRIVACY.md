@@ -1,6 +1,6 @@
 # 语境插件隐私说明 · Wordweave Extension Privacy Notice
 
-适用于 0.4.6 开发版，更新于 2026-11-30。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
+适用于 0.4.7 开发版，更新于 2026-12-01。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
 
 ## 简体中文
 
@@ -19,6 +19,8 @@
 ### 本机存储
 
 启用悬浮按钮时，授权操作编号和当前标签页编号仅暂存在浏览器会话内，供后台在弹窗关闭后完成本次授权。待处理操作在 5 分钟后失效；完成或取消后清除，不发送到外部服务。
+
+点击保存 AI 设置时，本次 Key、服务地址及保存操作编号先暂存于同一受信任的会话存储，让后台在授权弹窗关闭后仍能完成保存；仅在获得对应域名权限后启用。完成或收到拒绝／取消结果后清除暂存；未完成的保存请求在 5 分钟后失效，在后台再次处理时清理。保存过程不向外部服务发送 Key 或正文。
 
 - API Key 仅存于扩展的 `chrome.storage.session` 会话存储，仅插件受信任页面和后台可访问，不写入长期设置或翻译缓存。关闭设置页、后台暂时休眠不会清除 Key；重启浏览器、禁用、更新或重新加载插件后需重新填写。
 - 设置页和弹窗通过消息只获取“已配置”状态，不获取保存的完整 Key。保存后清空输入框；普通偏好修改不要求重新填写 Key。只有用户输入新 Key 时才向后台提交凭据。
@@ -40,7 +42,7 @@
 
 ## English
 
-Applies to development version 0.4.6, updated 2026-11-30. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
+Applies to development version 0.4.7, updated 2026-12-01. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
 
 ### Where content and keys are sent
 
@@ -57,6 +59,8 @@ Free-mode vocabulary selection and dictionary meanings use bundled data locally,
 ### Local storage
 
 When enabling the floating button, a request identifier and current tab identifier are held only in session storage so the background can finish after the popup closes. Pending intent expires after five minutes and is cleared on completion or cancellation. These identifiers are not sent to external services.
+
+Saving AI settings first stages the submitted key, destination and save identifier in the same trusted session storage so the worker can finish after the permission prompt closes the popup. These settings become active only with access to the matching host. Staging is cleared after completion or an explicit denial/cancellation; incomplete saves expire after five minutes and are removed when the worker next processes them. Saving sends no key or text to external services.
 
 - Keys are held only in the extension's `chrome.storage.session`, accessible to trusted extension pages and the background worker. They are not written to persistent preferences or translation caches. Closing settings or suspending the worker does not clear the key. Restarting the browser, disabling, updating, or reloading the extension requires entering it again.
 - Settings and popup messages return only whether a key is configured, never the saved key itself. Saving clears the input. Preference changes do not require re-entering a key; credentials are submitted to the worker only when you enter a new key.

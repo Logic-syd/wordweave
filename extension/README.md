@@ -8,7 +8,9 @@
 
 当前聚焦英文网页翻译：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
 
-**当前自测版为 0.4.6，尚未提交应用商店。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
+**当前自测版为 0.4.7，尚未提交应用商店。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
+
+0.4.7 修复填写 AI Key 后授权弹窗关闭、必须再填一遍的问题。点击保存时，后台先将本次设置暂存于受信任的浏览器会话；授权后自动完成保存，重开弹窗显示「Key 已配置」。待授权请求 5 分钟后失效，后台再次处理时清理；完成或收到拒绝／取消结果后清除暂存。保存不会查询模型、翻译正文或调用 AI。
 
 0.4.6 修复悬浮按钮首次授权后需要重开弹窗、再次点击的问题。开启意图先交给后台，浏览器授权事件由后台接手保存开关并立即在原标签页显示按钮，即使弹窗已经关闭也能完成。拒绝、关闭或过期的请求不会启用按钮；开启按钮不会自动翻译正文。
 
@@ -83,7 +85,9 @@ The browser translation tool in **语境 · Wordweave**, maintained in the same 
 
 The extension focuses on translating English webpages into Chinese while retaining useful English expressions. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
 
-**The current test version is 0.4.6; it has not been submitted to the Chrome Web Store. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
+**The current test version is 0.4.7; it has not been submitted to the Chrome Web Store. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
+
+Version 0.4.7 fixes losing an entered AI key when the permission prompt closes the popup. Saving stages the submitted settings in trusted session storage; the worker completes the save after host access is granted, and reopening shows the key as configured. Pending saves expire after five minutes and are removed when next processed, completed, or explicitly denied/cancelled. Saving makes no model discovery, translation, or other AI request.
 
 Version 0.4.6 completes floating-button opt-in in the background when page access is granted, even if the native permission prompt destroys the popup. It saves the setting and injects into the original tab without reopening or clicking again. Denied, cancelled and expired requests do not enable the button. Enabling it does not start translation.
 

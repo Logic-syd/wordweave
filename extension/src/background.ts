@@ -4,6 +4,7 @@ import {
   aiPermissionPattern,
   type ArticleInput,
   type ExtensionConfig,
+  type ExtensionConfigUpdate,
   type PublicExtensionConfig,
   type ExtensionMessage,
   type ExtensionResponse,
@@ -23,6 +24,7 @@ import {
 
 const CONFIG_KEY = "wordweave.config";
 const CREDENTIAL_KEY = "wordweave.ai.session";
+const PENDING_AI_KEY = "wordweave.ai.pending";
 // The old article library is left untouched; translations use a separate evictable cache.
 const CACHE_KEY = "wordweave.translation.cache";
 const MAX_ENTRIES = 20;
@@ -156,6 +158,145 @@ async function saveConfig(value: ExtensionConfig) {
     });
   else await chrome.storage.session.remove(CREDENTIAL_KEY);
 }
+function assertConfigUpdate(
+  update: unknown,
+): asserts update is ExtensionConfigUpdate {
+  if (
+    !record(update) ||
+    typeof update.translationMode !== "string" ||
+    !["free", "ai"].includes(update.translationMode) ||
+    !retention(update.retention) ||
+    typeof update.glossMode !== "string" ||
+    !["all", "first", "click"].includes(update.glossMode) ||
+    typeof update.aiBaseUrl !== "string" ||
+    update.aiBaseUrl.length > 2048 ||
+    (update.aiApiKey !== undefined &&
+      (typeof update.aiApiKey !== "string" || update.aiApiKey.length > 2048)) ||
+    typeof update.aiModel !== "string" ||
+    update.aiModel.length > 200 ||
+    (update.aiProvider !== undefined &&
+      update.aiProvider !== "" &&
+      !isAIProvider(update.aiProvider))
+  )
+    throw new RequestError("插件设置无效。", 400);
+}
+function resolveConfigUpdate(
+  update: ExtensionConfigUpdate,
+  previous: ExtensionConfig,
+) {
+  const next = normalizedConfig(update);
+  next.aiModel = next.aiModel.trim();
+  if (next.aiBaseUrl) next.aiBaseUrl = normalizeAIBaseUrl(next.aiBaseUrl);
+  const sameDestination =
+    previous.aiProvider === next.aiProvider &&
+    previous.aiBaseUrl === next.aiBaseUrl;
+  // The UI sends a key only when the user enters a replacement.
+  next.aiApiKey =
+    update.aiApiKey === undefined
+      ? sameDestination
+        ? previous.aiApiKey
+        : ""
+      : update.aiApiKey.trim();
+  if (
+    previous.aiApiKey &&
+    previous.aiApiKey === next.aiApiKey &&
+    !sameDestination
+  )
+    throw new RequestError(
+      "更换服务商后，请填写对应的新 Key，不能沿用其他服务的 Key。",
+      400,
+    );
+  if (next.translationMode === "ai") aiConnection(next);
+  return next;
+}
+async function applyConfigUpdate(update: ExtensionConfigUpdate) {
+  const previous = await config();
+  const next = resolveConfigUpdate(update, previous);
+  if (next.translationMode === "ai") await aiConfigured(next);
+  const credentialChanged =
+    previous.aiProvider !== next.aiProvider ||
+    previous.aiBaseUrl !== next.aiBaseUrl ||
+    previous.aiApiKey !== next.aiApiKey;
+  if (
+    credentialChanged ||
+    (previous.translationMode === "ai" && next.translationMode === "free")
+  )
+    await stopAiRequests();
+  // Erase the old credential first, so a failed replacement cannot revive it.
+  if (credentialChanged) await chrome.storage.session.remove(CREDENTIAL_KEY);
+  await saveConfig(next);
+  return publicConfig(next);
+}
+
+// A consented save is staged only in trusted session storage before the browser
+// can close the popup. It never becomes an active credential until host access
+// is present, and no model/test-connection request is made during this handoff.
+async function completeAiSetup(
+  requestId?: string,
+  granted = true,
+): Promise<PublicExtensionConfig> {
+  const raw = (await chrome.storage.session.get(PENDING_AI_KEY))[
+    PENDING_AI_KEY
+  ];
+  if (!record(raw) || (requestId !== undefined && raw.requestId !== requestId))
+    return publicConfig(await config());
+  if (
+    !granted ||
+    typeof raw.expiresAt !== "number" ||
+    !Number.isFinite(raw.expiresAt) ||
+    raw.expiresAt <= Date.now()
+  ) {
+    await chrome.storage.session.remove(PENDING_AI_KEY);
+    return publicConfig(await config());
+  }
+  try {
+    identifier(raw.requestId);
+    assertConfigUpdate(raw.update);
+    if (raw.update.translationMode !== "ai")
+      throw new RequestError("待授权的 AI 设置无效。", 400);
+    const next = resolveConfigUpdate(raw.update, await config());
+    if (
+      !(await chrome.permissions.contains({
+        origins: [aiPermissionPattern(next.aiBaseUrl)],
+      }))
+    )
+      return publicConfig(await config());
+    const saved = await applyConfigUpdate(raw.update);
+    await chrome.storage.session.remove(PENDING_AI_KEY);
+    return saved;
+  } catch (error) {
+    await chrome.storage.session.remove(PENDING_AI_KEY);
+    throw error;
+  }
+}
+async function prepareAiSetup(
+  requestId: string,
+  update: ExtensionConfigUpdate,
+) {
+  if (update.translationMode !== "ai")
+    throw new RequestError("请选择 AI 翻译后保存。", 400);
+  const next = resolveConfigUpdate(update, await config());
+  const pendingUpdate: ExtensionConfigUpdate = {
+    translationMode: "ai",
+    aiProvider: next.aiProvider,
+    aiBaseUrl: next.aiBaseUrl,
+    aiApiKey: next.aiApiKey,
+    aiModel: next.aiModel,
+    retention: next.retention,
+    glossMode: next.glossMode,
+  };
+  await chrome.storage.session.remove(PENDING_AI_KEY);
+  await chrome.storage.session.set({
+    [PENDING_AI_KEY]: {
+      requestId,
+      expiresAt: Date.now() + 5 * 60_000,
+      update: pendingUpdate,
+    },
+  });
+  // Includes already granted access and grants that beat the prepare message.
+  return completeAiSetup(requestId);
+}
+
 async function cache(): Promise<TranslationCache> {
   const saved = (await chrome.storage.local.get(CACHE_KEY))[CACHE_KEY];
   if (!record(saved) || saved.version !== 1 || !Array.isArray(saved.jobs))
@@ -239,7 +380,7 @@ async function initialize() {
   })();
   return initialization;
 }
-async function aiConfigured(value: ExtensionConfig) {
+function aiConnection(value: ExtensionConfig) {
   const baseUrl = normalizeAIBaseUrl(value.aiBaseUrl);
   const provider = validateProvider(
     value.aiProvider ?? inferAIProvider(baseUrl),
@@ -251,21 +392,25 @@ async function aiConfigured(value: ExtensionConfig) {
     /\s/.test(value.aiApiKey)
   )
     throw new RequestError("请在插件设置中填写你自己的 AI API Key。", 400);
-  if (
-    !(await chrome.permissions.contains({
-      origins: [aiPermissionPattern(baseUrl)],
-    }))
-  )
-    throw new RequestError(
-      "尚未授权访问此 AI 服务，请在插件设置中保存并授权。",
-      403,
-    );
   return {
     provider,
     baseUrl,
     apiKey: value.aiApiKey,
     model: value.aiModel.trim(),
   };
+}
+async function aiConfigured(value: ExtensionConfig) {
+  const connection = aiConnection(value);
+  if (
+    !(await chrome.permissions.contains({
+      origins: [aiPermissionPattern(connection.baseUrl)],
+    }))
+  )
+    throw new RequestError(
+      "尚未授权访问此 AI 服务，请在插件设置中保存并授权。",
+      403,
+    );
+  return connection;
 }
 async function translationConfig(value: ExtensionConfig) {
   if (value.translationMode === "ai") await aiConfigured(value);
@@ -618,6 +763,8 @@ async function handle(
     [
       "ww:config:get",
       "ww:config:set",
+      "ww:config:prepare",
+      "ww:config:permission",
       "ww:key:clear",
       "ww:status",
       "ww:models:list",
@@ -652,66 +799,25 @@ async function handle(
         throw new RequestError("悬浮按钮设置无效。", 400);
       return setLauncher(msg.enabled);
     case "ww:config:get":
-      return serial(async () => publicConfig(await config()));
-    case "ww:config:set": {
-      if (
-        !record(msg.config) ||
-        !["free", "ai"].includes(msg.config.translationMode) ||
-        !retention(msg.config.retention) ||
-        !["all", "first", "click"].includes(msg.config.glossMode) ||
-        typeof msg.config.aiBaseUrl !== "string" ||
-        msg.config.aiBaseUrl.length > 2048 ||
-        (msg.config.aiApiKey !== undefined &&
-          (typeof msg.config.aiApiKey !== "string" ||
-            msg.config.aiApiKey.length > 2048)) ||
-        typeof msg.config.aiModel !== "string" ||
-        msg.config.aiModel.length > 200 ||
-        (msg.config.aiProvider !== undefined &&
-          msg.config.aiProvider !== "" &&
-          !isAIProvider(msg.config.aiProvider))
-      )
-        throw new RequestError("插件设置无效。", 400);
+      return serial(() => completeAiSetup());
+    case "ww:config:prepare":
+      identifier(msg.requestId);
+      assertConfigUpdate(msg.config);
+      return serial(() => prepareAiSetup(msg.requestId, msg.config));
+    case "ww:config:permission":
+      identifier(msg.requestId);
+      if (typeof msg.granted !== "boolean")
+        throw new RequestError("授权结果无效。", 400);
+      return serial(() => completeAiSetup(msg.requestId, msg.granted));
+    case "ww:config:set":
+      assertConfigUpdate(msg.config);
       return serial(async () => {
-        const previous = await config();
-        const next = normalizedConfig(msg.config);
-        next.aiModel = next.aiModel.trim();
-        if (next.aiBaseUrl) next.aiBaseUrl = normalizeAIBaseUrl(next.aiBaseUrl);
-        const sameDestination =
-          previous.aiProvider === next.aiProvider &&
-          previous.aiBaseUrl === next.aiBaseUrl;
-        // The UI sends a key only when the user enters a replacement.
-        next.aiApiKey =
-          msg.config.aiApiKey === undefined
-            ? sameDestination
-              ? previous.aiApiKey
-              : ""
-            : msg.config.aiApiKey.trim();
-        if (
-          previous.aiApiKey &&
-          previous.aiApiKey === next.aiApiKey &&
-          !sameDestination
-        )
-          throw new RequestError(
-            "更换服务商后，请填写对应的新 Key，不能沿用其他服务的 Key。",
-            400,
-          );
-        if (next.translationMode === "ai") await aiConfigured(next);
-        const credentialChanged =
-          !sameDestination || previous.aiApiKey !== next.aiApiKey;
-        if (
-          credentialChanged ||
-          (previous.translationMode === "ai" && next.translationMode === "free")
-        )
-          await stopAiRequests();
-        // Erase the old credential first, so a failed replacement cannot revive it.
-        if (credentialChanged)
-          await chrome.storage.session.remove(CREDENTIAL_KEY);
-        await saveConfig(next);
-        return publicConfig(next);
+        await chrome.storage.session.remove(PENDING_AI_KEY);
+        return applyConfigUpdate(msg.config);
       });
-    }
     case "ww:key:clear":
       return serial(async () => {
+        await chrome.storage.session.remove(PENDING_AI_KEY);
         await stopAiRequests();
         await chrome.storage.session.remove(CREDENTIAL_KEY);
         const value = await config();
@@ -862,6 +968,22 @@ async function handle(
       throw new RequestError("不支持的插件操作。", 400);
   }
 }
+// These listeners live outside the popup and also resume a pending save when
+// the service worker wakes after suspension. Only explicit recent saves qualify.
+function resumeAiSetup() {
+  void initialize()
+    .then(() => serial(() => completeAiSetup()))
+    .catch(() => undefined);
+}
+chrome.permissions.onAdded.addListener(resumeAiSetup);
+chrome.permissions.onRemoved.addListener(() => {
+  void initialize()
+    .then(() => serial(() => chrome.storage.session.remove(PENDING_AI_KEY)))
+    .catch(() => undefined);
+});
+chrome.runtime.onStartup.addListener(resumeAiSetup);
+resumeAiSetup();
+
 chrome.runtime.onMessage.addListener(
   (message: unknown, sender, respond: (value: ExtensionResponse) => void) => {
     handle(message, sender).then(

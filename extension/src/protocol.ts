@@ -52,6 +52,12 @@ export type ArticleInput = {
 export type ExtensionMessage =
   | { type: "ww:config:get" }
   | { type: "ww:config:set"; config: ExtensionConfigUpdate }
+  | {
+      type: "ww:config:prepare";
+      requestId: string;
+      config: ExtensionConfigUpdate;
+    }
+  | { type: "ww:config:permission"; requestId: string; granted: boolean }
   | { type: "ww:key:clear" }
   | { type: "ww:status" }
   | { type: "ww:models:list" }

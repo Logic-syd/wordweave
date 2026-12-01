@@ -234,40 +234,65 @@ form.addEventListener("submit", (event) => {
     return;
   }
   setBusy(true);
-  // Host access must be requested directly in this user gesture, before any await.
-  const permission =
-    next.translationMode === "ai"
-      ? chrome.permissions.request({
-          origins: [aiPermissionPattern(next.aiBaseUrl)],
-        })
-      : Promise.resolve(true);
-  void permission
-    .then(async (granted) => {
+  const ai = next.translationMode === "ai";
+  const requestId = crypto.randomUUID();
+  // Hand the consented save to the worker before a native permission prompt
+  // can close this popup. No await before request: keep the original gesture.
+  const prepared = sendMessage<PublicExtensionConfig>(
+    ai
+      ? { type: "ww:config:prepare", requestId, config: { ...next } }
+      : { type: "ww:config:set", config: { ...next } },
+  );
+  key.value = "";
+  delete next.aiApiKey;
+  const permission = ai
+    ? chrome.permissions.request({
+        origins: [aiPermissionPattern(next.aiBaseUrl)],
+      })
+    : Promise.resolve(true);
+  void Promise.all([prepared, permission])
+    .then(async ([initial, granted]) => {
+      const saved = ai
+        ? await sendMessage<PublicExtensionConfig>({
+            type: "ww:config:permission",
+            requestId,
+            granted,
+          })
+        : initial;
       if (!granted)
         throw new Error(
           "需要允许连接你的 AI 服务，才能保存。也可以使用免费翻译。",
         );
-      const pending = sendMessage<PublicExtensionConfig>({
-        type: "ww:config:set",
-        config: next,
-      });
-      key.value = "";
-      applyConfig(await pending);
+      if (
+        ai &&
+        (!saved.hasApiKey ||
+          saved.aiProvider !== next.aiProvider ||
+          saved.aiBaseUrl !== next.aiBaseUrl ||
+          saved.translationMode !== "ai")
+      )
+        throw new Error("这次授权尚未完成或设置已变更，请重新保存。");
+      applyConfig(saved);
       show(
-        next.translationMode === "free"
-          ? "已保存。打开英文网页，点小精灵就能翻译。"
-          : "已保存到本次浏览器会话，尚未发送正文。可以测试连接，或打开英文网页开始翻译。",
+        ai
+          ? "已保存到本次浏览器会话，尚未发送正文。可以测试连接，或打开英文网页开始翻译。"
+          : "已保存。打开英文网页，点小精灵就能翻译。",
       );
     })
-    .catch((error: unknown) =>
-      show(error instanceof Error ? error.message : "保存失败，请重试。", true),
-    )
+    .catch(async (error: unknown) => {
+      await prepared.catch(() => undefined);
+      if (ai)
+        await sendMessage({
+          type: "ww:config:permission",
+          requestId,
+          granted: false,
+        }).catch(() => undefined);
+      show(error instanceof Error ? error.message : "保存失败，请重试。", true);
+    })
     .finally(() => {
-      key.value = "";
-      delete next.aiApiKey;
       setBusy(false);
     });
 });
+
 test.addEventListener("click", () => {
   if (!ready || busy) return;
   let current: ExtensionConfigUpdate;

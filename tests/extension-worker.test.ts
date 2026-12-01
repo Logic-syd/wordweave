@@ -198,8 +198,8 @@ function createWorker(
   const sessionStore = options.sessionStore ?? {};
   const granted = new Set(options.granted ?? []);
   let scripts: chrome.scripting.RegisteredContentScript[] = [];
-  let permissionsRemoved: (() => void) | undefined;
-  let permissionsAdded: (() => void) | undefined;
+  const permissionsRemoved: (() => void)[] = [];
+  const permissionsAdded: (() => void)[] = [];
   let handler: Handler | undefined;
   const fetch = vi.fn(async () => {
     throw new Error("Unexpected website request or unmocked transport");
@@ -274,8 +274,8 @@ function createWorker(
       },
     },
     permissions: {
-      onAdded: { addListener: (listener: () => void) => { permissionsAdded = listener; } },
-      onRemoved: { addListener: (listener: () => void) => { permissionsRemoved = listener; } },
+      onAdded: { addListener: (listener: () => void) => { permissionsAdded.push(listener); } },
+      onRemoved: { addListener: (listener: () => void) => { permissionsRemoved.push(listener); } },
       contains: vi.fn(async ({ origins }: { origins: string[] }) =>
         origins.every((origin) => granted.has(origin)),
       ),
@@ -323,8 +323,8 @@ function createWorker(
     translate,
     discoverModels,
     granted,
-    permissionsRemoved: () => permissionsRemoved?.(),
-    permissionsAdded: () => permissionsAdded?.(),
+    permissionsRemoved: () => permissionsRemoved.forEach(listener => listener()),
+    permissionsAdded: () => permissionsAdded.forEach(listener => listener()),
     send: (message: unknown, sender: Sender = pageSender) =>
       new Promise<ExtensionResponse>((resolve) => {
         if (!handler) throw new Error("Missing worker message handler");
@@ -333,6 +333,131 @@ function createWorker(
   };
 }
 type Worker = ReturnType<typeof createWorker>;
+
+describe("AI settings permission handoff", () => {
+  const pendingKey = "wordweave.ai.pending";
+  const credentialKey = "wordweave.ai.session";
+  const prepare = (config = aiConfig, requestId = "save-1") => ({ type: "ww:config:prepare", requestId, config });
+  const finish = (granted: boolean, requestId = "save-1") => ({ type: "ww:config:permission", requestId, granted });
+
+  it.each([
+    ["deepseek", "https://api.deepseek.com/v1"],
+    ["openai", "https://api.openai.com/v1"],
+    ["anthropic", "https://api.anthropic.com/v1"],
+    ["xai", "https://api.x.ai/v1"],
+    ["custom", "https://custom.fixture.invalid/v1"],
+  ])("saves %s from the grant event after the popup disappears, without returning or sending the key", async (provider, baseUrl) => {
+    const worker = createWorker();
+    const staged = success(await worker.send(prepare({ ...aiConfig, aiProvider: provider, aiBaseUrl: baseUrl } as typeof aiConfig), uiSender));
+    expect(staged).toMatchObject({ hasApiKey: false, translationMode: "free" });
+    expect(JSON.stringify(staged)).not.toContain(apiKey);
+    expect(JSON.stringify(worker.store)).not.toContain(apiKey);
+    expect(worker.sessionStore[credentialKey]).toBeUndefined();
+    expect(JSON.stringify(worker.sessionStore[pendingKey])).toContain(apiKey);
+    worker.granted.add(`${new URL(baseUrl).origin}/*`);
+    worker.permissionsAdded(); // The popup never sends a permission result.
+    await vi.waitFor(() => expect(worker.sessionStore[credentialKey]).toMatchObject({ aiApiKey: apiKey, aiBaseUrl: baseUrl }));
+    await vi.waitFor(() => expect(worker.sessionStore[pendingKey]).toBeUndefined());
+    const saved = success(await worker.send({ type: "ww:config:get" }, uiSender));
+    expect(saved).toMatchObject({ hasApiKey: true, translationMode: "ai", aiProvider: provider, aiBaseUrl: baseUrl });
+    expect(JSON.stringify(saved)).not.toMatch(/aiApiKey|accessToken|personal-ai-key/);
+    expect(JSON.stringify(worker.store)).not.toContain(apiKey);
+    expect(worker.fetch).not.toHaveBeenCalled();
+    expect(worker.discoverModels).not.toHaveBeenCalled();
+    expect(worker.translate).not.toHaveBeenCalled();
+    expect(success(await worker.send(finish(true), uiSender))).toEqual(saved);
+  });
+
+  it("handles an early/already-held grant and keeps a saved key private on a later preference-only save", async () => {
+    const worker = createWorker({ granted: ["https://api.deepseek.com/*"] });
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ hasApiKey: false, translationMode: "free" });
+    const saved = success(await worker.send(prepare(), uiSender));
+    expect(saved).toMatchObject({ hasApiKey: true });
+    const update: Record<string, unknown> = { ...aiConfig, retention: "high" };
+    delete update.aiApiKey;
+    const result = success(await worker.send(prepare(update as typeof aiConfig, "save-2"), uiSender));
+    expect(result).toMatchObject({ hasApiKey: true, retention: "high" });
+    expect(JSON.stringify(result)).not.toContain(apiKey);
+    expect(worker.sessionStore[pendingKey]).toBeUndefined();
+    expect(worker.discoverModels).not.toHaveBeenCalled();
+  });
+
+  it("resumes after worker suspension, but a browser restart cannot recover a session key", async () => {
+    const worker = createWorker();
+    await worker.send(prepare(), uiSender);
+    const resumed = createWorker({ store: structuredClone(worker.store), sessionStore: structuredClone(worker.sessionStore), granted: ["https://api.deepseek.com/*"] });
+    await vi.waitFor(() => expect(resumed.sessionStore[credentialKey]).toMatchObject({ aiApiKey: apiKey }));
+    expect(resumed.sessionStore[pendingKey]).toBeUndefined();
+    const restarted = createWorker({ store: structuredClone(resumed.store), granted: ["https://api.deepseek.com/*"] });
+    expect(success(await restarted.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ hasApiKey: false });
+  });
+
+  it.each(["denied", "expired", "cleared", "free", "revoked"])("discards a %s staged credential and cannot revive it from a later grant", async (reason) => {
+    const worker = createWorker();
+    await worker.send(prepare(), uiSender);
+    if (reason === "denied") await worker.send(finish(false), uiSender);
+    if (reason === "expired") (worker.sessionStore[pendingKey] as { expiresAt: number }).expiresAt = Date.now() - 1;
+    if (reason === "cleared") await worker.send({ type: "ww:key:clear" }, uiSender);
+    if (reason === "free") await worker.send({ type: "ww:config:set", config: freeConfig }, uiSender);
+    if (reason === "revoked") {
+      worker.permissionsRemoved();
+      await vi.waitFor(() => expect(worker.sessionStore[pendingKey]).toBeUndefined());
+    }
+    worker.granted.add("https://api.deepseek.com/*");
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ translationMode: "free", hasApiKey: false });
+    expect(JSON.stringify(worker.sessionStore)).not.toContain(apiKey);
+    expect(JSON.stringify(worker.store)).not.toContain(apiKey);
+    expect(worker.fetch).not.toHaveBeenCalled();
+  });
+
+  it("validates destination before staging and only the latest request can be completed or cancelled", async () => {
+    const worker = createWorker();
+    for (const msg of [prepare(), finish(true)]) expect(await worker.send(msg)).toMatchObject({ ok: false, status: 403 });
+    expect(await worker.send(prepare({ ...aiConfig, aiProvider: "openai" } as typeof aiConfig), uiSender)).toMatchObject({ ok: false });
+    expect(worker.sessionStore[pendingKey]).toBeUndefined();
+    await worker.send(prepare(), uiSender);
+    const next = { ...aiConfig, aiProvider: "openai", aiBaseUrl: "https://api.openai.com/v1", aiApiKey: "new-fixture-private-key" };
+    await worker.send(prepare(next, "save-2"), uiSender);
+    await worker.send(finish(false), uiSender);
+    worker.granted.add("https://api.deepseek.com/*");
+    worker.permissionsAdded();
+    expect(success(await worker.send(finish(true), uiSender))).toMatchObject({ hasApiKey: false });
+    expect(worker.sessionStore[credentialKey]).toBeUndefined();
+    worker.granted.add("https://api.openai.com/*");
+    worker.permissionsAdded();
+    await vi.waitFor(() => expect(worker.sessionStore[credentialKey]).toMatchObject({ aiApiKey: next.aiApiKey, aiProvider: "openai" }));
+    expect(JSON.stringify(worker.store)).not.toContain(next.aiApiKey);
+  });
+
+  it("fails closed if the staged key cannot be stored, without changing active configuration", async () => {
+    const worker = createWorker({ failSessionStorage: () => true });
+    expect(await worker.send(prepare(), uiSender)).toMatchObject({ ok: false });
+    worker.granted.add("https://api.deepseek.com/*");
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ hasApiKey: false, translationMode: "free" });
+    expect(JSON.stringify(worker.sessionStore)).not.toContain(apiKey);
+    expect(JSON.stringify(worker.store)).not.toContain(apiKey);
+  });
+
+  it("checks actual host access and preserves the existing credential when a replacement is denied", async () => {
+    const worker = createWorker({ granted: ["https://api.deepseek.com/*"] });
+    success(await worker.send(prepare(), uiSender));
+    const replacement = { ...aiConfig, aiProvider: "openai", aiBaseUrl: "https://api.openai.com/v1", aiApiKey: "replacement-fixture-secret" };
+    success(await worker.send(prepare(replacement, "save-2"), uiSender));
+    const notGranted = success(await worker.send(finish(true, "save-2"), uiSender));
+    expect(notGranted).toMatchObject({ aiProvider: "deepseek", hasApiKey: true });
+    expect(worker.sessionStore[credentialKey]).toMatchObject({ aiApiKey: apiKey });
+    success(await worker.send(finish(false, "save-2"), uiSender));
+    expect(worker.sessionStore[pendingKey]).toBeUndefined();
+    worker.granted.add("https://api.openai.com/*");
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ aiProvider: "deepseek", hasApiKey: true });
+    expect(JSON.stringify(worker.sessionStore)).not.toContain(replacement.aiApiKey);
+    expect(worker.fetch).not.toHaveBeenCalled();
+  });
+});
 
 describe("optional page launcher", () => {
   const prepare = { type: "ww:launcher:prepare", requestId: "click-1", tabId: 7 };

@@ -38,6 +38,7 @@ let worker, browser, context, providerServer, fixtureServer, temporary;
 let providerUrl, fixtureUrl, backgroundCode, storageFile;
 let googleMode = "valid", aiMode = "valid";
 let launcherPage, launcherGranted = false, permissionPromptCalls = 0;
+const aiGrantedOrigins = new Set();
 let googleRequests = 0, aiRequests = 0, modelsRequests = 0;
 const uiSender = { id: extensionId, url: `${extensionUrl}options.html` };
 const pageSender = (url) => ({ id: extensionId, url, frameId: 0, tab: { id: 7, url } });
@@ -119,11 +120,14 @@ async function saveStore(values) {
   await writeFile(storageFile, JSON.stringify(store), { mode: 0o600 });
 }
 function createWorker() {
-  let listener, permissionAdded, accessLevelSet = false;
+  let listener, accessLevelSet = false;
+  const permissionsAdded = [], permissionsRemoved = [];
   let registeredScripts = [];
   const timers = new Set();
   const instance = {
-    grantPageAccess() { launcherGranted = true; permissionAdded?.({ origins: ["https://*/*"] }); },
+    grantPageAccess() { launcherGranted = true; permissionsAdded.forEach(fn => fn({ origins: ["https://*/*"] })); },
+    revokePageAccess() { launcherGranted = false; permissionsRemoved.forEach(fn => fn({ origins: ["https://*/*"] })); },
+    grantAiAccess(origin) { aiGrantedOrigins.add(origin); permissionsAdded.forEach(fn => fn({ origins: [origin] })); },
     send(message, sender = uiSender) {
       return new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error(`Worker message timed out: ${message.type}`)), 12000);
@@ -160,9 +164,9 @@ function createWorker() {
       async getBytesInUse() { return Buffer.byteLength(JSON.stringify(store)); },
     } },
     permissions: {
-      onAdded: { addListener(listener) { permissionAdded = listener; } },
-      onRemoved: { addListener() {} },
-      contains: async ({ origins }) => origins.every((origin) => ["https://translate.googleapis.com/*", "http://127.0.0.1/*"].includes(origin) || (launcherGranted && origin === "https://*/*")),
+      onAdded: { addListener(listener) { permissionsAdded.push(listener); } },
+      onRemoved: { addListener(listener) { permissionsRemoved.push(listener); } },
+      contains: async ({ origins }) => origins.every((origin) => ["https://translate.googleapis.com/*", "http://127.0.0.1/*"].includes(origin) || aiGrantedOrigins.has(origin) || (launcherGranted && origin.startsWith("https://"))),
       remove: async () => true,
     },
     scripting: {
@@ -280,7 +284,7 @@ try {
   });
   await context.exposeBinding("__wordweaveSmokeMessage", async (source, message) => {
     pageMessages.push(structuredClone(message));
-    const response = await worker.send(message, source.page.url().startsWith("https://popup.fixture.invalid/") ? { id: extensionId, url: `${extensionUrl}popup.html` } : pageSender(source.page.url()));
+    const response = await worker.send(message, source.page.url().startsWith("https://popup.fixture.invalid/") ? { id: extensionId, url: `${extensionUrl}${new URL(source.frame.url()).pathname.slice(1)}` } : pageSender(source.page.url()));
     assert.ok(!JSON.stringify(response).includes(secret), "AI secret leaked to content response"); return response;
   });
   await context.addInitScript(({ id, base }) => {
@@ -604,7 +608,7 @@ try {
   await context.route("https://launcher.fixture.invalid/**", route => route.fulfill({ contentType: "text/html", body: html }));
   await context.route("https://popup.fixture.invalid/**", async route => {
     const name = new URL(route.request().url()).pathname.slice(1);
-    if (!["popup.html", "popup.js", "ui.css", "icons/icon.svg"].includes(name))
+    if (!["popup.html", "popup.js", "options.html", "options.js", "ui.css", "icons/icon.svg"].includes(name))
       return route.fulfill({ status: 404, body: "" });
     const contentType = name.endsWith(".js") ? "application/javascript" : name.endsWith(".css") ? "text/css" : name.endsWith(".svg") ? "image/svg+xml" : "text/html";
     return route.fulfill({ contentType, body: await readFile(path.join(root, "extension/dist", name)) });
@@ -643,6 +647,58 @@ try {
   await expect(launcherPage.locator(".launcher")).toBeHidden();
   assert.equal(providerRequests.length, beforeGrant);
   report("One checkbox click persists opt-in; after destroying the popup, a grant event makes the floating button visible on the original page without any callback, second click, or translation request");
+  // Repeat with a real options iframe and a fixture credential. The browser
+  // page is destroyed before permission returns; only the worker can finish.
+  worker.revokePageAccess();
+  await sendData({ type: "ww:key:clear" });
+  let aiPermissionPrompts = 0;
+  await context.exposeBinding("__aiPermissionPrompt", (_source, details) => {
+    assert.deepEqual(details.origins, ["https://api.deepseek.com/*"]);
+    assert.equal(details.userActivation, true);
+    aiPermissionPrompts++;
+    return new Promise(() => {});
+  });
+  async function aiSettingsPopup() {
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      chrome.tabs = {
+        query: async () => [{ id: 7, url: "https://launcher.fixture.invalid/article", title: "AI permission regression" }],
+        sendMessage: async () => ({ ok: true, data: { phase: "original", hasResult: false } }),
+      };
+      chrome.permissions = { request: options => window.__aiPermissionPrompt({ ...options, userActivation: navigator.userActivation.isActive }) };
+    });
+    await page.goto("https://popup.fixture.invalid/popup.html");
+    return page;
+  }
+  const keyPopup = await aiSettingsPopup();
+  await keyPopup.locator("#translation-service").selectOption("ai");
+  const settings = keyPopup.frameLocator("#settings-frame");
+  await settings.locator("#ai-provider").selectOption("deepseek");
+  await settings.locator("#ai-key").fill(secret);
+  const requestsBeforeSave = providerRequests.length;
+  await settings.locator("#save").click();
+  await until(() => sessionStore["wordweave.ai.pending"], "AI settings handed to worker before popup destruction");
+  await expect(settings.locator("#ai-key")).toHaveValue("");
+  assert.equal(sessionStore["wordweave.ai.session"], undefined);
+  assert.ok(!JSON.stringify(store).includes(secret));
+  await keyPopup.close();
+  worker.grantAiAccess("https://api.deepseek.com/*");
+  await until(() => sessionStore["wordweave.ai.session"]?.aiApiKey === secret && !sessionStore["wordweave.ai.pending"], "AI grant completes without a popup callback or config read");
+  const reopened = await aiSettingsPopup();
+  await expect(reopened.locator("#mode-badge")).toHaveText("AI 翻译");
+  await expect(reopened.locator("#translation-service")).toHaveValue("ai");
+  await reopened.locator("#settings").click();
+  const reopenedSettings = reopened.frameLocator("#settings-frame");
+  await expect(reopenedSettings.locator("#key-state")).toContainText("Key 已配置");
+  await expect(reopenedSettings.locator("#ai-key")).toHaveValue("");
+  await expect(reopenedSettings.locator("#ai-key")).toBeHidden();
+  await reopened.screenshot({ path: path.join(results, "ai-after-permission.png"), fullPage: true });
+  assert.equal(aiPermissionPrompts, 1);
+  assert.equal(pageMessages.filter(message => message.type === "ww:config:prepare").length, 1);
+  assert.equal(providerRequests.length, requestsBeforeSave);
+  assert.ok(!JSON.stringify(store).includes(secret));
+  await reopened.close();
+  report("AI key entered once survives popup destruction: the permission event saves it in trusted session storage, reopening shows configured with an empty hidden input, and saving makes zero provider requests");
   assert.ok(!JSON.stringify(store["wordweave.translation.cache"]).includes(secret)); assert.deepEqual(mockErrors, []); assert.deepEqual(unexpectedRequests, []); assert.ok(accessLevels.length >= 2);
   assert.ok(providerRequests.every((request) => request.origin === "https://translate.googleapis.com" || request.origin === providerUrl));
   const summary = {

@@ -149,6 +149,7 @@ try {
         closed: 0,
         launcherEnabled: false,
         launcherPending: null,
+        aiPending: null,
         pageState: { phase: "original", hasResult: false },
       };
       function publicConfig() {
@@ -179,6 +180,13 @@ try {
                   state.launcherPending = null;
                 }
                 data = { enabled: state.launcherEnabled }; break;
+              case "ww:config:prepare": state.aiPending = structuredClone(message); data = publicConfig(); break;
+              case "ww:config:permission":
+                if (state.aiPending?.requestId === message.requestId) {
+                  if (message.granted) state.config = { ...state.config, ...state.aiPending.config, accessToken: "" };
+                  state.aiPending = null;
+                }
+                data = publicConfig(); break;
               case "ww:config:set":
                 state.config = { ...state.config, ...message.config, accessToken: "" };
                 data = publicConfig(); break;
@@ -359,7 +367,8 @@ try {
     await expect(page.locator("#ai-provider")).toBeEnabled();
     const state = await page.evaluate(() => window.__extensionUIFixture);
     assert.equal(state.permissionRequests.length, 1);
-    assert.equal(state.messages.filter((message) => message.type === "ww:config:set").length, 1);
+    assert.equal(state.messages.filter((message) => message.type === "ww:config:prepare").length, 1);
+    assert.equal(state.aiPending, null);
     assert.equal(state.config.aiProvider, "anthropic");
     assert.deepEqual(errors, []);
   });
@@ -400,7 +409,7 @@ try {
     let state = await page.evaluate(() => window.__extensionUIFixture);
     assert.equal(state.config.aiApiKey, config.aiApiKey);
     assert.equal(state.config.retention, "high");
-    assert.ok(!("aiApiKey" in state.messages.find((message) => message.type === "ww:config:set").config));
+    assert.ok(!("aiApiKey" in state.messages.find((message) => message.type === "ww:config:prepare").config));
     assert.ok(!JSON.stringify(state.responses).includes(config.aiApiKey));
     assert.ok(!JSON.stringify(state.responses).includes('"aiApiKey"'));
     await page.locator("#replace-key").click();
