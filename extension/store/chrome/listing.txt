@@ -30,7 +30,7 @@
 帮助中文使用者翻译英文网页并在阅读中学习保留的英文表达；词卡、发音和密度设置均服务于这一阅读用途。
 
 隐私说明网址
-https://github.com/Logic-syd/wordweave/blob/extension-v1.0.0/extension/PRIVACY.md
+https://raw.githubusercontent.com/Logic-syd/wordweave/extension-v1.0.0/extension/PRIVACY.md
 
 支持网址
 https://github.com/Logic-syd/wordweave/issues

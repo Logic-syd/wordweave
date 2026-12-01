@@ -8,9 +8,11 @@
 2. 打开同目录 `START-HERE.html`，复制名称、简介、详细介绍、单一用途和审核说明。`listing.txt` 提供同样文案，`listing.json` 是结构化来源。
 3. 默认语言选「中文（简体）」；分类选最贴近语言学习／教育的类别。扩展本身免费，可选 AI 的 API 费用由用户向第三方服务商支付。可见性选「公开 / Public」。
 4. 图标用 `icon-128.png`；截图按 `reading-1280x800.png`、`word-card-1280x800.png`、`controls-1280x800.png` 上传。小宣传图用 `promo-440x280.png`。不要将宣传图当作 1280×800 截图上传。
-5. 隐私网址填：<https://github.com/Logic-syd/wordweave/blob/extension-v1.0.0/extension/PRIVACY.md>。支持网址填：<https://github.com/Logic-syd/wordweave/issues>。
+5. 隐私网址填：<https://raw.githubusercontent.com/Logic-syd/wordweave/extension-v1.0.0/extension/PRIVACY.md>。支持网址填：<https://github.com/Logic-syd/wordweave/issues>。
 
 开发者邮箱、身份和交易者声明必须与账号真实情况一致；免费不自动等于非交易者。这里不提供或代填私人身份信息、密码或验证码。
+
+首次提交前，到开发者后台「设置」填写发布方联系邮箱，并完成邮件中的验证流程。注册账号使用的登录邮箱不等于已验证的发布方联系邮箱。若提示「无法访问隐私权政策链接」，使用上方公开文档直链；GitHub 文件展示页可能向自动检查返回 503。更换这个表单网址不需要重新上传插件，保存草稿后再提交。
 
 ## 隐私填写依据
 
