@@ -430,7 +430,7 @@ async function providerSignature(value: ExtensionConfig) {
     ? "google-free-v8-distributed-density"
     : digest(
         JSON.stringify({
-          provider: `native-providers-v6-distributed-density:${value.aiProvider}`,
+          provider: `native-providers-v7-source-citations:${value.aiProvider}`,
           baseUrl: normalizeAIBaseUrl(value.aiBaseUrl),
           model: value.aiModel.trim(),
           keyHash: await digest(value.aiApiKey),

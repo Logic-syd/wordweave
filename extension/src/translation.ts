@@ -3,7 +3,6 @@ import {
   chunkBlocks,
   parseSource,
   restoreAndValidate,
-  sourceContainsSentence,
   type SourceBlock,
 } from "../../src/lib/markdown";
 import {
@@ -17,6 +16,13 @@ import type { ArticleDetail, ArticleInput, Retention } from "./protocol";
 import { freeTranslation } from "./free-translation";
 import { keepAIExpression } from "./retention-policy";
 import { translationProse } from "./translation-prose";
+import {
+  CitationError,
+  citationSources,
+  resolveAICitations,
+  citationMatchesSource,
+  citationContainsForm,
+} from "./ai-citations";
 import {
   retainLearningExpressions,
   retentionDensity,
@@ -226,9 +232,10 @@ const systemPrompt = `你是英文网页的中文翻译与语言学习编辑。�
 例如：Part of the reason it's hard to self-correct is that agentic workflows are pleasant. → “难以自我纠正，部分原因在于 agentic workflows 用起来很顺手。”这里只把 agentic workflows 标为 term（智能体工作流）。
 中文必须出现在普通 text 片段中，不能只在词卡释义中。retention=low/medium/high 的目标分别是每约 35/20/12 个原文英文词保留一个英文词或完整词组。每个 block 的 learningDensity 给出原文词数和目标数量；允许按上下文略作调整，但长段落不能只留一两个词，也不要把英文集中在开头或结尾。极短且只有基础词的句子可不勉强插词，普通长段落应满足混排密度。中文句式保持连贯，避免整句英语或拆碎单词凑数。
 所有 ⟦PROTECTED_数字_数字⟧ 标记必须原样且恰好出现一次，只放在 text 片段，不得推测或改写其中内容。不得新增链接、图片、HTML、代码。保持 Markdown 标题和段落结构。
-每个输入 block 必须对应同序 id 的一个 paragraph，不得遗漏。每个 term 片段的 sentence 必须逐字来自该片段所在段落的完整原句，且包含片段 text 的实际英文形式。
-同一词条可被多个段落复用。词条 example 可以选自该词条实际出现的任意一个段落，但必须是那个段落的完整原句，且包含该段中该词的实际形式；不得从未使用该词条的其他段落摘取，也不得编造例句。
-JSON 格式：{"title":"标题","terms":[{"id":"t1","lemma":"原形或整个表达","partOfSpeech":"noun|verb|phrase|adjective|adverb|other","meaning":"语境中文义","grammar":{"article":"","plural":"","infinitive":"","currentForm":"","note":"简短说明或空串"},"explanation":"表达说明","example":"原文完整句子","exampleTranslation":"句子中文译文","category":"technical|general"}],"paragraphs":[{"id":"原 block id","segments":[{"type":"text","text":"中文正文"},{"type":"term","text":"原文连续英文表达","termId":"t1","meaning":"中文义","sentence":"本段原文完整句子"}]}]}。`;
+每个输入 block 必须对应同序 id 的一个 paragraph，不得遗漏。保留的英文表达必须单独放入 type=term 片段，并由前后的中文 text 片段连接，不能把英文藏在一个大 text 片段里，也不能只有 terms 词表却没有 term 片段。
+每个 block 的 sentences 提供原句和唯一 id。term 片段的 sentence 字段只填写本 block 中包含该英文表达的原句 id（wws_ 开头），不要重新复制或改写原句。片段 text 必须是该原句里的连续英文原形态，单复数、时态、大小写不得改变；原形另填 lemma。
+词条 example 字段也只填原句 id；可选自该词条实际出现的任意一个 block，但必须包含该处的实际英文形式。exampleTranslation 是这条原句的完整中文译文。不得编造 id 或引用未使用该词条的其他段落。
+JSON 格式：{"title":"标题","terms":[{"id":"t1","lemma":"原形或整个表达","partOfSpeech":"noun|verb|phrase|adjective|adverb|other","meaning":"语境中文义","grammar":{"article":"","plural":"","infinitive":"","currentForm":"","note":"简短说明或空串"},"explanation":"表达说明","example":"从 sentences 选取的原句 id","exampleTranslation":"句子中文译文","category":"technical|general"}],"paragraphs":[{"id":"原 block id","segments":[{"type":"text","text":"中文正文"},{"type":"term","text":"原文连续英文表达","termId":"t1","meaning":"中文义","sentence":"从本 block 的 sentences 选取的原句 id"}]}]}。`;
 
 const responseSchema = z.object({
   choices: z
@@ -318,10 +325,13 @@ function validateGenerated(
     }
     for (const segment of termSegments) {
       if (
-        !sourceContainsSentence(block.original, segment.sentence) ||
-        !sourceContainsSentence(segment.sentence, segment.text)
+        !citationMatchesSource(block.original, segment.sentence) ||
+        !citationContainsForm(segment.sentence, segment.text)
       )
-        throw new TranslationError("AI 词卡原句或英文表达与原文不符。", true);
+        throw new CitationError(
+          `AI 词卡原句或英文表达与原文不符（本批第 ${index + 1} 段）。原文已保留。`,
+          `第 ${index + 1} 个 block 的词卡引用不符。sentence 只填本 block 的 sentences 中包含 text 的 id；text 必须逐字取自该句，保留原大小写、时态和单复数，不能用 lemma 代替实际形式。`,
+        );
       const locations = appearances.get(segment.termId) ?? [];
       locations.push({ block, form: segment.text });
       appearances.set(segment.termId, locations);
@@ -335,13 +345,13 @@ function validateGenerated(
       locations &&
       !locations.some(
         ({ block, form }) =>
-          sourceContainsSentence(block.original, term.example) &&
-          sourceContainsSentence(term.example, form),
+          citationMatchesSource(block.original, term.example) &&
+          citationContainsForm(term.example, form),
       )
     )
-      throw new TranslationError(
+      throw new CitationError(
         "AI 例句不是对应段落原句，或未包含该词实际形式。",
-        true,
+        "有词条的 example 引用错误。example 只填实际使用此 termId 的某个 block 的 sentences id，该句必须包含那次 term 片段的 text。exampleTranslation 翻译这条完整原句。",
       );
   }
   // Preserve source validation above, then turn basic words/compound fragments
@@ -442,6 +452,7 @@ async function aiTranslation(
   const results = await Promise.all(
     chunks.map((chunk, index) =>
       queue(async () => {
+        const sources = citationSources(chunk);
         let validationFeedback = "";
         while (true) {
           if (signal.aborted)
@@ -467,9 +478,10 @@ async function aiTranslation(
                       role: "user",
                       content: JSON.stringify({
                         retention: context.retention,
-                        blocks: chunk.map((block) => ({
+                        blocks: sources.map(({ block, sentences }) => ({
                           id: block.id,
                           text: block.masked,
+                          sentences,
                           learningDensity: retentionDensity(
                             block,
                             context.retention,
@@ -500,7 +512,10 @@ async function aiTranslation(
             signal.throwIfAborted();
             rejectCredentialEcho(raw, connection);
             const result = validateGenerated(
-              generationSchema.parse(JSON.parse(responseText(raw, provider))),
+              resolveAICitations(
+                generationSchema.parse(JSON.parse(responseText(raw, provider))),
+                sources,
+              ),
               chunk,
               context.retention,
             );
@@ -534,7 +549,9 @@ async function aiTranslation(
             ) {
               retryAvailable = false;
               validationFeedback =
-                "上次响应未通过 JSON、中文正文、代码链接保护或原句对应检查。请严格检查输出结构和每个段落，完整保留原文含义。";
+                error instanceof CitationError
+                  ? error.feedback
+                  : "上次响应未通过 JSON、中文正文或代码链接保护检查。请严格检查输出结构和每个段落，完整保留原文含义，sentence 和 example 用提供的原句 id。";
               continue;
             }
             abort.abort();

@@ -203,6 +203,13 @@ export function expressionMeanings(expression: string): string[] {
   return variants.get(expression.toLowerCase().replace(/[\s-]+/g, " ")) ?? [];
 }
 
+/** Only explicit variants of one dictionary entry, not coincidentally similar
+ * Chinese meanings. Singular/plural variants share that entry's array. */
+export function sameLearningExpression(left: string, right: string) {
+  const entry = expressionMeanings(left);
+  return entry.length > 0 && entry === expressionMeanings(right);
+}
+
 export function expressionCategory(expression: string) {
   return (
     categories.get(expression.toLowerCase().replace(/[\s-]+/g, " ")) ??

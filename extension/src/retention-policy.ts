@@ -161,11 +161,15 @@ const ordinaryExpressions = new Set([
 ]);
 
 export function keepAIExpression(form: string, sentence: string): boolean {
-  const normalized = form.trim().toLowerCase().replace(/\s+/g, " ");
+  const normalized = form
+    .trim()
+    .toLowerCase()
+    .replace(/[‐‑]/g, "-")
+    .replace(/\s+/g, " ");
   if (ordinaryExpressions.has(normalized)) return false;
   const escaped = form.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // Do not retain a substring of another word or a fragment of a compound.
-  return new RegExp(`(?<![\\w'’\\-])${escaped}(?![\\w'’\\-])`, "i").test(
+  return new RegExp(`(?<![\\w'’‐‑\\-])${escaped}(?![\\w'’‐‑\\-])`, "i").test(
     sentence,
   );
 }
