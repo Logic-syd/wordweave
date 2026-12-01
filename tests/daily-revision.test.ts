@@ -188,6 +188,42 @@ describe("bounded daily editorial revisions", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(model.statistics().requests).toBe(2);
   });
+  it("sends the global English shortfall even when review only names one local sentence", async () => {
+    const draft = candidate();
+    const currentWords = learningEnglishWords(draft, source);
+    const fetcher = vi.fn(async () => completion(patch()));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(
+      reviseDailyVersion(
+        new DailyModel(directory),
+        "2",
+        "high",
+        source,
+        draft,
+        {
+          minimum: currentWords + 63,
+          issues: ["high p0025: remove the duplicate translation."],
+        },
+        AbortSignal.timeout(5000),
+      ),
+    ).rejects.toThrow("English words");
+    const request = JSON.parse(
+      (fetcher.mock.calls as unknown as [string, RequestInit][])[0][1]
+        .body as string,
+    );
+    const data = JSON.parse(request.messages[1].content);
+    expect(data.retentionPlan).toEqual({
+      currentWords,
+      minimum: currentWords + 63,
+      additionalWordsNeeded: 63,
+    });
+    expect(data.issues).toEqual([
+      "high p0025: remove the duplicate translation.",
+    ]);
+    expect(request.messages[0].content).toContain(
+      "独立于 issues 中局部句子问题",
+    );
+  });
   it("does not checkpoint invalid repairs or reset their request count", async () => {
     const change = patch();
     change.paragraphs[0].id = "unknown";
