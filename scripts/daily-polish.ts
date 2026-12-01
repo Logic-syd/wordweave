@@ -14,6 +14,7 @@ import type { DailyModel } from "./daily-model";
 import { ModelRequestError } from "../src/lib/model-errors";
 import { z } from "zod";
 import { createHash } from "node:crypto";
+import { maskDailyProtectedText } from "./daily-protected";
 
 const proseSchema = generationSchema.pick({ paragraphs: true });
 const bands = {
@@ -67,9 +68,12 @@ export async function polishDailyVersion(
               text: b.masked,
               protectedTokens: Object.keys(b.protected),
             })),
-            draft: draft.paragraphs.filter((p) =>
-              editable.some((b) => b.id === p.id),
-            ),
+            draft: maskDailyProtectedText(
+              draft.paragraphs.filter((p) =>
+                editable.some((b) => b.id === p.id),
+              ),
+              editable,
+            ).map((p) => ({ id: p.id, segments: p.segments })),
             feedback,
           },
           signal,
@@ -88,7 +92,7 @@ export async function polishDailyVersion(
           {
             title: draft.title,
             terms: terms.filter((t) => used.has(t.id)),
-            paragraphs: result.paragraphs,
+            paragraphs: maskDailyProtectedText(result.paragraphs, editable),
           },
           editable,
         );

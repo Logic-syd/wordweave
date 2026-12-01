@@ -15,6 +15,7 @@ import {
   validateDailyLearningVersion,
 } from "../src/lib/daily-publication";
 import type { DailyModel } from "./daily-model";
+import { maskDailyProtectedText } from "./daily-protected";
 
 const patchSchema = generationSchema.omit({ title: true });
 type Revision = { issues: string[]; minimum: number; maximum?: number };
@@ -62,8 +63,11 @@ export function applyDailyRevision(
     {
       title: draft.title,
       terms,
-      paragraphs: editable.map((block) =>
-        patch.paragraphs.find((p) => p.id === block.id)!,
+      paragraphs: maskDailyProtectedText(
+        editable.map((block) =>
+          patch.paragraphs.find((p) => p.id === block.id)!,
+        ),
+        editable,
       ),
     },
     editable,
@@ -161,9 +165,10 @@ export async function reviseDailyVersion(
         })),
         current: {
           terms: draft.terms,
-          paragraphs: draft.paragraphs
-            .filter((p) => blocks.some((b) => b.id === p.id))
-            .map((p) => ({ id: p.id, segments: p.segments })),
+          paragraphs: maskDailyProtectedText(
+            draft.paragraphs.filter((p) => blocks.some((b) => b.id === p.id)),
+            blocks,
+          ).map((p) => ({ id: p.id, segments: p.segments })),
         },
       },
       signal,
