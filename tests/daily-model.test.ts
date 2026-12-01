@@ -193,4 +193,67 @@ describe("private daily publisher", () => {
       expect(() => new DailyModel(directory)).toThrow("official DeepSeek");
     }
   });
+  it("keeps recovery opt-in, preserves usage, and stops after three additional calls", async () => {
+    writeFileSync(
+      join(directory, "journal.json"),
+      JSON.stringify({
+        version: 1,
+        attempts: 40,
+        inputCharacters: 1200000,
+        calls: [],
+        checkpoints: { previous: { text: "completed draft" } },
+      }),
+    );
+    const fetcher = vi.fn(async () => success());
+    vi.stubGlobal("fetch", fetcher);
+    await expect(
+      new DailyModel(directory).request("next", schema, "JSON", {}),
+    ).rejects.toThrow("budget");
+    expect(fetcher).not.toHaveBeenCalled();
+    const model = new DailyModel(directory, { recoveryAllowance: true });
+    for (let i = 0; i < 3; i++)
+      await model.request("recovery", schema, "JSON", {});
+    await expect(model.request("fourth", schema, "JSON", {})).rejects.toThrow(
+      "budget",
+    );
+    const journal = JSON.parse(
+      readFileSync(join(directory, "journal.json"), "utf8"),
+    );
+    expect(journal.attempts).toBe(43);
+    expect(journal.inputCharacters).toBeGreaterThan(1200000);
+    expect(journal.checkpoints.previous).toEqual({ text: "completed draft" });
+    // A later scheduled run cannot inherit the manual allowance.
+    await expect(
+      new DailyModel(directory).request("scheduled", schema, "JSON", {}),
+    ).rejects.toThrow("budget");
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+  it("never lets recovery exceed the fixed additional input or 50-request daily caps", async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    for (const [attempts, inputCharacters] of [
+      [40, 1300000],
+      [50, 1200000],
+    ]) {
+      writeFileSync(
+        join(directory, "journal.json"),
+        JSON.stringify({
+          version: 1,
+          attempts,
+          inputCharacters,
+          calls: [],
+          checkpoints: {},
+        }),
+      );
+      await expect(
+        new DailyModel(directory, { recoveryAllowance: true }).request(
+          "next",
+          schema,
+          "JSON",
+          {},
+        ),
+      ).rejects.toThrow("budget");
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 });

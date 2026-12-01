@@ -27,6 +27,10 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 每次作业先通过官方模型列表接口检查 Key 和配置的模型，不发送文章、不发起生成请求；即使旧文章已经存在，也会检查当前凭据。鉴权失败请更新 Actions 中的 `DAILY_DEEPSEEK_API_KEY`，模型不可用请核对 `DAILY_DEEPSEEK_MODEL`。云环境能调用 DeepSeek 不代表 GitHub Actions 的独立密钥也有效。
 
+触及输入量上限后，默认停止。站主明确同意额外用量时，才在一次手动运行中勾选 **Explicit one-run recovery allowance**：该次最多再调用 3 次，当日输入上限仅从 1,200,000 增至 1,300,000 字符，50 次请求总上限不变；检查点和累计计数保留。定时任务不自动获得此额度。此开关不是价格上限，费用仍以 DeepSeek 账单为准。
+
+After the input budget is exhausted, stop by default. Only with the owner's explicit approval, select **Explicit one-run recovery allowance** for a manual run: at most three additional calls, a fixed daily input cap of 1,300,000 characters, and the unchanged 50-call daily cap. Existing checkpoints and counters remain intact. Scheduled runs do not inherit this allowance; it is not a monetary spending cap.
+
 Run **Prepare daily reading** once from Actions, leaving the date blank for today in Berlin. A past date checks or prepares only that edition, not today's. The run title and summary show the target date and cumulative usage. Verify that today's two articles appear in the public index, rather than relying only on a green workflow status.
 
 Run names distinguish **Check DeepSeek access** from **Publish daily reading**. A successful check-only run does not mean an article was generated; verify the dated public index after a publishing run.
@@ -70,6 +74,7 @@ For an explicitly requested single-article edition, add `--articles 1` while kee
 - 三档共用基础译文，分别编辑润色，实际英文保留量递增。词卡必须出现在正文，原句对应原段；引用词形匹配原句。评分和结构不能代替人工核实所有事实。首期另有一处否定句校对，记录在 `src/content/daily-editorial-edits.json`，应用修正后重新审校。
 - 独立审校通过且没有阻止发布的问题，所请求的篇数才一起写出（定时任务默认两篇；明确要求的单篇试发为一篇）。失败不会覆盖旧成品；日期发布后不可改写，修订请使用新期次。
 - 审校未通过或三档英文保留量未拉开时，每篇最多进行两轮针对性修订，复用原稿和已有翻译，只修改相关档位的段落与词卡。修订仍须通过原文引用、代码／链接保护和保留量检查；审校检查点绑定具体正文，修改后的正文必须重新审校。所有修订和重审请求计入同一日期的原有预算，不清空计数。增加英文时分散替换对应中文表达；修订器拒绝把整段英文原文附在中文后凑比例。修订算法更新后隔离旧修订缓存，原稿、基础译文与累计用量继续保留。两轮后仍不合格则停止发布。
+- 普通正文可保留未设词卡的英文短语或分句；三档不要求相同词卡。旧审校若包含“无释义／没有词卡”这类否决，会用明确后的规则重新调用模型审校，不能在本地直接改成通过；原有合格审校继续复用。
 - 润色只缓存校验合格的完整版本；结构或保护标记不合格的草稿不缓存为可复用结果，避免后续任务反复读取同一份坏草稿而无法恢复。
 - 每日期 journal 上限 **50 次模型请求、1,200,000 输入字符**，每次输入最多 160,000 字符、输出最多 12,000 tokens / 2 MiB。整次作业 24 分钟、单请求 120 秒，普通失败有限重试，遇到鉴权、余额、拒绝或不可重试错误停止。这些是保护上限，不是每日预估用量或精确账单；供应商可能对失败调用收费。
 - Actions 缓存只保存该日期的 journal，重跑复用成功阶段；缓存被删除、失效或换日期会失去该日期预算记录，不能代替供应商账户的消费限制。定期查看 DeepSeek 余额与实际用量。

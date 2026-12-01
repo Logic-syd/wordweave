@@ -38,7 +38,12 @@ export class DailyModel {
   private path: string;
   private journal: Journal;
   private endpoint: string;
-  constructor(directory: string) {
+  private requestLimit: number;
+  private inputLimit: number;
+  constructor(
+    directory: string,
+    options: { recoveryAllowance?: boolean } = {},
+  ) {
     this.key =
       process.env.DAILY_DEEPSEEK_API_KEY || process.env.LLM_API_KEY || "";
     this.model =
@@ -83,6 +88,12 @@ export class DailyModel {
       !Array.isArray(this.journal.calls)
     )
       throw new Error("Invalid daily publisher journal.");
+    // Explicit, manual recovery only: preserve the recorded totals and the
+    // absolute 50-request cap. Ordinary scheduled runs retain the original limit.
+    this.requestLimit = options.recoveryAllowance
+      ? Math.min(50, this.journal.attempts + 3)
+      : 50;
+    this.inputLimit = options.recoveryAllowance ? 1300000 : 1200000;
   }
   private save() {
     const raw = JSON.stringify(this.journal, null, 2);
@@ -197,8 +208,8 @@ export class DailyModel {
     ];
     const chars = JSON.stringify(messages).length;
     if (
-      this.journal.attempts >= 50 ||
-      this.journal.inputCharacters + chars > 1200000 ||
+      this.journal.attempts >= this.requestLimit ||
+      this.journal.inputCharacters + chars > this.inputLimit ||
       chars > 160000
     )
       throw new ModelRequestError(
@@ -209,7 +220,9 @@ export class DailyModel {
     this.journal.attempts++;
     this.journal.inputCharacters += chars;
     this.save();
-    console.log(`[daily] ${stage}: request ${this.journal.attempts}/50`);
+    console.log(
+      `[daily] ${stage}: request ${this.journal.attempts}/${this.requestLimit}`,
+    );
     let response: Response;
     try {
       response = await fetch(this.endpoint, {

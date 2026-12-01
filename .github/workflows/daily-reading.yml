@@ -17,6 +17,10 @@ on:
         description: "Only check DeepSeek credentials and model; no generation or publishing"
         default: false
         type: boolean
+      recovery_allowance:
+        description: "Explicit one-run recovery allowance: at most 3 calls and 100,000 extra daily input characters; keeps the 50-call daily cap"
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -71,7 +75,13 @@ jobs:
         if: ${{ !inputs.check_only }}
         env:
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
-        run: npm run daily:generate -- --date "$PUBLICATION_DATE"
+          RECOVERY_ALLOWANCE: ${{ inputs.recovery_allowance }}
+        run: |
+          args=(--date "$PUBLICATION_DATE")
+          if [[ "$RECOVERY_ALLOWANCE" == 'true' ]]; then
+            args+=(--recovery-allowance)
+          fi
+          npm run daily:generate -- "${args[@]}"
       - uses: actions/cache/save@v4
         if: ${{ always() && !inputs.check_only }}
         with:
@@ -97,6 +107,7 @@ jobs:
           PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
           CHECK_ONLY: ${{ inputs.check_only }}
           ACCESS_OUTCOME: ${{ steps.access.outcome }}
+          RECOVERY_ALLOWANCE: ${{ inputs.recovery_allowance }}
         run: |
           node --input-type=module <<'NODE'
           import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -118,10 +129,11 @@ jobs:
           if (/^\d{4}-\d{2}-\d{2}$/.test(date) && existsSync(journalPath)) {
             const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
             const tokens = journal.calls.reduce((sum, call) => sum + call.inputTokens + call.outputTokens, 0);
-            lines.push(`当日检查点累计生成请求尝试 / Cumulative generation attempts: ${journal.attempts}/50. Recorded tokens: ${tokens}. Input characters: ${journal.inputCharacters}/1200000.`);
+            const inputLimit = process.env.RECOVERY_ALLOWANCE === 'true' ? 1300000 : 1200000;
+            lines.push(`当日检查点累计生成请求尝试 / Cumulative generation attempts: ${journal.attempts}/50. Recorded tokens: ${tokens}. Input characters: ${journal.inputCharacters}/${inputLimit}.`);
             const reviews = new Map();
             for (const [stage, value] of Object.entries(journal.checkpoints ?? {})) {
-              if (!/^\d+\.review-v4-/.test(stage) || !value || typeof value !== 'object') continue;
+              if (!/^\d+\.review-v[45]-/.test(stage) || !value || typeof value !== 'object') continue;
               reviews.set(stage.split('.')[0], { approved: value.approved, fidelity: value.fidelity, naturalness: value.naturalness, learningValue: value.learningValue, issues: Array.isArray(value.issues) ? value.issues.slice(0, 12) : [] });
             }
             for (const [article, review] of reviews)
