@@ -143,6 +143,11 @@ async function main() {
     process.env.LLM_MAX_REFUSAL_CALLS = "0";
     const model = new DailyModel(directory, {
       recoveryAllowance: args.includes("--recovery-allowance"),
+      recoveryInputLimit: Number(
+        z
+          .enum(["1300000", "1400000", "1500000"])
+          .parse(option("--recovery-input-limit", "1300000")),
+      ),
       recoveryRequests: Number(
         z.enum(["1", "2", "3"]).parse(option("--recovery-requests", "3")),
       ),

@@ -3,14 +3,14 @@
     "date": "2026-12-01",
     "slot": 2,
     "expectedFingerprint": "13c551e5aab6389bfa85",
-    "reason": "Human editing of the existing DeepSeek draft: keep the Chinese sentence structure, replace whole English sentences with inline source phrases, restore explicit subjects and the user-combination qualifier. Requires a fresh independent DeepSeek review before publication.",
+    "reason": "Human editing of the existing DeepSeek draft: keep the Chinese sentence structure, replace whole English sentences with inline source phrases, restore explicit subjects and the user-combination qualifier. Requires a fresh independent DeepSeek review before publication. Correct the close-request/completed-close distinction, for-free implementation meaning, whether qualifier, and quiet-as-unnoticeable sense; preserve all source facts and require a fresh review.",
     "edits": [
       {
         "level": "low",
         "paragraphId": "p0011",
         "segmentIndex": 0,
         "before": "修复听起来很简单，但时机很关键。如果 Priya 记住打开对话框的那个按钮，并在关闭后对它调用 focus，这个调用可能发生在对话框真正消失之前，或者页面就绪之前。结果可能不一致。更可靠的做法是记住触发元素，关闭对话框，并在关闭",
-        "after": "修复听起来很简单，但时机很关键。如果 Priya 记住打开对话框的那个按钮，并在关闭操作已经 后对它调用 focus，这个调用可能发生在对话框真正消失之前，或者页面就绪之前。结果可能不一致。更可靠的做法是记住触发元素，关闭对话框，并在关闭操作已经 "
+        "after": "修复听起来很简单，但时机很关键。如果 Priya 记住打开对话框的那个按钮，并在执行关闭操作后对它调用 focus，这个调用仍可能发生在对话框真正消失之前，或页面就绪之前，因此结果可能不一致。更可靠的做法是记住触发元素，关闭对话框，并在关闭操作已经 "
       },
       {
         "level": "low",
@@ -24,7 +24,7 @@
         "paragraphId": "p0011",
         "segmentIndex": 0,
         "before": "修复听起来很简单，但时机很关键。如果 Priya 记住打开对话框的那个按钮，并在关闭后对它调用 focus，这个调用可能发生在对话框真正消失之前，或者页面就绪之前。结果可能不一致。更可靠的做法是记住触发元素，关闭对话框，并在关闭",
-        "after": "修复听起来很简单，但时机很关键。如果 Priya 记住打开对话框的那个按钮，并在关闭操作已经 后对它调用 focus，这个调用可能发生在对话框真正消失之前，或者页面就绪之前。结果可能不一致。更可靠的做法是记住触发元素，关闭对话框，并在关闭操作已经 "
+        "after": "修复听起来很简单，但时机很关键。如果 Priya 记住打开对话框的那个按钮，并在执行关闭操作后对它调用 focus，这个调用仍可能发生在对话框真正消失之前，或页面就绪之前，因此结果可能不一致。更可靠的做法是记住触发元素，关闭对话框，并在关闭操作已经 "
       },
       {
         "level": "medium",
@@ -108,7 +108,7 @@
         "paragraphId": "p0011",
         "segmentIndex": 0,
         "before": "The fix sounds trivial, but the timing matters。如果 Priya 记住打开对话框的那个按钮，并在关闭后对它调用 focus，这个调用可能发生在对话框真正消失之前，或者页面就绪之前。The result can be inconsistent。更可靠的做法是记住触发元素，关闭对话框，并在关闭",
-        "after": "修复听起来很 trivial，但 timing 很关键。如果 Priya 记住打开对话框的那个 button，并在关闭后对它调用 focus，这个调用可能发生在对话框真正消失之前，或页面就绪之前，因此结果可能 inconsistent。更可靠的 pattern 是记住 opener、关闭对话框，并在关闭操作已经 "
+        "after": "修复听起来很 trivial，但 timing 很关键。如果 Priya 记住打开对话框的那个 button，并在执行关闭操作后对它调用 focus，这个调用仍可能发生在对话框真正消失之前，或页面就绪之前，因此结果可能 inconsistent。更可靠的 pattern 是记住 opener、关闭对话框，并在关闭操作已经 "
       },
       {
         "level": "high",
@@ -122,7 +122,7 @@
         "paragraphId": "p0024",
         "segmentIndex": 1,
         "before": "通常是正确的默认做法，但并非总是如此。If the action inside the dialog changes the page significantly, returning to the original button may be confusing。如果打开它的元素已不存在，焦点需要一个合理的兜底位置，比如标题或主区域。Deciding this requires judgment about the user's task, not just a rule。",
-        "after": " 通常是正确的默认做法，但并非总是如此。如果对话框内的 action 显著改变了页面，returning to the original button 可能会让人困惑。另外，如果 opener 已不存在，焦点需要 a sensible fallback，比如 heading 或 main region。作出这个决定需要对 the user's task 作出 judgment，不能只套用一条 rule。"
+        "after": " 通常是正确的默认做法，但并非总是如此。如果对话框内的 action 显著改变了页面，returning to the original button 可能会让人困惑。另外，如果 opener 已不存在，焦点需要 a sensible fallback，比如 heading 或 main region。这个决定应基于对 the user's task 的 judgment，不能只套用一条 rule。"
       },
       {
         "level": "high",
@@ -137,6 +137,55 @@
         "segmentIndex": 2,
         "before": " their users rely on，并让实现保持",
         "after": " their users rely on，并让实现保持 "
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0015",
+        "segmentIndex": 2,
+        "before": "。原生对话框免费给你很多能力，但它们的行为在不同浏览器和辅助技术之间可能有差异，而且给它们加样式需要格外小心。自定义浮层让你完全掌控，但你必须自行处理焦点陷阱、Escape 键处理、背景惰性以及焦点恢复。很容易漏掉其中一项，而",
+        "after": "。原生对话框提供了许多无需额外实现的能力，但它们的行为在不同浏览器和辅助技术之间可能有差异，而且给它们加样式需要格外小心。自定义浮层让你完全掌控，但你必须自行处理焦点陷阱、Escape 键处理、背景惰性以及焦点恢复。很容易漏掉其中一项，而"
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0028",
+        "segmentIndex": 0,
+        "before": "- 把焦点视为对话框行为的一部分，而不是事后才想到的事。要决定打开时焦点去哪里、它如何留在内部，以及关闭时它回到哪里。\n- 记住打开对话框的那个元素，并在关闭生效之后恢复焦点，而不是之前。\n- 在合适的地方优先使用原生对话框行为，但要用键盘和屏幕阅读器验证，而不是想当然。\n- 如果构建自定义焦点陷阱，要显式测试嵌套层和 Escape 键处理。\n- 通过观察来排查：在打开和关闭时记录当前活动元素，并用 Tab 键遍历对话框，看",
+        "after": "- 把焦点视为对话框行为的一部分，而不是事后才想到的事。要决定打开时焦点去哪里、它如何留在内部，以及关闭时它回到哪里。\n- 记住打开对话框的那个元素，并在关闭生效之后恢复焦点，而不是之前。\n- 在合适的地方优先使用原生对话框行为，但要用键盘和屏幕阅读器验证，而不是想当然。\n- 如果构建自定义焦点陷阱，要显式测试嵌套层和 Escape 键处理。\n- 通过观察来排查：在打开和关闭时记录当前活动元素，并用 Tab 键遍历对话框，看是否 "
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0028",
+        "segmentIndex": 2,
+        "before": "。\n- 让逻辑保持精简，并在重构后测试它，因为焦点缺陷很安静，而且往往只对键盘用户显现。",
+        "after": "。\n- 让逻辑保持精简，并在重构后测试它，因为焦点缺陷不易察觉，而且往往只对键盘用户显现。"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0015",
+        "segmentIndex": 2,
+        "before": "。原生对话框免费给你很多能力，但它们的行为在不同浏览器和辅助技术之间可能有差异，而且给它们加样式需要格外小心。自定义浮层让你完全掌控，但你必须自行处理焦点陷阱、Escape 键处理、",
+        "after": "。原生对话框提供了许多无需额外实现的能力，但它们的行为在不同浏览器和辅助技术之间可能有差异，而且给它们加样式需要格外小心。自定义浮层让你完全掌控，但你必须自行处理焦点陷阱、Escape 键处理、"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0028",
+        "segmentIndex": 6,
+        "before": "和 Escape 键处理。\n- 通过观察来排查：在打开和关闭时记录当前活动元素，并用 Tab 键遍历对话框，看",
+        "after": "和 Escape 键处理。\n- 通过观察来排查：在打开和关闭时记录当前活动元素，并用 Tab 键遍历对话框，看是否 "
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0015",
+        "segmentIndex": 2,
+        "before": "。原生对话框免费给你很多能力，但它们的行为在不同浏览器和辅助技术之间可能有差异，而且给它们加样式需要格外小心。自定义浮层让你完全掌控，但你必须自行处理焦点陷阱、Escape 键处理、",
+        "after": "。原生对话框提供了许多无需额外实现的能力，但它们的行为在不同浏览器和辅助技术之间可能有差异，而且给它们加样式需要格外小心。自定义浮层让你完全掌控，但你必须自行处理焦点陷阱、Escape 键处理、"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0028",
+        "segmentIndex": 6,
+        "before": "和 Escape 键处理。\n- 通过观察来排查：在打开和关闭时记录当前活动元素，并用 Tab 键遍历对话框，看",
+        "after": "和 Escape 键处理。\n- 通过观察来排查：在打开和关闭时记录当前活动元素，并用 Tab 键遍历对话框，看是否 "
       }
     ]
   }

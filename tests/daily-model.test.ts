@@ -280,4 +280,54 @@ describe("private daily publisher", () => {
     expect(model.statistics().requests).toBe(43);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
+  it("requires a separate explicit input limit for newly authorized recovery without resetting counters", async () => {
+    writeFileSync(
+      join(directory, "journal.json"),
+      JSON.stringify({
+        version: 1,
+        attempts: 43,
+        inputCharacters: 1300000,
+        calls: [],
+        checkpoints: { saved: { text: "existing draft" } },
+      }),
+    );
+    const fetcher = vi.fn(async () => success());
+    vi.stubGlobal("fetch", fetcher);
+    await expect(
+      new DailyModel(directory, { recoveryAllowance: true }).request(
+        "default",
+        schema,
+        "JSON",
+        {},
+      ),
+    ).rejects.toThrow("budget");
+    const model = new DailyModel(directory, {
+      recoveryAllowance: true,
+      recoveryRequests: 2,
+      recoveryInputLimit: 1400000,
+    });
+    await model.request("authorized", schema, "JSON", {});
+    const journal = JSON.parse(
+      readFileSync(join(directory, "journal.json"), "utf8"),
+    );
+    expect(journal.attempts).toBe(44);
+    expect(journal.inputCharacters).toBeGreaterThan(1300000);
+    expect(journal.checkpoints.saved).toEqual({ text: "existing draft" });
+    await expect(
+      new DailyModel(directory, { recoveryInputLimit: 1400000 }).request(
+        "scheduled",
+        schema,
+        "JSON",
+        {},
+      ),
+    ).rejects.toThrow("budget");
+    expect(
+      () =>
+        new DailyModel(directory, {
+          recoveryAllowance: true,
+          recoveryInputLimit: 9999999,
+        }),
+    ).toThrow();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
 });

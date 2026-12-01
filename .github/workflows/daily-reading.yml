@@ -18,7 +18,7 @@ on:
         default: false
         type: boolean
       recovery_allowance:
-        description: "Explicit one-run recovery allowance: at most 3 calls and 100,000 extra daily input characters; keeps the 50-call daily cap"
+        description: "Explicit manual recovery allowance: at most 3 calls; keeps the 50-call daily cap"
         default: false
         type: boolean
       recovery_requests:
@@ -26,6 +26,11 @@ on:
         default: "3"
         type: choice
         options: ["1", "2", "3"]
+      recovery_input_limit:
+        description: "Explicitly authorized cumulative daily input limit; never resets previous usage"
+        default: "1300000"
+        type: choice
+        options: ["1300000", "1400000", "1500000"]
 
 permissions:
   contents: write
@@ -82,10 +87,11 @@ jobs:
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
           RECOVERY_ALLOWANCE: ${{ inputs.recovery_allowance }}
           RECOVERY_REQUESTS: ${{ inputs.recovery_requests }}
+          RECOVERY_INPUT_LIMIT: ${{ inputs.recovery_input_limit }}
         run: |
           args=(--date "$PUBLICATION_DATE")
           if [[ "$RECOVERY_ALLOWANCE" == 'true' ]]; then
-            args+=(--recovery-allowance --recovery-requests "${RECOVERY_REQUESTS:-3}")
+            args+=(--recovery-allowance --recovery-requests "${RECOVERY_REQUESTS:-3}" --recovery-input-limit "${RECOVERY_INPUT_LIMIT:-1300000}")
           fi
           npm run daily:generate -- "${args[@]}"
       - uses: actions/cache/save@v4
@@ -114,6 +120,7 @@ jobs:
           CHECK_ONLY: ${{ inputs.check_only }}
           ACCESS_OUTCOME: ${{ steps.access.outcome }}
           RECOVERY_ALLOWANCE: ${{ inputs.recovery_allowance }}
+          RECOVERY_INPUT_LIMIT: ${{ inputs.recovery_input_limit }}
         run: |
           node --input-type=module <<'NODE'
           import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -135,7 +142,7 @@ jobs:
           if (/^\d{4}-\d{2}-\d{2}$/.test(date) && existsSync(journalPath)) {
             const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
             const tokens = journal.calls.reduce((sum, call) => sum + call.inputTokens + call.outputTokens, 0);
-            const inputLimit = process.env.RECOVERY_ALLOWANCE === 'true' ? 1300000 : 1200000;
+            const inputLimit = process.env.RECOVERY_ALLOWANCE === 'true' ? Number(process.env.RECOVERY_INPUT_LIMIT || 1300000) : 1200000;
             lines.push(`当日检查点累计生成请求尝试 / Cumulative generation attempts: ${journal.attempts}/50. Recorded tokens: ${tokens}. Input characters: ${journal.inputCharacters}/${inputLimit}.`);
             const reviews = new Map();
             for (const [stage, value] of Object.entries(journal.checkpoints ?? {})) {

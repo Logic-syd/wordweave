@@ -42,7 +42,11 @@ export class DailyModel {
   private inputLimit: number;
   constructor(
     directory: string,
-    options: { recoveryAllowance?: boolean; recoveryRequests?: number } = {},
+    options: {
+      recoveryAllowance?: boolean;
+      recoveryRequests?: number;
+      recoveryInputLimit?: number;
+    } = {},
   ) {
     this.key =
       process.env.DAILY_DEEPSEEK_API_KEY || process.env.LLM_API_KEY || "";
@@ -102,7 +106,11 @@ export class DailyModel {
               .parse(options.recoveryRequests ?? 3),
         )
       : 50;
-    this.inputLimit = options.recoveryAllowance ? 1300000 : 1200000;
+    this.inputLimit = options.recoveryAllowance
+      ? z
+          .union([z.literal(1300000), z.literal(1400000), z.literal(1500000)])
+          .parse(options.recoveryInputLimit ?? 1300000)
+      : 1200000;
   }
   private save() {
     const raw = JSON.stringify(this.journal, null, 2);

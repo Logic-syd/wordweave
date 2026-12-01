@@ -27,13 +27,13 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 每次作业先通过官方模型列表接口检查 Key 和配置的模型，不发送文章、不发起生成请求；即使旧文章已经存在，也会检查当前凭据。鉴权失败请更新 Actions 中的 `DAILY_DEEPSEEK_API_KEY`，模型不可用请核对 `DAILY_DEEPSEEK_MODEL`。云环境能调用 DeepSeek 不代表 GitHub Actions 的独立密钥也有效。
 
-触及输入量上限后，默认停止。站主明确同意额外用量时，才在一次手动运行中勾选 **Explicit one-run recovery allowance**：该次最多再调用 3 次，当日输入上限仅从 1,200,000 增至 1,300,000 字符，50 次请求总上限不变；检查点和累计计数保留。定时任务不自动获得此额度。此开关不是价格上限，费用仍以 DeepSeek 账单为准。
+触及输入量上限后，默认停止。站主明确同意额外用量时，才在一次手动运行中勾选 **Explicit one-run recovery allowance**：该次最多再调用 3 次，当日输入上限默认从 1,200,000 增至 1,300,000 字符，50 次请求总上限不变；检查点和累计计数保留。定时任务不自动获得此额度。此开关不是价格上限，费用仍以 DeepSeek 账单为准。
 
 After the input budget is exhausted, stop by default. Only with the owner's explicit approval, select **Explicit one-run recovery allowance** for a manual run: at most three additional calls, a fixed daily input cap of 1,300,000 characters, and the unchanged 50-call daily cap. Existing checkpoints and counters remain intact. Scheduled runs do not inherit this allowance; it is not a monetary spending cap.
 
-续接同一次获准的恢复时，`recovery_requests` 可进一步限制为剩余的 1 或 2 次；累计字符上限不会再次增加。**Inspect saved daily reading** 只从已有缓存导出生成稿和审校结果，供人工核对，保留一天，不调用模型、不修改预算。
+续接同一次获准的恢复时，`recovery_requests` 可进一步限制为剩余的 1 或 2 次；累计字符上限不会自行增加；站主再次明确授权继续后，才可另选 1,400,000 或 1,500,000 的有限累计上限，不能清零已有用量。**Inspect saved daily reading** 只从已有缓存导出生成稿和审校结果，供人工核对，保留一天，不调用模型、不修改预算。
 
-When resuming the same approved recovery, `recovery_requests` can reduce the run to its one or two remaining calls; the cumulative character cap never increases again. **Inspect saved daily reading** exports existing generated drafts and reviews for inspection, with one-day retention, no model calls and no budget changes.
+When resuming the same approved recovery, `recovery_requests` can reduce the run to its one or two remaining calls; the cumulative character cap does not increase automatically. Only renewed owner authorization permits selecting a bounded cumulative limit of 1,400,000 or 1,500,000; previous usage remains counted. **Inspect saved daily reading** exports existing generated drafts and reviews for inspection, with one-day retention, no model calls and no budget changes.
 
 Run **Prepare daily reading** once from Actions, leaving the date blank for today in Berlin. A past date checks or prepares only that edition, not today's. The run title and summary show the target date and cumulative usage. Verify that today's two articles appear in the public index, rather than relying only on a green workflow status.
 
