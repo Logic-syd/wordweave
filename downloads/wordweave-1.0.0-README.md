@@ -10,4 +10,6 @@
 
 123 项单元测试和 60 项本地浏览器／后台检查通过，共 183 项。云环境检查使用明确的 Chrome API 替身；原生 Chrome 安装、权限弹窗、休眠和升级仍需在个人 Chrome 确认。安装包检查通过不代表商店审核通过。
 
-隐私说明：https://github.com/Logic-syd/wordweave/blob/extension-v1.0.0/extension/PRIVACY.md
+隐私说明：https://raw.githubusercontent.com/Logic-syd/wordweave/extension-v1.0.0/extension/PRIVACY.md
+
+2026-12-01：隐私表单网址改为公开文档直链，避开 GitHub 展示页的间歇 503。安装包未改变，已经上传的安装包无需重传；只需更新商店中的隐私网址，并完成发布方联系邮箱验证，保存草稿后再提交。

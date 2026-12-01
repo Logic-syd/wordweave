@@ -1,2 +1,2 @@
 f534aa224c19b6ceb3a8724b4156aa4e488f7504a853fe0ba31b4fbe53ae4e85  wordweave-chrome-1.0.0.zip
-2f0568500174192567936ac4dc6ccfc530902ee7374f1cc8833a2fa6b33f4382  wordweave-chrome-store-kit-1.0.0.zip
+f34bf42f28ce33c09ccb5855dafb74dcd165ca3429309a320f5e202a02645890  wordweave-chrome-store-kit-1.0.0.zip
