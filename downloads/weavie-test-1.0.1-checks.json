@@ -1,0 +1,41 @@
+{
+  "version": "1.0.1",
+  "archive": "weavie-test-1.0.1.zip",
+  "sha256": "6d9b4201e369d1c474459765a214c33b36e2c8027d19833257c6e3fe6754e955",
+  "bytes": 590371,
+  "files": [
+    "ECDICT-LICENSE.txt",
+    "THIRD_PARTY_NOTICES.txt",
+    "background.js",
+    "content.js",
+    "icons/icon-128.png",
+    "icons/icon-16.png",
+    "icons/icon-32.png",
+    "icons/icon-48.png",
+    "icons/icon.svg",
+    "manifest.json",
+    "options.html",
+    "options.js",
+    "popup.html",
+    "popup.js",
+    "privacy.html",
+    "ui.css",
+    "usage.html"
+  ],
+  "storeStatus": "not-submitted",
+  "checks": {
+    "package": "passed",
+    "typecheck": "passed",
+    "modifiedFilesLint": "passed",
+    "newsBrowser": 4,
+    "domBrowser": 14,
+    "xArticleBrowser": 9,
+    "workerContentHarness": 21
+  },
+  "limitations": [
+    "CNBC live HTML returned HTTP 403. Authored screenshot-based markup and actual extractor/renderer were used.",
+    "Native MV3 installation, live page DOM and final user-browser behavior were not verified.",
+    "Official 1.0.0 store assets are unchanged; this is a self-test package."
+  ],
+  "sourceCommit": "c877e2e"
+}
