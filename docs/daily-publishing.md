@@ -27,6 +27,8 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 每次作业先通过官方模型列表接口检查 Key 和配置的模型，不发送文章、不发起生成请求；即使旧文章已经存在，也会检查当前凭据。鉴权失败请更新 Actions 中的 `DAILY_DEEPSEEK_API_KEY`，模型不可用请核对 `DAILY_DEEPSEEK_MODEL`。云环境能调用 DeepSeek 不代表 GitHub Actions 的独立密钥也有效。
 
+2026-12-03 排查确认：12 月 2 日有自动任务，但在基础译文的词卡原句校验处失败；截至 12 月 3 日柏林下午，尚无当天自动触发记录。成功的手动补跑不代表定时流程已稳定。定时配置已拆为七个独立条目；GitHub 自身仍可能延迟或丢失调度，不能把这个改动当作已验证的准时保证。
+
 触及输入量上限后，默认停止。站主明确同意额外用量时，才在一次手动运行中勾选 **Explicit one-run recovery allowance**：该次最多再调用 3 次，当日输入上限默认从 1,200,000 增至 1,300,000 字符，50 次请求总上限不变；检查点和累计计数保留。定时任务不自动获得此额度。此开关不是价格上限，费用仍以 DeepSeek 账单为准。
 
 After the input budget is exhausted, stop by default. Only with the owner's explicit approval, select **Explicit one-run recovery allowance** for a manual run: at most three additional calls, a fixed daily input cap of 1,300,000 characters, and the unchanged 50-call daily cap. Existing checkpoints and counters remain intact. Scheduled runs do not inherit this allowance; it is not a monetary spending cap.
@@ -76,6 +78,7 @@ For an explicitly requested single-article edition, add `--articles 1` while kee
 
 - 原稿目标为 1,200–1,500 英文正文词，实际验收范围为 1,000–1,700 词；最终成品同样至少 1,000 词。达到千词要求的稿件不会仅因不足 1,100 词而被丢弃。代码不计入篇幅，不交给翻译模型改写；行内代码、链接和段落对应均验证。
 - 三档共用基础译文，分别编辑润色，实际英文保留量递增。词卡必须出现在正文，原句对应原段；引用词形匹配原句。评分和结构不能代替人工核实所有事实。首期另有一处否定句校对，记录在 `src/content/daily-editorial-edits.json`，应用修正后重新审校。
+- 基础翻译、润色和针对性修订均接收本地分配的原句编号；词卡引用编号后由程序还原原句，减少模型复制原句的格式错误。旧式逐字引用继续兼容，仅允许空白、弯引号与 Markdown 显示格式等无语义变化的对应修正。未知编号、跨段引用、编造或改写的原句仍拒绝，代码和链接继续保护，引用校验与独立审校均保留。有效检查点和已计入的用量继续复用。
 - 独立审校通过且没有阻止发布的问题，所请求的篇数才一起写出（定时任务默认两篇；明确要求的单篇试发为一篇）。失败不会覆盖旧成品；日期发布后不可改写，修订请使用新期次。
 - 审校未通过或三档英文保留量未拉开时，每篇最多进行两轮针对性修订，复用原稿和已有翻译，只修改相关档位的段落与词卡。修订仍须通过原文引用、代码／链接保护和保留量检查；审校检查点绑定具体正文，修改后的正文必须重新审校。所有修订和重审请求计入同一日期的原有预算，不清空计数。增加英文时分散替换对应中文表达；修订器拒绝把整段英文原文附在中文后凑比例。修订算法更新后隔离旧修订缓存，原稿、基础译文与累计用量继续保留。两轮后仍不合格则停止发布。
 - 普通正文可保留未设词卡的英文短语或分句；三档不要求相同词卡。旧审校若包含“无释义／没有词卡”这类否决，会用明确后的规则重新调用模型审校，不能在本地直接改成通过；原有合格审校继续复用。

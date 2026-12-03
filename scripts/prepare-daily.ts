@@ -37,6 +37,11 @@ import {
   expandDailyTranslation,
 } from "./daily-translation";
 import { generationSchema } from "../src/lib/schemas";
+import {
+  dailyCitationSources,
+  dailyCitationInstruction,
+  resolveDailyCitations,
+} from "./daily-citations";
 import { englishProseWordCount, parseSource } from "../src/lib/markdown";
 import {
   dailyIndexSchema,
@@ -237,14 +242,34 @@ async function main() {
                   beforeCall,
                 ) => {
                   await beforeCall?.();
-                  return expandDailyTranslation(
-                    await model.request(
-                      stage,
-                      dailyTranslationSchema,
-                      dailyTranslationPrompt + "\n" + instruction,
-                      { data, validationFeedback: feedback },
-                      chunkSignal,
+                  const sources = dailyCitationSources(blocks);
+                  const input = data as { paragraphs: { id: string }[] };
+                  return resolveDailyCitations(
+                    expandDailyTranslation(
+                      await model.request(
+                        stage,
+                        dailyTranslationSchema,
+                        dailyTranslationPrompt +
+                          "\n" +
+                          instruction +
+                          "\n" +
+                          dailyCitationInstruction,
+                        {
+                          data: {
+                            ...input,
+                            paragraphs: input.paragraphs.map((paragraph) => ({
+                              ...paragraph,
+                              sentences: sources.find(
+                                (source) => source.block.id === paragraph.id,
+                              )!.sentences,
+                            })),
+                          },
+                          validationFeedback: feedback,
+                        },
+                        chunkSignal,
+                      ),
                     ),
+                    sources,
                   );
                 },
               },

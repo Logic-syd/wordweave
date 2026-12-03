@@ -6,7 +6,13 @@ on:
     # 04:17 Berlin in winter, then every three hours through 22:17.
     # Summer times are one hour later; unfinished runs share the daily budget.
     # GitHub schedules are best-effort, not a guaranteed publication deadline.
-    - cron: "17 3,6,9,12,15,18,21 * * *"
+    - cron: "17 3 * * *"
+    - cron: "17 6 * * *"
+    - cron: "17 9 * * *"
+    - cron: "17 12 * * *"
+    - cron: "17 15 * * *"
+    - cron: "17 18 * * *"
+    - cron: "17 21 * * *"
   workflow_dispatch:
     inputs:
       date:
