@@ -32,16 +32,16 @@ it("does not report yesterday as today's publication or call generation", async 
   ]);
 });
 it("requires the real edition to match the declared hash and date", async () => {
-  const fetcher = vi.fn(async (url: string) =>
-    url.includes("index.json")
+  const fetcher = vi.fn<typeof fetch>(async (url) =>
+    String(url).includes("index.json")
       ? file(JSON.stringify({ schemaVersion: 1, editions: [entry] }))
       : file(body),
   );
   expect(
     await checkDailyPublication({ date, token: "fixture-key", fetcher }),
   ).toMatchObject({ published: true, date, articles: 2 });
-  fetcher.mockImplementation(async (url: string) =>
-    url.includes("index.json")
+  fetcher.mockImplementation(async (url) =>
+    String(url).includes("index.json")
       ? file(JSON.stringify({ schemaVersion: 1, editions: [entry] }))
       : file(body + " "),
   );
