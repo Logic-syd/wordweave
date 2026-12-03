@@ -1,0 +1,43 @@
+{
+  "version": "1.0.2",
+  "archive": "weavie-test-1.0.2.zip",
+  "sha256": "da5cd399485551ffbe9d321e44bad45b1be72c734f783592b858118992ef77f1",
+  "bytes": 583554,
+  "files": [
+    "ECDICT-LICENSE.txt",
+    "THIRD_PARTY_NOTICES.txt",
+    "background.js",
+    "content.js",
+    "icons/icon-128.png",
+    "icons/icon-16.png",
+    "icons/icon-32.png",
+    "icons/icon-48.png",
+    "icons/icon.svg",
+    "manifest.json",
+    "options.html",
+    "options.js",
+    "popup.html",
+    "popup.js",
+    "privacy.html",
+    "ui.css",
+    "usage.html"
+  ],
+  "sourceCommit": "fe540a642ebfa277a99b8ce988c4df0a3ed639c3",
+  "storeStatus": "not-submitted",
+  "checks": {
+    "package": "passed",
+    "typecheck": "passed",
+    "modifiedFilesLint": "passed",
+    "settingsPopupBrowserPriorToNewAssertions": 16,
+    "baseUrlBrowser": 2,
+    "newsBrowser": 4,
+    "credentialPatternScan": "passed",
+    "providerRequestsThisChange": 0
+  },
+  "limitations": [
+    "Browser UI checks use a Chrome API test bridge, not native extension installation or permission dialogs.",
+    "No live provider API was called for this settings change.",
+    "CNBC live HTML returned HTTP 403 in the prior fix; the news regression uses authored markup.",
+    "Official 1.0.0 store assets are unchanged; this is a self-test package."
+  ]
+}
