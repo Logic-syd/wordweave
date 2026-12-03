@@ -321,6 +321,9 @@ try {
       ["deepseek", "https://api.deepseek.com"],
     ]) {
       await page.locator("#ai-provider").selectOption(provider);
+      await expect(page.getByLabel("接口地址（Base URL）")).toBeVisible();
+      await expect(page.locator("#base-address-preview")).toHaveText(`${origin}/v1`);
+      await expect(page.locator("#ai-base-url")).toBeHidden();
       await expect(page.locator("#ai-base-url")).toHaveValue(`${origin}/v1`);
       await expect(page.locator("#ai-base-url")).toHaveAttribute("readonly", "");
       await expect(page.locator("#ai-destination")).toContainText(origin);
@@ -341,6 +344,8 @@ try {
       assert.equal(state.messages.filter((message) => message.type === "ww:models:list").length, 0);
     }
     await page.locator("#ai-provider").selectOption("custom");
+    await expect(page.locator("#base-address-preview")).toBeHidden();
+    await expect(page.locator("#ai-base-url")).toBeVisible();
     await expect(page.locator("#ai-base-url")).not.toHaveAttribute("readonly", "");
     await page.locator("#ai-base-url").fill("https://fixture.example/v1");
     await page.locator("#ai-key").fill("fixture-custom-key");
@@ -349,6 +354,37 @@ try {
     await expect(page.locator("#ai-key")).toHaveValue("");
     await expect(page.locator("#ai-model")).toHaveValue("");
     await expect(page.locator("#ai-destination")).toContainText("https://different.example");
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+  });
+
+  await check("base URL presets restore saved custom addresses, show manual entry only for other addresses, and make no requests on selection", async () => {
+    const config = { ...defaults, translationMode: "ai", aiProvider: "custom", aiBaseUrl: "https://saved.example/v1", aiApiKey: "fixture-saved-session-key" };
+    const { page, errors, externalRequests } = await fixture("/options.html?popup=ai", { config, viewport: { width: 390, height: 844 } });
+    await expect(page.getByLabel("接口地址（Base URL）")).toBeVisible();
+    await expect(page.locator("#ai-base-url")).toBeVisible();
+    await expect(page.locator("#ai-base-url")).toHaveValue(config.aiBaseUrl);
+    await expect(page.locator("#ai-key")).toBeHidden();
+    await page.locator("#ai-provider").selectOption("deepseek");
+    await expect(page.locator("#base-address-preview")).toHaveText("https://api.deepseek.com/v1");
+    await expect(page.locator("#ai-base-url")).toBeHidden();
+    await expect(page.locator("#ai-key")).toBeVisible();
+    await expect(page.locator("#ai-key")).toHaveValue("");
+    await expect(page.locator("#ai-destination")).toContainText("https://api.deepseek.com");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: join(screenshots, "options-url-presets-mobile.png"), fullPage: true });
+    await page.locator("#ai-provider").selectOption("custom");
+    await expect(page.locator("#base-address-preview")).toBeHidden();
+    await expect(page.locator("#ai-base-url")).toBeVisible();
+    await expect(page.locator("#ai-base-url")).toHaveValue("");
+    await page.locator("#ai-base-url").fill("https://different.example/api/v1");
+    await expect(page.locator("#ai-destination")).toContainText("https://different.example");
+    await expect(page.locator("#ai-key")).toHaveValue("");
+    await page.screenshot({ path: join(screenshots, "options-url-custom-mobile.png"), fullPage: true });
+    const state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.equal(state.config.aiBaseUrl, config.aiBaseUrl, "Selection alone must not save a new endpoint");
+    assert.equal(state.permissionRequests.length, 0);
+    assert.equal(state.messages.filter(message => ["ww:config:prepare", "ww:config:set", "ww:models:list"].includes(message.type)).length, 0);
     assert.deepEqual(errors, []);
     assert.deepEqual(externalRequests, []);
   });

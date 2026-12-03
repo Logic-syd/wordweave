@@ -41,15 +41,36 @@
         </p>
         <section id="ai-settings" hidden>
           <div class="field">
-            <label for="ai-provider">AI 服务商</label>
-            <select id="ai-provider">
-              <option value="">选择你使用的服务商</option>
-              <option value="openai">GPT · OpenAI</option>
-              <option value="anthropic">Claude · Anthropic</option>
-              <option value="xai">Grok · xAI</option>
-              <option value="deepseek">DeepSeek</option>
-              <option value="custom">自定义 · OpenAI 兼容</option>
+            <label for="ai-provider">接口地址（Base URL）</label>
+            <select
+              id="ai-provider"
+              aria-describedby="base-address-preview provider-help"
+            >
+              <option value="">选择常用 API 地址</option>
+              <option value="openai">GPT · OpenAI — api.openai.com</option>
+              <option value="anthropic">Claude — api.anthropic.com</option>
+              <option value="xai">Grok — api.x.ai</option>
+              <option value="deepseek">DeepSeek — api.deepseek.com</option>
+              <option value="custom">其他地址，手动填写…</option>
             </select>
+            <p id="base-address-preview" class="api-base-preview" hidden></p>
+            <p class="help" id="provider-help">
+              选择常用地址即可；列表里没有，再选择「其他地址」。
+            </p>
+          </div>
+          <div class="field" id="custom-base-field" hidden>
+            <label for="ai-base-url">自定义接口地址</label>
+            <input
+              id="ai-base-url"
+              type="url"
+              readonly
+              spellcheck="false"
+              placeholder="https://your-provider.example/v1"
+              aria-describedby="custom-base-help ai-destination"
+            />
+            <p class="help" id="custom-base-help">
+              使用 OpenAI 兼容接口；这个地址的服务商会接收 Key 和待译正文。
+            </p>
           </div>
           <div class="credential-notice" id="credential-privacy">
             <strong>Key 不会上传到语境服务器。</strong>
@@ -93,20 +114,8 @@
             请求发送至：选择服务商后显示
           </p>
           <details class="advanced">
-            <summary>模型与接口设置（可选）</summary>
+            <summary>模型设置（可选）</summary>
             <div class="advanced-body">
-              <div class="field">
-                <label for="ai-base-url">API 地址（Base URL）</label
-                ><input
-                  id="ai-base-url"
-                  type="url"
-                  readonly
-                  spellcheck="false"
-                />
-                <p class="help" id="provider-help">
-                  官方服务地址自动填写；自定义接口需兼容 OpenAI 格式。
-                </p>
-              </div>
               <div class="field">
                 <label for="ai-model">模型名称</label
                 ><input

@@ -62,6 +62,11 @@ function hasSavedKey() {
 }
 function showDestination() {
   const destination = document.querySelector<HTMLElement>("#ai-destination")!;
+  const custom = provider.value === "custom";
+  const preview = document.querySelector<HTMLElement>("#base-address-preview")!;
+  preview.hidden = custom || !provider.value;
+  preview.textContent = preview.hidden ? "" : base.value;
+  document.querySelector<HTMLElement>("#custom-base-field")!.hidden = !custom;
   try {
     const url = new URL(normalizeAIBaseUrl(base.value));
     destination.textContent = `请求发送至：${url.origin}${provider.value === "custom" ? "（你指定的接口会接收 Key 和正文）" : "（官方接口）"}`;
@@ -74,7 +79,9 @@ function showDestination() {
   document.querySelector<HTMLElement>("#provider-help")!.textContent =
     provider.value === "anthropic"
       ? "使用 Claude 官方 Messages 接口。"
-      : "官方服务地址自动填写；自定义接口需兼容 OpenAI 格式。";
+      : custom
+        ? "填写你使用的 OpenAI 兼容接口地址。"
+        : "选择常用地址即可；列表里没有，再选择「其他地址」。";
 }
 function clearCredentialForDestinationChange() {
   replacingKey = false;
@@ -142,7 +149,7 @@ function updateMode() {
   cancelKeyEdit.hidden = !configured || !replacingKey;
   provider.required = ai;
   provider.disabled = !ai || busy || !ready;
-  base.required = ai;
+  base.required = ai && provider.value === "custom";
   key.disabled = !ai || !enteringKey || busy || !ready;
   base.disabled = !ai || busy || !ready;
   model.disabled = !ai || busy || !ready;
