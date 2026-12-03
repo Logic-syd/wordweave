@@ -29,6 +29,8 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 2026-12-03 排查确认：12 月 2 日有自动任务，但在基础译文的词卡原句校验处失败；截至 12 月 3 日柏林下午，尚无当天自动触发记录。成功的手动补跑不代表定时流程已稳定。定时配置已拆为七个独立条目；GitHub 自身仍可能延迟或丢失调度，不能把这个改动当作已验证的准时保证。
 
+12 月 3 日修复后，手动补跑 [47110973378](https://github.com/Logic-syd/wordweave/actions/runs/47110973378) 已成功发布两篇（1,290／1,194 英文词），三档与独立审校均通过，公开文件 SHA-256 为 `98a031fa14c41b71568ac4733bb2a697b470ef86ed4bb43f8ac26d1a49188a2e`。生成阶段约 3 分钟，累计 26 次模型请求尝试、235,897 记录 tokens、685,260 输入字符，未增加恢复额度。51 项每日内容与检查器测试、TypeScript 和修改文件 lint 通过。缺更检查在发布前实际检测到缺失并失败，发布后的 `workflow_run` 复核 [47111714171](https://github.com/Logic-syd/wordweave/actions/runs/47111714171) 成功；这不代表后续 cron 准时性或邮件送达已得到验证。
+
 ### 缺更检查与邮件提醒 / Missing-edition checks and email
 
 `Check daily reading publication` 在 UTC 05:47、13:47、22:47 独立检查当天清单与文章文件的 SHA-256；也会在生成任务报告成功后复核实际公开成品。旧日期、仅检查 Key 成功、清单有条目但文件不一致都不能算今日发布成功。检查不调用 DeepSeek，不自动增加预算或生成文章。
