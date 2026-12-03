@@ -1,0 +1,36 @@
+name: Check daily reading publication
+on:
+  workflow_run:
+    workflows: ["Prepare daily reading"]
+    types: [completed]
+  schedule:
+    # Separate checks catch missing editions even when a publisher trigger was
+    # skipped. This still depends on GitHub's scheduler; not an external SLA.
+    - cron: "47 5 * * *"
+    - cron: "47 13 * * *"
+    - cron: "47 22 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Publication date; blank means today in Berlin. No model calls."
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: daily-reading-health
+  cancel-in-progress: false
+jobs:
+  check:
+    # A failed publisher already triggers its own failure notification. This
+    # extra workflow verifies successful claims and missing scheduled editions.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the dated public edition and checksum
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PUBLICATION_DATE: ${{ inputs.date }}
+        run: node scripts/check-daily-publication.mjs

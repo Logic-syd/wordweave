@@ -29,6 +29,14 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 2026-12-03 排查确认：12 月 2 日有自动任务，但在基础译文的词卡原句校验处失败；截至 12 月 3 日柏林下午，尚无当天自动触发记录。成功的手动补跑不代表定时流程已稳定。定时配置已拆为七个独立条目；GitHub 自身仍可能延迟或丢失调度，不能把这个改动当作已验证的准时保证。
 
+### 缺更检查与邮件提醒 / Missing-edition checks and email
+
+`Check daily reading publication` 在 UTC 05:47、13:47、22:47 独立检查当天清单与文章文件的 SHA-256；也会在生成任务报告成功后复核实际公开成品。旧日期、仅检查 Key 成功、清单有条目但文件不一致都不能算今日发布成功。检查不调用 DeepSeek，不自动增加预算或生成文章。
+
+生成任务失败会产生 Actions 失败通知；缺更检查发现当天成品缺失也会明确失败。开发者需在 GitHub → Settings → Notifications → Actions 开启 Email，可选只通知失败的任务。邮件发往 GitHub 配置的通知邮箱，而非自动使用 Chrome 商店联系邮箱；如需工作邮箱，先在 GitHub 账号中添加并验证后设置为通知邮箱。代码不包含 SMTP 密码，不从当前聊天后台发信。邮件发送与送达受 GitHub 通知设置及邮件服务影响，需实际收到一次确认。
+
+该检查与发布任务是不同 workflow，但仍使用 GitHub 定时调度；如果 GitHub 两者都未触发，它也无法准时告警。需要独立的准时承诺时应接入外部监控服务，不能把同平台的检查描述为完全独立的监控。
+
 触及输入量上限后，默认停止。站主明确同意额外用量时，才在一次手动运行中勾选 **Explicit one-run recovery allowance**：该次最多再调用 3 次，当日输入上限默认从 1,200,000 增至 1,300,000 字符，50 次请求总上限不变；检查点和累计计数保留。定时任务不自动获得此额度。此开关不是价格上限，费用仍以 DeepSeek 账单为准。
 
 After the input budget is exhausted, stop by default. Only with the owner's explicit approval, select **Explicit one-run recovery allowance** for a manual run: at most three additional calls, a fixed daily input cap of 1,300,000 characters, and the unchanged 50-call daily cap. Existing checkpoints and counters remain intact. Scheduled runs do not inherit this allowance; it is not a monetary spending cap.
