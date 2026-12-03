@@ -14,9 +14,10 @@ const X_ARTICLE_VIEW_SELECTOR = '[data-testid="twitterArticleReadView"]';
 const BLOCK_SELECTOR = `p,h1,h2,h3,h4,h5,h6,li,blockquote,${POST_SELECTOR}`;
 const RICH_BLOCK_SELECTOR = `${BLOCK_SELECTOR},[data-block=true],.longform-unstyled,.public-DraftStyleDefault-block,[data-testid="longform-header"]`;
 const EXCLUDED =
-  'nav,[role=navigation],header,footer,aside,[role=complementary],form,button,input,textarea,select,pre,script,style,noscript,[data-testid="markdown-code-block"],[data-testid="User-Name"],[role=textbox]:not([contenteditable=false]):not([aria-readonly=true]),[contenteditable]:not([contenteditable=false]),[hidden],[aria-hidden=true],[inert],[data-wordweave-ui]';
+  'nav,[role=navigation],header,footer,aside,[role=complementary],form,button,[role=button],input,textarea,select,pre,script,style,noscript,[data-testid="markdown-code-block"],[data-testid="User-Name"],[role=textbox]:not([contenteditable=false]):not([aria-readonly=true]),[contenteditable]:not([contenteditable=false]),[hidden],[aria-hidden=true],[inert],[data-wordweave-ui]';
 const INTERACTIVE =
-  'button,[role=button],input,textarea,select,pre,[data-testid="markdown-code-block"],iframe,video,audio,svg,canvas,details';
+  'input,textarea,select,pre,[data-testid="markdown-code-block"],iframe,video,audio,canvas,details';
+const INLINE_WIDGET = "button,[role=button],svg";
 
 export type ExtractedBlock = {
   id: string;
@@ -25,6 +26,7 @@ export type ExtractedBlock = {
   snapshot: string;
   heading: boolean;
   presentation: "replace" | "parallel";
+  preserveInlineWidgets?: boolean;
 };
 export type Extraction = {
   title: string;
@@ -89,6 +91,28 @@ function inlineMarkdown(node: Node): string {
   return content;
 }
 
+/** Ordinary prose can contain stock/annotation controls. Compare its source
+ * Markdown, ignoring control-state changes, while preserving all native nodes. */
+export function extractionSnapshot(
+  element: HTMLElement,
+  preserveInlineWidgets = false,
+) {
+  return preserveInlineWidgets
+    ? Array.from(element.childNodes, inlineMarkdown).join("").trim()
+    : element.innerHTML;
+}
+
+function proseText(element: HTMLElement) {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let node: Node | null;
+  let text = "";
+  while ((node = walker.nextNode())) {
+    if (!node.parentElement?.closest(`${EXCLUDED},svg`))
+      text += node.textContent ?? "";
+  }
+  return text.trim();
+}
+
 function translated(element: Element) {
   return (
     !!element.querySelector(
@@ -118,7 +142,9 @@ function candidates(
         getComputedStyle(element).visibility === "hidden"
       )
         return false;
-      const text = element.textContent?.trim() ?? "";
+      // Button labels and SVG titles are UI, not article prose. Their presence
+      // must not veto an otherwise complete paragraph or qualify a controls row.
+      const text = proseText(element);
       const english = (text.match(/[a-zA-Z]/g) ?? []).length;
       const chinese = (text.match(/[\u3400-\u9fff]/g) ?? []).length;
       return english >= 3 && english > chinese;
@@ -258,14 +284,18 @@ export function extractPage(
         .trim();
       const level = headingLevel(element);
       const heading = level ? `${"#".repeat(level)} ` : "";
+      const preserveInlineWidgets = !!element.querySelector(INLINE_WIDGET);
       return {
         id: `b${index}`,
         markdown: heading + content,
         element,
-        snapshot: element.innerHTML,
+        snapshot: extractionSnapshot(element, preserveInlineWidgets),
         heading: !!level,
         presentation:
-          contentType === "web" ? ("replace" as const) : ("parallel" as const),
+          contentType === "web" && !preserveInlineWidgets
+            ? ("replace" as const)
+            : ("parallel" as const),
+        preserveInlineWidgets,
       };
     })
     .filter((block) => block.markdown.trim());

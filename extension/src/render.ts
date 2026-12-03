@@ -2,7 +2,11 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import type { RootContent, PhrasingContent } from "mdast";
 import type { OccurrenceView } from "../../src/lib/types";
-import { POST_SELECTOR, type ExtractedBlock } from "./extract";
+import {
+  POST_SELECTOR,
+  extractionSnapshot,
+  type ExtractedBlock,
+} from "./extract";
 import type { ArticleDetail, GlossMode } from "./protocol";
 
 type Paragraph = NonNullable<ArticleDetail["version"]>["paragraphs"][number];
@@ -171,7 +175,8 @@ export class ReadingReplacement {
         this.processed.add(block.id);
         if (
           !block.element.isConnected ||
-          block.element.innerHTML !== block.snapshot
+          extractionSnapshot(block.element, block.preserveInlineWidgets) !==
+            block.snapshot
         ) {
           this.skipped++;
           continue;
@@ -199,9 +204,8 @@ export class ReadingReplacement {
         toggle.className = "term-toggle";
         toggle.setAttribute("aria-label", "切换本段原文与学习版");
         const original = document.createDocumentFragment();
-        // React owns the X post/article's children. Keep them in place and add
-        // a bilingual result beneath each block, otherwise an X update can fail when
-        // React tries to edit/remove a node we moved into a fragment.
+        // Keep site-owned post nodes and inline stock/annotation controls in
+        // place. A separate translation preserves their handlers and state.
         const postHost =
           block.presentation === "parallel" ||
           block.element.matches(POST_SELECTOR)
@@ -241,7 +245,10 @@ export class ReadingReplacement {
         toggleShadow.append(element("style", textStyle), toggle);
         toggleHost.dataset.wordweaveToggle = block.id;
         parent.append(toggleHost);
-        record.currentSnapshot = block.element.innerHTML;
+        record.currentSnapshot = extractionSnapshot(
+          block.element,
+          block.preserveInlineWidgets,
+        );
         toggle.addEventListener("click", () =>
           preservePosition(this.blocks, () =>
             this.swap(
@@ -337,7 +344,10 @@ export class ReadingReplacement {
       (!record.postHost ||
         (record.postHost.isConnected &&
           record.postHost.previousElementSibling === record.block.element)) &&
-      record.block.element.innerHTML === record.currentSnapshot
+      extractionSnapshot(
+        record.block.element,
+        record.block.preserveInlineWidgets,
+      ) === record.currentSnapshot
     );
   }
   private swap(record: DomRecord, target: "learning" | "original") {
@@ -361,7 +371,10 @@ export class ReadingReplacement {
     );
     record.showing = target;
     record.toggle.textContent = target === "learning" ? "查看原文" : "查看译文";
-    record.currentSnapshot = parent.innerHTML;
+    record.currentSnapshot = extractionSnapshot(
+      parent,
+      record.block.preserveInlineWidgets,
+    );
   }
   setView(view: "learning" | "original") {
     this.view = view;

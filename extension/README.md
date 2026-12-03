@@ -8,9 +8,11 @@
 
 当前聚焦英文网页翻译：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
 
-**当前发布版本为 1.0.0，商店提交资料已准备，等待提交审核。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
+**当前修复源码为 1.0.1，自测包尚未提交商店；用户已提交 1.0.0 审核，审核结果尚未确认。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
 
-维护者运行 `npm run extension:release` 可生成本版安装 ZIP、商店截图和可复制的填写指南，产物位于 `extension/release/v1.0.0/`。资料合集解压后先打开 `START-HERE.html`；上传到商店的是里面的 `wordweave-chrome-1.0.0.zip`，不是整个资料合集。具体见[首次提交说明](store/chrome/submission.md)。
+1.0.1 修复普通文章里带股票、批注等行内按钮／SVG 时整段被跳过的问题。提取器忽略控件标签，翻译其余完整正文并保留链接；该类段落在原文下方显示译文，原按钮与事件保持原位。按钮状态改变不撤掉译文，原正文或链接改变时丢弃旧译文。操作控件行、表单、输入框和媒体仍不作为文章正文。`npm run test:extension:news` 使用自写的同类新闻页面结构验证；云环境访问用户提供的 CNBC 链接返回 403，未取得该页实时 DOM，不宣称已经完成 CNBC 原生安装实测。
+
+已提交的 1.0.0 商店资料见[首次提交说明](store/chrome/submission.md)。本分支的 1.0.1 仅准备自测修复包；完整商店更新资料尚未刷新，`extension:release` 的版本检查会阻止复用旧截图。开发构建仍使用 `npm run extension:dev`。
 
 0.4.8 修复 DeepSeek 返回词卡时因标题大小写、共享词条的单复数、原句格式差异而中断翻译的问题。插件提供原句编号并在本机还原引用；能确定对应关系的表达恢复成原文实际写法。没有标成词卡、但已有定义且能对应原文的英文会在本地补上词卡，不增加请求。编造原句、跨段误引用及无依据的表达仍会拒绝；一次自动重试会得到具体的引用纠错提示。隔离旧 AI 缓存，免费翻译不受影响。
 
@@ -89,7 +91,9 @@ The browser translation tool in **语境 · Wordweave**, maintained in the same 
 
 The extension focuses on translating English webpages into Chinese while retaining useful English expressions. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
 
-**The release version is 1.0.0; store submission materials are prepared, awaiting submission and review. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
+**The current fix candidate is 1.0.1, not submitted to the store. The user submitted 1.0.0 for review; its approval status is unconfirmed. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
+
+Version 1.0.1 includes prose containing inline stock/annotation buttons or SVGs instead of skipping the whole paragraph. It keeps native controls and handlers in place and shows a translation underneath. Control-state changes preserve the translation; source-text or link changes discard stale results. Forms, inputs, media and controls-only rows remain excluded. `npm run test:extension:news` uses authored markup based on the user's screenshot. CNBC returned HTTP 403 to the cloud request; this is not a live-page or native-extension check. The candidate is for self-testing; 1.0.0 store assets have not been refreshed for a 1.0.1 submission.
 
 Version 0.4.8 fixes translation interruptions caused by DeepSeek's title capitalization, shared singular/plural forms, and quotation formatting. Local sentence references restore exact source citations; unambiguous forms return to their source spelling. Declared English expressions left in plain text receive grounded inline cards without another request. Fabricated quotations, references to the wrong paragraph, and unsupported forms remain blocked. The single automatic retry now receives specific citation feedback. Old AI caches are isolated; free translation is unaffected.
 
