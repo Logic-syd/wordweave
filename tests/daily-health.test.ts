@@ -2,10 +2,12 @@ import { createHash } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import {
   berlinPublicationDate,
+  activeDailyGeneration,
   checkDailyPublication,
 } from "../scripts/check-daily-publication.mjs";
 
 const date = "2026-12-03";
+const now = new Date("2026-12-03T13:02:00Z");
 const body = JSON.stringify({ date, articles: [{ id: "one" }, { id: "two" }] });
 const entry = { date, sha256: createHash("sha256").update(body).digest("hex") };
 const file = (text: string) =>
@@ -14,22 +16,79 @@ const file = (text: string) =>
     content: Buffer.from(text).toString("base64"),
   });
 it("does not report yesterday as today's publication or call generation", async () => {
-  const fetcher = vi.fn(async () =>
-    file(
-      JSON.stringify({
-        schemaVersion: 1,
-        editions: [{ date: "2026-12-01", sha256: "old" }],
-      }),
-    ),
+  const fetcher = vi.fn<typeof fetch>(async (url) =>
+    String(url).includes("index.json")
+      ? file(
+          JSON.stringify({
+            schemaVersion: 1,
+            editions: [{ date: "2026-12-01", sha256: "old" }],
+          }),
+        )
+      : Response.json({ workflow_runs: [] }),
   );
   expect(
-    await checkDailyPublication({ date, token: "fixture-key", fetcher }),
+    await checkDailyPublication({ date, token: "fixture-key", fetcher, now }),
   ).toMatchObject({ published: false, date, latest: "2026-12-01" });
-  expect(fetcher).toHaveBeenCalledOnce();
+  expect(fetcher).toHaveBeenCalledTimes(2);
   expect(fetcher.mock.calls[0]).toEqual([
     "https://api.github.com/repos/Logic-syd/wordweave/contents/index.json?ref=daily-content",
     expect.objectContaining({ redirect: "error", credentials: "omit" }),
   ]);
+});
+
+it("keeps a missing edition pending while the same date is genuinely generating", async () => {
+  const fetcher = vi.fn<typeof fetch>(async (url) =>
+    String(url).includes("index.json")
+      ? file(JSON.stringify({ schemaVersion: 1, editions: [] }))
+      : Response.json({
+          workflow_runs: [
+            {
+              id: 123,
+              display_title: `Publish daily reading · ${date}`,
+              status: "in_progress",
+              created_at: "2026-12-03T12:58:00Z",
+            },
+          ],
+        }),
+  );
+  expect(
+    await checkDailyPublication({ date, token: "fixture-key", fetcher, now }),
+  ).toMatchObject({
+    published: false,
+    pending: true,
+    date,
+    runUrl: "https://github.com/Logic-syd/wordweave/actions/runs/123",
+  });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it("does not hide missing editions behind failed, stale, historical or key-only runs", () => {
+  const run = {
+    id: 123,
+    display_title: `Publish daily reading · ${date}`,
+    status: "in_progress",
+    created_at: "2026-12-03T12:58:00Z",
+  };
+  for (const bad of [
+    { ...run, status: "completed", conclusion: "failure" },
+    { ...run, status: "completed", conclusion: "cancelled" },
+    { ...run, created_at: "2026-12-03T12:00:00Z" },
+    { ...run, display_title: "Publish daily reading · 2026-12-01" },
+    { ...run, display_title: "Check DeepSeek access · 2026-12-03" },
+  ])
+    expect(activeDailyGeneration([bad], date, now)).toBeUndefined();
+  expect(
+    activeDailyGeneration(
+      [
+        {
+          ...run,
+          display_title: "Publish daily reading · today (Europe/Berlin)",
+        },
+      ],
+      date,
+      now,
+    ),
+  ).toEqual(expect.objectContaining({ id: 123 }));
 });
 it("requires the real edition to match the declared hash and date", async () => {
   const fetcher = vi.fn<typeof fetch>(async (url) =>

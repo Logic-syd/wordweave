@@ -17,6 +17,7 @@ on:
         type: string
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: daily-reading-health
   cancel-in-progress: false
@@ -33,4 +34,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PUBLICATION_DATE: ${{ inputs.date }}
+          PUBLISHER_RUN_TITLE: ${{ github.event.workflow_run.display_title }}
+          PUBLISHER_RUN_CREATED_AT: ${{ github.event.workflow_run.created_at }}
         run: node scripts/check-daily-publication.mjs

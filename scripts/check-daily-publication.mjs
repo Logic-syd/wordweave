@@ -15,17 +15,46 @@ export function berlinPublicationDate(now = new Date()) {
     .join("-");
 }
 
+/** A missing edition is pending while its own bounded publisher is active.
+ * Key-only checks, another date, finished jobs and stale runs cannot suppress
+ * a genuine missing-edition alert. */
+export function activeDailyGeneration(runs, date, now) {
+  return runs.find((run) => {
+    const title = run.display_title ?? run.name ?? "";
+    if (!title.startsWith("Publish daily reading")) return false;
+    if (
+      !["queued", "in_progress", "requested", "pending", "waiting"].includes(
+        run.status,
+      )
+    )
+      return false;
+    const created = new Date(run.created_at);
+    if (!Number.isFinite(created.getTime())) return false;
+    const target =
+      title.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] ??
+      berlinPublicationDate(created);
+    const elapsed =
+      now.getTime() - Date.parse(run.run_started_at || run.created_at);
+    return target === date && elapsed >= 0 && elapsed < 30 * 60_000;
+  });
+}
+
 /** Read the real public artifact, not the conclusion of a model/check-only job.
  * This checker makes no model requests and never dispatches generation. */
-export async function checkDailyPublication({ date, token, fetcher = fetch }) {
+export async function checkDailyPublication({
+  date,
+  token,
+  fetcher = fetch,
+  now = new Date(),
+}) {
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
     new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date
   )
     throw new Error("Invalid publication date.");
-  const content = async (path) => {
+  const request = async (path) => {
     const response = await fetcher(
-      `https://api.github.com/repos/${repository}/contents/${path}?ref=daily-content`,
+      `https://api.github.com/repos/${repository}/${path}`,
       {
         headers: {
           Accept: "application/vnd.github+json",
@@ -39,9 +68,12 @@ export async function checkDailyPublication({ date, token, fetcher = fetch }) {
     );
     if (!response.ok)
       throw new Error(
-        `Could not check the published ${path}: HTTP ${response.status}.`,
+        `Could not check daily publication: HTTP ${response.status}.`,
       );
-    const file = await response.json();
+    return response.json();
+  };
+  const content = async (path) => {
+    const file = await request(`contents/${path}?ref=daily-content`);
     if (file.encoding !== "base64" || typeof file.content !== "string")
       throw new Error(`Missing public file content: ${path}.`);
     return Buffer.from(file.content, "base64");
@@ -56,13 +88,31 @@ export async function checkDailyPublication({ date, token, fetcher = fetch }) {
       .filter((day) => day <= date)
       .sort()
       .at(-1) ?? "none";
-  if (!entry)
+  if (!entry) {
+    if (date === berlinPublicationDate(now)) {
+      const runs = await request(
+        "actions/workflows/daily-reading.yml/runs?per_page=20",
+      );
+      if (!Array.isArray(runs.workflow_runs))
+        throw new Error("Invalid daily publisher run list.");
+      const active = activeDailyGeneration(runs.workflow_runs, date, now);
+      if (active)
+        return {
+          published: false,
+          pending: true,
+          date,
+          latest,
+          runUrl: `https://github.com/${repository}/actions/runs/${active.id}`,
+          reason: `${date} is still being prepared by an active publication run; no edition is published yet.`,
+        };
+    }
     return {
       published: false,
       date,
       latest,
       reason: `${date} has not been published. Latest available edition: ${latest}.`,
     };
+  }
   const bytes = await content(`editions/${date}.json`);
   if (createHash("sha256").update(bytes).digest("hex") !== entry.sha256)
     throw new Error(
@@ -81,7 +131,14 @@ export async function checkDailyPublication({ date, token, fetcher = fetch }) {
 }
 
 async function main() {
-  const date = process.env.PUBLICATION_DATE || berlinPublicationDate();
+  const date =
+    process.env.PUBLICATION_DATE ||
+    process.env.PUBLISHER_RUN_TITLE?.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] ||
+    berlinPublicationDate(
+      process.env.PUBLISHER_RUN_CREATED_AT
+        ? new Date(process.env.PUBLISHER_RUN_CREATED_AT)
+        : new Date(),
+    );
   const workflow = process.env.GITHUB_WORKFLOW;
   try {
     const result = await checkDailyPublication({
@@ -90,14 +147,16 @@ async function main() {
     });
     const text = result.published
       ? `${date}: ${result.articles} validated articles are available in the public feed.`
-      : `每日阅读未更新 / Daily reading not published: ${result.reason}\nInspect: https://github.com/${repository}/actions/workflows/daily-reading.yml`;
+      : result.pending
+        ? `等待生成 / Waiting for publication: ${result.reason}\nRun: ${result.runUrl}`
+        : `每日阅读未更新 / Daily reading not published: ${result.reason}\nInspect: https://github.com/${repository}/actions/workflows/daily-reading.yml`;
     console.log(text);
     if (process.env.GITHUB_STEP_SUMMARY)
       appendFileSync(
         process.env.GITHUB_STEP_SUMMARY,
         `## Daily publication check · ${date}\n\n${text}\n\nNo DeepSeek calls or automatic spending recovery.\n`,
       );
-    if (!result.published) {
+    if (!result.published && !result.pending) {
       if (workflow)
         console.error(`::error title=每日阅读未发布::${result.reason}`);
       process.exitCode = 1;
