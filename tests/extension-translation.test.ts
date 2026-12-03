@@ -54,6 +54,7 @@ function googleFetch() {
                 "React batches state updates using",
                 "React 使用状态更新与",
               )
+              .replace("documentation", "文档")
               .replace(" and ", " 和 ");
     return google(text);
   });
@@ -453,7 +454,7 @@ describe("extension free translation", () => {
     );
   });
 
-  it("never sends code/link contents and keeps code-only blocks fully local", async () => {
+  it("translates visible link wording, never sends code or URLs, and keeps code-only blocks fully local", async () => {
     const fetcher = googleFetch();
     const markdown =
       "React batches state updates using `setState('<secret>')` and [documentation](https://private.example/token?q=secret).";
@@ -473,15 +474,14 @@ describe("extension free translation", () => {
     );
     expect(rendered[0]).toContain("`setState('<secret>')`");
     expect(rendered[0]).toContain(
-      "[documentation](https://private.example/token?q=secret)",
+      "[文档](https://private.example/token?q=secret)",
     );
     expect(rendered[1]).toBe("```js\nconst key = '<private-code>';\n```");
     const sent = fetcher.mock.calls
       .map(([url]) => new URL(String(url)).searchParams.get("q"))
       .join("\n");
-    expect(sent).not.toMatch(
-      /private-code|setState|private\.example|documentation|secret/,
-    );
+    expect(sent).not.toMatch(/private-code|setState|private\.example|secret/);
+    expect(sent).toContain("documentation");
     const noNetwork = vi.fn<typeof fetch>();
     const inline = await translateArticle(
       input("`doNotSend()`"),
@@ -867,9 +867,12 @@ describe("extension direct BYOK AI", () => {
   });
 
   it("protects code and links, never sends code blocks, and disables DeepSeek thinking without hardcoding a model", async () => {
-    const fetcher = vi.fn<typeof fetch>(async (_url, init) =>
-      envelope(aiResult(init)),
-    );
+    const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
+      const result = aiResult(init);
+      result.paragraphs[0].segments[0].text =
+        "调用 ⟦PROTECTED_0_0⟧ 并阅读 ⟦PROTECTED_0_1⟧私有文档⟦PROTECTED_0_2⟧。";
+      return envelope(result);
+    });
     const blocks = [
       {
         id: "b0",
@@ -893,7 +896,7 @@ describe("extension direct BYOK AI", () => {
       "`secretCode()`",
     );
     expect(result.version!.paragraphs[0].segments[0].text).toContain(
-      "[private docs](https://private.invalid/key)",
+      "[私有文档](https://private.invalid/key)",
     );
     expect(result.version!.paragraphs[1].original).toBe(blocks[1].markdown);
   });

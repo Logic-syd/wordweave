@@ -151,6 +151,10 @@ const ordinaryExpressions = new Set([
   "came",
   "tell",
   "told",
+  "say",
+  "says",
+  "said",
+  "saying",
   "give",
   "gave",
   "again",
@@ -166,7 +170,13 @@ export function keepAIExpression(form: string, sentence: string): boolean {
     .toLowerCase()
     .replace(/[‐‑]/g, "-")
     .replace(/\s+/g, " ");
-  if (ordinaryExpressions.has(normalized)) return false;
+  if (
+    ordinaryExpressions.has(normalized) ||
+    /^(?:(?:say|says|said|saying|told|announced|reported|added)\s+)?(?:on\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|yesterday|tomorrow)$/.test(
+      normalized,
+    )
+  )
+    return false;
   const escaped = form.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // Do not retain a substring of another word or a fragment of a compound.
   return new RegExp(`(?<![\\w'’‐‑\\-])${escaped}(?![\\w'’‐‑\\-])`, "i").test(

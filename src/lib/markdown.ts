@@ -11,6 +11,7 @@ export type SourceBlock = {
   original: string;
   masked: string;
   protected: Record<string, string>;
+  linkBoundaries?: { open: string; close: string }[];
 };
 type Node = {
   type: string;
@@ -19,6 +20,7 @@ type Node = {
   depth?: number;
   ordered?: boolean;
   url?: string;
+  title?: string | null;
   value?: string;
 };
 function tree(markdown: string): Root {
@@ -38,9 +40,21 @@ export function englishProseWordCount(blocks: SourceBlock[]): number {
 }
 // Model text must not introduce executable markup or new outbound resources.
 // Comparing raw protected nodes also prevents a model from adding extra code.
-function protectedMarkup(markdown: string) {
+function protectedMarkup(markdown: string, translateLinkLabels = false) {
   const values: string[] = [];
   function visit(node: Node) {
+    if (translateLinkLabels && node.type === "link") {
+      values.push(
+        JSON.stringify([
+          "link",
+          node.url,
+          node.title ?? null,
+          !!toString(node as RootContent).trim(),
+        ]),
+      );
+      node.children?.forEach(visit);
+      return;
+    }
     if (
       [
         "code",
@@ -68,14 +82,42 @@ export function assertNoGeneratedMarkup(markdown: string) {
   if (protectedMarkup(markdown).length)
     throw new Error("生成短文不得包含 HTML、代码或外部链接与图片");
 }
-export function parseSource(source: string): SourceBlock[] {
+export function parseSource(
+  source: string,
+  options: { translateLinkLabels?: boolean } = {},
+): SourceBlock[] {
   const root = tree(source);
   return root.children.map((node: RootContent, index) => {
     const start = node.position!.start.offset!;
     const original = source.slice(start, node.position!.end.offset!);
     const protectedParts: Record<string, string> = {};
     const ranges: { start: number; end: number; token: string }[] = [];
+    const linkBoundaries: { open: string; close: string }[] = [];
+    function protect(s: number, e: number) {
+      const token = `⟦PROTECTED_${index}_${ranges.length}⟧`;
+      protectedParts[token] = source.slice(s, e);
+      ranges.push({ start: s - start, end: e - start, token });
+      return token;
+    }
     function visit(n: Node) {
+      // Extension prose: expose link wording to the same sentence translation,
+      // while keeping the exact URL/title syntax opaque and locally restored.
+      const labelEnd = n.children?.at(-1)?.position?.end.offset;
+      const linkStart = n.position?.start.offset;
+      if (
+        options.translateLinkLabels &&
+        n.type === "link" &&
+        linkStart !== undefined &&
+        labelEnd !== undefined &&
+        source[linkStart] === "[" &&
+        source.slice(labelEnd, labelEnd + 2) === "]("
+      ) {
+        const open = protect(linkStart, linkStart + 1);
+        n.children?.forEach(visit);
+        const close = protect(labelEnd, n.position!.end.offset!);
+        linkBoundaries.push({ open, close });
+        return;
+      }
       if (
         [
           "code",
@@ -90,9 +132,7 @@ export function parseSource(source: string): SourceBlock[] {
       ) {
         const s = n.position!.start.offset!,
           e = n.position!.end.offset!;
-        const token = `⟦PROTECTED_${index}_${ranges.length}⟧`;
-        protectedParts[token] = source.slice(s, e);
-        ranges.push({ start: s - start, end: e - start, token });
+        protect(s, e);
       } else n.children?.forEach(visit);
     }
     visit(node as Node);
@@ -106,6 +146,7 @@ export function parseSource(source: string): SourceBlock[] {
       original,
       masked,
       protected: protectedParts,
+      ...(linkBoundaries.length ? { linkBoundaries } : {}),
     };
   });
 }
@@ -160,6 +201,22 @@ export function restoreAndValidate(
       )
     )
       throw new Error("未知保护标记");
+    for (const boundary of block.linkBoundaries ?? []) {
+      const open = text.indexOf(boundary.open),
+        close = text.indexOf(boundary.close);
+      if (
+        open >= close ||
+        block.linkBoundaries!.some(
+          (other) =>
+            other !== boundary &&
+            [other.open, other.close].some((token) => {
+              const at = text.indexOf(token);
+              return at > open && at < close;
+            }),
+        )
+      )
+        throw new Error("链接边界保护标记错位");
+    }
     const restore = (text: string) =>
       text.replace(
         /⟦PROTECTED_\d+_\d+⟧/g,
@@ -176,8 +233,15 @@ export function restoreAndValidate(
     if (structure(plainSegments(segments)) !== structure(block.original))
       throw new Error("Markdown 标题、列表或段落结构被改变");
     if (
-      JSON.stringify(protectedMarkup(plainSegments(segments))) !==
-      JSON.stringify(protectedMarkup(block.original))
+      JSON.stringify(
+        protectedMarkup(
+          plainSegments(segments),
+          !!block.linkBoundaries?.length,
+        ),
+      ) !==
+      JSON.stringify(
+        protectedMarkup(block.original, !!block.linkBoundaries?.length),
+      )
     )
       throw new Error("模型新增或改变了 HTML、代码、链接或图片，已拒绝保存");
     return { ...p, original: block.original, segments };

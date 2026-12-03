@@ -1,6 +1,6 @@
 # 语境插件使用须知 · Wordweave Extension Usage Notice
 
-适用于插件 1.0.2，更新于 2026-12-03。本说明不适用于独立网页版或旧版安装包。
+适用于插件 1.0.3，更新于 2026-12-03。本说明不适用于独立网页版或旧版安装包。
 
 ## 简体中文
 
@@ -28,7 +28,7 @@ Key 仅保存在扩展的本次浏览器会话存储，保存后不回显，不�
 - 语境词卡、英文保留量与释义显示设置。
 - 恢复原文、显示已有译文，以及可选的网页悬浮按钮。
 
-暂不支持 PDF、图片文字识别、视频字幕、输入框翻译或其他源语言。网站结构、登录限制和翻译服务状态可能影响正文识别与翻译；代码与链接会受到保护，无法安全恢复的段落保留原文。
+暂不支持 PDF、图片文字识别、视频字幕、输入框翻译或其他源语言。网站结构、登录限制和翻译服务状态可能影响正文识别与翻译；代码与链接目标地址会受到保护，链接文字参与正文翻译，无法安全恢复的段落保留原文。
 
 ### 支持与责任范围
 
@@ -40,7 +40,7 @@ Key 仅保存在扩展的本次浏览器会话存储，保存后不回显，不�
 
 ## English
 
-Applies to extension version 1.0.2, updated 2026-12-03. This notice does not cover the separate web app or older packages.
+Applies to extension version 1.0.3, updated 2026-12-03. This notice does not cover the separate web app or older packages.
 
 Free translation needs no account or key. AI translation is optional. Before connecting your own API, review the following information about costs, data, and supported features.
 
@@ -66,7 +66,7 @@ Machine translations, AI output, and dictionary meanings may contain errors, omi
 - Contextual word cards, English retention levels, and meaning-display settings.
 - Restoring originals, showing existing translations, and an optional floating page button.
 
-PDFs, image OCR, video subtitles, input-field translation, and other source languages are not currently supported. Website structure, login restrictions, and provider availability may affect extraction and translation. Code and links are protected; paragraphs that cannot be safely restored remain in their original form.
+PDFs, image OCR, video subtitles, input-field translation, and other source languages are not currently supported. Website structure, login restrictions, and provider availability may affect extraction and translation. Code and link destinations are protected, while visible link text participates in prose translation. Paragraphs that cannot be safely restored remain in their original form.
 
 ### Support and responsibility
 

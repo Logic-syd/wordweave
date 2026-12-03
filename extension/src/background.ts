@@ -427,10 +427,10 @@ async function digest(value: string): Promise<string> {
 }
 async function providerSignature(value: ExtensionConfig) {
   return value.translationMode === "free"
-    ? "google-free-v8-distributed-density"
+    ? "google-free-v9-linked-prose"
     : digest(
         JSON.stringify({
-          provider: `native-providers-v7-source-citations:${value.aiProvider}`,
+          provider: `native-providers-v8-linked-prose:${value.aiProvider}`,
           baseUrl: normalizeAIBaseUrl(value.aiBaseUrl),
           model: value.aiModel.trim(),
           keyHash: await digest(value.aiApiKey),

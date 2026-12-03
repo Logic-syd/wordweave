@@ -158,7 +158,10 @@ describe("AI source citations", () => {
           meaning: "状态更新",
           sentence: ref,
         },
-        { type: "text", text: "，然后 ⟦PROTECTED_0_1⟧。" },
+        {
+          type: "text",
+          text: "，然后 ⟦PROTECTED_0_1⟧阅读指南⟦PROTECTED_0_2⟧。",
+        },
       ];
       return envelope(result);
     });

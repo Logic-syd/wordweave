@@ -105,7 +105,7 @@ export function citationContainsForm(sentence: string, form: string) {
 }
 
 function sourceForm(form: string, sentence: string) {
-  // Protected code/link contents are not vocabulary candidates.
+  // Code and link destinations remain protected; visible link labels are prose.
   const text = readable(sentence).replace(/⟦PROTECTED_\d+_\d+⟧/g, " ");
   const forms = [...text.matchAll(formPattern(form))].map((match) => match[0]);
   let unique = [...new Set(forms)];

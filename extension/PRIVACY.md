@@ -1,6 +1,6 @@
 # 语境插件隐私说明 · Wordweave Extension Privacy Notice
 
-适用于 1.0.2，更新于 2026-12-03。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
+适用于 1.0.3，更新于 2026-12-03。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
 
 ## 简体中文
 
@@ -18,7 +18,7 @@
 
 点击词卡发音时，词语交由浏览器或系统的英语语音服务朗读。部分语音可能使用在线服务，数据处理取决于浏览器、系统和所选语音。
 
-免费模式的生词筛选与词典释义使用插件内置数据，在本机完成，不为打开词卡或查词额外发送请求。代码或链接保护标记被服务改写时，可能另行发送本段周围的文字重试；原代码及链接仍由本地保存和恢复。
+网页链接的可见文字作为正文参与翻译；链接目标地址、原始代码、图片与 HTML 仍由本地保护和恢复。免费模式的生词筛选与词典释义使用插件内置数据，在本机完成，不为打开词卡或查词额外发送请求。代码保护标记被服务改写时，可能另行发送周围文字重试；链接边界标记被改写时保留该段原文，不拆开句子猜测链接位置。
 
 ### 本机存储
 
@@ -46,7 +46,7 @@
 
 ## English
 
-Applies to version 1.0.2, updated 2026-12-03. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
+Applies to version 1.0.3, updated 2026-12-03. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
 
 ### Limited use
 
@@ -62,7 +62,7 @@ Content and keys are not sent to Wordweave servers. Keys are not passed to the w
 
 Clicking pronunciation sends the word to the browser or operating system's English speech service. Some voices may use online services; data handling depends on the browser, system, and selected voice.
 
-Free-mode vocabulary selection and dictionary meanings use bundled data locally, without extra lookup or word-card requests. If the service alters code/link protection markers, surrounding prose from that paragraph may be sent again; the original protected code and links are kept and restored locally.
+Visible link text is translated as part of the prose. Link destinations, original code, images and HTML remain protected and restored locally. Free-mode vocabulary selection and dictionary meanings use bundled data locally, without extra lookup or word-card requests. If the service alters code protection markers, surrounding prose may be sent again. Damaged link-boundary markers leave the paragraph original rather than splitting the sentence and guessing link positions.
 
 ### Local storage
 

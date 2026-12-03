@@ -130,6 +130,30 @@ function markdownFragment(
       );
   }
   parser.parse(markdown).children.forEach((node) => append(fragment, node));
+  // Terms replace Chinese spans without their surrounding English spaces.
+  // Separate actual Latin word boundaries, including across emphasis/links;
+  // leave Chinese punctuation, inline code and the term button text intact.
+  const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
+  let previous: Text | undefined;
+  let current: Node | null;
+  while ((current = walker.nextNode())) {
+    const text = current as Text;
+    if (!text.data || text.parentElement?.closest(".gloss,code")) continue;
+    const term = text.parentElement?.closest(".term");
+    const previousTerm = previous?.parentElement?.closest(".term");
+    if (
+      previous &&
+      (term || previousTerm) &&
+      term !== previousTerm &&
+      /[A-Za-z0-9]$/.test(previous.data) &&
+      /^[A-Za-z0-9]/.test(text.data)
+    ) {
+      const space = document.createTextNode(" ");
+      if (term) term.before(space);
+      else text.before(space);
+    }
+    previous = text;
+  }
   return fragment;
 }
 
@@ -326,7 +350,8 @@ export class ReadingReplacement {
     button.type = "button";
     button.dataset.occurrence = occurrence.id;
     button.setAttribute("aria-label", `查看词卡：${segment.text}`);
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
       this.clicked.add(occurrence.id);
       this.updateGlosses();
       this.openWord(occurrence, button);

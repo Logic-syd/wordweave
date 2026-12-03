@@ -412,13 +412,18 @@ try {
   googleMode = "valid";
   await page.goto(`${fixtureUrl}/protected-fallback`);
   googleMode = "damaged-markers";
-  await openController(); await generate();
+  await openController();
+  await expect(page.getByText(/免费翻译改变了链接边界标记/)).toBeVisible({ timeout: 25000 });
+  await expect(page.locator("#protected [data-wordweave-learning]")).toHaveCount(0);
   await expect(page.locator("#protected code")).toHaveText("setCount((n) => n + 1)");
-  await expect(page.locator("#protected a")).toHaveAttribute("href", new URL(originalHref, fixtureUrl).href);
-  await expect(page.locator("#protected [data-wordweave-learning]")).toHaveCount(1);
+  await expect(page.locator("#protected a")).toHaveAttribute("href", originalHref);
   assert.equal(await page.locator("#code").textContent(), originalCode);
+  googleMode = "valid";
+  await page.getByRole("button", { name: "重试翻译", exact: true }).click(); await generate();
+  await expect(page.locator("#protected [data-wordweave-learning]")).toHaveCount(1);
+  await expect(page.locator("#protected a")).toHaveAttribute("href", new URL(originalHref, fixtureUrl).href);
   await expect(page.locator("#protected [data-wordweave-learning]")).not.toContainText("错误结果中的保护标记");
-  report("A provider that removes protection markers recovers through surrounding-text translation; code and link targets stay exact and the article completes");
+  report("Damaged link boundaries keep original code and links, report incomplete status, and complete after an explicit valid retry");
   googleMode = "valid";
   await page.goto(`${fixtureUrl}/x-feed`);
   await page.evaluate(() => {

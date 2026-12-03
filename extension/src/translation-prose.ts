@@ -1,4 +1,4 @@
-/** Input is already masked: code, links and HTML are opaque protected tokens.
+/** Input is already masked: code, link destinations and HTML are protected.
  * Remove only redundant prose escapes, before a translator can turn `\.` into
  * `\。`. Keep literal backslash pairs and escapes that prevent Markdown syntax.
  * Never run this on the returned translation or on the original DOM. */

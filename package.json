@@ -21,6 +21,7 @@
     "test:extension:dom": "node extension/tests/dom.mjs",
     "test:extension:article": "node extension/tests/x-article.mjs",
     "test:extension:news": "node extension/tests/inline-widgets.mjs",
+    "test:extension:links": "node extension/tests/linked-prose.mjs",
     "test:extension:ui": "node tests/extension-ui.browser.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",

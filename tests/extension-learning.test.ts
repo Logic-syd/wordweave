@@ -254,11 +254,16 @@ describe("free contextual vocabulary", () => {
     expect(readable(article)).toEqual(["旅行代理商预订了我们的假期。"]);
   });
 
-  it("never extracts learning words from protected code or link labels and does not invent words for basic prose", async () => {
+  it("keeps code and destinations opaque, exposes visible link wording, and does not invent words for basic prose", async () => {
     const fetcher = vi.fn<typeof fetch>(async (url) => {
       const q = new URL(String(url)).searchParams.get("q")!;
       if (q.includes("ZXQWW"))
-        return google(q.replace("Read ", "阅读 ").replace(" and ", " 和 "));
+        return google(
+          q
+            .replace("Read ", "阅读 ")
+            .replace(" and ", " 和 ")
+            .replace("skepticism", "怀疑态度"),
+        );
       return google("我在这里。你在那里。");
     });
     const article = await translateArticle(
@@ -269,17 +274,25 @@ describe("free contextual vocabulary", () => {
       context,
       fetcher,
     );
-    expect(article.version!.occurrences).toHaveLength(0);
+    expect(
+      article.version!.occurrences.filter((o) => o.sourceId === "b1"),
+    ).toHaveLength(0);
+    expect(article.version!.occurrences.map((o) => o.form)).not.toContain(
+      "curiosity",
+    );
+    expect(
+      fetcher.mock.calls.some(([url]) => String(url).includes("skepticism")),
+    ).toBe(true);
     expect(
       fetcher.mock.calls.every(
-        ([url]) => !String(url).match(/curiosity|skepticism|private/),
+        ([url]) => !String(url).match(/curiosity|private/),
       ),
     ).toBe(true);
   });
 });
 
 describe("free protection recovery", () => {
-  it("discards damaged or repeated markers and translates surrounding prose while restoring exact code and links locally", async () => {
+  it("discards damaged or repeated markers and translates surrounding prose while restoring exact code locally", async () => {
     for (const repeated of [false, true]) {
       const queries: string[] = [];
       const fetcher = vi.fn<typeof fetch>(async (url) => {
@@ -299,15 +312,12 @@ describe("free protection recovery", () => {
         expect(q in translations).toBe(true);
         return google(translations[q]);
       });
-      const source =
-        'Read [the guide](https://private.example/path?token=secret) and use `setState("keep")` when ready.';
+      const source = 'Read `theGuide()` and use `setState("keep")` when ready.';
       const article = await translateArticle(input([source]), context, fetcher);
       expect(readable(article)).toEqual([
-        '阅读[the guide](https://private.example/path?token=secret)并使用`setState("keep")`，准备好后继续。',
+        '阅读`theGuide()`并使用`setState("keep")`，准备好后继续。',
       ]);
-      expect(queries.join("\n")).not.toMatch(
-        /the guide|private\.example|secret|setState|keep/,
-      );
+      expect(queries.join("\n")).not.toMatch(/theGuide|setState|keep/);
       expect(queries).toHaveLength(4);
     }
   });

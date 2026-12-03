@@ -116,12 +116,23 @@ export async function freeTranslation(
       marker: `ZXQWW${nonce}P${i}QXZ`,
     }));
     let masked = source;
-    for (const { token, marker } of placeholders)
-      masked = masked.replace(token, marker);
+    for (const { token, marker } of placeholders) {
+      const open = block.linkBoundaries?.some((pair) => pair.open === token);
+      const close = block.linkBoundaries?.some((pair) => pair.close === token);
+      masked = masked.replace(
+        token,
+        `${close ? " " : ""}${marker}${open ? " " : ""}`,
+      );
+    }
     let translated = await translate(masked);
     let intact = true;
     for (const { token, marker } of placeholders) {
-      const pattern = new RegExp(marker.split("").join("\\s*"), "gi");
+      const open = block.linkBoundaries?.some((pair) => pair.open === token);
+      const close = block.linkBoundaries?.some((pair) => pair.close === token);
+      const pattern = new RegExp(
+        `${close ? "\\s*" : ""}${marker.split("").join("\\s*")}${open ? "\\s*" : ""}`,
+        "gi",
+      );
       if ([...translated.matchAll(pattern)].length !== 1) {
         intact = false;
         break;
@@ -129,6 +140,15 @@ export async function freeTranslation(
       translated = translated.replace(pattern, token);
     }
     if (intact) return heading + translated;
+
+    // Splitting around link boundaries would translate reporting verbs twice
+    // or lose their sentence context. Keep the original instead of guessing.
+    if (block.linkBoundaries?.length)
+      throw new TranslationError(
+        "免费翻译改变了链接边界标记，本段已保留原文；请重试。",
+        false,
+        "paragraph",
+      );
 
     // The service changed an opaque marker. Discard that answer entirely.
     // Translate only surrounding text; never send protected code/link values

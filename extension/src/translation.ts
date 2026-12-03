@@ -232,6 +232,7 @@ const systemPrompt = `你是英文网页的中文翻译与语言学习编辑。�
 例如：Part of the reason it's hard to self-correct is that agentic workflows are pleasant. → “难以自我纠正，部分原因在于 agentic workflows 用起来很顺手。”这里只把 agentic workflows 标为 term（智能体工作流）。
 中文必须出现在普通 text 片段中，不能只在词卡释义中。retention=low/medium/high 的目标分别是每约 35/20/12 个原文英文词保留一个英文词或完整词组。每个 block 的 learningDensity 给出原文词数和目标数量；允许按上下文略作调整，但长段落不能只留一两个词，也不要把英文集中在开头或结尾。极短且只有基础词的句子可不勉强插词，普通长段落应满足混排密度。中文句式保持连贯，避免整句英语或拆碎单词凑数。
 所有 ⟦PROTECTED_数字_数字⟧ 标记必须原样且恰好出现一次，只放在 text 片段，不得推测或改写其中内容。不得新增链接、图片、HTML、代码。保持 Markdown 标题和段落结构。
+有些保护标记成对包围链接文字：中间的可见文字仍须结合整句翻译，首尾标记留在对应译文两侧，不能互换、交叉或嵌套。网址由本地恢复，不需要生成。said on Wednesday 等报道用语与日期用中文，只表达一次，不为凑英文密度保留整句骨架。
 每个输入 block 必须对应同序 id 的一个 paragraph，不得遗漏。保留的英文表达必须单独放入 type=term 片段，并由前后的中文 text 片段连接，不能把英文藏在一个大 text 片段里，也不能只有 terms 词表却没有 term 片段。
 每个 block 的 sentences 提供原句和唯一 id。term 片段的 sentence 字段只填写本 block 中包含该英文表达的原句 id（wws_ 开头），不要重新复制或改写原句。片段 text 必须是该原句里的连续英文原形态，单复数、时态、大小写不得改变；原形另填 lemma。
 词条 example 字段也只填原句 id；可选自该词条实际出现的任意一个 block，但必须包含该处的实际英文形式。exampleTranslation 是这条原句的完整中文译文。不得编造 id 或引用未使用该词条的其他段落。
@@ -617,7 +618,7 @@ export async function translateArticle(
   const blocks = valid.data.blocks.map((block, index) => {
     if (/⟦PROTECTED_\d+_\d+⟧/.test(block.markdown))
       throw new TranslationError("原文包含保留的保护标记，请改选其他段落。");
-    const parsed = parseSource(block.markdown);
+    const parsed = parseSource(block.markdown, { translateLinkLabels: true });
     if (
       parsed.length !== 1 ||
       !["paragraph", "heading", "code", "html", "thematicBreak"].includes(
@@ -640,6 +641,14 @@ export async function translateArticle(
           value,
         ]),
       ),
+      ...(source.linkBoundaries
+        ? {
+            linkBoundaries: source.linkBoundaries.map(({ open, close }) => ({
+              open: rename(open),
+              close: rename(close),
+            })),
+          }
+        : {}),
     };
   });
   const partialParagraphs = new Map<string, Generation["paragraphs"][number]>();

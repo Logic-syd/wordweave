@@ -8,13 +8,15 @@
 
 当前聚焦英文网页翻译：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
 
-**当前修复源码为 1.0.2，自测包尚未提交商店；用户已提交 1.0.0 审核，审核结果尚未确认。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
+**当前修复源码为 1.0.3，自测包尚未提交商店；用户已提交 1.0.0 审核，审核结果尚未确认。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
+
+1.0.3 修复链接文字整段留成英文、破坏句子结构的问题。可见链接文字与周围正文一起翻译，目标地址与标题由本地保护、还原；例如 `said on Wednesday` 不再因位于链接里而强制保留英文。免费和 AI 翻译共用该规则，不为翻译每个链接增加请求；边界丢失、重复或错位时保留原文。补齐 `NSA warning` 等词卡两侧的英文单词空格，点击链接里的词卡不会跳走。旧译文缓存已隔离；网页版默认的 Markdown 链接保护不变。
 
 1.0.2 将 AI 设置的接口地址做成常用地址下拉列表，包含 GPT／OpenAI、Claude、Grok 和 DeepSeek，选中后显示完整 Base URL。只有选择「其他地址」才显示手填输入框；已保存的自定义地址可以恢复。切换地址会清空待填写的 Key，并显示接收域名；选择本身不会保存设置、申请权限或发起 API 请求。继续包含 1.0.1 的新闻段落漏译修复。
 
 1.0.1 修复普通文章里带股票、批注等行内按钮／SVG 时整段被跳过的问题。提取器忽略控件标签，翻译其余完整正文并保留链接；该类段落在原文下方显示译文，原按钮与事件保持原位。按钮状态改变不撤掉译文，原正文或链接改变时丢弃旧译文。操作控件行、表单、输入框和媒体仍不作为文章正文。`npm run test:extension:news` 使用自写的同类新闻页面结构验证；云环境访问用户提供的 CNBC 链接返回 403，未取得该页实时 DOM，不宣称已经完成 CNBC 原生安装实测。
 
-已提交的 1.0.0 商店资料见[首次提交说明](store/chrome/submission.md)。本分支的 1.0.2 仅准备自测修复包；完整商店更新资料尚未刷新，`extension:release` 的版本检查会阻止复用旧截图。开发构建仍使用 `npm run extension:dev`。
+已提交的 1.0.0 商店资料见[首次提交说明](store/chrome/submission.md)。本分支的 1.0.3 仅准备自测修复包；完整商店更新资料尚未刷新，`extension:release` 的版本检查会阻止复用旧截图。开发构建仍使用 `npm run extension:dev`。
 
 0.4.8 修复 DeepSeek 返回词卡时因标题大小写、共享词条的单复数、原句格式差异而中断翻译的问题。插件提供原句编号并在本机还原引用；能确定对应关系的表达恢复成原文实际写法。没有标成词卡、但已有定义且能对应原文的英文会在本地补上词卡，不增加请求。编造原句、跨段误引用及无依据的表达仍会拒绝；一次自动重试会得到具体的引用纠错提示。隔离旧 AI 缓存，免费翻译不受影响。
 
@@ -30,7 +32,7 @@ AI 保存前显示费用、数据去向和第三方服务的简短提示，可�
 - 开启「网页悬浮按钮」时，Chrome 会请求 `https://*/*` 网页访问权限。授权后在 HTTPS 页右侧显示小精灵；仅点击才读取并发送正文。再次点击恢复原文，再点显示已有译文，不重复请求。正常翻译只显示按钮状态，错误时展开提示；关闭开关停止后续页面注入，并隐藏已打开页面的按钮。浏览器中已授予的网站权限可在 Chrome 的扩展设置另行撤销。
 - 默认免费：Google 普通翻译；在本机用专业词表、实用搭配和内置词典匹配有学习价值的英文。不为挑词、释义或打开词卡额外请求网络。词典来源与许可见 [本地词典说明](data/README.md)。
 - 生词按原文长度和位置挑选，不再设置每段 1／2／3 个的固定上限。中等档的 113 词回归段落保留 6 个表达。优先完整术语，其次实用动词、名词和搭配；基础词和复合词碎片不用于凑数。仅把与译文可靠对应的英文嵌入正文，不追加独立词表。极短的基础句或缺少可靠对应时可少保留；词典对齐不是语义模型，覆盖与语境判断仍有局限。
-- 免费服务改动代码／链接保护标记时，会丢弃该次结果，只翻译周围文字，并由本地恢复原代码和链接。单段内容校验失败不阻止其余段落；网络、鉴权或限流错误仍停止排队请求。恢复失败的段落保留原文，并显示未完成状态。
+- 链接文字参与正文翻译，网址保持原值。免费服务改动代码保护标记时，丢弃该次结果，只翻译周围文字，并由本地恢复原代码；链接边界损坏时保留原文，不拆句猜测。单段内容校验失败不阻止其余段落；网络、鉴权或限流错误仍停止排队请求。恢复失败的段落保留原文，并显示未完成状态。
 - 翻译整段正文，再保留有用的英文表达。X 的长文章、帖子和回复在原段落下方显示完整译文，不移动原有节点；普通文章直接显示学习译文。输入框、导航和代码块不参与翻译。长文页优先处理文章，不拿侧栏、界面标题或回复代替正文。
 - X 长文按顺序分批翻译，显示正文完成数量；识别不全、只有标题或仍有未译段落时，不显示「翻译完成」。「恢复原文」会暂停尚未发出的批次；切回译文复用已有结果，要继续剩余批次需点「继续翻译剩余正文」。
 - 「恢复原文」与「显示翻译」来回切换复用本页已有结果，不重新请求翻译。滚动加载的新帖子需点「翻译新内容」，只发送尚未翻译的正文；页面更新不会自动发起请求。帖子被编辑或复用时移除旧译文，避免错配。
@@ -93,7 +95,9 @@ The browser translation tool in **语境 · Wordweave**, maintained in the same 
 
 The extension focuses on translating English webpages into Chinese while retaining useful English expressions. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
 
-**The current fix candidate is 1.0.2, not submitted to the store. The user submitted 1.0.0 for review; its approval status is unconfirmed. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
+**The current fix candidate is 1.0.3, not submitted to the store. The user submitted 1.0.0 for review; its approval status is unconfirmed. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
+
+Version 1.0.3 translates visible link wording with its surrounding sentence instead of forcing the entire label to stay English. Exact destinations and titles are restored locally. Free and AI modes share this rule without a separate request per link; missing, repeated or misordered link markers keep the paragraph original. English words adjacent to term buttons receive spaces, including across emphasis or links. Clicking a word card inside a link does not navigate away. Older cached translations are isolated; the web app's default Markdown protection is unchanged.
 
 Version 1.0.2 offers a Base URL dropdown for GPT/OpenAI, Claude, Grok, and DeepSeek, with the full address shown after selection. Manual entry appears only for other addresses; saved custom addresses are restored. Changing the destination clears the pending key input and displays the recipient domain. Selecting an address does not save settings, request permissions, or call an API. It also includes the 1.0.1 news-paragraph fix.
 
@@ -113,7 +117,7 @@ Before saving AI settings, a short notice explains charges, data destinations, a
 - **Compact controls:** Choose the translation service, English retention, and gloss display in the toolbar popup. Optional AI settings open inside the same popup.
 - **Floating button:** Enabling it requests optional `https://*/*` access. It appears on HTTPS pages but reads/sends text only after a click. Further clicks restore the original or reuse existing translations without new requests. Disabling stops future injection and hides existing buttons. Previously granted site access can be revoked separately in Chrome extension settings.
 - **Vocabulary throughout the article:** Density scales with paragraph length instead of fixed 1/2/3-term limits; the 113-word regression paragraph retains six expressions at medium. Prefer whole technical terms, then useful verbs, nouns and collocations. Skip elementary words and compound fragments. Only reliable alignment is inserted inline, never a separate list. Very short basic sentences or unreliable matches can fall below the target. Dictionary alignment has limited coverage and is not a semantic model.
-- **Code/link recovery:** If free translation damages protection markers, that answer is discarded. Only surrounding text is translated, with exact protected values restored locally. An invalid paragraph does not cancel later valid paragraphs; network, authentication and rate-limit failures still stop queued requests. Unrecoverable paragraphs remain original and report incomplete status.
+- **Code/link recovery:** Visible link wording participates in sentence translation while destinations stay unchanged. Damaged code markers discard the answer and retry surrounding prose with exact code restored locally. Damaged link boundaries keep the paragraph original instead of splitting it and guessing. An invalid paragraph does not cancel later valid paragraphs; network, authentication and rate-limit failures still stop queued requests. Unrecoverable paragraphs remain original and report incomplete status.
 - **Full paragraphs:** The entire prose is translated before useful English expressions are retained. X long articles, posts and replies show a complete translation beneath each original block without moving native nodes. Ordinary webpages show the learning translation in place. Editors, navigation and code blocks are excluded. Article pages prioritize the body, never substituting sidebar headings or replies.
 - **Long articles:** Ordered batches show body-paragraph coverage. Incomplete extraction, a translated title alone, or missing paragraphs cannot report completion. Restoring the original pauses unsent batches; showing translation reuses available results. Resume remaining batches explicitly with **Continue translating** (`继续翻译剩余正文`).
 - **Original / translation:** Display switches reuse existing in-page results without new translation requests. Click **Translate new content** (`翻译新内容`) after scrolling to send only untranslated posts; DOM updates do not trigger provider calls. Edited or recycled posts discard stale translations.
