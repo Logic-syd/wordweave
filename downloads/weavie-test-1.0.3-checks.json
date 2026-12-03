@@ -1,0 +1,45 @@
+{
+  "version": "1.0.3",
+  "archive": "weavie-test-1.0.3.zip",
+  "sha256": "c83f617c434a6d2d3a12db6611049d683209f4aba9d2e5b2456bd91c2e70e5c7",
+  "bytes": 584522,
+  "files": [
+    "ECDICT-LICENSE.txt",
+    "THIRD_PARTY_NOTICES.txt",
+    "background.js",
+    "content.js",
+    "icons/icon-128.png",
+    "icons/icon-16.png",
+    "icons/icon-32.png",
+    "icons/icon-48.png",
+    "icons/icon.svg",
+    "manifest.json",
+    "options.html",
+    "options.js",
+    "popup.html",
+    "popup.js",
+    "privacy.html",
+    "ui.css",
+    "usage.html"
+  ],
+  "sourceCommit": "3b5a58901fff95074ca6bacc01d75540b5483b4b",
+  "storeStatus": "not-submitted",
+  "checks": {
+    "package": "passed",
+    "typecheck": "passed",
+    "modifiedFilesLint": "passed",
+    "unit": 137,
+    "linkedProseBrowser": 3,
+    "domBrowser": 14,
+    "newsBrowser": 4,
+    "workerContentHarness": 21,
+    "credentialPatternScan": "passed",
+    "permissions": "unchanged"
+  },
+  "liveProviderVerification": "not-completed: Node transport failed/timed out; Google via environment HTTP transport returned HTTP 429; no paid AI calls",
+  "limitations": [
+    "Browser responses and Chrome APIs are explicit fixtures; native MV3 installation and permissions are not verified.",
+    "No live CNBC DOM was obtained. Prior HTTP 403.",
+    "Official 1.0.0 store assets are unchanged; this is a self-test package."
+  ]
+}
