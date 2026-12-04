@@ -141,6 +141,94 @@ describe("bounded daily editorial revisions", () => {
       ),
     ).toThrow();
   });
+  it("keeps protected paragraphs untouched when a density-only response echoes unsolicited damaged text", () => {
+    const draft = candidate();
+    const change = patch();
+    const protectedBlock = blocks.find((b) => Object.keys(b.protected).length)!;
+    const unexpected = {
+      id: protectedBlock.id,
+      segments: [{ type: "text" as const, text: "丢失保护内容" }],
+    };
+    const result = applyDailyRevision(
+      source,
+      draft,
+      { ...change, paragraphs: [...change.paragraphs, unexpected] },
+      limits,
+      new Set(change.paragraphs.map((p) => p.id)),
+    );
+    expect(result.paragraphs.find((p) => p.id === protectedBlock.id)).toEqual(
+      draft.paragraphs.find((p) => p.id === protectedBlock.id),
+    );
+    const unsafe = structuredClone(change);
+    unsafe.paragraphs[0].segments.push({
+      type: "text",
+      text: " [新增](https://injected.example)",
+    });
+    expect(() =>
+      applyDailyRevision(
+        source,
+        draft,
+        unsafe,
+        limits,
+        new Set(change.paragraphs.map((p) => p.id)),
+      ),
+    ).toThrow();
+  });
+  it("sends only planned unprotected prose for a density-only repair, preserving saved receipts and other content", async () => {
+    const draft = candidate();
+    const currentWords = learningEnglishWords(draft, source);
+    const fetcher = vi.fn(async (_url, init: RequestInit) => {
+      const request = JSON.parse(String(init.body));
+      const data = JSON.parse(request.messages[1].content);
+      const ids = data.retentionPlan.paragraphs.map(
+        (p: { id: string }) => p.id,
+      );
+      expect(ids.length).toBeGreaterThan(1);
+      expect(data.source.map((b: { id: string }) => b.id)).toEqual(
+        expect.arrayContaining(ids),
+      );
+      expect(data.source).toHaveLength(ids.length);
+      for (const paragraph of data.source) {
+        expect(paragraph.protectedTokens).toEqual([]);
+        expect(
+          Object.keys(blocks.find((b) => b.id === paragraph.id)!.protected),
+        ).toHaveLength(0);
+      }
+      expect(data.current.paragraphs.map((p: { id: string }) => p.id)).toEqual(
+        data.source.map((b: { id: string }) => b.id),
+      );
+      expect(request.messages[0].content).toContain("纯英文密度修订");
+      const paragraph = structuredClone(
+        draft.paragraphs.find((p) => p.id === ids[0])!,
+      );
+      // The fixture changes no words: it must fail the full-article minimum,
+      // without checkpointing or spending more than its single model attempt.
+      return completion({ terms: [], paragraphs: [paragraph] });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const model = new DailyModel(directory);
+    await expect(
+      reviseDailyVersion(
+        model,
+        "1",
+        "high",
+        source,
+        draft,
+        {
+          minimum: currentWords + 25,
+          issues: ["英文保留量不足"],
+          densityOnly: true,
+        },
+        AbortSignal.timeout(5000),
+      ),
+    ).rejects.toThrow("English words");
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(model.statistics().requests).toBe(1);
+    expect(
+      JSON.parse(readFileSync(join(directory, "journal.json"), "utf8"))
+        .checkpoints,
+    ).toEqual({});
+  });
   it("rejects invented word-card quotes and insufficient retention", () => {
     const change = patch();
     const word = change.paragraphs[0].segments.find((s) => s.type === "term")!;

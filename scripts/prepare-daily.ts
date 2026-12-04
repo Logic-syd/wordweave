@@ -408,7 +408,12 @@ async function main() {
               retention,
               sourceText,
               versions[retention].content,
-              { issues: feedback, minimum, maximum },
+              {
+                issues: feedback,
+                minimum,
+                maximum,
+                densityOnly: reviewed && !issues.length,
+              },
               signal,
               validationFeedback,
             ),
