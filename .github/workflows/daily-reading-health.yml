@@ -6,9 +6,12 @@ on:
   schedule:
     # Separate checks catch missing editions even when a publisher trigger was
     # skipped. This still depends on GitHub's scheduler; not an external SLA.
-    - cron: "47 5 * * *"
-    - cron: "47 13 * * *"
-    - cron: "47 22 * * *"
+    - cron: "20 23 * * *"
+      timezone: "Europe/Berlin"
+    - cron: "55 23 * * *"
+      timezone: "Europe/Berlin"
+    - cron: "0 7 * * *"
+      timezone: "Europe/Berlin"
   workflow_dispatch:
     inputs:
       date:
@@ -36,4 +39,5 @@ jobs:
           PUBLICATION_DATE: ${{ inputs.date }}
           PUBLISHER_RUN_TITLE: ${{ github.event.workflow_run.display_title }}
           PUBLISHER_RUN_CREATED_AT: ${{ github.event.workflow_run.created_at }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
         run: node scripts/check-daily-publication.mjs

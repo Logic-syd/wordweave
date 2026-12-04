@@ -23,7 +23,9 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 更新 Key 后可先勾选 **Only check DeepSeek credentials and model** 运行，只验证鉴权和模型可用性，不生成或发布文章。
 
-每天 UTC 03:17 首次调度，06:17、09:17、12:17、15:17、18:17、21:17 为补偿检查（柏林冬季 04:17 首次，随后每三小时检查到 22:17；夏季顺延一小时）。早上的触发被延迟或跳过时，下午和晚上仍有补跑机会。同日任务串行，已发布的日期复用成品，不重复生成；未完成阶段复用该日期缓存检查点与预算。GitHub 可能延迟运行，公开仓库长期无活动时也可能停用定时任务，因此这些时间不是准时发布保证。
+按站主 2026 年 12 月 4 日的要求，改为每天柏林时间 23:00 提前准备次日两篇，23:30 保留一次补跑。两条 cron 都使用 GitHub 原生 `timezone: Europe/Berlin`，冬夏令时都保持当地 23:00／23:30，无需切换 UTC 配置。例如 12 月 4 日晚间准备 12 月 5 日的期次；延迟或排队跨过午夜时仍准备这个即将到来的早晨，不跳到后一天。手动运行留空日期仍处理柏林当天，明确填写日期则按填写值处理。
+
+同一期次的任务串行，已发布的日期复用成品，不重复生成；未完成阶段复用该日期缓存检查点与预算，不因 23:30 补跑或跨午夜而清零。GitHub 可能延迟运行，公开仓库长期无活动时也可能停用定时任务，因此配置的时刻不是准时发布保证。原生时区语法见 [GitHub schedule 文档](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onschedule)。
 
 每次作业先通过官方模型列表接口检查 Key 和配置的模型，不发送文章、不发起生成请求；即使旧文章已经存在，也会检查当前凭据。鉴权失败请更新 Actions 中的 `DAILY_DEEPSEEK_API_KEY`，模型不可用请核对 `DAILY_DEEPSEEK_MODEL`。云环境能调用 DeepSeek 不代表 GitHub Actions 的独立密钥也有效。
 
@@ -43,7 +45,7 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 已从公开下载地址取回 12 月 4 日清单与文章文件，SHA-256 为 `d19d955895c47b5b6931faa06ca18544b040540428a24a43f468d8bb36a0379a`，与清单一致，并重新通过完整成品校验。发布后自动复核 [47310176927](https://github.com/Logic-syd/wordweave/actions/runs/47310176927) 成功。本日累计 38 次生成请求尝试、389,647 记录 tokens、1,135,912 输入字符，均包含失败及中间自动补跑，未提高预算；这不是服务商最终账单。本次恢复为手动触发，不代表已经验证了次日 cron 的准时性。
 
-`Check daily reading publication` 在 UTC 05:47、13:47、22:47 独立检查当天清单与文章文件的 SHA-256；也会在生成任务报告成功后复核实际公开成品。旧日期、仅检查 Key 成功、清单有条目但文件不一致都不能算今日发布成功。检查不调用 DeepSeek，不自动增加预算或生成文章。
+`Check daily reading publication` 在柏林时间 23:20、23:55 检查正在准备的次日期次，07:00 再复核当天期次，均自动适配冬夏令时；也会在生成任务报告成功后复核其实际日期的公开成品。晚间检查不能因当天旧期次已经存在就误报次日已发布；同一期次正在生成且未超过 30 分钟时明确显示等待。旧日期、仅检查 Key 成功、清单有条目但文件不一致都不能算目标期次发布成功。检查不调用 DeepSeek，不自动增加预算或生成文章。
 
 生成任务失败会产生 Actions 失败通知；缺更检查发现当天成品缺失也会明确失败。开发者需在 GitHub → Settings → Notifications → Actions 开启 Email，可选只通知失败的任务。邮件发往 GitHub 配置的通知邮箱，而非自动使用 Chrome 商店联系邮箱；如需工作邮箱，先在 GitHub 账号中添加并验证后设置为通知邮箱。代码不包含 SMTP 密码，不从当前聊天后台发信。邮件发送与送达受 GitHub 通知设置及邮件服务影响，需实际收到一次确认。
 
@@ -59,13 +61,13 @@ After the input budget is exhausted, stop by default. Only with the owner's expl
 
 When resuming the same approved recovery, `recovery_requests` can reduce the run to its one or two remaining calls; the cumulative character cap does not increase automatically. Only renewed owner authorization permits selecting a bounded cumulative limit of 1,400,000 or 1,500,000; previous usage remains counted. **Inspect saved daily reading** exports existing generated drafts and reviews for inspection, with one-day retention, no model calls and no budget changes.
 
-Run **Prepare daily reading** once from Actions, leaving the date blank for today in Berlin. A past date checks or prepares only that edition, not today's. The run title and summary show the target date and cumulative usage. Verify that today's two articles appear in the public index, rather than relying only on a green workflow status.
+For a manual run, start **Prepare daily reading** from Actions and leave the date blank for today in Berlin. A past date checks or prepares only that edition, not today's. Scheduled nightly runs prepare the coming morning's edition instead. The run title and summary show the target date and cumulative usage. Verify that the target edition's two articles appear in the public index, rather than relying only on a green workflow status.
 
 Run names distinguish **Check DeepSeek access** from **Publish daily reading**. A successful check-only run does not mean an article was generated; verify the dated public index after a publishing run.
 
 After updating the key, select **Only check DeepSeek credentials and model** to verify access without generating or publishing content.
 
-The primary cron runs at 03:17 UTC, with recovery runs at 06:17, 09:17, 12:17, 15:17, 18:17 and 21:17. In winter Berlin time, checks start at 04:17 and repeat every three hours through 22:17; summer is one hour later. Afternoon/evening checks provide recovery opportunities if morning triggers are delayed or dropped. Runs are serialized. Published dates reuse their editions without generating again; unfinished stages reuse the date's cached checkpoints and budget. GitHub may delay schedules or disable them after repository inactivity; these times are not guaranteed publication deadlines.
+The primary cron prepares the next morning's edition at 23:00 Berlin time, with one recovery run at 23:30. Both use GitHub's native `Europe/Berlin` timezone, keeping the local times stable through DST. A delayed or queued run crossing midnight keeps the coming morning's date instead of skipping another day. Health checks at 23:20 and 23:55 verify that upcoming edition; 07:00 verifies the current day. Completion checks retain the publisher's date. Runs are serialized. Published dates reuse their editions without generating again; unfinished stages reuse the edition's cached checkpoints and unchanged budget. GitHub may delay schedules or disable them after repository inactivity; these times are not guaranteed publication deadlines.
 
 Every job first checks the key and configured model against the official model-list endpoint, without sending articles or making generation requests. This check also runs when an older edition already exists. Update the Actions secret `DAILY_DEEPSEEK_API_KEY` for authentication failures, or check `DAILY_DEEPSEEK_MODEL` if the model is unavailable. Working credentials in the cloud development environment do not establish that GitHub Actions' separate secret is valid.
 

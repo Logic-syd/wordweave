@@ -1,19 +1,14 @@
 import { createHash } from "node:crypto";
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import {
+  berlinPublicationDate,
+  nightlyPublicationDate,
+  publicationDateForRun,
+} from "./daily-schedule.mjs";
+export { berlinPublicationDate } from "./daily-schedule.mjs";
 
 const repository = "Logic-syd/wordweave";
-export function berlinPublicationDate(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Berlin",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
-  return ["year", "month", "day"]
-    .map((type) => parts.find((p) => p.type === type).value)
-    .join("-");
-}
 
 /** A missing edition is pending while its own bounded publisher is active.
  * Key-only checks, another date, finished jobs and stale runs cannot suppress
@@ -30,9 +25,11 @@ export function activeDailyGeneration(runs, date, now) {
       return false;
     const created = new Date(run.created_at);
     if (!Number.isFinite(created.getTime())) return false;
-    const target =
-      title.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] ??
-      berlinPublicationDate(created);
+    const target = publicationDateForRun({
+      runTitle: title,
+      createdAt: run.created_at,
+      now,
+    });
     const elapsed =
       now.getTime() - Date.parse(run.run_started_at || run.created_at);
     return target === date && elapsed >= 0 && elapsed < 30 * 60_000;
@@ -89,7 +86,9 @@ export async function checkDailyPublication({
       .sort()
       .at(-1) ?? "none";
   if (!entry) {
-    if (date === berlinPublicationDate(now)) {
+    if (
+      [berlinPublicationDate(now), nightlyPublicationDate(now)].includes(date)
+    ) {
       const runs = await request(
         "actions/workflows/daily-reading.yml/runs?per_page=20",
       );
@@ -131,16 +130,15 @@ export async function checkDailyPublication({
 }
 
 async function main() {
-  const date =
-    process.env.PUBLICATION_DATE ||
-    process.env.PUBLISHER_RUN_TITLE?.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] ||
-    berlinPublicationDate(
-      process.env.PUBLISHER_RUN_CREATED_AT
-        ? new Date(process.env.PUBLISHER_RUN_CREATED_AT)
-        : new Date(),
-    );
   const workflow = process.env.GITHUB_WORKFLOW;
   try {
+    const date = publicationDateForRun({
+      requestedDate: process.env.PUBLICATION_DATE,
+      runTitle: process.env.PUBLISHER_RUN_TITLE,
+      createdAt: process.env.PUBLISHER_RUN_CREATED_AT,
+      eventName: process.env.GITHUB_EVENT_NAME,
+      schedule: process.env.SCHEDULE_CRON,
+    });
     const result = await checkDailyPublication({
       date,
       token: process.env.GITHUB_TOKEN,

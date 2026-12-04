@@ -62,6 +62,56 @@ it("keeps a missing edition pending while the same date is genuinely generating"
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
+it("checks the upcoming edition at night without treating an active nightly publisher as a missing-edition failure", async () => {
+  const now = new Date("2026-12-04T22:20:00Z");
+  const fetcher = vi.fn<typeof fetch>(async (url) =>
+    String(url).includes("index.json")
+      ? file(
+          JSON.stringify({
+            schemaVersion: 1,
+            editions: [{ date: "2026-12-04", sha256: "old" }],
+          }),
+        )
+      : Response.json({
+          workflow_runs: [
+            {
+              id: 456,
+              display_title: "Publish daily reading · nightly (Europe/Berlin)",
+              status: "in_progress",
+              created_at: "2026-12-04T22:00:00Z",
+            },
+          ],
+        }),
+  );
+  expect(
+    await checkDailyPublication({
+      date: "2026-12-05",
+      token: "fixture-key",
+      fetcher,
+      now,
+    }),
+  ).toMatchObject({
+    published: false,
+    pending: true,
+    date: "2026-12-05",
+    latest: "2026-12-04",
+  });
+  expect(
+    activeDailyGeneration(
+      [
+        {
+          id: 456,
+          display_title: "Publish daily reading · nightly (Europe/Berlin)",
+          status: "in_progress",
+          created_at: "2026-12-04T22:00:00Z",
+        },
+      ],
+      "2026-12-04",
+      now,
+    ),
+  ).toBeUndefined();
+});
+
 it("does not hide missing editions behind failed, stale, historical or key-only runs", () => {
   const run = {
     id: 123,
