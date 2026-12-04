@@ -27,6 +27,8 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 同一期次的任务串行，已发布的日期复用成品，不重复生成；未完成阶段复用该日期缓存检查点与预算，不因 23:30 补跑或跨午夜而清零。GitHub 可能延迟运行，公开仓库长期无活动时也可能停用定时任务，因此配置的时刻不是准时发布保证。原生时区语法见 [GitHub schedule 文档](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onschedule)。
 
+晚间排程提交 `3d0821d` 已进入 `main`，34 项日期、缺更检查、修订与成品测试以及 TypeScript、lint 通过，覆盖冬夏令时、月底／年末、午夜延迟及手动历史日期。已从 GitHub 读取两份正式 workflow，确认柏林时区排程且状态均为 active；新代码的只读复核 [47312394531](https://github.com/Logic-syd/wordweave/actions/runs/47312394531) 成功。本次只核对 12 月 4 日的已发布成品，没有发起 DeepSeek 生成；这不代表尚未发生的首轮 23:00 定时运行已验证。
+
 每次作业先通过官方模型列表接口检查 Key 和配置的模型，不发送文章、不发起生成请求；即使旧文章已经存在，也会检查当前凭据。鉴权失败请更新 Actions 中的 `DAILY_DEEPSEEK_API_KEY`，模型不可用请核对 `DAILY_DEEPSEEK_MODEL`。云环境能调用 DeepSeek 不代表 GitHub Actions 的独立密钥也有效。
 
 2026-12-03 排查确认：12 月 2 日有自动任务，但在基础译文的词卡原句校验处失败；截至 12 月 3 日柏林下午，尚无当天自动触发记录。成功的手动补跑不代表定时流程已稳定。定时配置已拆为七个独立条目；GitHub 自身仍可能延迟或丢失调度，不能把这个改动当作已验证的准时保证。
