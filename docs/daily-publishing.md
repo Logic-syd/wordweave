@@ -43,7 +43,9 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 最终补发 [12 月 5 日任务](https://github.com/Logic-syd/wordweave/actions/runs/47651344036) 与 [12 月 6 日任务](https://github.com/Logic-syd/wordweave/actions/runs/47651342318) 均成功，每日两篇。已独立下载公开文件、核对清单 SHA-256 并重新执行成品校验：12 月 5 日为 `28d18d89c070df190c9ffc245e7e9c862d13e58351b19e6c3a78926f021ae6f3`，12 月 6 日为 `3223692d9239f48b53a3e476ee9ff07e54511ca7bc3b87eada69553b22ebc2a0`。两次发布后的自动复核 [47651481736](https://github.com/Logic-syd/wordweave/actions/runs/47651481736)、[47651617095](https://github.com/Logic-syd/wordweave/actions/runs/47651617095) 均成功。这是手动恢复的证据，不代表后续定时运行已成功。
 
-发布隔离现改为按篇交付，通过单篇即提交推送、后续只追加，不再等待两篇全部完成。保留所有单篇质量检查；剩余篇目失败仍报错，不伪装整期成功。对应验证包括 78 项每日内容测试、5 项浏览器端到端测试、TypeScript、修改文件 lint 和网站生产构建。临时本地 Git 远端实际验证了第一篇独立推送、第二篇追加、拒绝改写，以及推送失败后即使无暂存差异也再次推送；浏览器验证了同日期补篇后的缓存刷新和旧收藏离线读取。未新建队列、数据库或服务。
+发布隔离现改为按篇交付，通过单篇即提交推送、后续只追加，不再等待两篇全部完成。保留所有单篇质量检查；剩余篇目失败仍报错，不伪装整期成功。对应验证包括 78 项每日内容测试、本地生产构建的 5 项浏览器端到端测试、TypeScript、修改文件 lint 和网站生产构建。临时本地 Git 远端实际验证了第一篇独立推送、第二篇追加、拒绝改写，以及推送失败后即使无暂存差异也再次推送；浏览器验证了同日期补篇后的缓存刷新和旧收藏离线读取。未新建队列、数据库或服务。
+
+发布隔离提交 `699447a` 已推送 `main`。新代码的 [Actions 复跑 47652617574](https://github.com/Logic-syd/wordweave/actions/runs/47652617574) 成功，日志明确记录 `2026-12-06 already published (2 articles); no model requests`、`Everything up-to-date`，最终推送检查没有改写成品。匿名访问线上 `/read` 返回 HTTP 200，下载的实际网页脚本包含新增的只允许追加校验，可确认前端修复已部署。远程 Chromium 检查受当前环境证书信任限制，未将它计为通过；上述 5 项浏览器测试针对本地生产构建和明确的远程清单夹具，不等同于真实线上浏览器全流程验证。
 
 ### 缺更检查与邮件提醒 / Missing-edition checks and email
 
