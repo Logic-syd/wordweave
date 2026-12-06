@@ -150,7 +150,7 @@ export function validateDailyLearningVersion(
         )
       )
         throw new Error(
-          "Daily learning paragraphs need a real Chinese translation.",
+          `Daily learning paragraphs need a real Chinese translation. Paragraph ${p.id} must contain substantive Chinese in text segments, not only English or word-card glosses.`,
         );
     }
     for (const s of p.segments)

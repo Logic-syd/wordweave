@@ -17,7 +17,11 @@ import {
   validateDailySource,
 } from "./daily-source";
 import { polishDailyVersion } from "./daily-polish";
-import { issuesForLevel, reviseDailyVersion } from "./daily-revision";
+import {
+  issuesForLevel,
+  reviseDailyVersion,
+  densityOnlyRepair,
+} from "./daily-revision";
 import {
   dailyReviewInstruction,
   dailyReviewInput,
@@ -412,7 +416,12 @@ async function main() {
                 issues: feedback,
                 minimum,
                 maximum,
-                densityOnly: reviewed && !issues.length,
+                densityOnly: densityOnlyRepair(
+                  issues,
+                  belowPrevious,
+                  reviewed,
+                  review.issues.length,
+                ),
               },
               signal,
               validationFeedback,

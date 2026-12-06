@@ -11,6 +11,8 @@ import {
   applyDailyRevision,
   issuesForLevel,
   reviseDailyVersion,
+  reviewParagraphIds,
+  densityOnlyRepair,
 } from "../scripts/daily-revision";
 
 const article = seed[0].articles[0];
@@ -64,6 +66,68 @@ function completion(value: unknown) {
 }
 
 describe("bounded daily editorial revisions", () => {
+  it("keeps high's density repair local when the blocking review issues only name medium", () => {
+    expect(densityOnlyRepair([], true, false, 5)).toBe(true);
+    expect(
+      densityOnlyRepair(["high has an actual meaning error"], true, false, 5),
+    ).toBe(false);
+    expect(densityOnlyRepair([], true, false, 0)).toBe(false);
+    expect(densityOnlyRepair([], false, true, 0)).toBe(false);
+  });
+  it("resolves named review paragraphs and rejects invented or literal-content targets", () => {
+    const id = patch().paragraphs[0].id;
+    expect(reviewParagraphIds([`${id} medium：否定错误`], blocks)).toEqual(
+      new Set([id]),
+    );
+    expect(reviewParagraphIds(["全篇中文不自然"], blocks)).toBeUndefined();
+    expect(() => reviewParagraphIds(["p9999 high：否定错误"], blocks)).toThrow(
+      "unknown or non-prose",
+    );
+    const withCode = parseSource(source + "\n\n```js\nconst value = 42;\n```");
+    expect(() =>
+      reviewParagraphIds([`${withCode.at(-1)!.id} high`], withCode),
+    ).toThrow("non-prose");
+  });
+  it("sends only a named semantic paragraph and its cards, keeping unrelated prose unchanged", async () => {
+    const draft = candidate(),
+      change = patch(),
+      id = change.paragraphs[0].id;
+    const fetcher = vi.fn(async (_url, init: RequestInit) => {
+      const request = JSON.parse(String(init.body));
+      const data = JSON.parse(request.messages[1].content);
+      expect(data.editableParagraphIds).toEqual([id]);
+      expect(data.source.map((b: { id: string }) => b.id)).toEqual([id]);
+      expect(data.current.paragraphs.map((b: { id: string }) => b.id)).toEqual([
+        id,
+      ]);
+      const related = new Set(
+        draft.paragraphs
+          .find((p) => p.id === id)!
+          .segments.flatMap((s) => (s.type === "term" ? [s.termId] : [])),
+      );
+      expect(
+        data.current.terms.every((t: { id: string }) => related.has(t.id)),
+      ).toBe(true);
+      expect(request.messages[0].content).toContain("双重否定");
+      return completion(change);
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const result = await reviseDailyVersion(
+      new DailyModel(directory),
+      "2",
+      "medium",
+      source,
+      draft,
+      { ...limits, issues: [`${id} medium：修正否定与中文句式`] },
+      AbortSignal.timeout(5000),
+    );
+    for (const paragraph of draft.paragraphs)
+      if (paragraph.id !== id)
+        expect(result.paragraphs.find((p) => p.id === paragraph.id)).toEqual(
+          paragraph,
+        );
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
   it("repairs only the named levels, while shared issues apply to each level", () => {
     const issues = ["p0019（high 档）释义遗漏", "p0028（medium 档）否定遗漏"];
     expect(issuesForLevel(issues, "low")).toEqual([]);
