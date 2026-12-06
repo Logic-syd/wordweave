@@ -11,6 +11,7 @@ import {
 import { resolve, join } from "node:path";
 import { z } from "zod";
 import { DailyModel } from "./daily-model";
+import { restoreApprovedDailyVersions } from "./daily-resume";
 import { topicsForDay } from "./daily-topics";
 import {
   dailySourceSchema as draftSchema,
@@ -31,6 +32,7 @@ import editorialEdits from "../src/content/daily-editorial-edits.json";
 import {
   applyDailyEditorialCorrections,
   dailyVersionsFingerprint,
+  dailyEditorialPolicyFingerprint,
 } from "./daily-editorial";
 import { generateTranslated } from "../src/lib/generation-engine";
 import { GenerationRetryBudget } from "../src/lib/generation-limits";
@@ -49,6 +51,7 @@ import {
 import { englishProseWordCount, parseSource } from "../src/lib/markdown";
 import {
   dailyIndexSchema,
+  dailyArticleSchema,
   editorialReviewSchema,
   learningEnglishWords,
   publicationDate,
@@ -193,6 +196,77 @@ async function main() {
         draft.markdown.trim() +
         `\n\nFurther reading: [Official documentation](${reference}).`;
       const blocks = parseSource(sourceText);
+      const approvedStage = `${prefix}.approved-v1-${createHash("sha256").update(sourceText).digest("hex").slice(0, 20)}-${dailyEditorialPolicyFingerprint(day, slot + 1)}`;
+      const saved = model.savedCheckpoints();
+      const complete = saved[approvedStage];
+      if (complete) {
+        const article = validateDailyArticle(complete);
+        if (
+          article.id !== `sample-daily-${day}-${slot + 1}` ||
+          article.sourceText !== sourceText
+        )
+          throw new Error(
+            "Approved article checkpoint does not match this publication.",
+          );
+        if (
+          applyDailyEditorialCorrections(
+            day,
+            slot + 1,
+            sourceText,
+            article.versions,
+          ) === article.versions
+        ) {
+          articles.push(article);
+          console.log(
+            `[daily] article ${prefix}: reused the exact approved article; no model requests`,
+          );
+          continue;
+        }
+      }
+      const recovered = restoreApprovedDailyVersions(sourceText, prefix, saved);
+      if (recovered) {
+        const recoveredVersions = Object.fromEntries(
+          publicationLevels.map((level) => [
+            level,
+            {
+              content: recovered.contents[level].content,
+              processing: model.receipt(recovered.contents[level].stage),
+            },
+          ]),
+        ) as DailyArticle["versions"];
+        const article = validateDailyArticle({
+          id: `sample-daily-${day}-${slot + 1}`,
+          title: draft.title,
+          topic,
+          sourceText,
+          references: [reference],
+          sourceProcessing: model.receipt(`${prefix}.source`),
+          versions: recoveredVersions,
+          review: {
+            result: recovered.review.result,
+            processing: model.receipt(recovered.review.stage),
+          },
+        });
+        if (
+          applyDailyEditorialCorrections(
+            day,
+            slot + 1,
+            sourceText,
+            article.versions,
+          ) === article.versions
+        ) {
+          await model.checkpoint(
+            approvedStage,
+            dailyArticleSchema,
+            async () => article,
+          );
+          articles.push(article);
+          console.log(
+            `[daily] article ${prefix}: recovered exact versions matching their saved approval; no model requests`,
+          );
+          continue;
+        }
+      }
       let versions = {} as DailyArticle["versions"];
       // Generate medium first so other levels can reuse its expression senses.
       for (const retention of ["medium", "low", "high"] as const) {
@@ -433,18 +507,22 @@ async function main() {
           };
         }
       }
-      articles.push(
-        validateDailyArticle({
-          id: `sample-daily-${day}-${slot + 1}`,
-          title: draft.title,
-          topic,
-          sourceText,
-          references: [reference],
-          sourceProcessing: model.receipt(`${prefix}.source`),
-          versions,
-          review: { result: review, processing: model.receipt(reviewStage) },
-        }),
+      const article = validateDailyArticle({
+        id: `sample-daily-${day}-${slot + 1}`,
+        title: draft.title,
+        topic,
+        sourceText,
+        references: [reference],
+        sourceProcessing: model.receipt(`${prefix}.source`),
+        versions,
+        review: { result: review, processing: model.receipt(reviewStage) },
+      });
+      await model.checkpoint(
+        approvedStage,
+        dailyArticleSchema,
+        async () => article,
       );
+      articles.push(article);
     }
     const edition = validateDailyEdition({
       schemaVersion: 1,

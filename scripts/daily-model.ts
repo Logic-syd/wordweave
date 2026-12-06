@@ -133,6 +133,9 @@ export class DailyModel {
     this.save();
     return value;
   }
+  savedCheckpoints(): Record<string, unknown> {
+    return structuredClone(this.journal.checkpoints);
+  }
   receipt(prefix: string) {
     const calls = this.journal.calls.filter((call) =>
       call.stage.startsWith(prefix),

@@ -90,3 +90,60 @@ it("binds documented edits to exact drafts and invalidates their previous review
     ),
   ).toThrow("exact text segment");
 });
+
+it("lets an exact human correction translate an unsuitable term back to Chinese without preserving an unused card or approval", () => {
+  const article = structuredClone(seed[0].articles[0]) as DailyArticle;
+  const p = article.versions.high.content.paragraphs.find((p) =>
+    p.segments.some(
+      (s) => s.type === "term" && s.text.split(/\s+/).length === 1,
+    ),
+  )!;
+  const index = p.segments.findIndex(
+    (s) => s.type === "term" && s.text.split(/\s+/).length === 1,
+  );
+  const segment = p.segments[index];
+  if (segment.type !== "term") throw new Error("Fixture requires a term");
+  const fingerprint = dailyVersionsFingerprint(
+    article.sourceText,
+    article.versions,
+  );
+  const fixed = applyDailyEditorialCorrections(
+    "2026-12-06",
+    2,
+    article.sourceText,
+    article.versions,
+    [
+      {
+        date: "2026-12-06",
+        slot: 2,
+        expectedFingerprint: fingerprint,
+        reason: "Exact fixture correction; still needs new model review",
+        edits: [
+          {
+            level: "high",
+            paragraphId: p.id,
+            segmentIndex: index,
+            before: segment.text,
+            after: segment.meaning,
+          },
+        ],
+      },
+    ],
+  );
+  expect(
+    fixed.high.content.paragraphs.find((x) => x.id === p.id)!.segments[index],
+  ).toEqual({ type: "text", text: segment.meaning });
+  expect(dailyVersionsFingerprint(article.sourceText, fixed)).not.toBe(
+    fingerprint,
+  );
+  expect(
+    article.versions.high.content.paragraphs.find((x) => x.id === p.id)!
+      .segments[index].type,
+  ).toBe("term");
+  const used = new Set(
+    fixed.high.content.paragraphs.flatMap((p) =>
+      p.segments.flatMap((s) => (s.type === "term" ? [s.termId] : [])),
+    ),
+  );
+  expect(fixed.high.content.terms.every((t) => used.has(t.id))).toBe(true);
+});

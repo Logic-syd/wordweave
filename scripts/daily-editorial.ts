@@ -6,6 +6,17 @@ import {
   type DailyArticle,
 } from "../src/lib/daily-publication";
 
+export function dailyEditorialPolicyFingerprint(date: string, slot: number) {
+  return createHash("sha256")
+    .update(
+      JSON.stringify(
+        corrections.filter((c) => c.date === date && c.slot === slot),
+      ),
+    )
+    .digest("hex")
+    .slice(0, 12);
+}
+
 export function dailyVersionsFingerprint(
   sourceText: string,
   versions: DailyArticle["versions"],
@@ -48,11 +59,28 @@ export function applyDailyEditorialCorrections(
       (p) => p.id === edit.paragraphId,
     );
     const segment = paragraph?.segments[edit.segmentIndex];
-    if (segment?.type !== "text" || segment.text !== edit.before)
+    if (!segment || segment.text !== edit.before)
       throw new Error(
         "The documented editorial correction does not match its exact text segment.",
       );
-    segment.text = edit.after;
+    if (segment.type === "term")
+      paragraph!.segments[edit.segmentIndex] = {
+        type: "text",
+        text: edit.after,
+      };
+    else segment.text = edit.after;
+  }
+  // A reviewed human edit may translate an unsuitable learning term back into
+  // Chinese. Remove only cards no longer used anywhere in that same version.
+  for (const level of publicationLevels) {
+    const used = new Set(
+      result[level].content.paragraphs.flatMap((p) =>
+        p.segments.flatMap((s) => (s.type === "term" ? [s.termId] : [])),
+      ),
+    );
+    result[level].content.terms = result[level].content.terms.filter((t) =>
+      used.has(t.id),
+    );
   }
   const counts = publicationLevels.map((level) =>
     validateDailyLearningVersion(result[level].content, sourceText),

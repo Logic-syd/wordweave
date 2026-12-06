@@ -188,5 +188,91 @@
         "after": "和 Escape 键处理。\n- 通过观察来排查：在打开和关闭时记录当前活动元素，并用 Tab 键遍历对话框，看是否 "
       }
     ]
+  },
+  {
+    "date": "2026-12-05",
+    "slot": 2,
+    "expectedFingerprint": "606b9a8472d1d53271d9",
+    "reason": "Human correction of the exact saved DeepSeek draft: preserve the original warning by putting negation in the Chinese sentence structure, and translate the unsuitable embedded negative clause back into Chinese. Requires a new independent model review; no approval is overridden.",
+    "edits": [
+      {
+        "level": "low",
+        "paragraphId": "p0025",
+        "segmentIndex": 0,
+        "before": "先识别状态：空闲、加载中、有结果和无结果。让每个状态无需视觉也能感知，通常用一个小的礼貌型实时区域来播报计数而非内容。用户输入时保持焦点稳定，并给他们一种有意进入结果的方式。取消过期请求，让列表始终对应当前查询，并注意让你的",
+        "after": "先识别状态：空闲、加载中、有结果和无结果。让每个状态无需视觉也能感知，通常用一个小的礼貌型实时区域来播报计数而非内容。用户输入时保持焦点稳定，并给他们一种有意进入结果的方式。取消过期请求，让列表始终对应当前查询，并注意不要让你的"
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0025",
+        "segmentIndex": 1,
+        "before": "announcements do not become noise",
+        "after": "播报变成噪音"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0025",
+        "segmentIndex": 2,
+        "before": "来播报计数而非内容。用户输入时保持焦点稳定，并给他们一种有意进入结果的方式。取消过期请求，让列表始终对应当前查询，并注意让你的",
+        "after": "来播报计数而非内容。用户输入时保持焦点稳定，并给他们一种有意进入结果的方式。取消过期请求，让列表始终对应当前查询，并注意不要让你的"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0025",
+        "segmentIndex": 3,
+        "before": "announcements do not become noise",
+        "after": "播报变成噪音"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0025",
+        "segmentIndex": 2,
+        "before": "来播报计数而非内容。用户输入时保持焦点稳定，并给他们一种有意进入结果的方式。取消过期请求，让列表始终对应当前查询，并注意让你的",
+        "after": "来播报计数而非内容。用户输入时保持焦点稳定，并给他们一种有意进入结果的方式。取消过期请求，让列表始终对应当前查询，并注意不要让你的"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0025",
+        "segmentIndex": 3,
+        "before": "announcements do not become noise",
+        "after": "播报变成噪音"
+      }
+    ]
+  },
+  {
+    "date": "2026-12-06",
+    "slot": 2,
+    "expectedFingerprint": "8e4418a56162f096f433",
+    "reason": "Human correction of the exact saved DeepSeek draft: translate revisited into natural Chinese after 应, remove the dangling overlaps with construction, preserve its actual relation and remove only cards no longer used. Requires a new independent model review; no approval is overridden.",
+    "edits": [
+      {
+        "level": "medium",
+        "paragraphId": "p0030",
+        "segmentIndex": 5,
+        "before": "revisited",
+        "after": "重新审视"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0031",
+        "segmentIndex": 1,
+        "before": "overlaps with",
+        "after": ""
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0030",
+        "segmentIndex": 5,
+        "before": "revisited",
+        "after": "重新审视"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0031",
+        "segmentIndex": 1,
+        "before": "overlaps with",
+        "after": "有重叠之处"
+      }
+    ]
   }
 ]
