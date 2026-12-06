@@ -26,7 +26,7 @@ function openCache() {
     };
   }));
 }
-async function cachedEdition(day: string) {
+async function cachedEdition(day: string, expectedChecksum?: string) {
   try {
     const db = await openCache();
     return await new Promise<DailyEdition | null>((resolve, reject) => {
@@ -36,9 +36,15 @@ async function cachedEdition(day: string) {
         .get(day);
       request.onsuccess = () => {
         try {
-          if (request.result && request.result.date !== day)
+          const stored = request.result;
+          if (expectedChecksum && stored?.checksum !== expectedChecksum) {
+            resolve(null);
+            return;
+          }
+          const edition = stored?.edition ?? stored;
+          if (edition && edition.date !== day)
             throw new Error("Cached daily edition date mismatch.");
-          resolve(request.result ? registerDailyEdition(request.result) : null);
+          resolve(edition ? registerDailyEdition(edition) : null);
         } catch (error) {
           reject(error);
         }
@@ -49,12 +55,12 @@ async function cachedEdition(day: string) {
     return null;
   }
 }
-async function cacheEdition(edition: DailyEdition) {
+async function cacheEdition(edition: DailyEdition, checksum: string) {
   try {
     const db = await openCache();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction("editions", "readwrite");
-      tx.objectStore("editions").put(edition, edition.date);
+      tx.objectStore("editions").put({ edition, checksum }, edition.date);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
@@ -121,7 +127,7 @@ async function freshIndex() {
   return index;
 }
 async function downloadEdition(entry: DailyIndex["editions"][number]) {
-  const cached = await cachedEdition(entry.date);
+  const cached = await cachedEdition(entry.date, entry.sha256);
   if (cached) return cached;
   const text = await fetchText(
     `${DAILY_FEED}/editions/${entry.date}.json`,
@@ -140,28 +146,19 @@ async function downloadEdition(entry: DailyIndex["editions"][number]) {
   if (value?.date !== entry.date)
     throw new Error("Daily edition date mismatch.");
   const edition = registerDailyEdition(value);
-  await cacheEdition(edition);
+  await cacheEdition(edition, entry.sha256);
   return edition;
 }
 export async function loadDailyEdition(
   day: string,
 ): Promise<DailyEdition | null> {
-  const available = latestDailyEdition(day);
-  if (available?.date === day) return available;
-  const cachedIndex = readIndex();
-  const exact = cachedIndex?.editions.find((entry) => entry.date === day);
-  if (exact) {
-    try {
-      return await downloadEdition(exact);
-    } catch {
-      /* Try the fresh index. */
-    }
-  }
-  let index = cachedIndex;
+  // Check the manifest before trusting a date-only cache: a partial day may
+  // gain a second article while its first article stays immutable.
+  let index = readIndex();
   try {
     index = await freshIndex();
   } catch {
-    /* Fall back only to an already processed edition. */
+    /* Offline keeps the last known manifest. */
   }
   const entry = index?.editions
     .filter((item) => item.date <= day)
@@ -170,7 +167,8 @@ export async function loadDailyEdition(
     try {
       return await downloadEdition(entry);
     } catch {
-      /* Keep the built-in processed edition. */
+      const fallback = await cachedEdition(entry.date);
+      if (fallback) return fallback;
     }
   }
   return latestDailyEdition(day);
@@ -181,15 +179,26 @@ export async function loadPublishedSample(id: string) {
   const date = dayFromDailyId(id);
   if (!date)
     throw new Error("这不是每日文章链接。 / Invalid daily article link.");
-  if (await cachedEdition(date)) return getPublishedSample(id);
+  if (await cachedEdition(date)) {
+    const cached = getPublishedSample(id);
+    if (cached) return cached;
+  }
   let index = readIndex();
-  if (!index?.editions.some((entry) => entry.date === date))
+  try {
     index = await freshIndex();
-  const entry = index.editions.find((entry) => entry.date === date);
+  } catch {
+    /* Try the last known manifest. */
+  }
+  const entry = index?.editions.find((entry) => entry.date === date);
   if (!entry)
     throw new Error(
       "这期文章暂时无法读取，请稍后重试。 / This edition is temporarily unavailable.",
     );
   await downloadEdition(entry);
-  return getPublishedSample(id);
+  const article = getPublishedSample(id);
+  if (!article)
+    throw new Error(
+      "这篇文章尚未发布，已发布的文章可以先阅读。 / This article is not published yet.",
+    );
+  return article;
 }

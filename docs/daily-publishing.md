@@ -35,6 +35,16 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 12 月 3 日修复后，手动补跑 [47110973378](https://github.com/Logic-syd/wordweave/actions/runs/47110973378) 已成功发布两篇（1,290／1,194 英文词），三档与独立审校均通过，公开文件 SHA-256 为 `98a031fa14c41b71568ac4733bb2a697b470ef86ed4bb43f8ac26d1a49188a2e`。生成阶段约 3 分钟，累计 26 次模型请求尝试、235,897 记录 tokens、685,260 输入字符，未增加恢复额度。51 项每日内容与检查器测试、TypeScript 和修改文件 lint 通过。缺更检查在发布前实际检测到缺失并失败，发布后的 `workflow_run` 复核 [47111714171](https://github.com/Logic-syd/wordweave/actions/runs/47111714171) 成功；这不代表后续 cron 准时性或邮件送达已得到验证。
 
+### 2026-12-06 恢复与发布隔离
+
+12 月 5、6 日均有自动首跑和补跑，并非没有触发。12 月 5 日第二篇的否定句混用中英文，造成双重否定；12 月 6 日第二篇含「应 revisited」和悬空的「overlaps with」，同时 high 档需要调整英文密度。旧逻辑把局部修订扩大到整档，又把整期两篇捆绑发布，导致已合格的第一篇也不可读。GitHub 实际启动还比所设晚间时间延迟数小时；代码修复不能承诺平台准点调度。
+
+提交 `5fe7c1d` 缩小修订范围后的两次续跑仍失败，未将它们计为恢复成功。随后 `c599f27` 恢复与审校指纹精确匹配的已合格版本，并应用绑定日期、篇次、原稿和精确文字的人工修订，再重新调用模型审校；没有删除检查点、清零预算或提高额度。
+
+最终补发 [12 月 5 日任务](https://github.com/Logic-syd/wordweave/actions/runs/47651344036) 与 [12 月 6 日任务](https://github.com/Logic-syd/wordweave/actions/runs/47651342318) 均成功，每日两篇。已独立下载公开文件、核对清单 SHA-256 并重新执行成品校验：12 月 5 日为 `28d18d89c070df190c9ffc245e7e9c862d13e58351b19e6c3a78926f021ae6f3`，12 月 6 日为 `3223692d9239f48b53a3e476ee9ff07e54511ca7bc3b87eada69553b22ebc2a0`。两次发布后的自动复核 [47651481736](https://github.com/Logic-syd/wordweave/actions/runs/47651481736)、[47651617095](https://github.com/Logic-syd/wordweave/actions/runs/47651617095) 均成功。这是手动恢复的证据，不代表后续定时运行已成功。
+
+发布隔离现改为按篇交付，通过单篇即提交推送、后续只追加，不再等待两篇全部完成。保留所有单篇质量检查；剩余篇目失败仍报错，不伪装整期成功。对应验证包括 78 项每日内容测试、5 项浏览器端到端测试、TypeScript、修改文件 lint 和网站生产构建。临时本地 Git 远端实际验证了第一篇独立推送、第二篇追加、拒绝改写，以及推送失败后即使无暂存差异也再次推送；浏览器验证了同日期补篇后的缓存刷新和旧收藏离线读取。未新建队列、数据库或服务。
+
 ### 缺更检查与邮件提醒 / Missing-edition checks and email
 
 12 月 4 日的缺更邮件对应真实缺更：检查任务 [47297294297](https://github.com/Logic-syd/wordweave/actions/runs/47297294297) 于柏林 09:24 检查时，公开清单最新仍为 12 月 3 日。当天自动生成任务 [47300173261](https://github.com/Logic-syd/wordweave/actions/runs/47300173261) 在 09:44 才启动，凭据检查通过，但在 09:47 因 high 档密度修订丢失代码／链接标记而失败。用户截图确认这次 GitHub 邮件确实送达；不能因此承诺后续调度或送达准时。
@@ -77,7 +87,7 @@ Every job first checks the key and configured model against the official model-l
 
 ```text
 index.json                       日期与 SHA-256 清单 / Date and SHA-256 manifest
-editions/YYYY-MM-DD.json          两篇已校验文章 / Two validated articles
+editions/YYYY-MM-DD.json          已通过检查的文章，最多两篇 / One or two approved articles
 ```
 
 网站直接下载已发布 JSON，并缓存到浏览器。不因每天更新文章而触发 `main` 的 Netlify 构建；网络失败或当天未成功发布时保留最近一期，显示真实日期。已有收藏永久指向对应期次，已收藏词卡另有本地快照。旧的内置范文仍保留。
@@ -96,16 +106,18 @@ NODE_USE_ENV_PROXY=1 npm run daily:generate -- --date 2026-11-25
 
 After `npm ci`, configure the server-side `DAILY_DEEPSEEK_*` variables, or use the existing `LLM_*` configuration locally. Only the official DeepSeek host is allowed. The command above uses the managed environment's existing Node proxy. Output is staged in `.local/daily-feed/`; publish only its manifest and edition files to `daily-content`. Keep the private journal for resumable work and the day's budget. Remove a stale lock only after confirming the process stopped; never delete the journal to bypass limits.
 
-站主明确要求先发布一篇时，可在同一日期、同一工作目录的命令中加 `--articles 1`，复用原有草稿、三档译文和审校检查点。单篇仍须通过全部质量检查，不能用未审通过的稿件凑数。网站按实际篇数显示切换入口；已发布的日期仍不可改写。未指定该参数时，定时任务继续准备两篇，不会在失败时擅自改为一篇。
+默认仍准备两篇，但以文章为单位发布：一篇通过全部检查就先上线，另一篇失败不影响已发布文章。定时作业显式传入 `--publish-ready`，生成过程中逐篇提交并推送到 `daily-content`；作业结束时再检查一次，覆盖后续阶段失败及推送失败后的恢复。剩余篇目失败时作业仍报错并显示实际篇数，不把一篇宣称为两篇完成。重跑只补未发布的永久 ID；已有文章及首次发布时间不可改写或重排。网站按实际篇数显示切换入口，并按新清单校验和刷新缓存，使后来补上的第二篇可见。
 
-For an explicitly requested single-article edition, add `--articles 1` while keeping the same date and work directory. Existing checkpoints and usage counters are reused, and every article must still pass all quality checks. The reader only shows choices for published articles. Published dates remain immutable. The default scheduled run still prepares two articles and does not silently downgrade a failed edition to one.
+本机命令默认只暂存文件，不推送。可用 `--articles 1` 限制本次只准备一篇；显式使用 `--publish-ready` 前，输出目录须为配置好写权限的 `daily-content` Git 工作目录。单篇仍须通过全部质量检查，不能用未审通过的稿件凑数。
+
+The default job still prepares two articles, but publishes each approved article immediately through `--publish-ready`. A later failure leaves it readable and the job reports the actual count and remaining failure. Retries append only the missing permanent ID; published articles, their order and the original timestamp remain unchanged. The reader checks manifest hashes so its date cache can receive the second article. Local generation only stages files unless delivery is explicitly enabled against a configured content Git worktree. `--articles 1` limits preparation to one article without weakening its checks.
 
 ## 发布约束 / Publication checks
 
 - 原稿目标为 1,200–1,500 英文正文词，实际验收范围为 1,000–1,700 词；最终成品同样至少 1,000 词。达到千词要求的稿件不会仅因不足 1,100 词而被丢弃。代码不计入篇幅，不交给翻译模型改写；行内代码、链接和段落对应均验证。
 - 三档共用基础译文，分别编辑润色，实际英文保留量递增。词卡必须出现在正文，原句对应原段；引用词形匹配原句。评分和结构不能代替人工核实所有事实。首期另有一处否定句校对，记录在 `src/content/daily-editorial-edits.json`，应用修正后重新审校。
 - 基础翻译、润色和针对性修订均接收本地分配的原句编号；词卡引用编号后由程序还原原句，减少模型复制原句的格式错误。旧式逐字引用继续兼容，仅允许空白、弯引号与 Markdown 显示格式等无语义变化的对应修正。未知编号、跨段引用、编造或改写的原句仍拒绝，代码和链接继续保护，引用校验与独立审校均保留。有效检查点和已计入的用量继续复用。
-- 独立审校通过且没有阻止发布的问题，所请求的篇数才一起写出（定时任务默认两篇；明确要求的单篇试发为一篇）。失败不会覆盖旧成品；日期发布后不可改写，修订请使用新期次。
+- 每篇独立审校通过且没有阻止发布的问题后即可写出并发布，不等待另一篇。失败只阻止对应文章；共享凭据、预算或总超时错误仍停止生成。已发布文章不可改写，日期只允许追加另一篇合格文章，修订已有正文请使用新期次。
 - 审校未通过或三档英文保留量未拉开时，每篇最多进行两轮针对性修订，复用原稿和已有翻译，只修改相关档位的段落与词卡。修订仍须通过原文引用、代码／链接保护和保留量检查；审校检查点绑定具体正文，修改后的正文必须重新审校。所有修订和重审请求计入同一日期的原有预算，不清空计数。增加英文时分散替换对应中文表达；修订器拒绝把整段英文原文附在中文后凑比例。修订算法更新后隔离旧修订缓存，原稿、基础译文与累计用量继续保留。两轮后仍不合格则停止发布。
 - 普通正文可保留未设词卡的英文短语或分句；三档不要求相同词卡。旧审校若包含“无释义／没有词卡”这类否决，会用明确后的规则重新调用模型审校，不能在本地直接改成通过；原有合格审校继续复用。
 - 审校输入使用已还原的真实原文、三档全文及行内／词卡释义，不用占位符原文与真实译文比较。完全相同的段落通过 `sameAs` 复用，减少重复输入；不截断段落。人工修订记录在 `src/content/daily-editorial-revisions.json`，绑定日期、篇次、原稿指纹和精确文字；修订后仍校验三档结构与英文密度，并重新取得针对修订稿的模型审校结果。
@@ -113,7 +125,7 @@ For an explicitly requested single-article edition, add `--articles 1` while kee
 - 每日期 journal 上限 **50 次模型请求、1,200,000 输入字符**，每次输入最多 160,000 字符、输出最多 12,000 tokens / 2 MiB。整次作业 24 分钟、单请求 120 秒，普通失败有限重试，遇到鉴权、余额、拒绝或不可重试错误停止。这些是保护上限，不是每日预估用量或精确账单；供应商可能对失败调用收费。
 - Actions 缓存只保存该日期的 journal，重跑复用成功阶段；缓存被删除、失效或换日期会失去该日期预算记录，不能代替供应商账户的消费限制。定期查看 DeepSeek 余额与实际用量。
 
-Drafts target 1,200–1,500 English prose words, with an accepted range of 1,000–1,700. A valid thousand-word draft is not discarded merely for falling below 1,100. Publication requires at least 1,000, exact protected content and paragraph alignment, real word-card occurrences, increasing English retention, and a passing separate editorial review. The requested edition publishes atomically (two articles by default, or one when explicitly requested); existing editions are immutable. Review is model-based and does not establish perfect linguistic or factual accuracy.
+Drafts target 1,200–1,500 English prose words, with an accepted range of 1,000–1,700. A valid thousand-word draft is not discarded merely for falling below 1,100. Each article requires at least 1,000 words, exact protected content and paragraph alignment, real word-card occurrences, increasing English retention, and a passing separate editorial review. Approved articles publish independently; existing articles are immutable and a partial edition may only append its other approved article. Shared credential, budget or deadline failures stop further generation. Review is model-based and does not establish perfect linguistic or factual accuracy.
 
 Each article allows at most two targeted repair rounds for editorial issues or insufficient separation between retention levels. Repairs reuse the source and translations, changing only the relevant paragraphs and cards. Source quotations, protected content and retention remain validated. Reviews are checkpointed against the exact text, so changed content must be reviewed again. Repairs and reviews count against the same persisted daily budget; counters are never reset. Additional English replaces matching Chinese expressions across paragraphs. Repairs that append a full English source paragraph to pad retention are rejected. A revised repair algorithm uses a new repair checkpoint namespace while preserving sources, base translations and cumulative usage. An article that still fails is not published. Polishing checkpoints only validated complete versions, so structurally invalid drafts cannot repeatedly block recovery runs.
 

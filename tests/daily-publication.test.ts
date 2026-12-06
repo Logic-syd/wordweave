@@ -84,6 +84,10 @@ describe("real daily editorial artifacts", () => {
     expect(() => validateDailyEdition(rejected)).toThrow(/review/);
     const misnumbered = structuredClone(single);
     misnumbered.articles[0].id = `sample-daily-${single.date}-2`;
+    expect(validateDailyEdition(misnumbered).articles[0].id).toBe(
+      misnumbered.articles[0].id,
+    );
+    misnumbered.articles[0].id = "sample-daily-2099-12-01-2";
     expect(() => validateDailyEdition(misnumbered)).toThrow(/ID/);
   });
   it("rejects identical levels, changed published editions and invalid calendar dates", () => {

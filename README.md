@@ -27,7 +27,7 @@
 
 ### 每日内容与听力导入
 
-- 英语每日发布 **2 篇原创长文，每篇英文正文 1,000 词以上**。英文原稿、少／中／多三档学习版均实际调用站主的 DeepSeek，再由独立模型调用审校。代码保护、段落对齐、词卡原句、三档保留量和审校结论都通过后，两篇一起发布；读者打开或切换不触发模型，不需要自己的 Key。
+- 英语每日准备 **2 篇原创长文，每篇英文正文 1,000 词以上**。英文原稿、少／中／多三档学习版均实际调用站主的 DeepSeek，再由独立模型调用审校。每篇通过代码保护、段落对齐、词卡原句、三档保留量和审校检查后立即发布；另一篇失败不阻塞已合格文章，重跑只补缺篇，不改写已发布内容。读者打开或切换不触发模型，不需要自己的 Key。
 - 每日作业在柏林时间 23:00 提前准备次日两篇，23:30 保留一次补跑；使用 `Europe/Berlin` 自动适配冬夏令时，GitHub 实际启动可能延迟。成功内容存于独立 `daily-content` 分支，网站读取公开 JSON，不需要每天重新构建 Netlify。没有当天成功内容时，显示最近一期及其真实日期；不把旧文改日期当新文。**自动更新需要配置 Actions 密钥和模型变量**，见 [每日发布说明](docs/daily-publishing.md)。
 - 阅读默认英语，上方可切换第一篇、第二篇（`/read?part=2`），进度分开保存。点「保存到我的库」才收藏，每日永久 ID 可打开往期文章；词卡明确收藏后独立保存。德语仍按 4 篇内置短文轮换（`/read?lang=de`）；听力和口语仍轮换内置材料，未改成每日 DeepSeek 发布。
 - 原有 12 篇范文、15 份听力材料和 7 篇口语短文保留，旧 ID 与收藏不变。原始内容是 AI 辅助原创练习，不是转载新闻或实时报道；参考链接是延伸阅读，不代表已经联网核实。模型审校不能保证所有语言和事实都正确。
@@ -140,7 +140,7 @@ Reading settings expose **English retention: Low / Medium / High**, separately f
 
 ### Daily content and listening imports
 
-- English reading publishes **two original articles per day, each over 1,000 English prose words**. The English draft and all three retention levels are generated with the owner's DeepSeek account, followed by a separate model editorial review. Both articles must pass structure, code protection, sentence alignment, level ordering and editorial checks before publication. Readers need no key and make no model calls when opening or switching versions.
+- English reading prepares **two original articles per day, each over 1,000 English prose words**. The English draft and all three retention levels are generated with the owner's DeepSeek account, followed by a separate model editorial review. Each article publishes as soon as its structure, code protection, sentence alignment, level ordering and editorial checks pass. A failure in the other article does not block approved content; retries append the missing article without rewriting published content. Readers need no key and make no model calls when opening or switching versions.
 - GitHub Actions prepares the next morning's two articles at 23:00 Berlin time, with one recovery run at 23:30. The native `Europe/Berlin` timezone follows winter/summer time; execution may be delayed. Validated JSON is published to the separate `daily-content` branch, without a daily Netlify build. If the new edition is missing, the site shows the latest successful edition with its real date. **Actions secrets and a model variable must be configured**; see [Daily publishing](docs/daily-publishing.md).
 - Reading defaults to English. Switch Article 1 / Article 2 (`/read?part=2`), with separate progress and optional library bookmarks. Permanent IDs reopen older editions; explicitly saved word cards remain available locally. German (`/read?lang=de`), listening and speaking still rotate their bundled materials; they are not part of this new DeepSeek publishing job.
 - The original 12 reading samples, 15 listening materials and seven speaking passages remain available with unchanged IDs. Articles are original AI-assisted practice texts, not republished news. Suggested documentation links are further reading, not evidence of live fact-checking. Model editorial review cannot guarantee language or factual accuracy.

@@ -63,8 +63,7 @@ export const dailyEditionSchema = z.object({
   schemaVersion: z.literal(1),
   date: publicationDate,
   publishedAt: z.iso.datetime(),
-  // A manually requested single-article edition uses the same review checks.
-  // Scheduled publishing still prepares two articles by default.
+  // Approved articles may arrive independently; scheduled jobs still aim for two.
   articles: z.array(dailyArticleSchema).min(1).max(2),
 });
 export type DailyEdition = z.infer<typeof dailyEditionSchema>;
@@ -209,9 +208,16 @@ export function validateDailyArticle(value: unknown): DailyArticle {
 
 export function validateDailyEdition(value: unknown): DailyEdition {
   const edition = dailyEditionSchema.parse(value);
-  edition.articles.forEach((article, index) => {
-    if (article.id !== `sample-daily-${edition.date}-${index + 1}`)
+  const ids = new Set<string>();
+  edition.articles.forEach((article) => {
+    if (
+      ![1, 2].some(
+        (slot) => article.id === `sample-daily-${edition.date}-${slot}`,
+      ) ||
+      ids.has(article.id)
+    )
       throw new Error("Daily article ID does not match its edition.");
+    ids.add(article.id);
     validateDailyArticle(article);
   });
   if (
@@ -220,6 +226,28 @@ export function validateDailyEdition(value: unknown): DailyEdition {
   )
     throw new Error("The two daily articles must be different.");
   return edition;
+}
+
+/** A partial day may gain its other article. Already published content and
+ * its permanent IDs/timestamp must remain byte-for-byte identical as JSON. */
+export function validateDailyAppend(
+  previous: DailyEdition,
+  value: unknown,
+): DailyEdition {
+  const next = validateDailyEdition(value);
+  if (
+    next.date !== previous.date ||
+    next.publishedAt !== previous.publishedAt ||
+    next.articles.length < previous.articles.length ||
+    previous.articles.some(
+      (article, i) =>
+        JSON.stringify(article) !== JSON.stringify(next.articles[i]),
+    )
+  )
+    throw new Error(
+      "Published daily articles are immutable and cannot be silently replaced; only append a new approved article.",
+    );
+  return next;
 }
 
 export function publicationDay(date = new Date()) {

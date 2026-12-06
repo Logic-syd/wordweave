@@ -1,6 +1,7 @@
 import seed from "../content/daily-seed.json";
 import {
   validateDailyEdition,
+  validateDailyAppend,
   publicationLevels,
   retentionSettings,
   type DailyEdition,
@@ -23,13 +24,13 @@ function senseId(lemma: string, partOfSpeech: string, meaning: string) {
 }
 export function registerDailyEdition(value: unknown) {
   const edition = validateDailyEdition(value);
-  if (editions.has(edition.date)) {
-    if (JSON.stringify(editions.get(edition.date)) !== JSON.stringify(edition))
-      throw new Error("A published daily edition cannot be silently replaced.");
-    return edition;
+  const previous = editions.get(edition.date);
+  if (previous) {
+    validateDailyAppend(previous, edition);
+    if (previous.articles.length === edition.articles.length) return previous;
   }
   editions.set(edition.date, edition);
-  for (const article of edition.articles)
+  for (const article of edition.articles.slice(previous?.articles.length ?? 0))
     for (const retention of publicationLevels) {
       const generation = article.versions[retention].content;
       const occurrences: OccurrenceView[] = [];

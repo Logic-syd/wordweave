@@ -59,6 +59,54 @@ test("a single published article loads without a nonexistent second choice", asy
   ).toHaveAttribute("aria-pressed", "true");
 });
 
+test("a later approved article arrives on reload without replacing the cached first article", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(`${tomorrow}T12:00:00Z`));
+  const full = remoteEdition();
+  let published = { ...full, articles: [full.articles[0]] };
+  await page.route(`${DAILY_FEED}/index.json`, (route) =>
+    route.fulfill({
+      json: {
+        schemaVersion: 1,
+        editions: [
+          {
+            date: tomorrow,
+            sha256: createHash("sha256")
+              .update(JSON.stringify(published))
+              .digest("hex"),
+          },
+        ],
+      },
+    }),
+  );
+  await page.route(`${DAILY_FEED}/editions/${tomorrow}.json`, (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify(published),
+    }),
+  );
+  await page.goto("/read");
+  await expect(page.locator(".daily-lesson")).toHaveAttribute(
+    "data-content-id",
+    full.articles[0].id,
+  );
+  await expect(page.locator(".daily-reading-switch")).toHaveCount(0);
+  const originalTitle = await page.locator(".article-heading h1").innerText();
+  published = full;
+  await page.reload();
+  await expect(page.locator(".daily-reading-switch")).toBeVisible();
+  await expect(page.locator(".article-heading h1")).toHaveText(originalTitle);
+  await page.goto("/read?part=2");
+  await expect(page.locator(".daily-lesson")).toHaveAttribute(
+    "data-content-id",
+    full.articles[1].id,
+  );
+  await expect(page.locator(".article-heading h1")).toHaveText(
+    full.articles[1].title,
+  );
+});
+
 test("real processed daily reads work without a key and preserve reading levels and bookmarks", async ({
   page,
 }) => {

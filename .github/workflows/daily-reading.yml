@@ -72,6 +72,8 @@ jobs:
         run: |
           git fetch origin daily-content
           git worktree add .local/daily-feed FETCH_HEAD
+          git -C .local/daily-feed config user.name 'WordWeave daily editor'
+          git -C .local/daily-feed config user.email '41898282+github-actions[bot]@users.noreply.github.com'
       - uses: actions/cache/restore@v4
         with:
           path: .local/daily-publisher/${{ steps.day.outputs.value }}/journal.json
@@ -90,7 +92,7 @@ jobs:
           RECOVERY_REQUESTS: ${{ inputs.recovery_requests }}
           RECOVERY_INPUT_LIMIT: ${{ inputs.recovery_input_limit }}
         run: |
-          args=(--date "$PUBLICATION_DATE")
+          args=(--date "$PUBLICATION_DATE" --publish-ready)
           if [[ "$RECOVERY_ALLOWANCE" == 'true' ]]; then
             args+=(--recovery-allowance --recovery-requests "${RECOVERY_REQUESTS:-3}" --recovery-input-limit "${RECOVERY_INPUT_LIMIT:-1300000}")
           fi
@@ -100,24 +102,24 @@ jobs:
         with:
           path: .local/daily-publisher/${{ steps.day.outputs.value }}/journal.json
           key: daily-editor-v1-${{ steps.day.outputs.value }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Publish validated content only
+      - name: Publish any approved articles, including after a later failure
         id: publish
-        if: ${{ !inputs.check_only }}
+        if: ${{ always() && !inputs.check_only }}
         env:
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
         run: |
-          git -C .local/daily-feed config user.name 'WordWeave daily editor'
-          git -C .local/daily-feed config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git -C .local/daily-feed add index.json "editions/$PUBLICATION_DATE.json"
-          if ! git -C .local/daily-feed diff --cached --quiet; then
-            git -C .local/daily-feed commit -m "Publish daily reading $PUBLICATION_DATE"
-            git -C .local/daily-feed push origin HEAD:daily-content
+          if [[ ! -f ".local/daily-feed/editions/$PUBLICATION_DATE.json" ]]; then
+            echo 'No approved article is ready; previously published content is unchanged.'
+            echo 'published=false' >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          node --import tsx scripts/daily-delivery.ts --date "$PUBLICATION_DATE" --publish
+          echo 'published=true' >> "$GITHUB_OUTPUT"
       - name: Report the actual publication date and usage
         if: always()
         env:
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
-          PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
+          PUBLISH_OUTCOME: ${{ steps.publish.outputs.published }}
           CHECK_ONLY: ${{ inputs.check_only }}
           ACCESS_OUTCOME: ${{ steps.access.outcome }}
           RECOVERY_ALLOWANCE: ${{ inputs.recovery_allowance }}
@@ -126,7 +128,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { appendFileSync, existsSync, readFileSync } from 'node:fs';
           const date = process.env.PUBLICATION_DATE || 'unavailable';
-          const published = process.env.PUBLISH_OUTCOME === 'success';
+          const published = process.env.PUBLISH_OUTCOME === 'true';
           const checkOnly = process.env.CHECK_ONLY === 'true';
           const editionPath = `.local/daily-feed/editions/${date}.json`;
           const articleCount = published && existsSync(editionPath)
@@ -136,7 +138,7 @@ jobs:
             checkOnly
               ? `仅检查凭据，未生成或发布文章。检查结果 / Credentials-only check; no articles generated or published. Result: ${process.env.ACCESS_OUTCOME}.`
               : published
-              ? `已发布或复用 ${date} 的 ${articleCount} 篇成品，不代表生成了其他日期的文章。 / ${articleCount} articles for ${date} are published; existing editions are reused.`
+              ? `已发布或复用 ${date} 的 ${articleCount}/2 篇成品${articleCount < 2 ? '；剩余文章单独等待修复，已发布内容可以正常阅读' : ''}。 / ${articleCount}/2 approved articles are available; an unfinished article does not block the rest.`
               : '本次未发布。网站保留最近一期；请查看失败步骤。 / Nothing published by this run. The site keeps the last successful edition. Inspect the failed step.',
           ];
           const journalPath = `.local/daily-publisher/${date}/journal.json`;
