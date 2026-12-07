@@ -1,0 +1,2689 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-07",
+  "publishedAt": "2026-12-07T02:58:52.298Z",
+  "articles": [
+    {
+      "id": "sample-daily-2026-12-07-1",
+      "title": "慢查询排查：一次务实的调查",
+      "topic": "A practical investigation of slow database queries",
+      "sourceText": "# A Slow Query Is a Question, Not a Verdict\n\nWhen a page becomes slow, the database is often the first suspect. Sometimes it is guilty. Often it is only part of a longer story. This article follows a fictional team through one investigation, not to give a universal recipe, but to show how careful questions and small experiments can replace guessing.\n\n## The complaint and the first mistake\n\nAt a fictional company called Harborline, a support dashboard starts taking several seconds to load. The team's first instinct is to blame the database. Someone opens a monitoring screen, sees a query that runs for 2.4 seconds, and posts in the team chat: \"This query is the problem.\" Within an hour, two people are discussing indexes, and one suggests rewriting the whole reporting layer.\n\nThis is a common and understandable mistake. A slow query is evidence, but it is not yet a diagnosis. The same query may be fast for most users and slow only for one account with an unusually large amount of data. It may run quickly when the cache is warm and slowly after a restart. It may be waiting on a lock held by another transaction. Before changing anything, the team needs to know which of these is true.\n\nThe first useful step is to separate the user's experience from the database's internal view. The dashboard request may include several queries, permission checks, and formatting work. If the whole request takes five seconds and one query takes 2.4 seconds, the query is important but not the whole story. The team writes down what they actually know: the page is slow for some users, the slow query appears in logs, and nobody has measured how often it happens or for which accounts.\n\n## Reading the plan before touching the schema\n\nHarborline uses a relational database, and the team decides to look at the query plan. They do not run the query on production with a stopwatch and hope for the best. Instead, they copy the query and its parameters into a safe environment with a similar data set. The query joins an orders table to a customers table and filters by a date range.\n\nThe plan shows a sequential scan over a large table. That sounds bad, but the team resists the urge to add an index immediately. A sequential scan can be the right choice when a query needs a large fraction of the rows. An index helps most when the query selects a small subset. The plan also shows an estimate of rows that is far from the actual number. That mismatch matters because the database uses estimates to choose join methods and scan types.\n\nOne team member suggests running the query with different date ranges. With a narrow range, the plan changes and the query is fast. With a wide range, the plan stays the same and the query is slow. This is a useful clue: the problem may not be a missing index but a query that asks for too much data at once. The dashboard may be requesting a year of orders when the user only looks at the last few weeks.\n\nA small experiment helps here. The team runs the query with a narrower range and records the time. They also run it with the original range but without the join, to see how much of the cost comes from each part. These are not perfect measurements, but they turn a vague complaint into a set of comparable observations.\n\n```sql\n-- A simplified example of comparing two ranges\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT c.name, o.created_at, o.total\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nWHERE o.created_at >= '2026-01-01'\n  AND o.created_at < '2026-02-01';\n```\n\nThe `EXPLAIN` output is not a score. It is a description of a plan, and it depends on statistics, settings, and data distribution. The team treats it as a map, not a verdict.\n\n## The causes are usually plural\n\nAs the investigation continues, the team finds more than one contributing factor. The dashboard's default date range is wider than most users need. The query returns more rows than the page displays, and the application filters them afterward. The database statistics for one column are stale, so the planner underestimates how many rows match a common value. None of these alone explains every slow request, but together they make the slow case more likely.\n\nThis is typical. Slow queries often have several causes: a query shape that does not match the access pattern, missing or unused indexes, stale statistics, lock contention, or an application that asks for too much data. Fixing one cause may improve the average but leave the worst case unchanged. That is why the team avoids declaring victory after a single change.\n\nThere is also a trade-off to discuss. Adding an index can speed up reads but slow down writes and consume storage. Rewriting the query can make it faster for one screen but harder to maintain. Caching results can hide the problem for a while but makes stale data more likely. The team writes these trade-offs down so that the decision is visible to people who were not in the room.\n\n## A practical decision under uncertainty\n\nThe team decides on a small, reversible change first. They narrow the dashboard's default date range and add a clear control so users can request a wider range when they need it. This reduces the amount of data the query must handle without changing the schema. They also update the database statistics so the planner has better information.\n\nThey do not add an index yet. Instead, they agree to measure the effect of the first change for a week. They record the number of slow requests, the time of day, and the accounts involved. If the slow cases persist, they will test an index in a safe environment and compare plans before considering production.\n\nThis approach accepts uncertainty. The team cannot prove that the date range is the main cause, but they have a reasonable hypothesis and a way to check it. They also keep the change easy to reverse, which matters when the evidence is incomplete. A decision made under uncertainty should leave room to learn.\n\n## What the investigation taught them\n\nThe slow query did not disappear completely, but the team understood it better. They learned that the dashboard's access pattern mattered as much as the database schema. They learned to read plans with the actual parameters, not with guessed values. They learned that a fast query for one user can be slow for another, and that averages can hide the cases that hurt most.\n\nThey also learned a social lesson. The first message in the chat framed the database as the problem, and that framing shaped the conversation. A better first message would have been a question: \"Which users see this, and what does the plan look like for their data?\" Questions invite investigation; verdicts invite arguments.\n\n## Takeaways\n\n- Treat a slow query as a question, not a conclusion. Find out who is affected, when, and with what data.\n- Read the query plan with realistic parameters. Estimates and actual rows can tell different stories.\n- Look for more than one cause. Query shape, data volume, statistics, locks, and application behavior can all contribute.\n- Prefer small, reversible changes when evidence is incomplete, and measure the effect before making larger changes.\n- Write down trade-offs so that future readers understand why a choice was made.\n\nThe suggested further reading on database query plans is a good next step for anyone who wants to go deeper into how planners make decisions. It is a reference, not a substitute for looking at your own data and your own workload.\n\nFurther reading: [Official documentation](https://www.postgresql.org/docs/current/using-explain.html).",
+      "references": [
+        "https://www.postgresql.org/docs/current/using-explain.html"
+      ],
+      "sourceProcessing": {
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "completedAt": "2026-12-07T02:57:11.851Z",
+        "completionIds": [
+          "233915d9-901d-4664-8efb-f63f616917e7"
+        ],
+        "inputTokens": 344,
+        "outputTokens": 1613
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "慢查询排查中的沟通与取舍",
+            "terms": [
+              {
+                "id": "c0_t3",
+                "lemma": "first instinct",
+                "partOfSpeech": "phrase",
+                "meaning": "第一反应",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指人遇到情况时未经思考的本能反应，常用于描述团队或个人的初始判断。",
+                "example": "The team's first instinct is to blame the database.",
+                "exampleTranslation": "团队的第一反应是归咎于数据库。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "not the whole story",
+                "partOfSpeech": "phrase",
+                "meaning": "并非事情的全貌",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示某因素虽重要，但不能解释全部问题，常用于提醒还有别的原因。",
+                "example": "The query is important but not the whole story.",
+                "exampleTranslation": "这个查询很重要，但并非事情的全貌。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "sequential scan over a large table",
+                "partOfSpeech": "phrase",
+                "meaning": "对大表进行顺序扫描",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据库逐行扫描整张大表，未必是坏事，取决于查询需要的数据比例。",
+                "example": "The plan shows a sequential scan over a large table.",
+                "exampleTranslation": "执行计划显示对一张大表进行了顺序扫描。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t15",
+                "lemma": "uses estimates to choose join methods and scan types",
+                "partOfSpeech": "phrase",
+                "meaning": "利用估算值来选择连接方式和扫描类型",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "说明数据库依据行数估算来决定执行策略，估算偏差会影响计划质量。",
+                "example": "That mismatch matters because the database uses estimates to choose join methods and scan types.",
+                "exampleTranslation": "这种偏差很重要，因为数据库利用估算值来选择连接方式和扫描类型。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "turn a vague complaint into a set of comparable observations",
+                "partOfSpeech": "phrase",
+                "meaning": "把模糊的抱怨转化为一组可比较的观察",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调用具体测量把主观问题变成可对照的数据。",
+                "example": "These are not perfect measurements, but they turn a vague complaint into a set of comparable observations.",
+                "exampleTranslation": "这些测量并不完美，但它们把模糊的抱怨变成了一组可比较的观察。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "contributing factor",
+                "partOfSpeech": "noun",
+                "meaning": "促成因素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指共同导致某个结果的多个原因之一。",
+                "example": "As the investigation continues, the team finds more than one contributing factor.",
+                "exampleTranslation": "随着调查继续，团队发现了不止一个促成因素。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "lock contention",
+                "partOfSpeech": "noun",
+                "meaning": "锁争用",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指多个操作争抢同一锁资源，导致等待变慢。",
+                "example": "Slow queries often have several causes: a query shape that does not match the access pattern, missing or unused indexes, stale statistics, lock contention, or an application that asks for too much data.",
+                "exampleTranslation": "慢查询通常有多个原因：查询形态与访问模式不匹配、索引缺失或未被使用、统计信息过时、锁争用，或应用请求了过多数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t12",
+                "lemma": "speed up reads but slow down writes",
+                "partOfSpeech": "phrase",
+                "meaning": "加快读取但拖慢写入",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述加索引带来的双向影响。",
+                "example": "Adding an index can speed up reads but slow down writes and consume storage.",
+                "exampleTranslation": "添加索引可以加快读取，但会拖慢写入并占用存储。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t15",
+                "lemma": "measure the effect of the first change for a week",
+                "partOfSpeech": "phrase",
+                "meaning": "用一周时间衡量第一项改动的效果",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调先观察再决定下一步，而非立即叠加改动。",
+                "example": "Instead, they agree to measure the effect of the first change for a week.",
+                "exampleTranslation": "相反，他们同意用一周时间衡量第一项改动的效果。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t19",
+                "lemma": "leave room to learn",
+                "partOfSpeech": "phrase",
+                "meaning": "留出学习的空间",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指决策应保留后续调整和获取新信息的余地。",
+                "example": "A decision made under uncertainty should leave room to learn.",
+                "exampleTranslation": "在不确定性下做出的决定应留出学习的空间。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "Questions invite investigation; verdicts invite arguments",
+                "partOfSpeech": "phrase",
+                "meaning": "提问引来调查，定论引来争论",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用 invite 表示“招致、引发”，对比提问与下定论带来的不同反应。",
+                "example": "Questions invite investigation; verdicts invite arguments.",
+                "exampleTranslation": "提问会引来调查，定论会引来争论。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "Prefer small, reversible changes when evidence is incomplete",
+                "partOfSpeech": "phrase",
+                "meaning": "证据不足时优先选择小而可回退的改动",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "prefer A when B 表示在 B 情况下更倾向 A，reversible 强调可撤销。",
+                "example": "Prefer small, reversible changes when evidence is incomplete, and measure the effect before making larger changes.",
+                "exampleTranslation": "证据不完整时，优先做小而可回退的改动，并在做大改动前先测量效果。",
+                "category": "technical"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "# 慢查询是一个问题，而不是判决"
+                  }
+                ],
+                "original": "# A Slow Query Is a Question, Not a Verdict"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当页面变慢时，数据库往往是最先被怀疑的对象。有时它确实有责任，但很多时候它只是一段更长故事的一部分。本文跟随一个虚构团队经历一次排查，目的不是给出通用配方，而是展示仔细的提问和小型实验如何取代猜测。"
+                  }
+                ],
+                "original": "When a page becomes slow, the database is often the first suspect. Sometimes it is guilty. Often it is only part of a longer story. This article follows a fictional team through one investigation, not to give a universal recipe, but to show how careful questions and small experiments can replace guessing."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 抱怨与第一个错误"
+                  }
+                ],
+                "original": "## The complaint and the first mistake"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在一家名为 Harborline 的虚构公司，一个客服仪表盘开始需要好几秒才能加载。团队的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "first instinct",
+                    "termId": "c0_t3",
+                    "meaning": "第一反应",
+                    "sentence": "The team's first instinct is to blame the database."
+                  },
+                  {
+                    "type": "text",
+                    "text": "就是把责任归到数据库上。有人打开监控界面，看到一个查询运行了 2.4 秒，就在团队聊天里发消息说：“这个查询就是问题所在。”不到一小时，两个人开始讨论索引，还有人建议重写整个报表层。"
+                  }
+                ],
+                "original": "At a fictional company called Harborline, a support dashboard starts taking several seconds to load. The team's first instinct is to blame the database. Someone opens a monitoring screen, sees a query that runs for 2.4 seconds, and posts in the team chat: \"This query is the problem.\" Within an hour, two people are discussing indexes, and one suggests rewriting the whole reporting layer."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这是一个常见且可以理解的错误。慢查询是证据，但还不能算作诊断。同一个查询对大多数用户可能很快，只对某个数据量异常大的账户才慢；它在缓存热的时候可能很快，重启之后却很慢；它也可能正在等待另一个事务持有的锁。在改动任何东西之前，团队需要弄清楚究竟是哪一种情况。"
+                  }
+                ],
+                "original": "This is a common and understandable mistake. A slow query is evidence, but it is not yet a diagnosis. The same query may be fast for most users and slow only for one account with an unusually large amount of data. It may run quickly when the cache is warm and slowly after a restart. It may be waiting on a lock held by another transaction. Before changing anything, the team needs to know which of these is true."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第一个有用的步骤是把用户体验与数据库内部视图区分开。仪表盘的请求可能包含多个查询、权限检查和格式化工作。如果整个请求耗时五秒，而其中一个查询耗时 2.4 秒，那么这个查询很重要，但"
+                  },
+                  {
+                    "type": "term",
+                    "text": "not the whole story",
+                    "termId": "c0_t8",
+                    "meaning": "并非事情的全貌",
+                    "sentence": "If the whole request takes five seconds and one query takes 2.4 seconds, the query is important but not the whole story."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队把真正已知的事情写下来：页面对部分用户很慢，慢查询出现在日志里，而且还没有人测量过它发生的频率或涉及哪些账户。"
+                  }
+                ],
+                "original": "The first useful step is to separate the user's experience from the database's internal view. The dashboard request may include several queries, permission checks, and formatting work. If the whole request takes five seconds and one query takes 2.4 seconds, the query is important but not the whole story. The team writes down what they actually know: the page is slow for some users, the slow query appears in logs, and nobody has measured how often it happens or for which accounts."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 先读执行计划，再动表结构"
+                  }
+                ],
+                "original": "## Reading the plan before touching the schema"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Harborline 使用关系型数据库，团队决定查看查询计划。他们不会在生产环境上掐着秒表跑查询、然后听天由命。相反，他们把查询及其参数复制到一个拥有相似数据集的安全环境中。该查询把 orders 表与 customers 表连接起来，并按日期范围过滤。"
+                  }
+                ],
+                "original": "Harborline uses a relational database, and the team decides to look at the query plan. They do not run the query on production with a stopwatch and hope for the best. Instead, they copy the query and its parameters into a safe environment with a similar data set. The query joins an orders table to a customers table and filters by a date range."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "执行计划显示对一张大表进行了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sequential scan over a large table",
+                    "termId": "c0_t11",
+                    "meaning": "对大表进行顺序扫描",
+                    "sentence": "The plan shows a sequential scan over a large table."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这听起来不妙，但团队克制住立刻加索引的冲动。当查询需要读取很大比例的行时，顺序扫描可能是正确的选择；而当查询只选取一小部分数据时，索引的帮助最大。计划还显示行数估算值与实际数字相差很远。这种偏差很重要，因为数据库"
+                  },
+                  {
+                    "type": "term",
+                    "text": "uses estimates to choose join methods and scan types",
+                    "termId": "c0_t15",
+                    "meaning": "利用估算值来选择连接方式和扫描类型",
+                    "sentence": "That mismatch matters because the database uses estimates to choose join methods and scan types."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The plan shows a sequential scan over a large table. That sounds bad, but the team resists the urge to add an index immediately. A sequential scan can be the right choice when a query needs a large fraction of the rows. An index helps most when the query selects a small subset. The plan also shows an estimate of rows that is far from the actual number. That mismatch matters because the database uses estimates to choose join methods and scan types."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一位团队成员建议用不同的日期范围运行查询。范围较窄时，计划发生变化，查询很快；范围较宽时，计划保持不变，查询很慢。这是一条有用的线索：问题可能不是缺少索引，而是查询一次请求了过多数据。仪表盘可能在请求一整年的订单，而用户只看最近几周的数据。"
+                  }
+                ],
+                "original": "One team member suggests running the query with different date ranges. With a narrow range, the plan changes and the query is fast. With a wide range, the plan stays the same and the query is slow. This is a useful clue: the problem may not be a missing index but a query that asks for too much data at once. The dashboard may be requesting a year of orders when the user only looks at the last few weeks."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这里做一个小实验会有帮助。团队用更窄的范围运行查询并记录耗时。他们还会用原始范围但不带连接再运行一次，看看成本中有多少来自各部分。这些测量并不完美，但它们"
+                  },
+                  {
+                    "type": "term",
+                    "text": "turn a vague complaint into a set of comparable observations",
+                    "termId": "c1_t2",
+                    "meaning": "把模糊的抱怨转化为一组可比较的观察",
+                    "sentence": "These are not perfect measurements, but they turn a vague complaint into a set of comparable observations."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "A small experiment helps here. The team runs the query with a narrower range and records the time. They also run it with the original range but without the join, to see how much of the cost comes from each part. These are not perfect measurements, but they turn a vague complaint into a set of comparable observations."
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```sql\n-- A simplified example of comparing two ranges\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT c.name, o.created_at, o.total\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nWHERE o.created_at >= '2026-01-01'\n  AND o.created_at < '2026-02-01';\n```"
+                  }
+                ],
+                "original": "```sql\n-- A simplified example of comparing two ranges\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT c.name, o.created_at, o.total\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nWHERE o.created_at >= '2026-01-01'\n  AND o.created_at < '2026-02-01';\n```"
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "`EXPLAIN` 的输出不是一个分数。它是对计划的描述，取决于统计信息、设置和数据分布。团队把它当作地图，而不是判决。"
+                  }
+                ],
+                "original": "The `EXPLAIN` output is not a score. It is a description of a plan, and it depends on statistics, settings, and data distribution. The team treats it as a map, not a verdict."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 原因通常是多方面的"
+                  }
+                ],
+                "original": "## The causes are usually plural"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "随着调查继续，团队发现了不止一个"
+                  },
+                  {
+                    "type": "term",
+                    "text": "contributing factor",
+                    "termId": "c1_t5",
+                    "meaning": "促成因素",
+                    "sentence": "As the investigation continues, the team finds more than one contributing factor."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。仪表盘的默认日期范围比大多数用户需要的更宽。查询返回的行数多于页面显示的行数，应用随后再过滤。某一列的数据库统计信息已过时，因此规划器低估了匹配常见值的行数。这些原因单独都不能解释每一次慢请求，但合在一起就让慢的情况更可能出现。"
+                  }
+                ],
+                "original": "As the investigation continues, the team finds more than one contributing factor. The dashboard's default date range is wider than most users need. The query returns more rows than the page displays, and the application filters them afterward. The database statistics for one column are stale, so the planner underestimates how many rows match a common value. None of these alone explains every slow request, but together they make the slow case more likely."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这很典型。慢查询通常有多个原因：查询形态与访问模式不匹配、索引缺失或未被使用、统计信息过时、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "lock contention",
+                    "termId": "c1_t9",
+                    "meaning": "锁争用",
+                    "sentence": "Slow queries often have several causes: a query shape that does not match the access pattern, missing or unused indexes, stale statistics, lock contention, or an application that asks for too much data."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，或应用请求了过多数据。修复一个原因可能改善平均值，却让最坏情况保持不变。这就是团队避免在单次改动后就宣布胜利的原因。"
+                  }
+                ],
+                "original": "This is typical. Slow queries often have several causes: a query shape that does not match the access pattern, missing or unused indexes, stale statistics, lock contention, or an application that asks for too much data. Fixing one cause may improve the average but leave the worst case unchanged. That is why the team avoids declaring victory after a single change."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "还有一个需要讨论的权衡取舍。添加索引可以"
+                  },
+                  {
+                    "type": "term",
+                    "text": "speed up reads but slow down writes",
+                    "termId": "c1_t12",
+                    "meaning": "加快读取但拖慢写入",
+                    "sentence": "Adding an index can speed up reads but slow down writes and consume storage."
+                  },
+                  {
+                    "type": "text",
+                    "text": "并占用存储。重写查询可以让某个页面更快，却更难维护。缓存结果可以暂时掩盖问题，却让数据过时的可能性更大。团队把这些权衡写下来，好让不在场的人也能看到这个决定。"
+                  }
+                ],
+                "original": "There is also a trade-off to discuss. Adding an index can speed up reads but slow down writes and consume storage. Rewriting the query can make it faster for one screen but harder to maintain. Caching results can hide the problem for a while but makes stale data more likely. The team writes these trade-offs down so that the decision is visible to people who were not in the room."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 不确定性下的务实决定"
+                  }
+                ],
+                "original": "## A practical decision under uncertainty"
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队先决定做一个小的、可逆的改动。他们收窄仪表盘的默认日期范围，并添加一个清晰的控件，让用户在需要时可以请求更宽的范围。这在不改变数据库模式的前提下减少了查询必须处理的数据量。他们还更新了数据库统计信息，让规划器掌握更好的信息。"
+                  }
+                ],
+                "original": "The team decides on a small, reversible change first. They narrow the dashboard's default date range and add a clear control so users can request a wider range when they need it. This reduces the amount of data the query must handle without changing the schema. They also update the database statistics so the planner has better information."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们暂时不添加索引。相反，他们同意"
+                  },
+                  {
+                    "type": "term",
+                    "text": "measure the effect of the first change for a week",
+                    "termId": "c1_t15",
+                    "meaning": "用一周时间衡量第一项改动的效果",
+                    "sentence": "Instead, they agree to measure the effect of the first change for a week."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们记录慢请求的数量、发生时段以及涉及的账户。如果慢的情况仍然存在，他们会在安全环境中测试索引，并在考虑上线前比较执行计划。"
+                  }
+                ],
+                "original": "They do not add an index yet. Instead, they agree to measure the effect of the first change for a week. They record the number of slow requests, the time of day, and the accounts involved. If the slow cases persist, they will test an index in a safe environment and compare plans before considering production."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这种做法接受了不确定性。团队无法证明日期范围是主要原因，但他们有一个合理的假设以及验证它的方法。他们还让改动容易撤销，这在证据不完整时很重要。在不确定性下做出的决定应"
+                  },
+                  {
+                    "type": "term",
+                    "text": "leave room to learn",
+                    "termId": "c1_t19",
+                    "meaning": "留出学习的空间",
+                    "sentence": "A decision made under uncertainty should leave room to learn."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "This approach accepts uncertainty. The team cannot prove that the date range is the main cause, but they have a reasonable hypothesis and a way to check it. They also keep the change easy to reverse, which matters when the evidence is incomplete. A decision made under uncertainty should leave room to learn."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 这次调查教会了他们什么"
+                  }
+                ],
+                "original": "## What the investigation taught them"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "慢查询并没有完全消失，但团队对它理解得更清楚了。他们了解到，仪表盘的访问模式与数据库模式同样重要。他们学会用实际参数而不是猜测值来阅读执行计划。他们了解到，对一个用户很快的查询对另一个用户可能很慢，而平均值会掩盖伤害最大的那些情况。"
+                  }
+                ],
+                "original": "The slow query did not disappear completely, but the team understood it better. They learned that the dashboard's access pattern mattered as much as the database schema. They learned to read plans with the actual parameters, not with guessed values. They learned that a fast query for one user can be slow for another, and that averages can hide the cases that hurt most."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们还学到了一个社交层面的教训。聊天里的第一条消息把数据库说成问题所在，而这种定性影响了整场对话。更好的第一条消息本应是一个问题：“哪些用户会看到这个，他们的数据对应的执行计划又是什么样？”"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Questions invite investigation; verdicts invite arguments",
+                    "termId": "c2_t2",
+                    "meaning": "提问引来调查，定论引来争论",
+                    "sentence": "Questions invite investigation; verdicts invite arguments."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "They also learned a social lesson. The first message in the chat framed the database as the problem, and that framing shaped the conversation. A better first message would have been a question: \"Which users see this, and what does the plan look like for their data?\" Questions invite investigation; verdicts invite arguments."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点总结"
+                  }
+                ],
+                "original": "## Takeaways"
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "- 把慢查询当作问题而非结论。要弄清谁受影响、在什么时候、涉及哪些数据。\n- 用贴近真实的参数去读查询计划。估算行数与实际行数可能讲出不同的故事。\n- 寻找不止一个原因。查询形态、数据量、统计信息、锁以及应用行为都可能起作用。\n- "
+                  },
+                  {
+                    "type": "term",
+                    "text": "Prefer small, reversible changes when evidence is incomplete",
+                    "termId": "c2_t5",
+                    "meaning": "证据不足时优先选择小而可回退的改动",
+                    "sentence": "- Prefer small, reversible changes when evidence is incomplete, and measure the effect before making larger changes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并在做大改动前先测量效果。\n- 写下取舍权衡，好让后来的读者理解为什么做出某个选择。"
+                  }
+                ],
+                "original": "- Treat a slow query as a question, not a conclusion. Find out who is affected, when, and with what data.\n- Read the query plan with realistic parameters. Estimates and actual rows can tell different stories.\n- Look for more than one cause. Query shape, data volume, statistics, locks, and application behavior can all contribute.\n- Prefer small, reversible changes when evidence is incomplete, and measure the effect before making larger changes.\n- Write down trade-offs so that future readers understand why a choice was made."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "关于数据库查询计划的延伸阅读建议，对任何想深入了解查询规划器如何做决策的人来说都是不错的下一步。它是参考资料，不能替代查看你自己的数据和自身负载。"
+                  }
+                ],
+                "original": "The suggested further reading on database query plans is a good next step for anyone who wants to go deeper into how planners make decisions. It is a reference, not a substitute for looking at your own data and your own workload."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.postgresql.org/docs/current/using-explain.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.postgresql.org/docs/current/using-explain.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-12-07T02:58:29.435Z",
+            "completionIds": [
+              "2d5d28f7-b8fe-425d-9255-41c9b361d8a0",
+              "56994a46-483a-4a0d-b000-07179a77c36a"
+            ],
+            "inputTokens": 12168,
+            "outputTokens": 2735
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "慢查询排查中的沟通与取舍",
+            "terms": [
+              {
+                "id": "c0_t3",
+                "lemma": "first instinct",
+                "partOfSpeech": "phrase",
+                "meaning": "第一反应",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指人遇到情况时未经思考的本能反应，常用于描述团队或个人的初始判断。",
+                "example": "The team's first instinct is to blame the database.",
+                "exampleTranslation": "团队的第一反应是归咎于数据库。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "not yet a diagnosis",
+                "partOfSpeech": "phrase",
+                "meaning": "还不能算作诊断",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调现有证据尚不足以确定病因，提醒不要过早下结论。",
+                "example": "A slow query is evidence, but it is not yet a diagnosis.",
+                "exampleTranslation": "慢查询是证据，但还不能算作诊断。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "waiting on a lock held by another transaction",
+                "partOfSpeech": "phrase",
+                "meaning": "等待另一个事务持有的锁",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述查询因锁被其他事务占用而阻塞，是数据库性能问题的常见原因。",
+                "example": "It may be waiting on a lock held by another transaction.",
+                "exampleTranslation": "它可能正在等待另一个事务持有的锁。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "not the whole story",
+                "partOfSpeech": "phrase",
+                "meaning": "并非事情的全貌",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示某因素虽重要，但不能解释全部问题，常用于提醒还有别的原因。",
+                "example": "The query is important but not the whole story.",
+                "exampleTranslation": "这个查询很重要，但并非事情的全貌。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "hope for the best",
+                "partOfSpeech": "phrase",
+                "meaning": "抱着最好的期望（听天由命）",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示不做充分准备而指望结果顺利，常带轻微批评意味。",
+                "example": "They do not run the query on production with a stopwatch and hope for the best.",
+                "exampleTranslation": "他们不会在生产环境上掐着秒表跑查询、然后听天由命。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "sequential scan over a large table",
+                "partOfSpeech": "phrase",
+                "meaning": "对大表进行顺序扫描",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据库逐行扫描整张大表，未必是坏事，取决于查询需要的数据比例。",
+                "example": "The plan shows a sequential scan over a large table.",
+                "exampleTranslation": "执行计划显示对一张大表进行了顺序扫描。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t13",
+                "lemma": "a large fraction of the rows",
+                "partOfSpeech": "phrase",
+                "meaning": "很大比例的行",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指查询需要读取表中相当大比例的数据行，此时顺序扫描可能更合适。",
+                "example": "A sequential scan can be the right choice when a query needs a large fraction of the rows.",
+                "exampleTranslation": "当查询需要读取很大比例的行时，顺序扫描可能是正确的选择。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t15",
+                "lemma": "uses estimates to choose join methods and scan types",
+                "partOfSpeech": "phrase",
+                "meaning": "利用估算值来选择连接方式和扫描类型",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "说明数据库依据行数估算来决定执行策略，估算偏差会影响计划质量。",
+                "example": "That mismatch matters because the database uses estimates to choose join methods and scan types.",
+                "exampleTranslation": "这种偏差很重要，因为数据库利用估算值来选择连接方式和扫描类型。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t16",
+                "lemma": "asks for too much data at once",
+                "partOfSpeech": "phrase",
+                "meaning": "一次请求过多数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示查询一次性索取的数据量过大，往往是性能问题的根源。",
+                "example": "The problem may not be a missing index but a query that asks for too much data at once.",
+                "exampleTranslation": "问题可能不是缺少索引，而是查询一次请求了过多数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "turn a vague complaint into a set of comparable observations",
+                "partOfSpeech": "phrase",
+                "meaning": "把模糊的抱怨转化为一组可比较的观察",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调用具体测量把主观问题变成可对照的数据。",
+                "example": "These are not perfect measurements, but they turn a vague complaint into a set of comparable observations.",
+                "exampleTranslation": "这些测量并不完美，但它们把模糊的抱怨变成了一组可比较的观察。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "treats it as a map, not a verdict",
+                "partOfSpeech": "phrase",
+                "meaning": "把它当作地图，而不是判决",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "比喻把输出视为参考指引，而非最终结论。",
+                "example": "The team treats it as a map, not a verdict.",
+                "exampleTranslation": "团队把它当作地图，而不是判决。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "contributing factor",
+                "partOfSpeech": "noun",
+                "meaning": "促成因素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指共同导致某个结果的多个原因之一。",
+                "example": "As the investigation continues, the team finds more than one contributing factor.",
+                "exampleTranslation": "随着调查继续，团队发现了不止一个促成因素。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "stale statistics",
+                "partOfSpeech": "noun",
+                "meaning": "过时的统计信息；指数据库统计信息未及时更新，导致规划器估算不准",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": "stale 表示“过时的、陈旧的”，statistics 在此指数据库统计信息。"
+                },
+                "explanation": "指数据库统计信息未及时更新，导致估算不准。",
+                "example": "The database statistics for one column are stale, so the planner underestimates how many rows match a common value.",
+                "exampleTranslation": "某一列的数据库统计信息已过时，因此规划器低估了匹配常见值的行数。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "lock contention",
+                "partOfSpeech": "noun",
+                "meaning": "锁争用",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指多个操作争抢同一锁资源，导致等待变慢。",
+                "example": "Slow queries often have several causes: a query shape that does not match the access pattern, missing or unused indexes, stale statistics, lock contention, or an application that asks for too much data.",
+                "exampleTranslation": "慢查询通常有多个原因：查询形态与访问模式不匹配、索引缺失或未被使用、统计信息过时、锁争用，或应用请求了过多数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t10",
+                "lemma": "declaring victory after a single change",
+                "partOfSpeech": "phrase",
+                "meaning": "在单次改动后就宣布胜利",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "比喻只改一处就认为问题解决，忽视其他原因。",
+                "example": "That is why the team avoids declaring victory after a single change.",
+                "exampleTranslation": "这就是团队避免在单次改动后就宣布胜利的原因。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t12",
+                "lemma": "speed up reads but slow down writes",
+                "partOfSpeech": "phrase",
+                "meaning": "加快读取但拖慢写入",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述加索引带来的双向影响。",
+                "example": "Adding an index can speed up reads but slow down writes and consume storage.",
+                "exampleTranslation": "添加索引可以加快读取，但会拖慢写入并占用存储。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t14",
+                "lemma": "without changing the schema",
+                "partOfSpeech": "phrase",
+                "meaning": "不改变数据库模式",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在不动表结构的前提下调整行为。",
+                "example": "This reduces the amount of data the query must handle without changing the schema.",
+                "exampleTranslation": "这在不改变数据库模式的情况下减少了查询必须处理的数据量。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t15",
+                "lemma": "measure the effect of the first change for a week",
+                "partOfSpeech": "phrase",
+                "meaning": "用一周时间衡量第一项改动的效果",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调先观察再决定下一步，而非立即叠加改动。",
+                "example": "Instead, they agree to measure the effect of the first change for a week.",
+                "exampleTranslation": "相反，他们同意用一周时间衡量第一项改动的效果。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t17",
+                "lemma": "accepts uncertainty",
+                "partOfSpeech": "phrase",
+                "meaning": "接受不确定性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指承认证据不完整，仍做出可调整的决定。",
+                "example": "This approach accepts uncertainty.",
+                "exampleTranslation": "这种做法接受不确定性。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t19",
+                "lemma": "leave room to learn",
+                "partOfSpeech": "phrase",
+                "meaning": "留出学习的空间",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指决策应保留后续调整和获取新信息的余地。",
+                "example": "A decision made under uncertainty should leave room to learn.",
+                "exampleTranslation": "在不确定性下做出的决定应留出学习的空间。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t20",
+                "lemma": "averages can hide the cases that hurt most",
+                "partOfSpeech": "phrase",
+                "meaning": "平均值会掩盖最伤人的情况",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指平均指标可能掩盖最差的个别体验。",
+                "example": "They learned that a fast query for one user can be slow for another, and that averages can hide the cases that hurt most.",
+                "exampleTranslation": "他们了解到，对一个用户很快的查询对另一个用户可能很慢，而平均值会掩盖最伤人的情况。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "Questions invite investigation; verdicts invite arguments",
+                "partOfSpeech": "phrase",
+                "meaning": "提问引来调查，定论引来争论",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用 invite 表示“招致、引发”，对比提问与下定论带来的不同反应。",
+                "example": "Questions invite investigation; verdicts invite arguments.",
+                "exampleTranslation": "提问会引来调查，定论会引来争论。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "Estimates and actual rows can tell different stories",
+                "partOfSpeech": "phrase",
+                "meaning": "估算行数与实际行数可能大不相同",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "tell different stories 形象表示两者给出的信息不一致。",
+                "example": "Estimates and actual rows can tell different stories.",
+                "exampleTranslation": "估算行数和实际行数可能给出完全不同的说法。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "Prefer small, reversible changes when evidence is incomplete",
+                "partOfSpeech": "phrase",
+                "meaning": "证据不足时优先选择小而可回退的改动",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "prefer A when B 表示在 B 情况下更倾向 A，reversible 强调可撤销。",
+                "example": "Prefer small, reversible changes when evidence is incomplete, and measure the effect before making larger changes.",
+                "exampleTranslation": "证据不完整时，优先做小而可回退的改动，并在做大改动前先测量效果。",
+                "category": "technical"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "# 慢查询是一个问题，而不是判决"
+                  }
+                ],
+                "original": "# A Slow Query Is a Question, Not a Verdict"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当页面变慢时，数据库往往是最先被怀疑的对象。有时它确实有责任，但很多时候它只是一段更长故事的一部分。本文跟随一个虚构团队经历一次排查，目的不是给出通用配方，而是展示仔细的提问和小型实验如何取代猜测。"
+                  }
+                ],
+                "original": "When a page becomes slow, the database is often the first suspect. Sometimes it is guilty. Often it is only part of a longer story. This article follows a fictional team through one investigation, not to give a universal recipe, but to show how careful questions and small experiments can replace guessing."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 抱怨与第一个错误"
+                  }
+                ],
+                "original": "## The complaint and the first mistake"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在一家名为 Harborline 的虚构公司，一个客服仪表盘开始需要好几秒才能加载。团队的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "first instinct",
+                    "termId": "c0_t3",
+                    "meaning": "第一反应",
+                    "sentence": "The team's first instinct is to blame the database."
+                  },
+                  {
+                    "type": "text",
+                    "text": "就是把责任归到数据库上。有人打开监控界面，看到一个查询运行了 2.4 秒，就在团队聊天里发消息说：“这个查询就是问题所在。”不到一小时，两个人开始讨论索引，还有人建议重写整个报表层。"
+                  }
+                ],
+                "original": "At a fictional company called Harborline, a support dashboard starts taking several seconds to load. The team's first instinct is to blame the database. Someone opens a monitoring screen, sees a query that runs for 2.4 seconds, and posts in the team chat: \"This query is the problem.\" Within an hour, two people are discussing indexes, and one suggests rewriting the whole reporting layer."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这是一个常见且可以理解的错误。慢查询是证据，但"
+                  },
+                  {
+                    "type": "term",
+                    "text": "not yet a diagnosis",
+                    "termId": "c0_t5",
+                    "meaning": "还不能算作诊断",
+                    "sentence": "A slow query is evidence, but it is not yet a diagnosis."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。同一个查询对大多数用户可能很快，只对某个数据量异常大的账户才慢；它在缓存热的时候可能很快，重启之后却很慢；它也可能正在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "waiting on a lock held by another transaction",
+                    "termId": "c0_t6",
+                    "meaning": "等待另一个事务持有的锁",
+                    "sentence": "It may be waiting on a lock held by another transaction."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。在改动任何东西之前，团队需要弄清楚究竟是哪一种情况。"
+                  }
+                ],
+                "original": "This is a common and understandable mistake. A slow query is evidence, but it is not yet a diagnosis. The same query may be fast for most users and slow only for one account with an unusually large amount of data. It may run quickly when the cache is warm and slowly after a restart. It may be waiting on a lock held by another transaction. Before changing anything, the team needs to know which of these is true."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第一个有用的步骤是把用户体验与数据库内部视图区分开。仪表盘的请求可能包含多个查询、权限检查和格式化工作。如果整个请求耗时五秒，而其中一个查询耗时 2.4 秒，那么这个查询很重要，但"
+                  },
+                  {
+                    "type": "term",
+                    "text": "not the whole story",
+                    "termId": "c0_t8",
+                    "meaning": "并非事情的全貌",
+                    "sentence": "If the whole request takes five seconds and one query takes 2.4 seconds, the query is important but not the whole story."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队把真正已知的事情写下来：页面对部分用户很慢，慢查询出现在日志里，而且还没有人测量过它发生的频率或涉及哪些账户。"
+                  }
+                ],
+                "original": "The first useful step is to separate the user's experience from the database's internal view. The dashboard request may include several queries, permission checks, and formatting work. If the whole request takes five seconds and one query takes 2.4 seconds, the query is important but not the whole story. The team writes down what they actually know: the page is slow for some users, the slow query appears in logs, and nobody has measured how often it happens or for which accounts."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 先读执行计划，再动表结构"
+                  }
+                ],
+                "original": "## Reading the plan before touching the schema"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Harborline 使用关系型数据库，团队决定查看查询计划。他们不会在生产环境上掐着秒表跑查询、然后"
+                  },
+                  {
+                    "type": "term",
+                    "text": "hope for the best",
+                    "termId": "c0_t10",
+                    "meaning": "抱着最好的期望（听天由命）",
+                    "sentence": "They do not run the query on production with a stopwatch and hope for the best."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。相反，他们把查询及其参数复制到一个拥有相似数据集的安全环境中。该查询把 orders 表与 customers 表连接起来，并按日期范围过滤。"
+                  }
+                ],
+                "original": "Harborline uses a relational database, and the team decides to look at the query plan. They do not run the query on production with a stopwatch and hope for the best. Instead, they copy the query and its parameters into a safe environment with a similar data set. The query joins an orders table to a customers table and filters by a date range."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "执行计划显示对一张大表进行了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sequential scan over a large table",
+                    "termId": "c0_t11",
+                    "meaning": "对大表进行顺序扫描",
+                    "sentence": "The plan shows a sequential scan over a large table."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这听起来不妙，但团队克制住立刻加索引的冲动。当查询需要读取"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a large fraction of the rows",
+                    "termId": "c0_t13",
+                    "meaning": "很大比例的行",
+                    "sentence": "A sequential scan can be the right choice when a query needs a large fraction of the rows."
+                  },
+                  {
+                    "type": "text",
+                    "text": "时，顺序扫描可能是正确的选择；而当查询只选取一小部分数据时，索引的帮助最大。计划还显示行数估算值与实际数字相差很远。这种偏差很重要，因为数据库"
+                  },
+                  {
+                    "type": "term",
+                    "text": "uses estimates to choose join methods and scan types",
+                    "termId": "c0_t15",
+                    "meaning": "利用估算值来选择连接方式和扫描类型",
+                    "sentence": "That mismatch matters because the database uses estimates to choose join methods and scan types."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The plan shows a sequential scan over a large table. That sounds bad, but the team resists the urge to add an index immediately. A sequential scan can be the right choice when a query needs a large fraction of the rows. An index helps most when the query selects a small subset. The plan also shows an estimate of rows that is far from the actual number. That mismatch matters because the database uses estimates to choose join methods and scan types."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一位团队成员建议用不同的日期范围运行查询。范围较窄时，计划发生变化，查询很快；范围较宽时，计划保持不变，查询很慢。这是一条有用的线索：问题可能不是缺少索引，而是查询"
+                  },
+                  {
+                    "type": "term",
+                    "text": "asks for too much data at once",
+                    "termId": "c0_t16",
+                    "meaning": "一次请求过多数据",
+                    "sentence": "This is a useful clue: the problem may not be a missing index but a query that asks for too much data at once."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。仪表盘可能在请求一整年的订单，而用户只看最近几周的数据。"
+                  }
+                ],
+                "original": "One team member suggests running the query with different date ranges. With a narrow range, the plan changes and the query is fast. With a wide range, the plan stays the same and the query is slow. This is a useful clue: the problem may not be a missing index but a query that asks for too much data at once. The dashboard may be requesting a year of orders when the user only looks at the last few weeks."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这里做一个小实验会有帮助。团队用更窄的范围运行查询并记录耗时。他们还会用原始范围但不带连接再运行一次，看看成本中有多少来自各部分。这些测量并不完美，但它们"
+                  },
+                  {
+                    "type": "term",
+                    "text": "turn a vague complaint into a set of comparable observations",
+                    "termId": "c1_t2",
+                    "meaning": "把模糊的抱怨转化为一组可比较的观察",
+                    "sentence": "These are not perfect measurements, but they turn a vague complaint into a set of comparable observations."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "A small experiment helps here. The team runs the query with a narrower range and records the time. They also run it with the original range but without the join, to see how much of the cost comes from each part. These are not perfect measurements, but they turn a vague complaint into a set of comparable observations."
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```sql\n-- A simplified example of comparing two ranges\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT c.name, o.created_at, o.total\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nWHERE o.created_at >= '2026-01-01'\n  AND o.created_at < '2026-02-01';\n```"
+                  }
+                ],
+                "original": "```sql\n-- A simplified example of comparing two ranges\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT c.name, o.created_at, o.total\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nWHERE o.created_at >= '2026-01-01'\n  AND o.created_at < '2026-02-01';\n```"
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "`EXPLAIN` 的输出不是一个分数。它是对计划的描述，取决于统计信息、设置和数据分布。团队"
+                  },
+                  {
+                    "type": "term",
+                    "text": "treats it as a map, not a verdict",
+                    "termId": "c1_t4",
+                    "meaning": "把它当作地图，而不是判决",
+                    "sentence": "The team treats it as a map, not a verdict."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The `EXPLAIN` output is not a score. It is a description of a plan, and it depends on statistics, settings, and data distribution. The team treats it as a map, not a verdict."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 原因通常是多方面的"
+                  }
+                ],
+                "original": "## The causes are usually plural"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "随着调查继续，团队发现了不止一个"
+                  },
+                  {
+                    "type": "term",
+                    "text": "contributing factor",
+                    "termId": "c1_t5",
+                    "meaning": "促成因素",
+                    "sentence": "As the investigation continues, the team finds more than one contributing factor."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。仪表盘的默认日期范围比大多数用户需要的更宽。查询返回的行数多于页面显示的行数，应用随后再过滤。某一列的数据库"
+                  },
+                  {
+                    "type": "term",
+                    "text": "statistics for one column are stale",
+                    "termId": "c1_t7",
+                    "meaning": "统计信息已过时",
+                    "sentence": "The database statistics for one column are stale, so the planner underestimates how many rows match a common value."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，因此规划器低估了匹配常见值的行数。这些原因单独都不能解释每一次慢请求，但合在一起就让慢的情况更可能出现。"
+                  }
+                ],
+                "original": "As the investigation continues, the team finds more than one contributing factor. The dashboard's default date range is wider than most users need. The query returns more rows than the page displays, and the application filters them afterward. The database statistics for one column are stale, so the planner underestimates how many rows match a common value. None of these alone explains every slow request, but together they make the slow case more likely."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这很典型。慢查询通常有多个原因：查询形态与访问模式不匹配、索引缺失或未被使用、统计信息过时、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "lock contention",
+                    "termId": "c1_t9",
+                    "meaning": "锁争用",
+                    "sentence": "Slow queries often have several causes: a query shape that does not match the access pattern, missing or unused indexes, stale statistics, lock contention, or an application that asks for too much data."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，或应用请求了过多数据。修复一个原因可能改善平均值，却让最坏情况保持不变。这就是团队避免在单次改动后就"
+                  },
+                  {
+                    "type": "term",
+                    "text": "declaring victory after a single change",
+                    "termId": "c1_t10",
+                    "meaning": "在单次改动后就宣布胜利",
+                    "sentence": "That is why the team avoids declaring victory after a single change."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的原因。"
+                  }
+                ],
+                "original": "This is typical. Slow queries often have several causes: a query shape that does not match the access pattern, missing or unused indexes, stale statistics, lock contention, or an application that asks for too much data. Fixing one cause may improve the average but leave the worst case unchanged. That is why the team avoids declaring victory after a single change."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "还有一个需要讨论的权衡取舍。添加索引可以"
+                  },
+                  {
+                    "type": "term",
+                    "text": "speed up reads but slow down writes",
+                    "termId": "c1_t12",
+                    "meaning": "加快读取但拖慢写入",
+                    "sentence": "Adding an index can speed up reads but slow down writes and consume storage."
+                  },
+                  {
+                    "type": "text",
+                    "text": "并占用存储。重写查询可以让某个页面更快，却更难维护。缓存结果可以暂时掩盖问题，却让数据过时的可能性更大。团队把这些权衡写下来，好让不在场的人也能看到这个决定。"
+                  }
+                ],
+                "original": "There is also a trade-off to discuss. Adding an index can speed up reads but slow down writes and consume storage. Rewriting the query can make it faster for one screen but harder to maintain. Caching results can hide the problem for a while but makes stale data more likely. The team writes these trade-offs down so that the decision is visible to people who were not in the room."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 不确定性下的务实决定"
+                  }
+                ],
+                "original": "## A practical decision under uncertainty"
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队先决定做一个小的、可逆的改动。他们收窄仪表盘的默认日期范围，并添加一个清晰的控件，让用户在需要时可以请求更宽的范围。这"
+                  },
+                  {
+                    "type": "term",
+                    "text": "without changing the schema",
+                    "termId": "c1_t14",
+                    "meaning": "不改变数据库模式",
+                    "sentence": "This reduces the amount of data the query must handle without changing the schema."
+                  },
+                  {
+                    "type": "text",
+                    "text": "减少了查询必须处理的数据量。他们还更新了数据库统计信息，让规划器掌握更好的信息。"
+                  }
+                ],
+                "original": "The team decides on a small, reversible change first. They narrow the dashboard's default date range and add a clear control so users can request a wider range when they need it. This reduces the amount of data the query must handle without changing the schema. They also update the database statistics so the planner has better information."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们暂时不添加索引。相反，他们同意"
+                  },
+                  {
+                    "type": "term",
+                    "text": "measure the effect of the first change for a week",
+                    "termId": "c1_t15",
+                    "meaning": "用一周时间衡量第一项改动的效果",
+                    "sentence": "Instead, they agree to measure the effect of the first change for a week."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们记录慢请求的数量、发生时段以及涉及的账户。如果慢的情况仍然存在，他们会在安全环境中测试索引，并在考虑上线前比较执行计划。"
+                  }
+                ],
+                "original": "They do not add an index yet. Instead, they agree to measure the effect of the first change for a week. They record the number of slow requests, the time of day, and the accounts involved. If the slow cases persist, they will test an index in a safe environment and compare plans before considering production."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这种做法"
+                  },
+                  {
+                    "type": "term",
+                    "text": "accepts uncertainty",
+                    "termId": "c1_t17",
+                    "meaning": "接受不确定性",
+                    "sentence": "This approach accepts uncertainty."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队无法证明日期范围是主要原因，但他们有一个合理的假设以及验证它的方法。他们还让改动容易撤销，这在证据不完整时很重要。在不确定性下做出的决定应"
+                  },
+                  {
+                    "type": "term",
+                    "text": "leave room to learn",
+                    "termId": "c1_t19",
+                    "meaning": "留出学习的空间",
+                    "sentence": "A decision made under uncertainty should leave room to learn."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "This approach accepts uncertainty. The team cannot prove that the date range is the main cause, but they have a reasonable hypothesis and a way to check it. They also keep the change easy to reverse, which matters when the evidence is incomplete. A decision made under uncertainty should leave room to learn."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 这次调查教会了他们什么"
+                  }
+                ],
+                "original": "## What the investigation taught them"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "慢查询并没有完全消失，但团队对它理解得更清楚了。他们了解到，仪表盘的访问模式与数据库模式同样重要。他们学会用实际参数而不是猜测值来阅读执行计划。他们了解到，对一个用户很快的查询对另一个用户可能很慢，而"
+                  },
+                  {
+                    "type": "term",
+                    "text": "averages can hide the cases that hurt most",
+                    "termId": "c1_t20",
+                    "meaning": "平均值会掩盖最伤人的情况",
+                    "sentence": "They learned that a fast query for one user can be slow for another, and that averages can hide the cases that hurt most."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The slow query did not disappear completely, but the team understood it better. They learned that the dashboard's access pattern mattered as much as the database schema. They learned to read plans with the actual parameters, not with guessed values. They learned that a fast query for one user can be slow for another, and that averages can hide the cases that hurt most."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们还学到了一个社交层面的教训。聊天里的第一条消息把数据库说成问题所在，而这种定性影响了整场对话。更好的第一条消息本应是一个问题：“哪些用户会看到这个，他们的数据执行计划又是什么样？”"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Questions invite investigation; verdicts invite arguments",
+                    "termId": "c2_t2",
+                    "meaning": "提问引来调查，定论引来争论",
+                    "sentence": "Questions invite investigation; verdicts invite arguments."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "They also learned a social lesson. The first message in the chat framed the database as the problem, and that framing shaped the conversation. A better first message would have been a question: \"Which users see this, and what does the plan look like for their data?\" Questions invite investigation; verdicts invite arguments."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点总结"
+                  }
+                ],
+                "original": "## Takeaways"
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "- 把慢查询当作问题而非结论。要弄清谁受影响、在什么时候、涉及哪些数据。\n- 用贴近真实的参数去读查询计划。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Estimates and actual rows can tell different stories",
+                    "termId": "c2_t4",
+                    "meaning": "估算行数与实际行数可能大不相同",
+                    "sentence": "Estimates and actual rows can tell different stories."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。\n- 寻找不止一个原因。查询形态、数据量、统计信息、锁以及应用行为都可能起作用。\n- "
+                  },
+                  {
+                    "type": "term",
+                    "text": "Prefer small, reversible changes when evidence is incomplete",
+                    "termId": "c2_t5",
+                    "meaning": "证据不足时优先选择小而可回退的改动",
+                    "sentence": "- Prefer small, reversible changes when evidence is incomplete, and measure the effect before making larger changes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并在做大改动前先测量效果。\n- 写下取舍权衡，好让后来的读者理解为什么做出某个选择。"
+                  }
+                ],
+                "original": "- Treat a slow query as a question, not a conclusion. Find out who is affected, when, and with what data.\n- Read the query plan with realistic parameters. Estimates and actual rows can tell different stories.\n- Look for more than one cause. Query shape, data volume, statistics, locks, and application behavior can all contribute.\n- Prefer small, reversible changes when evidence is incomplete, and measure the effect before making larger changes.\n- Write down trade-offs so that future readers understand why a choice was made."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "关于数据库查询计划的延伸阅读建议，对任何想深入了解查询规划器如何做决策的人来说都是不错的下一步。它是参考资料，不能替代查看你自己的数据和自身负载。"
+                  }
+                ],
+                "original": "The suggested further reading on database query plans is a good next step for anyone who wants to go deeper into how planners make decisions. It is a reference, not a substitute for looking at your own data and your own workload."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.postgresql.org/docs/current/using-explain.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.postgresql.org/docs/current/using-explain.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-12-07T02:58:50.462Z",
+            "completionIds": [
+              "5948bd52-9865-4ad3-906c-a7cd1340ace6",
+              "796e273d-865e-4113-925b-d6feb6e283ff",
+              "90c5769b-ee33-4b5e-85d2-6650713fe194",
+              "4ede80c5-6726-465c-a380-de1305b669c8",
+              "746bc3d6-2beb-4e6b-8aa6-909f3a90ed1f",
+              "9974fde0-b234-4444-bf2d-6b43363e62b5",
+              "5f1f8720-fa2e-4562-9c8d-1d35035825e5",
+              "0e446029-c818-40b3-bfd4-94c2215c0d7d"
+            ],
+            "inputTokens": 39501,
+            "outputTokens": 15662
+          }
+        },
+        "high": {
+          "content": {
+            "title": "慢查询排查中的沟通与取舍",
+            "terms": [
+              {
+                "id": "c0_t3",
+                "lemma": "first instinct",
+                "partOfSpeech": "phrase",
+                "meaning": "第一反应",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指人遇到情况时未经思考的本能反应，常用于描述团队或个人的初始判断。",
+                "example": "The team's first instinct is to blame the database.",
+                "exampleTranslation": "团队的第一反应是归咎于数据库。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "not yet a diagnosis",
+                "partOfSpeech": "phrase",
+                "meaning": "还不能算作诊断",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调现有证据尚不足以确定病因，提醒不要过早下结论。",
+                "example": "A slow query is evidence, but it is not yet a diagnosis.",
+                "exampleTranslation": "慢查询是证据，但还不能算作诊断。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "waiting on a lock held by another transaction",
+                "partOfSpeech": "phrase",
+                "meaning": "等待另一个事务持有的锁",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述查询因锁被其他事务占用而阻塞，是数据库性能问题的常见原因。",
+                "example": "It may be waiting on a lock held by another transaction.",
+                "exampleTranslation": "它可能正在等待另一个事务持有的锁。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "not the whole story",
+                "partOfSpeech": "phrase",
+                "meaning": "并非事情的全貌",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示某因素虽重要，但不能解释全部问题，常用于提醒还有别的原因。",
+                "example": "The query is important but not the whole story.",
+                "exampleTranslation": "这个查询很重要，但并非事情的全貌。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "hope for the best",
+                "partOfSpeech": "phrase",
+                "meaning": "抱着最好的期望（听天由命）",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示不做充分准备而指望结果顺利，常带轻微批评意味。",
+                "example": "They do not run the query on production with a stopwatch and hope for the best.",
+                "exampleTranslation": "他们不会在生产环境上掐着秒表跑查询、然后听天由命。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "sequential scan over a large table",
+                "partOfSpeech": "phrase",
+                "meaning": "对大表进行顺序扫描",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据库逐行扫描整张大表，未必是坏事，取决于查询需要的数据比例。",
+                "example": "The plan shows a sequential scan over a large table.",
+                "exampleTranslation": "执行计划显示对一张大表进行了顺序扫描。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t13",
+                "lemma": "a large fraction of the rows",
+                "partOfSpeech": "phrase",
+                "meaning": "很大比例的行",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指查询需要读取表中相当大比例的数据行，此时顺序扫描可能更合适。",
+                "example": "A sequential scan can be the right choice when a query needs a large fraction of the rows.",
+                "exampleTranslation": "当查询需要读取很大比例的行时，顺序扫描可能是正确的选择。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t15",
+                "lemma": "uses estimates to choose join methods and scan types",
+                "partOfSpeech": "phrase",
+                "meaning": "利用估算值来选择连接方式和扫描类型",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "说明数据库依据行数估算来决定执行策略，估算偏差会影响计划质量。",
+                "example": "That mismatch matters because the database uses estimates to choose join methods and scan types.",
+                "exampleTranslation": "这种偏差很重要，因为数据库利用估算值来选择连接方式和扫描类型。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t16",
+                "lemma": "asks for too much data at once",
+                "partOfSpeech": "phrase",
+                "meaning": "一次请求过多数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示查询一次性索取的数据量过大，往往是性能问题的根源。",
+                "example": "The problem may not be a missing index but a query that asks for too much data at once.",
+                "exampleTranslation": "问题可能不是缺少索引，而是查询一次请求了过多数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "turn a vague complaint into a set of comparable observations",
+                "partOfSpeech": "phrase",
+                "meaning": "把模糊的抱怨转化为一组可比较的观察",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调用具体测量把主观问题变成可对照的数据。",
+                "example": "These are not perfect measurements, but they turn a vague complaint into a set of comparable observations.",
+                "exampleTranslation": "这些测量并不完美，但它们把模糊的抱怨变成了一组可比较的观察。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "treats it as a map, not a verdict",
+                "partOfSpeech": "phrase",
+                "meaning": "把它当作地图，而不是判决",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "比喻把输出视为参考指引，而非最终结论。",
+                "example": "The team treats it as a map, not a verdict.",
+                "exampleTranslation": "团队把它当作地图，而不是判决。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "contributing factor",
+                "partOfSpeech": "noun",
+                "meaning": "促成因素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指共同导致某个结果的多个原因之一。",
+                "example": "As the investigation continues, the team finds more than one contributing factor.",
+                "exampleTranslation": "随着调查继续，团队发现了不止一个促成因素。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "lock contention",
+                "partOfSpeech": "noun",
+                "meaning": "锁争用",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指多个操作争抢同一锁资源，导致等待变慢。",
+                "example": "Slow queries often have several causes: a query shape that does not match the access pattern, missing or unused indexes, stale statistics, lock contention, or an application that asks for too much data.",
+                "exampleTranslation": "慢查询通常有多个原因：查询形态与访问模式不匹配、索引缺失或未被使用、统计信息过时、锁争用，或应用请求了过多数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t10",
+                "lemma": "declaring victory after a single change",
+                "partOfSpeech": "phrase",
+                "meaning": "在单次改动后就宣布胜利",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "比喻只改一处就认为问题解决，忽视其他原因。",
+                "example": "That is why the team avoids declaring victory after a single change.",
+                "exampleTranslation": "这就是团队避免在单次改动后就宣布胜利的原因。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t12",
+                "lemma": "speed up reads but slow down writes",
+                "partOfSpeech": "phrase",
+                "meaning": "加快读取但拖慢写入",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述加索引带来的双向影响。",
+                "example": "Adding an index can speed up reads but slow down writes and consume storage.",
+                "exampleTranslation": "添加索引可以加快读取，但会拖慢写入并占用存储。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t14",
+                "lemma": "without changing the schema",
+                "partOfSpeech": "phrase",
+                "meaning": "不改变数据库模式",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在不动表结构的前提下调整行为。",
+                "example": "This reduces the amount of data the query must handle without changing the schema.",
+                "exampleTranslation": "这在不改变数据库模式的情况下减少了查询必须处理的数据量。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t15",
+                "lemma": "measure the effect of the first change for a week",
+                "partOfSpeech": "phrase",
+                "meaning": "用一周时间衡量第一项改动的效果",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调先观察再决定下一步，而非立即叠加改动。",
+                "example": "Instead, they agree to measure the effect of the first change for a week.",
+                "exampleTranslation": "相反，他们同意用一周时间衡量第一项改动的效果。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t17",
+                "lemma": "accepts uncertainty",
+                "partOfSpeech": "phrase",
+                "meaning": "接受不确定性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指承认证据不完整，仍做出可调整的决定。",
+                "example": "This approach accepts uncertainty.",
+                "exampleTranslation": "这种做法接受不确定性。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t19",
+                "lemma": "leave room to learn",
+                "partOfSpeech": "phrase",
+                "meaning": "留出学习的空间",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指决策应保留后续调整和获取新信息的余地。",
+                "example": "A decision made under uncertainty should leave room to learn.",
+                "exampleTranslation": "在不确定性下做出的决定应留出学习的空间。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t20",
+                "lemma": "averages can hide the cases that hurt most",
+                "partOfSpeech": "phrase",
+                "meaning": "平均值会掩盖最伤人的情况",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指平均指标可能掩盖最差的个别体验。",
+                "example": "They learned that a fast query for one user can be slow for another, and that averages can hide the cases that hurt most.",
+                "exampleTranslation": "他们了解到，对一个用户很快的查询对另一个用户可能很慢，而平均值会掩盖最伤人的情况。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "Questions invite investigation; verdicts invite arguments",
+                "partOfSpeech": "phrase",
+                "meaning": "提问引来调查，定论引来争论",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用 invite 表示“招致、引发”，对比提问与下定论带来的不同反应。",
+                "example": "Questions invite investigation; verdicts invite arguments.",
+                "exampleTranslation": "提问会引来调查，定论会引来争论。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "Estimates and actual rows can tell different stories",
+                "partOfSpeech": "phrase",
+                "meaning": "估算行数与实际行数可能大不相同",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "tell different stories 形象表示两者给出的信息不一致。",
+                "example": "Estimates and actual rows can tell different stories.",
+                "exampleTranslation": "估算行数和实际行数可能给出完全不同的说法。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "Prefer small, reversible changes when evidence is incomplete",
+                "partOfSpeech": "phrase",
+                "meaning": "证据不足时优先选择小而可回退的改动",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "prefer A when B 表示在 B 情况下更倾向 A，reversible 强调可撤销。",
+                "example": "Prefer small, reversible changes when evidence is incomplete, and measure the effect before making larger changes.",
+                "exampleTranslation": "证据不完整时，优先做小而可回退的改动，并在做大改动前先测量效果。",
+                "category": "technical"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "# 慢查询是一个问题，而不是判决"
+                  }
+                ],
+                "original": "# A Slow Query Is a Question, Not a Verdict"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当页面变慢时，数据库往往是最先被怀疑的对象，the database is often the first suspect。有时它确实有责任，Sometimes it is guilty。但很多时候它只是一段更长故事的一部分，Often it is only part of a longer story。本文跟随一个虚构团队经历一次排查，目的不是给出通用配方，not to give a universal recipe，而是展示仔细的提问和小型实验如何取代猜测，how careful questions and small experiments can replace guessing。"
+                  }
+                ],
+                "original": "When a page becomes slow, the database is often the first suspect. Sometimes it is guilty. Often it is only part of a longer story. This article follows a fictional team through one investigation, not to give a universal recipe, but to show how careful questions and small experiments can replace guessing."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 抱怨与第一个错误"
+                  }
+                ],
+                "original": "## The complaint and the first mistake"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在一家名为 Harborline 的虚构公司，一个客服仪表盘开始需要好几秒才能加载，a support dashboard starts taking several seconds to load。团队的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "first instinct",
+                    "termId": "c0_t3",
+                    "meaning": "第一反应",
+                    "sentence": "The team's first instinct is to blame the database."
+                  },
+                  {
+                    "type": "text",
+                    "text": "就是把责任归到数据库上，to blame the database。有人打开监控界面，看到一个查询运行了 2.4 秒，就在团队聊天里发消息说：“这个查询就是问题所在。”不到一小时，两个人开始讨论索引，还有人建议重写整个报表层，rewriting the whole reporting layer。"
+                  }
+                ],
+                "original": "At a fictional company called Harborline, a support dashboard starts taking several seconds to load. The team's first instinct is to blame the database. Someone opens a monitoring screen, sees a query that runs for 2.4 seconds, and posts in the team chat: \"This query is the problem.\" Within an hour, two people are discussing indexes, and one suggests rewriting the whole reporting layer."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这是一个常见且可以理解的错误。慢查询是证据，但"
+                  },
+                  {
+                    "type": "term",
+                    "text": "not yet a diagnosis",
+                    "termId": "c0_t5",
+                    "meaning": "还不能算作诊断",
+                    "sentence": "A slow query is evidence, but it is not yet a diagnosis."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。同一个查询对大多数用户可能很快，只对某个数据量异常大的账户才慢；它在缓存热的时候可能很快，重启之后却很慢；它也可能正在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "waiting on a lock held by another transaction",
+                    "termId": "c0_t6",
+                    "meaning": "等待另一个事务持有的锁",
+                    "sentence": "It may be waiting on a lock held by another transaction."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。在改动任何东西之前，团队需要弄清楚究竟是哪一种情况。"
+                  }
+                ],
+                "original": "This is a common and understandable mistake. A slow query is evidence, but it is not yet a diagnosis. The same query may be fast for most users and slow only for one account with an unusually large amount of data. It may run quickly when the cache is warm and slowly after a restart. It may be waiting on a lock held by another transaction. Before changing anything, the team needs to know which of these is true."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第一个有用的步骤是把用户体验与数据库内部视图区分开，separate the user's experience from the database's internal view。仪表盘的请求可能包含多个查询、权限检查和格式化工作，several queries, permission checks, and formatting work。如果整个请求耗时五秒，而其中一个查询耗时 2.4 秒，那么这个查询很重要，但"
+                  },
+                  {
+                    "type": "term",
+                    "text": "not the whole story",
+                    "termId": "c0_t8",
+                    "meaning": "并非事情的全貌",
+                    "sentence": "If the whole request takes five seconds and one query takes 2.4 seconds, the query is important but not the whole story."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队把真正已知的事情写下来：页面对部分用户很慢，慢查询出现在日志里，而且还没有人测量过它发生的频率或涉及哪些账户，nobody has measured how often it happens or for which accounts。"
+                  }
+                ],
+                "original": "The first useful step is to separate the user's experience from the database's internal view. The dashboard request may include several queries, permission checks, and formatting work. If the whole request takes five seconds and one query takes 2.4 seconds, the query is important but not the whole story. The team writes down what they actually know: the page is slow for some users, the slow query appears in logs, and nobody has measured how often it happens or for which accounts."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 先读执行计划，再动表结构"
+                  }
+                ],
+                "original": "## Reading the plan before touching the schema"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Harborline 使用关系型数据库，团队决定查看查询计划，look at the query plan。他们不会在生产环境上掐着秒表跑查询、然后"
+                  },
+                  {
+                    "type": "term",
+                    "text": "hope for the best",
+                    "termId": "c0_t10",
+                    "meaning": "抱着最好的期望（听天由命）",
+                    "sentence": "They do not run the query on production with a stopwatch and hope for the best."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。相反，他们把查询及其参数复制到一个拥有相似数据集的安全环境中，a safe environment with a similar data set。该查询把 orders 表与 customers 表连接起来，并按日期范围过滤，filters by a date range。"
+                  }
+                ],
+                "original": "Harborline uses a relational database, and the team decides to look at the query plan. They do not run the query on production with a stopwatch and hope for the best. Instead, they copy the query and its parameters into a safe environment with a similar data set. The query joins an orders table to a customers table and filters by a date range."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "执行计划显示对一张大表进行了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sequential scan over a large table",
+                    "termId": "c0_t11",
+                    "meaning": "对大表进行顺序扫描",
+                    "sentence": "The plan shows a sequential scan over a large table."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这听起来不妙，但团队克制住立刻加索引的冲动。当查询需要读取"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a large fraction of the rows",
+                    "termId": "c0_t13",
+                    "meaning": "很大比例的行",
+                    "sentence": "A sequential scan can be the right choice when a query needs a large fraction of the rows."
+                  },
+                  {
+                    "type": "text",
+                    "text": "时，顺序扫描可能是正确的选择；而当查询只选取一小部分数据时，索引的帮助最大。计划还显示行数估算值与实际数字相差很远。这种偏差很重要，因为数据库"
+                  },
+                  {
+                    "type": "term",
+                    "text": "uses estimates to choose join methods and scan types",
+                    "termId": "c0_t15",
+                    "meaning": "利用估算值来选择连接方式和扫描类型",
+                    "sentence": "That mismatch matters because the database uses estimates to choose join methods and scan types."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The plan shows a sequential scan over a large table. That sounds bad, but the team resists the urge to add an index immediately. A sequential scan can be the right choice when a query needs a large fraction of the rows. An index helps most when the query selects a small subset. The plan also shows an estimate of rows that is far from the actual number. That mismatch matters because the database uses estimates to choose join methods and scan types."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一位团队成员建议用不同的日期范围运行查询，running the query with different date ranges。范围较窄时，计划发生变化，查询很快，the plan changes and the query is fast；范围较宽时，计划保持不变，查询很慢，the plan stays the same and the query is slow。这是一条有用的线索：问题可能不是缺少索引，而是查询"
+                  },
+                  {
+                    "type": "term",
+                    "text": "asks for too much data at once",
+                    "termId": "c0_t16",
+                    "meaning": "一次请求过多数据",
+                    "sentence": "This is a useful clue: the problem may not be a missing index but a query that asks for too much data at once."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。仪表盘可能在请求一整年的订单，而用户只看最近几周的数据，the user only looks at the last few weeks。"
+                  }
+                ],
+                "original": "One team member suggests running the query with different date ranges. With a narrow range, the plan changes and the query is fast. With a wide range, the plan stays the same and the query is slow. This is a useful clue: the problem may not be a missing index but a query that asks for too much data at once. The dashboard may be requesting a year of orders when the user only looks at the last few weeks."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这里做一个小实验会有帮助。团队用更窄的范围运行查询并记录耗时。他们还会用原始范围但不带连接再运行一次，看看成本中有多少来自各部分。这些测量并不完美，但它们"
+                  },
+                  {
+                    "type": "term",
+                    "text": "turn a vague complaint into a set of comparable observations",
+                    "termId": "c1_t2",
+                    "meaning": "把模糊的抱怨转化为一组可比较的观察",
+                    "sentence": "These are not perfect measurements, but they turn a vague complaint into a set of comparable observations."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "A small experiment helps here. The team runs the query with a narrower range and records the time. They also run it with the original range but without the join, to see how much of the cost comes from each part. These are not perfect measurements, but they turn a vague complaint into a set of comparable observations."
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```sql\n-- A simplified example of comparing two ranges\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT c.name, o.created_at, o.total\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nWHERE o.created_at >= '2026-01-01'\n  AND o.created_at < '2026-02-01';\n```"
+                  }
+                ],
+                "original": "```sql\n-- A simplified example of comparing two ranges\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT c.name, o.created_at, o.total\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nWHERE o.created_at >= '2026-01-01'\n  AND o.created_at < '2026-02-01';\n```"
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "`EXPLAIN` 的输出不是一个分数。它是对计划的描述，取决于统计信息、设置和数据分布。团队"
+                  },
+                  {
+                    "type": "term",
+                    "text": "treats it as a map, not a verdict",
+                    "termId": "c1_t4",
+                    "meaning": "把它当作地图，而不是判决",
+                    "sentence": "The team treats it as a map, not a verdict."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The `EXPLAIN` output is not a score. It is a description of a plan, and it depends on statistics, settings, and data distribution. The team treats it as a map, not a verdict."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 原因通常是多方面的"
+                  }
+                ],
+                "original": "## The causes are usually plural"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "随着调查继续，团队发现了不止一个"
+                  },
+                  {
+                    "type": "term",
+                    "text": "contributing factor",
+                    "termId": "c1_t5",
+                    "meaning": "促成因素",
+                    "sentence": "As the investigation continues, the team finds more than one contributing factor."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。仪表盘的默认日期范围比大多数用户需要的更宽，wider than most users need。查询返回的行数多于页面显示的行数，应用随后再过滤，the application filters them afterward。某一列的数据库统计信息已过时，因此规划器低估了匹配常见值的行数，the planner underestimates how many rows match a common value。这些原因单独都不能解释每一次慢请求，但合在一起就让慢的情况更可能出现，None of these alone explains every slow request, but together they make the slow case more likely。"
+                  }
+                ],
+                "original": "As the investigation continues, the team finds more than one contributing factor. The dashboard's default date range is wider than most users need. The query returns more rows than the page displays, and the application filters them afterward. The database statistics for one column are stale, so the planner underestimates how many rows match a common value. None of these alone explains every slow request, but together they make the slow case more likely."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这很典型。慢查询通常有多个原因：查询形态与访问模式不匹配、索引缺失或未被使用、统计信息过时、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "lock contention",
+                    "termId": "c1_t9",
+                    "meaning": "锁争用",
+                    "sentence": "Slow queries often have several causes: a query shape that does not match the access pattern, missing or unused indexes, stale statistics, lock contention, or an application that asks for too much data."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，或应用请求了过多数据。修复一个原因可能改善平均值，却让最坏情况保持不变。这就是团队避免在单次改动后就"
+                  },
+                  {
+                    "type": "term",
+                    "text": "declaring victory after a single change",
+                    "termId": "c1_t10",
+                    "meaning": "在单次改动后就宣布胜利",
+                    "sentence": "That is why the team avoids declaring victory after a single change."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的原因。"
+                  }
+                ],
+                "original": "This is typical. Slow queries often have several causes: a query shape that does not match the access pattern, missing or unused indexes, stale statistics, lock contention, or an application that asks for too much data. Fixing one cause may improve the average but leave the worst case unchanged. That is why the team avoids declaring victory after a single change."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "还有一个需要讨论的权衡取舍，a trade-off to discuss。添加索引可以"
+                  },
+                  {
+                    "type": "term",
+                    "text": "speed up reads but slow down writes",
+                    "termId": "c1_t12",
+                    "meaning": "加快读取但拖慢写入",
+                    "sentence": "Adding an index can speed up reads but slow down writes and consume storage."
+                  },
+                  {
+                    "type": "text",
+                    "text": "并占用存储，consume storage。重写查询可以让某个页面更快，却更难维护，harder to maintain。缓存结果可以暂时掩盖问题，却让数据过时的可能性更大，makes stale data more likely。团队把这些权衡写下来，好让不在场的人也能看到这个决定，people who were not in the room。"
+                  }
+                ],
+                "original": "There is also a trade-off to discuss. Adding an index can speed up reads but slow down writes and consume storage. Rewriting the query can make it faster for one screen but harder to maintain. Caching results can hide the problem for a while but makes stale data more likely. The team writes these trade-offs down so that the decision is visible to people who were not in the room."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 不确定性下的务实决定"
+                  }
+                ],
+                "original": "## A practical decision under uncertainty"
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队先决定做一个小的、可逆的改动，a small, reversible change first。他们收窄仪表盘的默认日期范围，并添加一个清晰的控件，让用户在需要时可以请求更宽的范围，request a wider range when they need it。这"
+                  },
+                  {
+                    "type": "term",
+                    "text": "without changing the schema",
+                    "termId": "c1_t14",
+                    "meaning": "不改变数据库模式",
+                    "sentence": "This reduces the amount of data the query must handle without changing the schema."
+                  },
+                  {
+                    "type": "text",
+                    "text": "减少了查询必须处理的数据量。他们还更新了数据库统计信息，让规划器掌握更好的信息，the planner has better information。"
+                  }
+                ],
+                "original": "The team decides on a small, reversible change first. They narrow the dashboard's default date range and add a clear control so users can request a wider range when they need it. This reduces the amount of data the query must handle without changing the schema. They also update the database statistics so the planner has better information."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们暂时不添加索引。相反，他们同意"
+                  },
+                  {
+                    "type": "term",
+                    "text": "measure the effect of the first change for a week",
+                    "termId": "c1_t15",
+                    "meaning": "用一周时间衡量第一项改动的效果",
+                    "sentence": "Instead, they agree to measure the effect of the first change for a week."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们记录慢请求的数量、发生时段以及涉及的账户。如果慢的情况仍然存在，他们会在安全环境中测试索引，并在考虑上线前比较执行计划。"
+                  }
+                ],
+                "original": "They do not add an index yet. Instead, they agree to measure the effect of the first change for a week. They record the number of slow requests, the time of day, and the accounts involved. If the slow cases persist, they will test an index in a safe environment and compare plans before considering production."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这种做法"
+                  },
+                  {
+                    "type": "term",
+                    "text": "accepts uncertainty",
+                    "termId": "c1_t17",
+                    "meaning": "接受不确定性",
+                    "sentence": "This approach accepts uncertainty."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队无法证明日期范围是主要原因，但他们有一个合理的假设以及验证它的方法。他们还让改动容易撤销，这在证据不完整时很重要。在不确定性下做出的决定应"
+                  },
+                  {
+                    "type": "term",
+                    "text": "leave room to learn",
+                    "termId": "c1_t19",
+                    "meaning": "留出学习的空间",
+                    "sentence": "A decision made under uncertainty should leave room to learn."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "This approach accepts uncertainty. The team cannot prove that the date range is the main cause, but they have a reasonable hypothesis and a way to check it. They also keep the change easy to reverse, which matters when the evidence is incomplete. A decision made under uncertainty should leave room to learn."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 这次调查教会了他们什么"
+                  }
+                ],
+                "original": "## What the investigation taught them"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "慢查询并没有完全消失，但团队对它理解得更清楚了。他们了解到，仪表盘的访问模式与数据库模式同样重要。他们学会用实际参数而不是猜测值来阅读执行计划。他们了解到，对一个用户很快的查询对另一个用户可能很慢，而"
+                  },
+                  {
+                    "type": "term",
+                    "text": "averages can hide the cases that hurt most",
+                    "termId": "c1_t20",
+                    "meaning": "平均值会掩盖最伤人的情况",
+                    "sentence": "They learned that a fast query for one user can be slow for another, and that averages can hide the cases that hurt most."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The slow query did not disappear completely, but the team understood it better. They learned that the dashboard's access pattern mattered as much as the database schema. They learned to read plans with the actual parameters, not with guessed values. They learned that a fast query for one user can be slow for another, and that averages can hide the cases that hurt most."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们还学到了一个社交层面的教训，a social lesson。聊天里的第一条消息把数据库说成问题所在，而这种定性影响了整场对话，that framing shaped the conversation。更好的第一条消息本应是一个问题：“哪些用户会看到这个，他们的数据对应的执行计划又是什么样，what does the plan look like for their data？”"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Questions invite investigation; verdicts invite arguments",
+                    "termId": "c2_t2",
+                    "meaning": "提问引来调查，定论引来争论",
+                    "sentence": "Questions invite investigation; verdicts invite arguments."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "They also learned a social lesson. The first message in the chat framed the database as the problem, and that framing shaped the conversation. A better first message would have been a question: \"Which users see this, and what does the plan look like for their data?\" Questions invite investigation; verdicts invite arguments."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点总结"
+                  }
+                ],
+                "original": "## Takeaways"
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "- 把慢查询当作问题而非结论。要弄清谁受影响、在什么时候、涉及哪些数据。\n- 用贴近真实的参数去读查询计划。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Estimates and actual rows can tell different stories",
+                    "termId": "c2_t4",
+                    "meaning": "估算行数与实际行数可能大不相同",
+                    "sentence": "Estimates and actual rows can tell different stories."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。\n- 寻找不止一个原因。查询形态、数据量、统计信息、锁以及应用行为都可能起作用。\n- "
+                  },
+                  {
+                    "type": "term",
+                    "text": "Prefer small, reversible changes when evidence is incomplete",
+                    "termId": "c2_t5",
+                    "meaning": "证据不足时优先选择小而可回退的改动",
+                    "sentence": "- Prefer small, reversible changes when evidence is incomplete, and measure the effect before making larger changes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并在做大改动前先测量效果。\n- 写下取舍权衡，好让后来的读者理解为什么做出某个选择。"
+                  }
+                ],
+                "original": "- Treat a slow query as a question, not a conclusion. Find out who is affected, when, and with what data.\n- Read the query plan with realistic parameters. Estimates and actual rows can tell different stories.\n- Look for more than one cause. Query shape, data volume, statistics, locks, and application behavior can all contribute.\n- Prefer small, reversible changes when evidence is incomplete, and measure the effect before making larger changes.\n- Write down trade-offs so that future readers understand why a choice was made."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "关于数据库查询计划的延伸阅读建议，对任何想深入了解查询规划器如何做决策的人来说都是不错的下一步，a good next step for anyone who wants to go deeper into how planners make decisions。它是参考资料，不能替代查看你自己的数据和自身负载。"
+                  }
+                ],
+                "original": "The suggested further reading on database query plans is a good next step for anyone who wants to go deeper into how planners make decisions. It is a reference, not a substitute for looking at your own data and your own workload."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.postgresql.org/docs/current/using-explain.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.postgresql.org/docs/current/using-explain.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-12-07T02:58:51.394Z",
+            "completionIds": [
+              "89ed3e36-a1c9-4de6-b7e4-a377618447a5",
+              "f67d20bd-af8c-472b-98bf-482c88d2af2e",
+              "8efe3918-4ef2-478f-8419-82f83ae8327c",
+              "a2744626-0153-4dd6-9f32-674cb354adb5",
+              "bf9d69db-6b49-48e8-8414-43d26e76bb2a"
+            ],
+            "inputTokens": 27290,
+            "outputTokens": 9919
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 4,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "completedAt": "2026-12-07T02:58:52.190Z",
+          "completionIds": [
+            "c33411f8-bccb-4a26-93e0-9aff2b1d1e60"
+          ],
+          "inputTokens": 6697,
+          "outputTokens": 24
+        }
+      }
+    }
+  ]
+}
