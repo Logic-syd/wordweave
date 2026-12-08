@@ -1,0 +1,2419 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-08",
+  "publishedAt": "2026-12-08T09:25:00.552Z",
+  "articles": [
+    {
+      "id": "sample-daily-2026-12-08-2",
+      "title": "为文件上传设计有用的错误提示",
+      "topic": "Designing useful error messages for a file upload",
+      "sourceText": "# Designing Error Messages That Actually Help During a File Upload\n\nFile uploads look simple from the outside: the user picks a file, presses a button, and either it works or it does not. Inside the system, many things can go wrong, and each failure has a different cause and a different fix. A vague message such as \"Upload failed\" tells the user nothing. A useful message tells them what happened, whether they can do something about it, and what to try next. This article uses a fictional workplace example to show how to design those messages carefully.\n\n## The scenario\n\nImagine a small company called Northwind Reports. Its staff upload monthly spreadsheets and scanned invoices through an internal web form. The form accepts a file, shows a progress bar, and then reports success or failure. The team has noticed a pattern in support tickets: people retry the same upload several times, then give up and email the file to a colleague. Nobody knows why the upload failed, including the person who built the form.\n\nThe developer, Priya, decides to improve the error messages. She starts by listing the ways an upload can fail. The file may be too large. Its type may not be allowed. The network may drop during transfer. The server may reject the request because the user's session expired. The file may arrive but fail a virus scan or a format check. Each of these is a different problem, and each needs a different response.\n\n## Why generic messages fail\n\nA generic message fails for two reasons. First, it gives the user no path forward. If the file is too large, retrying will never work. If the session expired, retrying without logging in again will also fail. The user is left to guess, and guessing usually means repeating the same action.\n\nSecond, a generic message hides information from the people who maintain the system. If every failure produces the same text, the support team cannot tell whether the problem is common or rare, client-side or server-side. Priya realizes that better messages are not only a courtesy to users; they are also a diagnostic tool for the team.\n\nThere is a trade-off here. Detailed messages can expose internal details, such as server paths or stack traces, which may confuse users or reveal information that should stay private. The goal is to be specific about the cause in user terms, while keeping technical details in logs rather than on screen.\n\n## Separating causes before writing words\n\nBefore writing any message, Priya maps each failure to a stage. Client-side checks happen before the upload starts: file size, file extension, and maybe a quick read of the file header. Transfer errors happen while data is moving. Server-side checks happen after the file arrives: virus scanning, format validation, and storage. Each stage can produce its own message.\n\nThis mapping matters because the right advice depends on the stage. A file that is too large should be rejected immediately, before the user waits for a long upload. A network drop should offer a retry, because the same file may succeed on a second attempt. A failed virus scan should not offer a retry with the same file; it should ask the user to check the file or contact support.\n\nPriya also decides to keep a short error code alongside each message, such as `UPLOAD_TOO_LARGE` or `SESSION_EXPIRED`. Users rarely need the code, but it helps support staff match a report to a log entry. The code is shown in small text, not as the main message.\n\n## Writing the messages\n\nThe main message should say what went wrong in plain language, and the second line should say what to do. For example, instead of \"Upload failed\", the form can say: \"This file is 32 MB, but the limit is 20 MB. Try compressing it or splitting it into smaller files.\" The number and the limit are both useful, because the user can compare them.\n\nFor a network problem, the message can say: \"The connection dropped during upload. Your file was not saved. Check your connection and try again.\" This is honest about the outcome. Saying \"try again\" without saying whether the file was saved leaves the user unsure whether a retry will create a duplicate.\n\nFor an expired session, the message can say: \"Your session has expired. Sign in again, then upload the file.\" The form should preserve the selected file if possible, so the user does not have to find it again. If preserving it is not possible, the message should say so clearly.\n\nFor a rejected file type, the message should list the accepted types rather than only naming the rejected one. \"This file type is not accepted. Please upload a PDF, DOCX, or XLSX file.\" A user who does not know what type their file is can then check.\n\nA small amount of code can make these messages consistent. The example below is illustrative, not tied to a specific library:\n\n```js\nconst messages = {\n  UPLOAD_TOO_LARGE: (size, limit) =>\n    `This file is ${size} MB, but the limit is ${limit} MB.`,\n  SESSION_EXPIRED: () =>\n    \"Your session has expired. Sign in again, then upload the file.\",\n  NETWORK_DROPPED: () =>\n    \"The connection dropped during upload. Your file was not saved.\",\n};\n```\n\nKeeping messages in one place makes it easier to review the wording and to translate it later. It also makes it obvious when a new failure case has no message yet.\n\n## Testing the messages with real situations\n\nPriya does not trust her own imagination alone. She asks three colleagues to try the form with files that should fail: a very large spreadsheet, a file with an unusual extension, and a file uploaded while the network is deliberately slowed. She watches what they do after seeing the message. If they retry the same action that cannot succeed, the message is not working.\n\nThis small test reveals a problem. The size limit message is clear, but the form still shows the old progress bar at 100 percent, which makes users think the upload almost worked. Priya changes the form to reset the progress bar and show the error in the same place where success would appear. The position matters: users look where the result is expected.\n\nShe also finds that the session-expired message appears after a long wait, because the server only checks the session at the end. Moving the check earlier would save time, but it adds a request before the upload starts. Priya notes this as a possible improvement rather than changing it immediately, since the current behavior is correct, just slow.\n\n## What to keep and what to leave out\n\nNot every detail belongs in the message. Server logs can record the exact error, the request ID, and the time. The user needs only the part that affects their next action. Priya decides on a simple rule: the message names the cause in user terms, states whether the file was saved, and gives one clear next step. Anything else goes to the logs or to support.\n\nShe also accepts that some failures cannot be explained precisely to users. A virus scan that rejects a file may not say which signature matched, and that is reasonable. In those cases, the message should say that the file could not be accepted and offer a way to contact support, without pretending to know more than the system does.\n\n## Takeaways\n\nUseful upload errors come from understanding the stages of an upload, not from polishing a single sentence. Map each failure to its cause, decide what the user can do about it, and write the message around that action. Say whether the file was saved, because that changes whether a retry is safe. Keep technical details in logs and show a short code for support. Test the messages with people who did not write them, and watch whether their next action makes sense. Finally, accept that some causes are only partly knowable to users, and design the message to be honest about that limit.\n\nFurther reading: [Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/).",
+      "references": [
+        "https://www.w3.org/WAI/tutorials/forms/validation/"
+      ],
+      "sourceProcessing": {
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "completedAt": "2026-12-08T07:22:46.340Z",
+        "completionIds": [
+          "c55f0d80-3484-4ca8-bcff-2a7fb38f5e31"
+        ],
+        "inputTokens": 350,
+        "outputTokens": 1710
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "上传错误提示的写法：从阶段理解到诚实表达",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "either it works or it does not",
+                "partOfSpeech": "phrase",
+                "meaning": "要么成功，要么失败",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用 either...or... 表示两种结果二选一，口语中常见。",
+                "example": "Either the payment goes through or it does not; there is no middle state.",
+                "exampleTranslation": "付款要么成功，要么失败，没有中间状态。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "expose internal details",
+                "partOfSpeech": "phrase",
+                "meaning": "暴露内部细节",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "expose 表示使隐藏信息显露出来，多含负面意味。",
+                "example": "Never expose internal details such as database names to end users.",
+                "exampleTranslation": "绝不要向最终用户暴露数据库名之类的内部细节。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "format validation",
+                "partOfSpeech": "noun",
+                "meaning": "格式校验",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指检查文件格式是否符合要求。",
+                "example": "Format validation caught the corrupted spreadsheet before storage.",
+                "exampleTranslation": "格式校验在存储前发现了损坏的表格文件。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "preserve the selected file",
+                "partOfSpeech": "phrase",
+                "meaning": "保留已选中的文件",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "preserve 指保存、维持不变，此处指不丢失用户已选择的文件。",
+                "example": "The form should preserve the selected file if possible.",
+                "exampleTranslation": "表单应尽可能保留用户已选中的文件。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t16",
+                "lemma": "the position matters",
+                "partOfSpeech": "phrase",
+                "meaning": "位置很重要",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "matter 作动词表示要紧、有影响，此处强调提示出现的位置很关键。",
+                "example": "The position matters: users look where the result is expected.",
+                "exampleTranslation": "位置很重要：用户会看向预期出现结果的地方。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "one clear next step",
+                "partOfSpeech": "phrase",
+                "meaning": "一个明确的下一步",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "提示中只给一个可执行动作，避免让用户面对多个选择。",
+                "example": "Priya decides on a simple rule: the message names the cause in user terms, states whether the file was saved, and gives one clear next step.",
+                "exampleTranslation": "普里娅定下一条简单规则：提示用用户能懂的说法点明原因，说明文件是否已保存，并给出一个明确的下一步。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "without pretending to know more than the system does",
+                "partOfSpeech": "phrase",
+                "meaning": "不假装知道系统实际不知道的事",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调提示要诚实，不编造系统并未掌握的信息。",
+                "example": "In those cases, the message should say that the file could not be accepted and offer a way to contact support, without pretending to know more than the system does.",
+                "exampleTranslation": "在这些情况下，提示应说明文件无法被接受，并提供联系支持的方式，而不假装知道系统实际不知道的事。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t10",
+                "lemma": "whether a retry is safe",
+                "partOfSpeech": "phrase",
+                "meaning": "重试是否安全",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "说明文件是否已保存会决定重试会不会造成重复或数据问题。",
+                "example": "Say whether the file was saved, because that changes whether a retry is safe.",
+                "exampleTranslation": "说明文件是否已保存，因为这会影响重试是否安全。",
+                "category": "technical"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "# 设计在文件上传时真正有用的错误提示"
+                  }
+                ],
+                "original": "# Designing Error Messages That Actually Help During a File Upload"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "从外面看，文件上传似乎很简单：用户选一个文件，按一下按钮，结果"
+                  },
+                  {
+                    "type": "term",
+                    "text": "either it works or it does not",
+                    "termId": "c0_t1",
+                    "meaning": "要么成功，要么失败",
+                    "sentence": "File uploads look simple from the outside: the user picks a file, presses a button, and either it works or it does not."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但在系统内部，很多事情都可能出错，而且每种失败都有不同的原因和不同的修复方式。像“上传失败”这样含糊的提示什么也没告诉用户。有用的提示会告诉用户发生了什么、他们能否对此做点什么，以及接下来该尝试什么。本文用一个虚构的职场示例，展示如何仔细设计这些提示。"
+                  }
+                ],
+                "original": "File uploads look simple from the outside: the user picks a file, presses a button, and either it works or it does not. Inside the system, many things can go wrong, and each failure has a different cause and a different fix. A vague message such as \"Upload failed\" tells the user nothing. A useful message tells them what happened, whether they can do something about it, and what to try next. This article uses a fictional workplace example to show how to design those messages carefully."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 场景设定"
+                  }
+                ],
+                "original": "## The scenario"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "设想一家名为 Northwind Reports 的小公司。员工通过一个内部网页表单上传月度电子表格和扫描的发票。表单接收文件、显示进度条，然后报告成功或失败。团队在支持工单中发现了一个规律：人们会把同一次上传重试好几次，然后放弃，把文件用邮件发给同事。没有人知道上传为什么失败，连做这个表单的人也不知道。"
+                  }
+                ],
+                "original": "Imagine a small company called Northwind Reports. Its staff upload monthly spreadsheets and scanned invoices through an internal web form. The form accepts a file, shows a progress bar, and then reports success or failure. The team has noticed a pattern in support tickets: people retry the same upload several times, then give up and email the file to a colleague. Nobody knows why the upload failed, including the person who built the form."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发者 Priya 决定改进错误提示。她先列出上传可能失败的各种方式。文件可能太大。文件类型可能不被允许。传输过程中网络可能中断。服务器可能因为用户会话过期而拒绝请求。文件可能传到了，但未通过病毒扫描或格式检查。这些都是不同的问题，每个都需要不同的回应。"
+                  }
+                ],
+                "original": "The developer, Priya, decides to improve the error messages. She starts by listing the ways an upload can fail. The file may be too large. Its type may not be allowed. The network may drop during transfer. The server may reject the request because the user's session expired. The file may arrive but fail a virus scan or a format check. Each of these is a different problem, and each needs a different response."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 笼统提示为何失效"
+                  }
+                ],
+                "original": "## Why generic messages fail"
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "笼统的提示失效有两个原因。第一，它没有给用户提供"
+                  },
+                  {
+                    "type": "text",
+                    "text": "明确的下一步方向"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果文件太大，重试永远不会成功。如果会话过期了，不重新登录就重试也会失败。用户只能靠猜，而猜通常意味着重复同样的操作。"
+                  }
+                ],
+                "original": "A generic message fails for two reasons. First, it gives the user no path forward. If the file is too large, retrying will never work. If the session expired, retrying without logging in again will also fail. The user is left to guess, and guessing usually means repeating the same action."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第二，笼统的提示对维护系统的人隐藏了信息。如果每次失败都产生同样的文字，支持团队就无法判断问题是常见还是罕见，是客户端还是服务器端。Priya 意识到，更好的提示不仅是对用户的体贴，也是团队的一种诊断工具。"
+                  }
+                ],
+                "original": "Second, a generic message hides information from the people who maintain the system. If every failure produces the same text, the support team cannot tell whether the problem is common or rare, client-side or server-side. Priya realizes that better messages are not only a courtesy to users; they are also a diagnostic tool for the team."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这里存在一种权衡。详细的提示可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "expose internal details",
+                    "termId": "c0_t8",
+                    "meaning": "暴露内部细节",
+                    "sentence": "Detailed messages can expose internal details, such as server paths or stack traces, which may confuse users or reveal information that should stay private."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如服务器路径或堆栈跟踪信息，这些可能让用户困惑，或泄露本应保密的信息。目标是用用户能懂的说法具体说明原因，同时把技术细节留在日志里，而不是显示在屏幕上。"
+                  }
+                ],
+                "original": "There is a trade-off here. Detailed messages can expose internal details, such as server paths or stack traces, which may confuse users or reveal information that should stay private. The goal is to be specific about the cause in user terms, while keeping technical details in logs rather than on screen."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 先分清原因，再写文字"
+                  }
+                ],
+                "original": "## Separating causes before writing words"
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在写任何提示之前，Priya 先把每种失败对应到一个阶段。客户端检查在上传开始前进行：文件大小、文件扩展名，也许还有对文件头的快速读取。传输错误发生在数据移动的过程中。服务器端检查在文件到达后进行：病毒扫描、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "format validation",
+                    "termId": "c0_t11",
+                    "meaning": "格式校验",
+                    "sentence": "Server-side checks happen after the file arrives: virus scanning, format validation, and storage."
+                  },
+                  {
+                    "type": "text",
+                    "text": "和存储。每个阶段都能产生自己的提示。"
+                  }
+                ],
+                "original": "Before writing any message, Priya maps each failure to a stage. Client-side checks happen before the upload starts: file size, file extension, and maybe a quick read of the file header. Transfer errors happen while data is moving. Server-side checks happen after the file arrives: virus scanning, format validation, and storage. Each stage can produce its own message."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这种对应关系很重要，因为正确的建议取决于阶段。太大的文件应当立即被拒绝，不必让用户等一次漫长的上传。网络中断应当提供重试，因为同一个文件第二次尝试可能就成功了。病毒扫描失败则不应让用户用同一个文件重试；它应当请用户检查文件或联系支持人员。"
+                  }
+                ],
+                "original": "This mapping matters because the right advice depends on the stage. A file that is too large should be rejected immediately, before the user waits for a long upload. A network drop should offer a retry, because the same file may succeed on a second attempt. A failed virus scan should not offer a retry with the same file; it should ask the user to check the file or contact support."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 还决定在每条消息旁边保留一个简短的错误码，例如 `UPLOAD_TOO_LARGE` 或 `SESSION_EXPIRED`。用户很少需要这个错误码，但它能帮助支持人员把用户报告与日志记录对应起来。错误码以小号文字显示，而不是作为主消息。"
+                  }
+                ],
+                "original": "Priya also decides to keep a short error code alongside each message, such as `UPLOAD_TOO_LARGE` or `SESSION_EXPIRED`. Users rarely need the code, but it helps support staff match a report to a log entry. The code is shown in small text, not as the main message."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 编写消息内容"
+                  }
+                ],
+                "original": "## Writing the messages"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "主消息应当用通俗易懂的语言说明出了什么问题，第二行则应说明该怎么做。例如，表单可以不写“上传失败”，"
+                  },
+                  {
+                    "type": "text",
+                    "text": ""
+                  },
+                  {
+                    "type": "text",
+                    "text": "而是写：“这个文件有 32 MB，但上限是 20 MB。请尝试压缩它，或把它拆分成更小的文件。”文件大小和上限都很有用，因为用户可以自行对比。"
+                  }
+                ],
+                "original": "The main message should say what went wrong in plain language, and the second line should say what to do. For example, instead of \"Upload failed\", the form can say: \"This file is 32 MB, but the limit is 20 MB. Try compressing it or splitting it into smaller files.\" The number and the limit are both useful, because the user can compare them."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于网络问题，消息可以写：“上传过程中连接中断了。你的文件没有保存。请检查网络连接后重试。”这样就如实说明了结果。只说“再试一次”却不说文件是否已保存，会让用户不确定重试是否会造成重复。"
+                  }
+                ],
+                "original": "For a network problem, the message can say: \"The connection dropped during upload. Your file was not saved. Check your connection and try again.\" This is honest about the outcome. Saying \"try again\" without saying whether the file was saved leaves the user unsure whether a retry will create a duplicate."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于会话过期，消息可以写：“你的会话已过期。请重新登录，然后上传文件。”表单应尽可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "preserve the selected file",
+                    "termId": "c1_t7",
+                    "meaning": "保留已选中的文件",
+                    "sentence": "The form should preserve the selected file if possible, so the user does not have to find it again."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，这样用户就不必重新查找它。如果无法保留，消息应当明确说明这一点。"
+                  }
+                ],
+                "original": "For an expired session, the message can say: \"Your session has expired. Sign in again, then upload the file.\" The form should preserve the selected file if possible, so the user does not have to find it again. If preserving it is not possible, the message should say so clearly."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于被拒绝的文件类型，消息应列出可接受的类型，而不是只说出被拒绝的那一种。“不接受此文件类型。请上传 PDF、DOCX 或 XLSX 文件。”这样，不清楚自己文件是什么类型的用户也能去核对。"
+                  }
+                ],
+                "original": "For a rejected file type, the message should list the accepted types rather than only naming the rejected one. \"This file type is not accepted. Please upload a PDF, DOCX, or XLSX file.\" A user who does not know what type their file is can then check."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "少量代码就能让这些消息保持一致。下面的示例仅作说明，"
+                  },
+                  {
+                    "type": "text",
+                    "text": "不依赖任何特定库："
+                  }
+                ],
+                "original": "A small amount of code can make these messages consistent. The example below is illustrative, not tied to a specific library:"
+              },
+              {
+                "id": "p0020",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```js\nconst messages = {\n  UPLOAD_TOO_LARGE: (size, limit) =>\n    `This file is ${size} MB, but the limit is ${limit} MB.`,\n  SESSION_EXPIRED: () =>\n    \"Your session has expired. Sign in again, then upload the file.\",\n  NETWORK_DROPPED: () =>\n    \"The connection dropped during upload. Your file was not saved.\",\n};\n```"
+                  }
+                ],
+                "original": "```js\nconst messages = {\n  UPLOAD_TOO_LARGE: (size, limit) =>\n    `This file is ${size} MB, but the limit is ${limit} MB.`,\n  SESSION_EXPIRED: () =>\n    \"Your session has expired. Sign in again, then upload the file.\",\n  NETWORK_DROPPED: () =>\n    \"The connection dropped during upload. Your file was not saved.\",\n};\n```"
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "把消息集中在一处，便于审阅措辞，也便于日后翻译。它还能让人一眼看出，某个新的失败情形还没有对应的消息。"
+                  }
+                ],
+                "original": "Keeping messages in one place makes it easier to review the wording and to translate it later. It also makes it obvious when a new failure case has no message yet."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 用真实情境测试消息"
+                  }
+                ],
+                "original": "## Testing the messages with real situations"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 不只依赖自己的想象。她请三位同事用应当失败的文件来试用表单：一个非常大的电子表格、一个扩展名不常见的文件，以及一个在网络被"
+                  },
+                  {
+                    "type": "text",
+                    "text": "人为放慢"
+                  },
+                  {
+                    "type": "text",
+                    "text": "时上传的文件。她观察他们看到消息后会怎么做。如果他们重试的是同一个不可能成功的操作，就说明消息没有起作用。"
+                  }
+                ],
+                "original": "Priya does not trust her own imagination alone. She asks three colleagues to try the form with files that should fail: a very large spreadsheet, a file with an unusual extension, and a file uploaded while the network is deliberately slowed. She watches what they do after seeing the message. If they retry the same action that cannot succeed, the message is not working."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这个小测试暴露出一个问题。大小限制的消息本身很清楚，但表单仍显示旧的进度条停在 100%，让用户以为上传几乎成功了。Priya 修改表单，重置进度条，并把错误显示在原本会显示成功结果的位置上。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "the position matters",
+                    "termId": "c1_t16",
+                    "meaning": "位置很重要",
+                    "sentence": "The position matters: users look where the result is expected."
+                  },
+                  {
+                    "type": "text",
+                    "text": "：用户会看向预期出现结果的地方。"
+                  }
+                ],
+                "original": "This small test reveals a problem. The size limit message is clear, but the form still shows the old progress bar at 100 percent, which makes users think the upload almost worked. Priya changes the form to reset the progress bar and show the error in the same place where success would appear. The position matters: users look where the result is expected."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "她还发现，会话过期的消息要等很久才出现，因为服务器只在最后才检查会话。把检查提前可以节省时间，但会在上传开始前增加一次请求。Priya 把这一点记为可能的改进，而不是立刻修改，因为当前行为是正确的，只是慢了一些。"
+                  }
+                ],
+                "original": "She also finds that the session-expired message appears after a long wait, because the server only checks the session at the end. Moving the check earlier would save time, but it adds a request before the upload starts. Priya notes this as a possible improvement rather than changing it immediately, since the current behavior is correct, just slow."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 保留什么，舍弃什么"
+                  }
+                ],
+                "original": "## What to keep and what to leave out"
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "并非每个细节都属于提示信息。服务器日志可以记录确切的错误、请求 ID 和时间。用户只需要影响其下一步操作的那部分内容。Priya 定下一条简单规则：提示用用户能懂的说法点明原因，说明文件是否已保存，并给出"
+                  },
+                  {
+                    "type": "term",
+                    "text": "one clear next step",
+                    "termId": "c2_t4",
+                    "meaning": "一个明确的下一步",
+                    "sentence": "Priya decides on a simple rule: the message names the cause in user terms, states whether the file was saved, and gives one clear next step."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。其余内容都写进日志或交给支持团队。"
+                  }
+                ],
+                "original": "Not every detail belongs in the message. Server logs can record the exact error, the request ID, and the time. The user needs only the part that affects their next action. Priya decides on a simple rule: the message names the cause in user terms, states whether the file was saved, and gives one clear next step. Anything else goes to the logs or to support."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "她也接受，有些失败无法向用户精确解释。拒绝某个文件的病毒扫描可能不会说明匹配了哪条特征码，这是合理的。在这些情况下，提示应说明文件无法被接受，并提供联系支持的方式，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "without pretending to know more than the system does",
+                    "termId": "c2_t7",
+                    "meaning": "不假装知道系统实际不知道的事",
+                    "sentence": "In those cases, the message should say that the file could not be accepted and offer a way to contact support, without pretending to know more than the system does."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "She also accepts that some failures cannot be explained precisely to users. A virus scan that rejects a file may not say which signature matched, and that is reasonable. In those cases, the message should say that the file could not be accepted and offer a way to contact support, without pretending to know more than the system does."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点总结"
+                  }
+                ],
+                "original": "## Takeaways"
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "有用的上传错误提示来自理解上传的各个阶段，而不是对单个句子的打磨。把每个失败对应到其原因，判断用户能对此做什么，并围绕该动作来写提示。说明文件是否已保存，因为这会影响"
+                  },
+                  {
+                    "type": "term",
+                    "text": "whether a retry is safe",
+                    "termId": "c2_t10",
+                    "meaning": "重试是否安全",
+                    "sentence": "Say whether the file was saved, because that changes whether a retry is safe."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。把技术细节留在日志里，并显示一个简短代码供支持使用。让没写过这些提示的人来测试，观察他们的下一步操作是否说得通。最后，接受有些原因用户只能部分了解，并让提示对这一局限保持诚实。"
+                  }
+                ],
+                "original": "Useful upload errors come from understanding the stages of an upload, not from polishing a single sentence. Map each failure to its cause, decide what the user can do about it, and write the message around that action. Say whether the file was saved, because that changes whether a retry is safe. Keep technical details in logs and show a short code for support. Test the messages with people who did not write them, and watch whether their next action makes sense. Finally, accept that some causes are only partly knowable to users, and design the message to be honest about that limit."
+              },
+              {
+                "id": "p0031",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-12-08T07:24:13.976Z",
+            "completionIds": [
+              "1b6b652a-d1f6-44dd-af4b-4b6d80c930f8",
+              "1ae23d31-5ac4-49b9-9e9b-cd1f708074dc",
+              "00ceece4-0b2a-4de8-8545-e4fc3b8cc7d8"
+            ],
+            "inputTokens": 15456,
+            "outputTokens": 5554
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "上传错误提示的写法：从阶段理解到诚实表达",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "either it works or it does not",
+                "partOfSpeech": "phrase",
+                "meaning": "要么成功，要么失败",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用 either...or... 表示两种结果二选一，口语中常见。",
+                "example": "Either the payment goes through or it does not; there is no middle state.",
+                "exampleTranslation": "付款要么成功，要么失败，没有中间状态。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "give up",
+                "partOfSpeech": "phrase",
+                "meaning": "放弃（停止再尝试）",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": "与 and 连用，后接另一动作。"
+                },
+                "explanation": "表示停止尝试，常与 and 连接后续动作。",
+                "example": "The team has noticed a pattern in support tickets: people retry the same upload several times, then give up and email the file to a colleague.",
+                "exampleTranslation": "团队在支持工单中发现了一个规律：人们会把同一次上传重试好几次，然后放弃，把文件用邮件发给同事。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "client-side or server-side",
+                "partOfSpeech": "phrase",
+                "meaning": "客户端还是服务器端",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "技术语境中区分问题发生的位置。",
+                "example": "Logs help us tell whether the delay is client-side or server-side.",
+                "exampleTranslation": "日志能帮我们判断延迟发生在客户端还是服务器端。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "expose internal details",
+                "partOfSpeech": "phrase",
+                "meaning": "暴露内部细节",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "expose 表示使隐藏信息显露出来，多含负面意味。",
+                "example": "Never expose internal details such as database names to end users.",
+                "exampleTranslation": "绝不要向最终用户暴露数据库名之类的内部细节。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "stack traces",
+                "partOfSpeech": "noun",
+                "meaning": "堆栈跟踪信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "程序出错时输出的调用层级信息，通常只给开发者看。",
+                "example": "The page showed stack traces instead of a friendly message.",
+                "exampleTranslation": "页面显示的是堆栈跟踪信息，而不是友好的提示。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "format validation",
+                "partOfSpeech": "noun",
+                "meaning": "格式校验",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指检查文件格式是否符合要求。",
+                "example": "Format validation caught the corrupted spreadsheet before storage.",
+                "exampleTranslation": "格式校验在存储前发现了损坏的表格文件。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "match a report to a log entry",
+                "partOfSpeech": "phrase",
+                "meaning": "把用户报告与日志记录对应起来",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "match A to B 表示将两者关联对应，常用于排查问题时定位记录。",
+                "example": "The code helps support staff match a report to a log entry.",
+                "exampleTranslation": "该错误码帮助支持人员把用户报告与日志记录对应起来。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "be honest about the outcome",
+                "partOfSpeech": "phrase",
+                "meaning": "如实说明结果",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "honest about 表示对某事坦诚、不隐瞒，此处强调明确告知处理结果。",
+                "example": "This is honest about the outcome.",
+                "exampleTranslation": "这样就如实说明了结果。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "preserve the selected file",
+                "partOfSpeech": "phrase",
+                "meaning": "保留已选中的文件",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "preserve 指保存、维持不变，此处指不丢失用户已选择的文件。",
+                "example": "The form should preserve the selected file if possible.",
+                "exampleTranslation": "表单应尽可能保留用户已选中的文件。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "rather than only naming the rejected one",
+                "partOfSpeech": "phrase",
+                "meaning": "而不是只说出被拒绝的那一种",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "rather than 表示取舍对比，only naming 强调仅列出被拒类型不够。",
+                "example": "The message should list the accepted types rather than only naming the rejected one.",
+                "exampleTranslation": "消息应列出可接受的类型，而不是只说出被拒绝的那一种。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t12",
+                "lemma": "does not trust her own imagination alone",
+                "partOfSpeech": "phrase",
+                "meaning": "并不只依赖自己的想象",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": "not ... alone 表示不仅仅如此，强调不能只凭主观设想。"
+                },
+                "explanation": "not ... alone 表示不仅仅如此，强调不能只凭主观设想。",
+                "example": "Priya does not trust her own imagination alone.",
+                "exampleTranslation": "Priya 并不只依赖自己的想象。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t16",
+                "lemma": "the position matters",
+                "partOfSpeech": "phrase",
+                "meaning": "位置很重要",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "matter 作动词表示要紧、有影响，此处强调提示出现的位置很关键。",
+                "example": "The position matters: users look where the result is expected.",
+                "exampleTranslation": "位置很重要：用户会看向预期出现结果的地方。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "one clear next step",
+                "partOfSpeech": "phrase",
+                "meaning": "一个明确的下一步",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "提示中只给一个可执行动作，避免让用户面对多个选择。",
+                "example": "Priya decides on a simple rule: the message names the cause in user terms, states whether the file was saved, and gives one clear next step.",
+                "exampleTranslation": "普里娅定下一条简单规则：提示用用户能懂的说法点明原因，说明文件是否已保存，并给出一个明确的下一步。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "which signature matched",
+                "partOfSpeech": "phrase",
+                "meaning": "匹配了哪条特征码",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指病毒扫描命中的具体特征标识，属于不宜直接展示给用户的技术细节。",
+                "example": "A virus scan that rejects a file may not say which signature matched, and that is reasonable.",
+                "exampleTranslation": "拒绝某个文件的病毒扫描可能不会说明匹配了哪条特征码，这是合理的。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "without pretending to know more than the system does",
+                "partOfSpeech": "phrase",
+                "meaning": "不假装知道系统实际不知道的事",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调提示要诚实，不编造系统并未掌握的信息。",
+                "example": "In those cases, the message should say that the file could not be accepted and offer a way to contact support, without pretending to know more than the system does.",
+                "exampleTranslation": "在这些情况下，提示应说明文件无法被接受，并提供联系支持的方式，而不假装知道系统实际不知道的事。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "Map each failure to its cause",
+                "partOfSpeech": "phrase",
+                "meaning": "把每个失败对应到其原因",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": "祈使句，与 decide、write 并列。"
+                },
+                "explanation": "指建立失败现象与根本原因之间的对应关系。",
+                "example": "Map each failure to its cause, decide what the user can do about it, and write the message around that action.",
+                "exampleTranslation": "把每个失败对应到其原因，判断用户能对此做什么，并围绕该动作来写提示。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t10",
+                "lemma": "whether a retry is safe",
+                "partOfSpeech": "phrase",
+                "meaning": "重试是否安全",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "说明文件是否已保存会决定重试会不会造成重复或数据问题。",
+                "example": "Say whether the file was saved, because that changes whether a retry is safe.",
+                "exampleTranslation": "说明文件是否已保存，因为这会影响重试是否安全。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t12",
+                "lemma": "only partly knowable to users",
+                "partOfSpeech": "phrase",
+                "meaning": "用户只能部分了解",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "承认某些原因对用户而言只能有限知晓，提示应对此保持诚实。",
+                "example": "Finally, accept that some causes are only partly knowable to users, and design the message to be honest about that limit.",
+                "exampleTranslation": "最后，接受有些原因用户只能部分了解，并让提示对这一局限保持诚实。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "# 设计在文件上传时真正有用的错误提示"
+                  }
+                ],
+                "original": "# Designing Error Messages That Actually Help During a File Upload"
+              },
+              {
+                "id": "p0002",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "从外面看，文件上传似乎很简单：用户选一个文件，按一下按钮，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "either it works or it does not",
+                    "termId": "c0_t1",
+                    "meaning": "要么成功，要么失败",
+                    "sentence": "File uploads look simple from the outside: the user picks a file, presses a button, and either it works or it does not."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但在系统内部，很多事情都可能出错，而且每种失败都有不同的原因和不同的修复方式。像“上传失败”这样含糊的提示什么也没告诉用户。有用的提示会告诉用户发生了什么、他们能否对此做点什么，以及接下来该尝试什么。本文用一个虚构的职场示例，展示如何仔细设计这些提示。"
+                  }
+                ],
+                "original": "File uploads look simple from the outside: the user picks a file, presses a button, and either it works or it does not. Inside the system, many things can go wrong, and each failure has a different cause and a different fix. A vague message such as \"Upload failed\" tells the user nothing. A useful message tells them what happened, whether they can do something about it, and what to try next. This article uses a fictional workplace example to show how to design those messages carefully."
+              },
+              {
+                "id": "p0003",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 场景设定"
+                  }
+                ],
+                "original": "## The scenario"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "设想一家名为 Northwind Reports 的小公司。员工通过一个内部网页表单上传月度电子表格和扫描的发票。表单接收文件、显示进度条，然后报告成功或失败。团队在支持工单中发现了一个规律：人们会把同一次上传重试好几次，然后"
+                  },
+                  {
+                    "type": "term",
+                    "text": "give up",
+                    "termId": "c0_t3",
+                    "meaning": "放弃（停止再尝试）",
+                    "sentence": "The team has noticed a pattern in support tickets: people retry the same upload several times, then give up and email the file to a colleague."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，把文件用邮件发给同事。没有人知道上传为什么失败，连做这个表单的人也不知道。"
+                  }
+                ],
+                "original": "Imagine a small company called Northwind Reports. Its staff upload monthly spreadsheets and scanned invoices through an internal web form. The form accepts a file, shows a progress bar, and then reports success or failure. The team has noticed a pattern in support tickets: people retry the same upload several times, then give up and email the file to a colleague. Nobody knows why the upload failed, including the person who built the form."
+              },
+              {
+                "id": "p0005",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发者 Priya 决定改进错误提示。她先列出上传可能失败的各种方式。文件可能太大。文件类型可能不被允许。传输过程中网络可能中断。服务器可能因为用户会话过期而拒绝请求。文件可能传到了，但未通过病毒扫描或格式检查。这些都是不同的问题，每个都需要不同的回应。"
+                  }
+                ],
+                "original": "The developer, Priya, decides to improve the error messages. She starts by listing the ways an upload can fail. The file may be too large. Its type may not be allowed. The network may drop during transfer. The server may reject the request because the user's session expired. The file may arrive but fail a virus scan or a format check. Each of these is a different problem, and each needs a different response."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 笼统提示为何失效"
+                  }
+                ],
+                "original": "## Why generic messages fail"
+              },
+              {
+                "id": "p0007",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "笼统的提示失效有两个原因。第一，它没有给用户提供"
+                  },
+                  {
+                    "type": "text",
+                    "text": "明确的下一步方向"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果文件太大，重试永远不会成功。如果会话过期了，不重新登录就重试也会失败。用户只能靠猜，而猜通常意味着重复同样的操作。"
+                  }
+                ],
+                "original": "A generic message fails for two reasons. First, it gives the user no path forward. If the file is too large, retrying will never work. If the session expired, retrying without logging in again will also fail. The user is left to guess, and guessing usually means repeating the same action."
+              },
+              {
+                "id": "p0008",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第二，笼统的提示对维护系统的人隐藏了信息。如果每次失败都产生同样的文字，支持团队就无法判断问题是常见还是罕见，是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "client-side or server-side",
+                    "termId": "c0_t6",
+                    "meaning": "客户端还是服务器端",
+                    "sentence": "If every failure produces the same text, the support team cannot tell whether the problem is common or rare, client-side or server-side."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。Priya 意识到，更好的提示不仅是对用户的体贴，也是团队的一种诊断工具。"
+                  }
+                ],
+                "original": "Second, a generic message hides information from the people who maintain the system. If every failure produces the same text, the support team cannot tell whether the problem is common or rare, client-side or server-side. Priya realizes that better messages are not only a courtesy to users; they are also a diagnostic tool for the team."
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这里存在一种权衡。详细的提示可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "expose internal details",
+                    "termId": "c0_t8",
+                    "meaning": "暴露内部细节",
+                    "sentence": "Detailed messages can expose internal details, such as server paths or stack traces, which may confuse users or reveal information that should stay private."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如服务器路径或"
+                  },
+                  {
+                    "type": "term",
+                    "text": "stack traces",
+                    "termId": "c0_t9",
+                    "meaning": "堆栈跟踪信息",
+                    "sentence": "Detailed messages can expose internal details, such as server paths or stack traces, which may confuse users or reveal information that should stay private."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，这些可能让用户困惑，或泄露本应保密的信息。目标是用用户能懂的说法具体说明原因，同时把技术细节留在日志里，而不是显示在屏幕上。"
+                  }
+                ],
+                "original": "There is a trade-off here. Detailed messages can expose internal details, such as server paths or stack traces, which may confuse users or reveal information that should stay private. The goal is to be specific about the cause in user terms, while keeping technical details in logs rather than on screen."
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 先分清原因，再写文字"
+                  }
+                ],
+                "original": "## Separating causes before writing words"
+              },
+              {
+                "id": "p0011",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在写任何提示之前，Priya 先把每种失败对应到一个阶段。客户端检查在上传开始前进行：文件大小、文件扩展名，也许还有对文件头的快速读取。传输错误发生在数据移动的过程中。服务器端检查在文件到达后进行：病毒扫描、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "format validation",
+                    "termId": "c0_t11",
+                    "meaning": "格式校验",
+                    "sentence": "Server-side checks happen after the file arrives: virus scanning, format validation, and storage."
+                  },
+                  {
+                    "type": "text",
+                    "text": "和存储。每个阶段都能产生自己的提示。"
+                  }
+                ],
+                "original": "Before writing any message, Priya maps each failure to a stage. Client-side checks happen before the upload starts: file size, file extension, and maybe a quick read of the file header. Transfer errors happen while data is moving. Server-side checks happen after the file arrives: virus scanning, format validation, and storage. Each stage can produce its own message."
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这种对应关系很重要，因为正确的建议取决于阶段。太大的文件应当立即被拒绝，不必让用户等一次漫长的上传。网络中断应当提供重试，因为同一个文件第二次尝试可能就成功了。病毒扫描失败则不应让用户用同一个文件重试；它应当请用户检查文件或联系支持人员。"
+                  }
+                ],
+                "original": "This mapping matters because the right advice depends on the stage. A file that is too large should be rejected immediately, before the user waits for a long upload. A network drop should offer a retry, because the same file may succeed on a second attempt. A failed virus scan should not offer a retry with the same file; it should ask the user to check the file or contact support."
+              },
+              {
+                "id": "p0013",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 还决定在每条消息旁边保留一个简短的错误码，例如 `UPLOAD_TOO_LARGE` 或 `SESSION_EXPIRED`。用户很少需要这个错误码，但它能帮助支持人员"
+                  },
+                  {
+                    "type": "term",
+                    "text": "match a report to a log entry",
+                    "termId": "c1_t2",
+                    "meaning": "把用户报告与日志记录对应起来",
+                    "sentence": "Users rarely need the code, but it helps support staff match a report to a log entry."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。错误码以小号文字显示，而不是作为主消息。"
+                  }
+                ],
+                "original": "Priya also decides to keep a short error code alongside each message, such as `UPLOAD_TOO_LARGE` or `SESSION_EXPIRED`. Users rarely need the code, but it helps support staff match a report to a log entry. The code is shown in small text, not as the main message."
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 编写消息内容"
+                  }
+                ],
+                "original": "## Writing the messages"
+              },
+              {
+                "id": "p0015",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "主消息应当用通俗易懂的语言说明出了什么问题，第二行则应说明该怎么做。例如，表单可以不写“上传失败”，"
+                  },
+                  {
+                    "type": "text",
+                    "text": ""
+                  },
+                  {
+                    "type": "text",
+                    "text": "而是写：“这个文件有 32 MB，但上限是 20 MB。请尝试压缩它，或把它拆分成更小的文件。”文件大小和上限都很有用，因为用户可以自行对比。"
+                  }
+                ],
+                "original": "The main message should say what went wrong in plain language, and the second line should say what to do. For example, instead of \"Upload failed\", the form can say: \"This file is 32 MB, but the limit is 20 MB. Try compressing it or splitting it into smaller files.\" The number and the limit are both useful, because the user can compare them."
+              },
+              {
+                "id": "p0016",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于网络问题，消息可以写：“上传过程中连接中断了。你的文件没有保存。请检查网络连接后重试。”这样就"
+                  },
+                  {
+                    "type": "term",
+                    "text": "honest about the outcome",
+                    "termId": "c1_t5",
+                    "meaning": "如实说明结果",
+                    "sentence": "This is honest about the outcome."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。只说“再试一次”却不说文件是否已保存，会让用户不确定重试是否会造成重复。"
+                  }
+                ],
+                "original": "For a network problem, the message can say: \"The connection dropped during upload. Your file was not saved. Check your connection and try again.\" This is honest about the outcome. Saying \"try again\" without saying whether the file was saved leaves the user unsure whether a retry will create a duplicate."
+              },
+              {
+                "id": "p0017",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于会话过期，消息可以写：“你的会话已过期。请重新登录，然后上传文件。”表单应尽可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "preserve the selected file",
+                    "termId": "c1_t7",
+                    "meaning": "保留已选中的文件",
+                    "sentence": "The form should preserve the selected file if possible, so the user does not have to find it again."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，这样用户就不必重新查找它。如果无法保留，消息应当明确说明这一点。"
+                  }
+                ],
+                "original": "For an expired session, the message can say: \"Your session has expired. Sign in again, then upload the file.\" The form should preserve the selected file if possible, so the user does not have to find it again. If preserving it is not possible, the message should say so clearly."
+              },
+              {
+                "id": "p0018",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于被拒绝的文件类型，消息应列出可接受的类型，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "rather than only naming the rejected one",
+                    "termId": "c1_t8",
+                    "meaning": "而不是只说出被拒绝的那一种",
+                    "sentence": "For a rejected file type, the message should list the accepted types rather than only naming the rejected one."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。“不接受此文件类型。请上传 PDF、DOCX 或 XLSX 文件。”这样，不清楚自己文件是什么类型的用户也能去核对。"
+                  }
+                ],
+                "original": "For a rejected file type, the message should list the accepted types rather than only naming the rejected one. \"This file type is not accepted. Please upload a PDF, DOCX, or XLSX file.\" A user who does not know what type their file is can then check."
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "少量代码就能让这些消息保持一致。下面的示例仅作说明，"
+                  },
+                  {
+                    "type": "text",
+                    "text": "不依赖任何特定库："
+                  }
+                ],
+                "original": "A small amount of code can make these messages consistent. The example below is illustrative, not tied to a specific library:"
+              },
+              {
+                "id": "p0020",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```js\nconst messages = {\n  UPLOAD_TOO_LARGE: (size, limit) =>\n    `This file is ${size} MB, but the limit is ${limit} MB.`,\n  SESSION_EXPIRED: () =>\n    \"Your session has expired. Sign in again, then upload the file.\",\n  NETWORK_DROPPED: () =>\n    \"The connection dropped during upload. Your file was not saved.\",\n};\n```"
+                  }
+                ],
+                "original": "```js\nconst messages = {\n  UPLOAD_TOO_LARGE: (size, limit) =>\n    `This file is ${size} MB, but the limit is ${limit} MB.`,\n  SESSION_EXPIRED: () =>\n    \"Your session has expired. Sign in again, then upload the file.\",\n  NETWORK_DROPPED: () =>\n    \"The connection dropped during upload. Your file was not saved.\",\n};\n```"
+              },
+              {
+                "id": "p0021",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "把消息集中在一处，便于审阅措辞，也便于日后翻译。它还能让人一眼看出，某个新的失败情形还没有对应的消息。"
+                  }
+                ],
+                "original": "Keeping messages in one place makes it easier to review the wording and to translate it later. It also makes it obvious when a new failure case has no message yet."
+              },
+              {
+                "id": "p0022",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 用真实情境测试消息"
+                  }
+                ],
+                "original": "## Testing the messages with real situations"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya "
+                  },
+                  {
+                    "type": "term",
+                    "text": "does not trust her own imagination alone",
+                    "termId": "c1_t12",
+                    "meaning": "并不只依赖自己的想象",
+                    "sentence": "Priya does not trust her own imagination alone."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，所以她请三位同事用应当失败的文件来试用表单：一个非常大的电子表格、一个扩展名不常见的文件，以及一个在网络被人为放慢时上传的文件。她观察他们看到消息后会怎么做。如果他们重试的是同一个不可能成功的操作，就说明消息没有起作用。"
+                  }
+                ],
+                "original": "Priya does not trust her own imagination alone. She asks three colleagues to try the form with files that should fail: a very large spreadsheet, a file with an unusual extension, and a file uploaded while the network is deliberately slowed. She watches what they do after seeing the message. If they retry the same action that cannot succeed, the message is not working."
+              },
+              {
+                "id": "p0024",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这个小测试暴露出一个问题。大小限制的消息本身很清楚，但表单仍显示旧的进度条停在 100%，让用户以为上传几乎成功了。Priya 修改表单，"
+                  },
+                  {
+                    "type": "text",
+                    "text": "重置进度条"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并把错误显示在原本会显示成功结果的位置上。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "the position matters",
+                    "termId": "c1_t16",
+                    "meaning": "位置很重要",
+                    "sentence": "The position matters: users look where the result is expected."
+                  },
+                  {
+                    "type": "text",
+                    "text": "：用户会看向预期出现结果的地方。"
+                  }
+                ],
+                "original": "This small test reveals a problem. The size limit message is clear, but the form still shows the old progress bar at 100 percent, which makes users think the upload almost worked. Priya changes the form to reset the progress bar and show the error in the same place where success would appear. The position matters: users look where the result is expected."
+              },
+              {
+                "id": "p0025",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "她还发现，会话过期的消息要等很久才出现，因为服务器只在最后才检查会话。把检查提前可以节省时间，但会在上传开始前增加一次请求。Priya 把这一点记为可能的改进，而不是立刻修改，因为当前行为是正确的，只是慢了一些。"
+                  }
+                ],
+                "original": "She also finds that the session-expired message appears after a long wait, because the server only checks the session at the end. Moving the check earlier would save time, but it adds a request before the upload starts. Priya notes this as a possible improvement rather than changing it immediately, since the current behavior is correct, just slow."
+              },
+              {
+                "id": "p0026",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 保留什么，舍弃什么"
+                  }
+                ],
+                "original": "## What to keep and what to leave out"
+              },
+              {
+                "id": "p0027",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "并非每个细节都属于提示信息。服务器日志可以记录确切的错误、请求 ID 和时间。用户只需要了解"
+                  },
+                  {
+                    "type": "text",
+                    "text": "会影响其下一步操作"
+                  },
+                  {
+                    "type": "text",
+                    "text": "的那部分内容。Priya定下一条简单规则：提示用用户能懂的说法点明原因，说明文件是否已保存，并给出"
+                  },
+                  {
+                    "type": "term",
+                    "text": "one clear next step",
+                    "termId": "c2_t4",
+                    "meaning": "一个明确的下一步",
+                    "sentence": "Priya decides on a simple rule: the message names the cause in user terms, states whether the file was saved, and gives one clear next step."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。其余内容都写进日志或交给支持团队。"
+                  }
+                ],
+                "original": "Not every detail belongs in the message. Server logs can record the exact error, the request ID, and the time. The user needs only the part that affects their next action. Priya decides on a simple rule: the message names the cause in user terms, states whether the file was saved, and gives one clear next step. Anything else goes to the logs or to support."
+              },
+              {
+                "id": "p0028",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "她也接受，有些失败无法向用户精确解释。拒绝某个文件的病毒扫描可能不会说明"
+                  },
+                  {
+                    "type": "term",
+                    "text": "which signature matched",
+                    "termId": "c2_t6",
+                    "meaning": "匹配了哪条特征码",
+                    "sentence": "A virus scan that rejects a file may not say which signature matched, and that is reasonable."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，这是合理的。在这些情况下，提示应说明文件无法被接受，并提供联系支持的方式，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "without pretending to know more than the system does",
+                    "termId": "c2_t7",
+                    "meaning": "不假装知道系统实际不知道的事",
+                    "sentence": "In those cases, the message should say that the file could not be accepted and offer a way to contact support, without pretending to know more than the system does."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "She also accepts that some failures cannot be explained precisely to users. A virus scan that rejects a file may not say which signature matched, and that is reasonable. In those cases, the message should say that the file could not be accepted and offer a way to contact support, without pretending to know more than the system does."
+              },
+              {
+                "id": "p0029",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点总结"
+                  }
+                ],
+                "original": "## Takeaways"
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "有用的上传错误提示来自理解上传的各个阶段，而不是对单个句子的打磨。先"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Map each failure to its cause",
+                    "termId": "c2_t9",
+                    "meaning": "把每个失败对应到其原因",
+                    "sentence": "Map each failure to its cause, decide what the user can do about it, and write the message around that action."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，再判断用户能对此做什么，并围绕该动作来写提示。说明文件是否已保存，因为这会影响"
+                  },
+                  {
+                    "type": "term",
+                    "text": "whether a retry is safe",
+                    "termId": "c2_t10",
+                    "meaning": "重试是否安全",
+                    "sentence": "Say whether the file was saved, because that changes whether a retry is safe."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。把技术细节留在日志里，并显示一个简短代码供支持使用。让没写过这些提示的人来测试，观察他们的下一步操作是否说得通。最后，接受有些原因"
+                  },
+                  {
+                    "type": "term",
+                    "text": "only partly knowable to users",
+                    "termId": "c2_t12",
+                    "meaning": "用户只能部分了解",
+                    "sentence": "Finally, accept that some causes are only partly knowable to users, and design the message to be honest about that limit."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并让提示对这一局限保持诚实。"
+                  }
+                ],
+                "original": "Useful upload errors come from understanding the stages of an upload, not from polishing a single sentence. Map each failure to its cause, decide what the user can do about it, and write the message around that action. Say whether the file was saved, because that changes whether a retry is safe. Keep technical details in logs and show a short code for support. Test the messages with people who did not write them, and watch whether their next action makes sense. Finally, accept that some causes are only partly knowable to users, and design the message to be honest about that limit."
+              },
+              {
+                "id": "p0031",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-12-08T09:24:50.119Z",
+            "completionIds": [
+              "ae97f89c-dfda-471e-99d5-5c9b3df985ce",
+              "19951b90-a49b-4630-ae84-b4482a67e44b",
+              "22270c29-0822-43e0-b9e2-22710437ec89",
+              "834dffdf-a1fa-4854-8440-363016c05be5",
+              "0d45c2e1-a47d-45e9-84fb-d10042bbf568",
+              "823ef1bd-e224-4b28-b909-b20f1a2c170c",
+              "a3085b08-49ce-4df7-bf97-e5ef362a9f2a",
+              "55102452-3d27-4db5-a350-c5fc11d6829f"
+            ],
+            "inputTokens": 31029,
+            "outputTokens": 13078
+          }
+        },
+        "high": {
+          "content": {
+            "title": "上传错误提示的写法：从阶段理解到诚实表达",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "either it works or it does not",
+                "partOfSpeech": "phrase",
+                "meaning": "要么成功，要么失败",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用 either...or... 表示两种结果二选一，口语中常见。",
+                "example": "Either the payment goes through or it does not; there is no middle state.",
+                "exampleTranslation": "付款要么成功，要么失败，没有中间状态。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "give up",
+                "partOfSpeech": "phrase",
+                "meaning": "放弃，停止继续尝试",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示停止尝试，常与 and 连接后续动作。",
+                "example": "The team has noticed a pattern in support tickets: people retry the same upload several times, then give up and email the file to a colleague.",
+                "exampleTranslation": "团队在支持工单中发现了一个规律：人们会把同一次上传重试好几次，然后放弃，把文件用邮件发给同事。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "client-side or server-side",
+                "partOfSpeech": "phrase",
+                "meaning": "客户端还是服务器端",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "技术语境中区分问题发生的位置。",
+                "example": "Logs help us tell whether the delay is client-side or server-side.",
+                "exampleTranslation": "日志能帮我们判断延迟发生在客户端还是服务器端。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "expose internal details",
+                "partOfSpeech": "phrase",
+                "meaning": "暴露内部细节",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "expose 表示使隐藏信息显露出来，多含负面意味。",
+                "example": "Never expose internal details such as database names to end users.",
+                "exampleTranslation": "绝不要向最终用户暴露数据库名之类的内部细节。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "stack traces",
+                "partOfSpeech": "noun",
+                "meaning": "堆栈跟踪信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "程序出错时输出的调用层级信息，通常只给开发者看。",
+                "example": "The page showed stack traces instead of a friendly message.",
+                "exampleTranslation": "页面显示的是堆栈跟踪信息，而不是友好的提示。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "format validation",
+                "partOfSpeech": "noun",
+                "meaning": "格式校验",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指检查文件格式是否符合要求。",
+                "example": "Format validation caught the corrupted spreadsheet before storage.",
+                "exampleTranslation": "格式校验在存储前发现了损坏的表格文件。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "match a report to a log entry",
+                "partOfSpeech": "phrase",
+                "meaning": "把用户报告与日志记录对应起来",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "match A to B 表示将两者关联对应，常用于排查问题时定位记录。",
+                "example": "The code helps support staff match a report to a log entry.",
+                "exampleTranslation": "该错误码帮助支持人员把用户报告与日志记录对应起来。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "be honest about the outcome",
+                "partOfSpeech": "phrase",
+                "meaning": "如实说明结果",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "honest about 表示对某事坦诚、不隐瞒，此处强调明确告知处理结果。",
+                "example": "This is honest about the outcome.",
+                "exampleTranslation": "这样就如实说明了结果。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "preserve the selected file",
+                "partOfSpeech": "phrase",
+                "meaning": "保留已选中的文件",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "preserve 指保存、维持不变，此处指不丢失用户已选择的文件。",
+                "example": "The form should preserve the selected file if possible.",
+                "exampleTranslation": "表单应尽可能保留用户已选中的文件。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "rather than only naming the rejected one",
+                "partOfSpeech": "phrase",
+                "meaning": "而不是只说出被拒绝的那一种",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "rather than 表示取舍对比，only naming 强调仅列出被拒类型不够。",
+                "example": "The message should list the accepted types rather than only naming the rejected one.",
+                "exampleTranslation": "消息应列出可接受的类型，而不是只说出被拒绝的那一种。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t12",
+                "lemma": "does not trust her own imagination alone",
+                "partOfSpeech": "phrase",
+                "meaning": "不只依赖自己的想象",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "not ... alone 表示不仅仅如此，强调不能只凭主观设想。",
+                "example": "Priya does not trust her own imagination alone.",
+                "exampleTranslation": "Priya 并不只依赖自己的想象。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t16",
+                "lemma": "the position matters",
+                "partOfSpeech": "phrase",
+                "meaning": "位置很重要",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "matter 作动词表示要紧、有影响，此处强调提示出现的位置很关键。",
+                "example": "The position matters: users look where the result is expected.",
+                "exampleTranslation": "位置很重要：用户会看向预期出现结果的地方。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "one clear next step",
+                "partOfSpeech": "phrase",
+                "meaning": "一个明确的下一步",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "提示中只给一个可执行动作，避免让用户面对多个选择。",
+                "example": "Priya decides on a simple rule: the message names the cause in user terms, states whether the file was saved, and gives one clear next step.",
+                "exampleTranslation": "普里娅定下一条简单规则：提示用用户能懂的说法点明原因，说明文件是否已保存，并给出一个明确的下一步。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "which signature matched",
+                "partOfSpeech": "phrase",
+                "meaning": "匹配了哪条特征码",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指病毒扫描命中的具体特征标识，属于不宜直接展示给用户的技术细节。",
+                "example": "A virus scan that rejects a file may not say which signature matched, and that is reasonable.",
+                "exampleTranslation": "拒绝某个文件的病毒扫描可能不会说明匹配了哪条特征码，这是合理的。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "without pretending to know more than the system does",
+                "partOfSpeech": "phrase",
+                "meaning": "不假装知道系统实际不知道的事",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调提示要诚实，不编造系统并未掌握的信息。",
+                "example": "In those cases, the message should say that the file could not be accepted and offer a way to contact support, without pretending to know more than the system does.",
+                "exampleTranslation": "在这些情况下，提示应说明文件无法被接受，并提供联系支持的方式，而不假装知道系统实际不知道的事。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "Map each failure to its cause",
+                "partOfSpeech": "phrase",
+                "meaning": "把每个失败对应到其原因",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指建立失败现象与根本原因之间的对应关系。",
+                "example": "Map each failure to its cause, decide what the user can do about it, and write the message around that action.",
+                "exampleTranslation": "把每个失败对应到其原因，判断用户能对此做什么，并围绕该动作来写提示。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t10",
+                "lemma": "whether a retry is safe",
+                "partOfSpeech": "phrase",
+                "meaning": "重试是否安全",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "说明文件是否已保存会决定重试会不会造成重复或数据问题。",
+                "example": "Say whether the file was saved, because that changes whether a retry is safe.",
+                "exampleTranslation": "说明文件是否已保存，因为这会影响重试是否安全。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t12",
+                "lemma": "only partly knowable to users",
+                "partOfSpeech": "phrase",
+                "meaning": "用户只能部分了解",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "承认某些原因对用户而言只能有限知晓，提示应对此保持诚实。",
+                "example": "Finally, accept that some causes are only partly knowable to users, and design the message to be honest about that limit.",
+                "exampleTranslation": "最后，接受有些原因用户只能部分了解，并让提示对这一局限保持诚实。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "# 设计在文件上传时真正有用的错误提示"
+                  }
+                ],
+                "original": "# Designing Error Messages That Actually Help During a File Upload"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "从外面看，文件上传似乎很简单：用户选一个文件，按一下按钮，结果"
+                  },
+                  {
+                    "type": "term",
+                    "text": "either it works or it does not",
+                    "termId": "c0_t1",
+                    "meaning": "要么成功，要么失败",
+                    "sentence": "File uploads look simple from the outside: the user picks a file, presses a button, and either it works or it does not."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但在系统内部，很多事情都可能出错，而且每种失败都有不同的原因和不同的修复方式。像“上传失败”这样含糊的提示什么也没告诉用户。有用的提示会告诉用户发生了什么、他们能否对此做点什么，以及接下来该尝试什么。本文用一个虚构的职场示例，展示如何仔细设计这些提示。"
+                  }
+                ],
+                "original": "File uploads look simple from the outside: the user picks a file, presses a button, and either it works or it does not. Inside the system, many things can go wrong, and each failure has a different cause and a different fix. A vague message such as \"Upload failed\" tells the user nothing. A useful message tells them what happened, whether they can do something about it, and what to try next. This article uses a fictional workplace example to show how to design those messages carefully."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 场景设定"
+                  }
+                ],
+                "original": "## The scenario"
+              },
+              {
+                "id": "p0004",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "设想一家名为 Northwind Reports 的小公司。员工通过一个内部网页表单上传月度电子表格和扫描的发票。表单接收文件、显示进度条，然后报告成功或失败。团队在支持工单中发现了一个规律：人们会把同一次上传重试好几次，然后"
+                  },
+                  {
+                    "type": "term",
+                    "text": "give up",
+                    "termId": "c0_t3",
+                    "meaning": "放弃，停止继续尝试",
+                    "sentence": "The team has noticed a pattern in support tickets: people retry the same upload several times, then give up and email the file to a colleague."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，把文件用邮件发给同事。Nobody knows why the upload failed，连做这个表单的人也不知道。"
+                  }
+                ],
+                "original": "Imagine a small company called Northwind Reports. Its staff upload monthly spreadsheets and scanned invoices through an internal web form. The form accepts a file, shows a progress bar, and then reports success or failure. The team has noticed a pattern in support tickets: people retry the same upload several times, then give up and email the file to a colleague. Nobody knows why the upload failed, including the person who built the form."
+              },
+              {
+                "id": "p0005",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发者 Priya 决定改进错误提示。She starts by listing the ways an upload can fail。文件可能太大。文件类型可能不被允许。传输过程中网络可能中断。服务器可能因为用户会话过期而拒绝请求。文件可能传到了，但未通过病毒扫描或格式检查。这些都是不同的问题，每个都需要不同的回应。"
+                  }
+                ],
+                "original": "The developer, Priya, decides to improve the error messages. She starts by listing the ways an upload can fail. The file may be too large. Its type may not be allowed. The network may drop during transfer. The server may reject the request because the user's session expired. The file may arrive but fail a virus scan or a format check. Each of these is a different problem, and each needs a different response."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 笼统提示为何失效"
+                  }
+                ],
+                "original": "## Why generic messages fail"
+              },
+              {
+                "id": "p0007",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "笼统的提示失效有两个原因。First, it gives the user no path forward。如果文件太大，重试永远不会成功。如果会话过期了，不重新登录就重试也会失败。用户只能靠猜，而猜通常意味着重复同样的操作。"
+                  }
+                ],
+                "original": "A generic message fails for two reasons. First, it gives the user no path forward. If the file is too large, retrying will never work. If the session expired, retrying without logging in again will also fail. The user is left to guess, and guessing usually means repeating the same action."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第二，笼统的提示对维护系统的人隐藏了信息。如果每次失败都产生同样的文字，支持团队就无法判断问题是常见还是罕见，是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "client-side or server-side",
+                    "termId": "c0_t6",
+                    "meaning": "客户端还是服务器端",
+                    "sentence": "If every failure produces the same text, the support team cannot tell whether the problem is common or rare, client-side or server-side."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。Priya 意识到，更好的提示不仅是对用户的体贴，也是团队的一种诊断工具。"
+                  }
+                ],
+                "original": "Second, a generic message hides information from the people who maintain the system. If every failure produces the same text, the support team cannot tell whether the problem is common or rare, client-side or server-side. Priya realizes that better messages are not only a courtesy to users; they are also a diagnostic tool for the team."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这里存在一种权衡。详细的提示可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "expose internal details",
+                    "termId": "c0_t8",
+                    "meaning": "暴露内部细节",
+                    "sentence": "Detailed messages can expose internal details, such as server paths or stack traces, which may confuse users or reveal information that should stay private."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如服务器路径或"
+                  },
+                  {
+                    "type": "term",
+                    "text": "stack traces",
+                    "termId": "c0_t9",
+                    "meaning": "堆栈跟踪信息",
+                    "sentence": "Detailed messages can expose internal details, such as server paths or stack traces, which may confuse users or reveal information that should stay private."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，这些可能让用户困惑，或泄露本应保密的信息。目标是用用户能懂的说法具体说明原因，同时把技术细节留在日志里，而不是显示在屏幕上。"
+                  }
+                ],
+                "original": "There is a trade-off here. Detailed messages can expose internal details, such as server paths or stack traces, which may confuse users or reveal information that should stay private. The goal is to be specific about the cause in user terms, while keeping technical details in logs rather than on screen."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 先分清原因，再写文字"
+                  }
+                ],
+                "original": "## Separating causes before writing words"
+              },
+              {
+                "id": "p0011",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在写任何提示之前，Priya 先把每种失败对应到一个阶段。Client-side checks happen before the upload starts：文件大小、文件扩展名，也许还有对文件头的快速读取。传输错误发生在数据移动的过程中。服务器端检查在文件到达后进行：病毒扫描、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "format validation",
+                    "termId": "c0_t11",
+                    "meaning": "格式校验",
+                    "sentence": "Server-side checks happen after the file arrives: virus scanning, format validation, and storage."
+                  },
+                  {
+                    "type": "text",
+                    "text": "和存储。每个阶段都能产生自己的提示。"
+                  }
+                ],
+                "original": "Before writing any message, Priya maps each failure to a stage. Client-side checks happen before the upload starts: file size, file extension, and maybe a quick read of the file header. Transfer errors happen while data is moving. Server-side checks happen after the file arrives: virus scanning, format validation, and storage. Each stage can produce its own message."
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这种对应关系很重要，因为正确的建议取决于阶段。A file that is too large should be rejected immediately，不必让用户等一次漫长的上传。网络中断应当提供重试，因为同一个文件第二次尝试可能就成功了。病毒扫描失败则不应让用户用同一个文件重试；它应当请用户检查文件或联系支持人员。"
+                  }
+                ],
+                "original": "This mapping matters because the right advice depends on the stage. A file that is too large should be rejected immediately, before the user waits for a long upload. A network drop should offer a retry, because the same file may succeed on a second attempt. A failed virus scan should not offer a retry with the same file; it should ask the user to check the file or contact support."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 还决定在每条消息旁边保留一个简短的错误码，例如 `UPLOAD_TOO_LARGE` 或 `SESSION_EXPIRED`。用户很少需要这个错误码，但它能帮助支持人员"
+                  },
+                  {
+                    "type": "term",
+                    "text": "match a report to a log entry",
+                    "termId": "c1_t2",
+                    "meaning": "把用户报告与日志记录对应起来",
+                    "sentence": "Users rarely need the code, but it helps support staff match a report to a log entry."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。错误码以小号文字显示，而不是作为主消息。"
+                  }
+                ],
+                "original": "Priya also decides to keep a short error code alongside each message, such as `UPLOAD_TOO_LARGE` or `SESSION_EXPIRED`. Users rarely need the code, but it helps support staff match a report to a log entry. The code is shown in small text, not as the main message."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 编写消息内容"
+                  }
+                ],
+                "original": "## Writing the messages"
+              },
+              {
+                "id": "p0015",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "主消息应当用通俗易懂的语言说明出了什么问题，第二行则应说明该怎么做。例如，表单可以不写“上传失败”，而是写：“这个文件有 32 MB，但上限是 20 MB。请尝试压缩它，或把它拆分成更小的文件。”The number and the limit are both useful，因为用户可以自行对比。"
+                  }
+                ],
+                "original": "The main message should say what went wrong in plain language, and the second line should say what to do. For example, instead of \"Upload failed\", the form can say: \"This file is 32 MB, but the limit is 20 MB. Try compressing it or splitting it into smaller files.\" The number and the limit are both useful, because the user can compare them."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于网络问题，消息可以写：“上传过程中连接中断了。你的文件没有保存。请检查网络连接后重试。”这样就"
+                  },
+                  {
+                    "type": "term",
+                    "text": "honest about the outcome",
+                    "termId": "c1_t5",
+                    "meaning": "如实说明结果",
+                    "sentence": "This is honest about the outcome."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。只说“再试一次”却不说文件是否已保存，会让用户不确定重试是否会造成重复。"
+                  }
+                ],
+                "original": "For a network problem, the message can say: \"The connection dropped during upload. Your file was not saved. Check your connection and try again.\" This is honest about the outcome. Saying \"try again\" without saying whether the file was saved leaves the user unsure whether a retry will create a duplicate."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于会话过期，消息可以写：“你的会话已过期。请重新登录，然后上传文件。”表单应尽可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "preserve the selected file",
+                    "termId": "c1_t7",
+                    "meaning": "保留已选中的文件",
+                    "sentence": "The form should preserve the selected file if possible, so the user does not have to find it again."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，这样用户就不必重新查找它。如果无法保留，消息应当明确说明这一点。"
+                  }
+                ],
+                "original": "For an expired session, the message can say: \"Your session has expired. Sign in again, then upload the file.\" The form should preserve the selected file if possible, so the user does not have to find it again. If preserving it is not possible, the message should say so clearly."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于被拒绝的文件类型，消息应列出可接受的类型，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "rather than only naming the rejected one",
+                    "termId": "c1_t8",
+                    "meaning": "而不是只说出被拒绝的那一种",
+                    "sentence": "For a rejected file type, the message should list the accepted types rather than only naming the rejected one."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。“不接受此文件类型。请上传 PDF、DOCX 或 XLSX 文件。”这样，不清楚自己文件是什么类型的用户也能去核对。"
+                  }
+                ],
+                "original": "For a rejected file type, the message should list the accepted types rather than only naming the rejected one. \"This file type is not accepted. Please upload a PDF, DOCX, or XLSX file.\" A user who does not know what type their file is can then check."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "少量代码就能让这些消息保持一致。下面的示例仅作说明，"
+                  },
+                  {
+                    "type": "text",
+                    "text": "不依赖任何特定库："
+                  }
+                ],
+                "original": "A small amount of code can make these messages consistent. The example below is illustrative, not tied to a specific library:"
+              },
+              {
+                "id": "p0020",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```js\nconst messages = {\n  UPLOAD_TOO_LARGE: (size, limit) =>\n    `This file is ${size} MB, but the limit is ${limit} MB.`,\n  SESSION_EXPIRED: () =>\n    \"Your session has expired. Sign in again, then upload the file.\",\n  NETWORK_DROPPED: () =>\n    \"The connection dropped during upload. Your file was not saved.\",\n};\n```"
+                  }
+                ],
+                "original": "```js\nconst messages = {\n  UPLOAD_TOO_LARGE: (size, limit) =>\n    `This file is ${size} MB, but the limit is ${limit} MB.`,\n  SESSION_EXPIRED: () =>\n    \"Your session has expired. Sign in again, then upload the file.\",\n  NETWORK_DROPPED: () =>\n    \"The connection dropped during upload. Your file was not saved.\",\n};\n```"
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "把消息集中在一处，便于审阅措辞，也便于日后翻译。它还能让人一眼看出，某个新的失败情形还没有对应的消息。"
+                  }
+                ],
+                "original": "Keeping messages in one place makes it easier to review the wording and to translate it later. It also makes it obvious when a new failure case has no message yet."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 用真实情境测试消息"
+                  }
+                ],
+                "original": "## Testing the messages with real situations"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya "
+                  },
+                  {
+                    "type": "term",
+                    "text": "does not trust her own imagination alone",
+                    "termId": "c1_t12",
+                    "meaning": "不只依赖自己的想象",
+                    "sentence": "Priya does not trust her own imagination alone."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，所以她请三位同事用应当失败的文件来试用表单：一个非常大的电子表格、一个扩展名不常见的文件，以及一个在网络被"
+                  },
+                  {
+                    "type": "text",
+                    "text": "人为放慢"
+                  },
+                  {
+                    "type": "text",
+                    "text": "时上传的文件。她观察他们看到消息后会怎么做。如果他们重试的是同一个不可能成功的操作，就说明消息没有起作用。"
+                  }
+                ],
+                "original": "Priya does not trust her own imagination alone. She asks three colleagues to try the form with files that should fail: a very large spreadsheet, a file with an unusual extension, and a file uploaded while the network is deliberately slowed. She watches what they do after seeing the message. If they retry the same action that cannot succeed, the message is not working."
+              },
+              {
+                "id": "p0024",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这个小测试暴露出一个问题。大小限制的消息本身很清楚，但表单仍显示旧的进度条停在 100%，让用户以为上传几乎成功了。Priya 修改表单，重置进度条，并把错误显示在原本会显示成功结果的位置上。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "the position matters",
+                    "termId": "c1_t16",
+                    "meaning": "位置很重要",
+                    "sentence": "The position matters: users look where the result is expected."
+                  },
+                  {
+                    "type": "text",
+                    "text": "：用户会看向预期出现结果的地方。"
+                  }
+                ],
+                "original": "This small test reveals a problem. The size limit message is clear, but the form still shows the old progress bar at 100 percent, which makes users think the upload almost worked. Priya changes the form to reset the progress bar and show the error in the same place where success would appear. The position matters: users look where the result is expected."
+              },
+              {
+                "id": "p0025",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "她还发现，会话过期的消息要等很久才出现，因为服务器只在最后才检查会话。Moving the check earlier would save time，但会在上传开始前增加一次请求。Priya 把这一点记为可能的改进，而不是立刻修改，因为当前行为是正确的，只是慢了一些。"
+                  }
+                ],
+                "original": "She also finds that the session-expired message appears after a long wait, because the server only checks the session at the end. Moving the check earlier would save time, but it adds a request before the upload starts. Priya notes this as a possible improvement rather than changing it immediately, since the current behavior is correct, just slow."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 保留什么，舍弃什么"
+                  }
+                ],
+                "original": "## What to keep and what to leave out"
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "并非每个细节都属于提示信息。服务器日志可以记录确切的错误、请求 ID 和时间。用户只需要了解"
+                  },
+                  {
+                    "type": "text",
+                    "text": "会影响其下一步操作"
+                  },
+                  {
+                    "type": "text",
+                    "text": "的那部分内容。Priya定下一条简单规则：提示用用户能懂的说法点明原因，说明文件是否已保存，并给出"
+                  },
+                  {
+                    "type": "term",
+                    "text": "one clear next step",
+                    "termId": "c2_t4",
+                    "meaning": "一个明确的下一步",
+                    "sentence": "Priya decides on a simple rule: the message names the cause in user terms, states whether the file was saved, and gives one clear next step."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。其余内容都写进日志或交给支持团队。"
+                  }
+                ],
+                "original": "Not every detail belongs in the message. Server logs can record the exact error, the request ID, and the time. The user needs only the part that affects their next action. Priya decides on a simple rule: the message names the cause in user terms, states whether the file was saved, and gives one clear next step. Anything else goes to the logs or to support."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "她也接受，有些失败无法向用户精确解释。拒绝某个文件的病毒扫描可能不会说明"
+                  },
+                  {
+                    "type": "term",
+                    "text": "which signature matched",
+                    "termId": "c2_t6",
+                    "meaning": "匹配了哪条特征码",
+                    "sentence": "A virus scan that rejects a file may not say which signature matched, and that is reasonable."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，这是合理的。在这些情况下，提示应说明文件无法被接受，并提供联系支持的方式，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "without pretending to know more than the system does",
+                    "termId": "c2_t7",
+                    "meaning": "不假装知道系统实际不知道的事",
+                    "sentence": "In those cases, the message should say that the file could not be accepted and offer a way to contact support, without pretending to know more than the system does."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "She also accepts that some failures cannot be explained precisely to users. A virus scan that rejects a file may not say which signature matched, and that is reasonable. In those cases, the message should say that the file could not be accepted and offer a way to contact support, without pretending to know more than the system does."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点总结"
+                  }
+                ],
+                "original": "## Takeaways"
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "有用的上传错误提示来自理解上传的各个阶段，而不是对单个句子的打磨。要"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Map each failure to its cause",
+                    "termId": "c2_t9",
+                    "meaning": "把每个失败对应到其原因",
+                    "sentence": "Map each failure to its cause, decide what the user can do about it, and write the message around that action."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，判断用户能对此做什么，并围绕该动作来写提示。说明文件是否已保存，因为这会影响"
+                  },
+                  {
+                    "type": "term",
+                    "text": "whether a retry is safe",
+                    "termId": "c2_t10",
+                    "meaning": "重试是否安全",
+                    "sentence": "Say whether the file was saved, because that changes whether a retry is safe."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。把技术细节留在日志里，并显示一个简短代码供支持使用。让没写过这些提示的人来测试，观察他们的下一步操作是否说得通。最后，接受有些原因"
+                  },
+                  {
+                    "type": "term",
+                    "text": "only partly knowable to users",
+                    "termId": "c2_t12",
+                    "meaning": "用户只能部分了解",
+                    "sentence": "Finally, accept that some causes are only partly knowable to users, and design the message to be honest about that limit."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并让提示对这一局限保持诚实。"
+                  }
+                ],
+                "original": "Useful upload errors come from understanding the stages of an upload, not from polishing a single sentence. Map each failure to its cause, decide what the user can do about it, and write the message around that action. Say whether the file was saved, because that changes whether a retry is safe. Keep technical details in logs and show a short code for support. Test the messages with people who did not write them, and watch whether their next action makes sense. Finally, accept that some causes are only partly knowable to users, and design the message to be honest about that limit."
+              },
+              {
+                "id": "p0031",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-12-08T09:24:59.417Z",
+            "completionIds": [
+              "6b1e312f-8c63-4e31-b659-f6aadae40427",
+              "60a82376-fe15-4925-be38-94f1bfbba515",
+              "33297b88-c387-406c-93ad-7e9246333d9b",
+              "e78f5e64-3f21-48e1-ad4b-89849ca5cbdd",
+              "02d3a76c-4b7e-4d76-af36-159955d04674",
+              "7d765c15-f445-4d0b-9706-55d147e1310a"
+            ],
+            "inputTokens": 35301,
+            "outputTokens": 10937
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 4,
+          "learningValue": 4,
+          "issues": []
+        },
+        "processing": {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "completedAt": "2026-12-08T09:25:00.449Z",
+          "completionIds": [
+            "d19ac898-58f3-4dac-81ee-848eb21e383b"
+          ],
+          "inputTokens": 6401,
+          "outputTokens": 24
+        }
+      }
+    }
+  ]
+}
