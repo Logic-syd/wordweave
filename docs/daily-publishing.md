@@ -6,6 +6,8 @@ Two original English long reads per day, each with at least 1,000 prose words. T
 
 ## 启用自动发布 / Enable scheduled publishing
 
+为降低 GitHub 原生排程延迟，可启用网站现有 Netlify 上的独立触发时钟，保留原作业的预算、恢复和按篇发布规则。该时钟默认未配置，不会自行发起生成；需要单独配置生产 Functions 的 GitHub Actions 令牌并部署。启用步骤、状态和限制见 [独立每日时钟](daily-clock.md)。
+
 在 GitHub 仓库 `Logic-syd/wordweave` 的 Settings → Secrets and variables → Actions 设置一次：
 
 | 位置 / Location     | 名称 / Name              | 内容 / Value                                                                                |
