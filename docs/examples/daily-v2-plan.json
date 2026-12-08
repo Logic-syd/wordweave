@@ -1,0 +1,941 @@
+{
+  "mode": "offline-fixture-demo",
+  "modelCalls": 0,
+  "productionEnabled": false,
+  "input": {
+    "articleId": "sample-daily-2026-11-25-1",
+    "title": "不靠猜测，排查间歇性缺陷",
+    "sourceFile": "src/content/daily-seed.json",
+    "candidateOrigin": "Existing public V1 term segments, rechecked against the original source; not a new V2 model run."
+  },
+  "policy": {
+    "version": "daily-embedding-v2-1",
+    "counterVersion": "learning-en-occurrences-v2-1",
+    "minimumWords": 20,
+    "separation": {
+      "numerator": 130,
+      "denominator": 100
+    },
+    "levels": {
+      "low": {
+        "minimum": 30,
+        "target": 60,
+        "maximum": 90,
+        "preferredCards": 6
+      },
+      "medium": {
+        "minimum": 110,
+        "target": 170,
+        "maximum": 230,
+        "preferredCards": 10
+      },
+      "high": {
+        "minimum": 250,
+        "target": 400,
+        "maximum": 550,
+        "preferredCards": 12
+      }
+    },
+    "excludedSurfaces": [
+      "a",
+      "an",
+      "the",
+      "and",
+      "or",
+      "but",
+      "of",
+      "to",
+      "self",
+      "relax",
+      "instead of",
+      "said on wednesday"
+    ]
+  },
+  "sourceAudit": {
+    "counterVersion": "learning-en-occurrences-v2-1",
+    "eligibleWords": 1127,
+    "protectedWords": 9,
+    "entityWords": 0
+  },
+  "skippedLegacyTerms": [
+    {
+      "quote": "treat each failure as a clue",
+      "reason": "No exact unprotected legacy source range."
+    }
+  ],
+  "rejectedProposals": [],
+  "candidates": [
+    {
+      "paragraphId": "p0002",
+      "sourceSentenceId": "v2_sentence_p0002_0",
+      "lemma": "punish confidence",
+      "partOfSpeech": "phrase",
+      "meaningZh": "让自信受到惩罚，即自信反而容易吃亏",
+      "chineseAnchor": "让自信受到惩罚，即自信反而容易吃亏",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0002_47_64",
+      "conceptId": "c_64f61dc1746b288ed5be",
+      "sourceRange": {
+        "paragraphId": "p0002",
+        "start": 47,
+        "end": 64
+      },
+      "surface": "punish confidence",
+      "learningWordCost": 2
+    },
+    {
+      "paragraphId": "p0002",
+      "sourceSentenceId": "v2_sentence_p0002_1",
+      "lemma": "resists the usual debugging habits",
+      "partOfSpeech": "phrase",
+      "meaningZh": "难以用常规调试习惯应对",
+      "chineseAnchor": "难以用常规调试习惯应对",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0002_137_171",
+      "conceptId": "c_b1a3717ac58748304d1d",
+      "sourceRange": {
+        "paragraphId": "p0002",
+        "start": 137,
+        "end": 171
+      },
+      "surface": "resists the usual debugging habits",
+      "learningWordCost": 5
+    },
+    {
+      "paragraphId": "p0002",
+      "sourceSentenceId": "v2_sentence_p0002_3",
+      "lemma": "honest uncertainty",
+      "partOfSpeech": "phrase",
+      "meaningZh": "坦诚承认的不确定性",
+      "chineseAnchor": "坦诚承认的不确定性",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0002_355_373",
+      "conceptId": "c_82ecc84e38536a2295c6",
+      "sourceRange": {
+        "paragraphId": "p0002",
+        "start": 355,
+        "end": 373
+      },
+      "surface": "honest uncertainty",
+      "learningWordCost": 2
+    },
+    {
+      "paragraphId": "p0004",
+      "sourceSentenceId": "v2_sentence_p0004_6",
+      "lemma": "reproduce it on demand",
+      "partOfSpeech": "phrase",
+      "meaningZh": "按需复现它",
+      "chineseAnchor": "按需复现它",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0004_403_425",
+      "conceptId": "c_3347f834000057d52214",
+      "sourceRange": {
+        "paragraphId": "p0004",
+        "start": 403,
+        "end": 425
+      },
+      "surface": "reproduce it on demand",
+      "learningWordCost": 4
+    },
+    {
+      "paragraphId": "p0005",
+      "sourceSentenceId": "v2_sentence_p0005_0",
+      "lemma": "first instinct",
+      "partOfSpeech": "phrase",
+      "meaningZh": "第一反应，最初的本能想法",
+      "chineseAnchor": "第一反应，最初的本能想法",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0005_11_25",
+      "conceptId": "c_6a234f7d6ecbbfdb3b2e",
+      "sourceRange": {
+        "paragraphId": "p0005",
+        "start": 11,
+        "end": 25
+      },
+      "surface": "first instinct",
+      "learningWordCost": 2
+    },
+    {
+      "paragraphId": "p0005",
+      "sourceSentenceId": "v2_sentence_p0005_4",
+      "lemma": "based on evidence",
+      "partOfSpeech": "phrase",
+      "meaningZh": "基于证据的",
+      "chineseAnchor": "基于证据的",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0005_229_246",
+      "conceptId": "c_50e106171f8c2b41b20d",
+      "sourceRange": {
+        "paragraphId": "p0005",
+        "start": 229,
+        "end": 246
+      },
+      "surface": "based on evidence",
+      "learningWordCost": 3
+    },
+    {
+      "paragraphId": "p0005",
+      "sourceSentenceId": "v2_sentence_p0005_5",
+      "lemma": "goes quiet",
+      "partOfSpeech": "phrase",
+      "meaningZh": "暂时不再出现，沉寂下来",
+      "chineseAnchor": "暂时不再出现，沉寂下来",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0005_380_390",
+      "conceptId": "c_8fa6e84bbb6c1c070d9b",
+      "sourceRange": {
+        "paragraphId": "p0005",
+        "start": 380,
+        "end": 390
+      },
+      "surface": "went quiet",
+      "learningWordCost": 2
+    },
+    {
+      "paragraphId": "p0007",
+      "sourceSentenceId": "v2_sentence_p0007_0",
+      "lemma": "depends on timing, state, or environment",
+      "partOfSpeech": "phrase",
+      "meaningZh": "取决于时序、状态或环境",
+      "chineseAnchor": "取决于时序、状态或环境",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0007_28_68",
+      "conceptId": "c_f5e6b450a9f48f52f616",
+      "sourceRange": {
+        "paragraphId": "p0007",
+        "start": 28,
+        "end": 68
+      },
+      "surface": "depends on timing, state, or environment",
+      "learningWordCost": 6
+    },
+    {
+      "paragraphId": "p0007",
+      "sourceSentenceId": "v2_sentence_p0007_1",
+      "lemma": "race each other",
+      "partOfSpeech": "phrase",
+      "meaningZh": "相互竞争、抢先后",
+      "chineseAnchor": "相互竞争、抢先后",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0007_98_113",
+      "conceptId": "c_83e7fe8c7d4b9b028113",
+      "sourceRange": {
+        "paragraphId": "p0007",
+        "start": 98,
+        "end": 113
+      },
+      "surface": "race each other",
+      "learningWordCost": 3
+    },
+    {
+      "paragraphId": "p0008",
+      "sourceSentenceId": "v2_sentence_p0008_1",
+      "lemma": "conditional",
+      "partOfSpeech": "adjective",
+      "meaningZh": "有条件的，取决于特定条件的",
+      "chineseAnchor": "有条件的，取决于特定条件的",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0008_89_100",
+      "conceptId": "c_922310c47aa213b20361",
+      "sourceRange": {
+        "paragraphId": "p0008",
+        "start": 89,
+        "end": 100
+      },
+      "surface": "conditional",
+      "learningWordCost": 1
+    },
+    {
+      "paragraphId": "p0008",
+      "sourceSentenceId": "v2_sentence_p0008_3",
+      "lemma": "make the hidden condition visible",
+      "partOfSpeech": "phrase",
+      "meaningZh": "让隐藏的条件显现出来",
+      "chineseAnchor": "让隐藏的条件显现出来",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0008_190_223",
+      "conceptId": "c_88302bd5016ab45ff20e",
+      "sourceRange": {
+        "paragraphId": "p0008",
+        "start": 190,
+        "end": 223
+      },
+      "surface": "make the hidden condition visible",
+      "learningWordCost": 5
+    },
+    {
+      "paragraphId": "p0009",
+      "sourceSentenceId": "v2_sentence_p0009_3",
+      "lemma": "reporting cheap and specific",
+      "partOfSpeech": "phrase",
+      "meaningZh": "让报告成本低且具体",
+      "chineseAnchor": "让报告成本低且具体",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0009_206_234",
+      "conceptId": "c_520b6a26a9f2dba63778",
+      "sourceRange": {
+        "paragraphId": "p0009",
+        "start": 206,
+        "end": 234
+      },
+      "surface": "reporting cheap and specific",
+      "learningWordCost": 4
+    },
+    {
+      "paragraphId": "p0011",
+      "sourceSentenceId": "v2_sentence_p0011_0",
+      "lemma": "collect facts instead",
+      "partOfSpeech": "phrase",
+      "meaningZh": "转而收集事实",
+      "chineseAnchor": "转而收集事实",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0011_56_77",
+      "conceptId": "c_c5cf4119ae96f6345739",
+      "sourceRange": {
+        "paragraphId": "p0011",
+        "start": 56,
+        "end": 77
+      },
+      "surface": "collect facts instead",
+      "learningWordCost": 3
+    },
+    {
+      "paragraphId": "p0011",
+      "sourceSentenceId": "v2_sentence_p0011_1",
+      "lemma": "structured logging",
+      "partOfSpeech": "phrase",
+      "meaningZh": "结构化日志记录",
+      "chineseAnchor": "结构化日志记录",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0011_88_106",
+      "conceptId": "c_cdd7f9f4c575658ce3a2",
+      "sourceRange": {
+        "paragraphId": "p0011",
+        "start": 88,
+        "end": 106
+      },
+      "surface": "structured logging",
+      "learningWordCost": 2
+    },
+    {
+      "paragraphId": "p0012",
+      "sourceSentenceId": "v2_sentence_p0012_1",
+      "lemma": "turns a vague complaint into a searchable event",
+      "partOfSpeech": "phrase",
+      "meaningZh": "把模糊的抱怨变成可检索的事件",
+      "chineseAnchor": "把模糊的抱怨变成可检索的事件",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0012_100_147",
+      "conceptId": "c_726e273e3d878335d4ba",
+      "sourceRange": {
+        "paragraphId": "p0012",
+        "start": 100,
+        "end": 147
+      },
+      "surface": "turns a vague complaint into a searchable event",
+      "learningWordCost": 8
+    },
+    {
+      "paragraphId": "p0012",
+      "sourceSentenceId": "v2_sentence_p0012_3",
+      "lemma": "narrows the search",
+      "partOfSpeech": "phrase",
+      "meaningZh": "缩小排查范围",
+      "chineseAnchor": "缩小排查范围",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0012_272_290",
+      "conceptId": "c_a409eb84bc921183d313",
+      "sourceRange": {
+        "paragraphId": "p0012",
+        "start": 272,
+        "end": 290
+      },
+      "surface": "narrows the search",
+      "learningWordCost": 3
+    },
+    {
+      "paragraphId": "p0013",
+      "sourceSentenceId": "v2_sentence_p0013_1",
+      "lemma": "a clue, not a conclusion",
+      "partOfSpeech": "phrase",
+      "meaningZh": "是线索，而非结论",
+      "chineseAnchor": "是线索，而非结论",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0013_117_141",
+      "conceptId": "c_5fcd77672f48e3dff84f",
+      "sourceRange": {
+        "paragraphId": "p0013",
+        "start": 117,
+        "end": 141
+      },
+      "surface": "a clue, not a conclusion",
+      "learningWordCost": 5
+    },
+    {
+      "paragraphId": "p0013",
+      "sourceSentenceId": "v2_sentence_p0013_2",
+      "lemma": "stale data",
+      "partOfSpeech": "phrase",
+      "meaningZh": "过时数据，陈旧数据",
+      "chineseAnchor": "过时数据，陈旧数据",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0013_163_173",
+      "conceptId": "c_a791def475356efb3b1d",
+      "sourceRange": {
+        "paragraphId": "p0013",
+        "start": 163,
+        "end": 173
+      },
+      "surface": "stale data",
+      "learningWordCost": 2
+    },
+    {
+      "paragraphId": "p0015",
+      "sourceSentenceId": "v2_sentence_p0015_0",
+      "lemma": "predicts the result in advance",
+      "partOfSpeech": "phrase",
+      "meaningZh": "提前预测结果",
+      "chineseAnchor": "提前预测结果",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0015_42_72",
+      "conceptId": "c_fae03f72b3b2b89354d6",
+      "sourceRange": {
+        "paragraphId": "p0015",
+        "start": 42,
+        "end": 72
+      },
+      "surface": "predicts the result in advance",
+      "learningWordCost": 5
+    },
+    {
+      "paragraphId": "p0016",
+      "sourceSentenceId": "v2_sentence_p0016_1",
+      "lemma": "not the whole story",
+      "partOfSpeech": "phrase",
+      "meaningZh": "并非全部原因；事情没那么简单",
+      "chineseAnchor": "并非全部原因；事情没那么简单",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0016_84_103",
+      "conceptId": "c_3848125591da93a1407e",
+      "sourceRange": {
+        "paragraphId": "p0016",
+        "start": 84,
+        "end": 103
+      },
+      "surface": "not the whole story",
+      "learningWordCost": 4
+    },
+    {
+      "paragraphId": "p0016",
+      "sourceSentenceId": "v2_sentence_p0016_2",
+      "lemma": "a tempting but incomplete explanation",
+      "partOfSpeech": "phrase",
+      "meaningZh": "一个诱人但不完整的解释",
+      "chineseAnchor": "一个诱人但不完整的解释",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0016_134_171",
+      "conceptId": "c_9b33499204836206e3ae",
+      "sourceRange": {
+        "paragraphId": "p0016",
+        "start": 134,
+        "end": 171
+      },
+      "surface": "a tempting but incomplete explanation",
+      "learningWordCost": 5
+    },
+    {
+      "paragraphId": "p0016",
+      "sourceSentenceId": "v2_sentence_p0016_3",
+      "lemma": "declaring victory",
+      "partOfSpeech": "phrase",
+      "meaningZh": "宣布大功告成",
+      "chineseAnchor": "宣布大功告成",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0016_248_265",
+      "conceptId": "c_6398ebe133f6fca6a51b",
+      "sourceRange": {
+        "paragraphId": "p0016",
+        "start": 248,
+        "end": 265
+      },
+      "surface": "declaring victory",
+      "learningWordCost": 2
+    },
+    {
+      "paragraphId": "p0017",
+      "sourceSentenceId": "v2_sentence_p0017_2",
+      "lemma": "much easier to trigger",
+      "partOfSpeech": "phrase",
+      "meaningZh": "更容易被触发",
+      "chineseAnchor": "更容易被触发",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0017_162_184",
+      "conceptId": "c_e165952146437b62432c",
+      "sourceRange": {
+        "paragraphId": "p0017",
+        "start": 162,
+        "end": 184
+      },
+      "surface": "much easier to trigger",
+      "learningWordCost": 4
+    },
+    {
+      "paragraphId": "p0017",
+      "sourceSentenceId": "v2_sentence_p0017_3",
+      "lemma": "sensitive to overlap",
+      "partOfSpeech": "phrase",
+      "meaningZh": "对重叠（并发）敏感",
+      "chineseAnchor": "对重叠（并发）敏感",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0017_268_288",
+      "conceptId": "c_4e96bd25ceaaa4bf125e",
+      "sourceRange": {
+        "paragraphId": "p0017",
+        "start": 268,
+        "end": 288
+      },
+      "surface": "sensitive to overlap",
+      "learningWordCost": 3
+    },
+    {
+      "paragraphId": "p0017",
+      "sourceSentenceId": "v2_sentence_p0017_4",
+      "lemma": "a reproducible case in a controlled setting",
+      "partOfSpeech": "phrase",
+      "meaningZh": "受控环境下的可复现案例",
+      "chineseAnchor": "受控环境下的可复现案例",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0017_307_350",
+      "conceptId": "c_cf6ec5935e0ced26f90d",
+      "sourceRange": {
+        "paragraphId": "p0017",
+        "start": 307,
+        "end": 350
+      },
+      "surface": "a reproducible case in a controlled setting",
+      "learningWordCost": 7
+    },
+    {
+      "paragraphId": "p0021",
+      "sourceSentenceId": "v2_sentence_p0021_2",
+      "lemma": "prevents overwriting newer data",
+      "partOfSpeech": "phrase",
+      "meaningZh": "防止覆盖较新的数据",
+      "chineseAnchor": "防止覆盖较新的数据",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0021_209_240",
+      "conceptId": "c_3d30a3bacfa831479f23",
+      "sourceRange": {
+        "paragraphId": "p0021",
+        "start": 209,
+        "end": 240
+      },
+      "surface": "prevents overwriting newer data",
+      "learningWordCost": 4
+    },
+    {
+      "paragraphId": "p0022",
+      "sourceSentenceId": "v2_sentence_p0022_0",
+      "lemma": "a trade-off, not a simple mistake",
+      "partOfSpeech": "phrase",
+      "meaningZh": "是权衡，而非简单的错误",
+      "chineseAnchor": "是权衡，而非简单的错误",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0022_8_41",
+      "conceptId": "c_b551901dc249bd880549",
+      "sourceRange": {
+        "paragraphId": "p0022",
+        "start": 8,
+        "end": 41
+      },
+      "surface": "a trade-off, not a simple mistake",
+      "learningWordCost": 6
+    },
+    {
+      "paragraphId": "p0024",
+      "sourceSentenceId": "v2_sentence_p0024_1",
+      "lemma": "return a specific conflict message",
+      "partOfSpeech": "phrase",
+      "meaningZh": "返回具体的冲突提示信息",
+      "chineseAnchor": "返回具体的冲突提示信息",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0024_48_82",
+      "conceptId": "c_f3e5d340799d4d2087c7",
+      "sourceRange": {
+        "paragraphId": "p0024",
+        "start": 48,
+        "end": 82
+      },
+      "surface": "return a specific conflict message",
+      "learningWordCost": 5
+    },
+    {
+      "paragraphId": "p0024",
+      "sourceSentenceId": "v2_sentence_p0024_2",
+      "lemma": "log conflicts separately from other errors",
+      "partOfSpeech": "phrase",
+      "meaningZh": "把冲突与其他错误分开记录",
+      "chineseAnchor": "把冲突与其他错误分开记录",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0024_144_186",
+      "conceptId": "c_28e773d1b34b2072a5d9",
+      "sourceRange": {
+        "paragraphId": "p0024",
+        "start": 144,
+        "end": 186
+      },
+      "surface": "log conflicts separately from other errors",
+      "learningWordCost": 6
+    },
+    {
+      "paragraphId": "p0025",
+      "sourceSentenceId": "v2_sentence_p0025_0",
+      "lemma": "accept the limits of their work",
+      "partOfSpeech": "phrase",
+      "meaningZh": "承认工作的局限",
+      "chineseAnchor": "承认工作的局限",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0025_10_41",
+      "conceptId": "c_bc7e5c329774dcdcf938",
+      "sourceRange": {
+        "paragraphId": "p0025",
+        "start": 10,
+        "end": 41
+      },
+      "surface": "accept the limits of their work",
+      "learningWordCost": 6
+    },
+    {
+      "paragraphId": "p0026",
+      "sourceSentenceId": "v2_sentence_p0026_0",
+      "lemma": "the tempting shortcut",
+      "partOfSpeech": "phrase",
+      "meaningZh": "诱人的捷径",
+      "chineseAnchor": "诱人的捷径",
+      "kind": "work_phrase",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0026_19_40",
+      "conceptId": "c_770c9d0f67a392e61cc0",
+      "sourceRange": {
+        "paragraphId": "p0026",
+        "start": 19,
+        "end": 40
+      },
+      "surface": "the tempting shortcut",
+      "learningWordCost": 3
+    },
+    {
+      "paragraphId": "p0026",
+      "sourceSentenceId": "v2_sentence_p0026_1",
+      "lemma": "quietly allowing data loss",
+      "partOfSpeech": "phrase",
+      "meaningZh": "悄悄放任数据丢失",
+      "chineseAnchor": "悄悄放任数据丢失",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0026_132_158",
+      "conceptId": "c_f3c19c5c50b148986060",
+      "sourceRange": {
+        "paragraphId": "p0026",
+        "start": 132,
+        "end": 158
+      },
+      "surface": "quietly allowing data loss",
+      "learningWordCost": 4
+    },
+    {
+      "paragraphId": "p0028",
+      "sourceSentenceId": "v2_sentence_p0028_0",
+      "lemma": "reward patience and punish guessing",
+      "partOfSpeech": "phrase",
+      "meaningZh": "奖励耐心、惩罚猜测",
+      "chineseAnchor": "奖励耐心、惩罚猜测",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0028_18_53",
+      "conceptId": "c_9a27ab2f0c6d99a27dc0",
+      "sourceRange": {
+        "paragraphId": "p0028",
+        "start": 18,
+        "end": 53
+      },
+      "surface": "reward patience and punish guessing",
+      "learningWordCost": 5
+    },
+    {
+      "paragraphId": "p0028",
+      "sourceSentenceId": "v2_sentence_p0028_2",
+      "lemma": "vague reports hide the conditions you need",
+      "partOfSpeech": "phrase",
+      "meaningZh": "含糊的报告会掩盖你需要的条件",
+      "chineseAnchor": "含糊的报告会掩盖你需要的条件",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0028_165_207",
+      "conceptId": "c_ea4f08e2eddace8ff012",
+      "sourceRange": {
+        "paragraphId": "p0028",
+        "start": 165,
+        "end": 207
+      },
+      "surface": "vague reports hide the conditions you need",
+      "learningWordCost": 7
+    },
+    {
+      "paragraphId": "p0028",
+      "sourceSentenceId": "v2_sentence_p0028_3",
+      "lemma": "treat it as a lead, not proof",
+      "partOfSpeech": "phrase",
+      "meaningZh": "把它当作线索而非证据",
+      "chineseAnchor": "把它当作线索而非证据",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0028_259_288",
+      "conceptId": "c_5312f30deb8e3069137e",
+      "sourceRange": {
+        "paragraphId": "p0028",
+        "start": 259,
+        "end": 288
+      },
+      "surface": "treat it as a lead, not proof",
+      "learningWordCost": 7
+    },
+    {
+      "paragraphId": "p0028",
+      "sourceSentenceId": "v2_sentence_p0028_4",
+      "lemma": "state a prediction first",
+      "partOfSpeech": "phrase",
+      "meaningZh": "先陈述预测",
+      "chineseAnchor": "先陈述预测",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0028_335_359",
+      "conceptId": "c_ba2b209519f876a8814c",
+      "sourceRange": {
+        "paragraphId": "p0028",
+        "start": 335,
+        "end": 359
+      },
+      "surface": "state a prediction first",
+      "learningWordCost": 4
+    },
+    {
+      "paragraphId": "p0028",
+      "sourceSentenceId": "v2_sentence_p0028_6",
+      "lemma": "every fix has a trade-off",
+      "partOfSpeech": "phrase",
+      "meaningZh": "每个修复都有取舍",
+      "chineseAnchor": "每个修复都有取舍",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0028_443_468",
+      "conceptId": "c_28afd778be07d1d9d69b",
+      "sourceRange": {
+        "paragraphId": "p0028",
+        "start": 443,
+        "end": 468
+      },
+      "surface": "every fix has a trade-off",
+      "learningWordCost": 5
+    },
+    {
+      "paragraphId": "p0028",
+      "sourceSentenceId": "v2_sentence_p0028_6",
+      "lemma": "goes quiet",
+      "partOfSpeech": "phrase",
+      "meaningZh": "暂时不再出现，沉寂下来",
+      "chineseAnchor": "暂时不再出现，沉寂下来",
+      "kind": "technical",
+      "syntax": "noun_phrase",
+      "id": "e_0eeea9ac17ba_p0028_485_495",
+      "conceptId": "c_8fa6e84bbb6c1c070d9b",
+      "sourceRange": {
+        "paragraphId": "p0028",
+        "start": 485,
+        "end": 495
+      },
+      "surface": "goes quiet",
+      "learningWordCost": 2
+    }
+  ],
+  "result": {
+    "status": "planned",
+    "plan": {
+      "schemaVersion": 2,
+      "policyVersion": "daily-embedding-v2-1",
+      "counterVersion": "learning-en-occurrences-v2-1",
+      "sourceHash": "0eeea9ac17ba9fefabc1c42de05c64c5dadc90b9670972898045f65b1fb43b03",
+      "baseHash": null,
+      "levels": {
+        "low": {
+          "level": "low",
+          "selectedOccurrenceIds": [
+            "e_0eeea9ac17ba_p0007_28_68",
+            "e_0eeea9ac17ba_p0017_307_350",
+            "e_0eeea9ac17ba_p0024_144_186",
+            "e_0eeea9ac17ba_p0028_165_207",
+            "e_0eeea9ac17ba_p0002_137_171",
+            "e_0eeea9ac17ba_p0008_190_223",
+            "e_0eeea9ac17ba_p0004_403_425",
+            "e_0eeea9ac17ba_p0021_209_240",
+            "e_0eeea9ac17ba_p0026_132_158",
+            "e_0eeea9ac17ba_p0028_259_288",
+            "e_0eeea9ac17ba_p0012_272_290"
+          ],
+          "cardOccurrenceIds": [
+            "e_0eeea9ac17ba_p0007_28_68",
+            "e_0eeea9ac17ba_p0017_307_350",
+            "e_0eeea9ac17ba_p0024_144_186",
+            "e_0eeea9ac17ba_p0028_165_207",
+            "e_0eeea9ac17ba_p0002_137_171",
+            "e_0eeea9ac17ba_p0008_190_223"
+          ],
+          "expectedLearningWords": 58,
+          "uniqueConcepts": 11,
+          "belowReference": false,
+          "aboveReference": false
+        },
+        "medium": {
+          "level": "medium",
+          "selectedOccurrenceIds": [
+            "e_0eeea9ac17ba_p0007_28_68",
+            "e_0eeea9ac17ba_p0017_307_350",
+            "e_0eeea9ac17ba_p0024_144_186",
+            "e_0eeea9ac17ba_p0028_165_207",
+            "e_0eeea9ac17ba_p0002_137_171",
+            "e_0eeea9ac17ba_p0008_190_223",
+            "e_0eeea9ac17ba_p0004_403_425",
+            "e_0eeea9ac17ba_p0021_209_240",
+            "e_0eeea9ac17ba_p0026_132_158",
+            "e_0eeea9ac17ba_p0028_259_288",
+            "e_0eeea9ac17ba_p0012_272_290",
+            "e_0eeea9ac17ba_p0024_48_82",
+            "e_0eeea9ac17ba_p0011_88_106",
+            "e_0eeea9ac17ba_p0013_163_173",
+            "e_0eeea9ac17ba_p0017_162_184",
+            "e_0eeea9ac17ba_p0007_98_113",
+            "e_0eeea9ac17ba_p0028_18_53",
+            "e_0eeea9ac17ba_p0008_89_100",
+            "e_0eeea9ac17ba_p0017_268_288",
+            "e_0eeea9ac17ba_p0028_443_468",
+            "e_0eeea9ac17ba_p0028_335_359",
+            "e_0eeea9ac17ba_p0028_485_495",
+            "e_0eeea9ac17ba_p0022_8_41",
+            "e_0eeea9ac17ba_p0025_10_41",
+            "e_0eeea9ac17ba_p0015_42_72",
+            "e_0eeea9ac17ba_p0016_134_171",
+            "e_0eeea9ac17ba_p0009_206_234"
+          ],
+          "cardOccurrenceIds": [
+            "e_0eeea9ac17ba_p0007_28_68",
+            "e_0eeea9ac17ba_p0017_307_350",
+            "e_0eeea9ac17ba_p0024_144_186",
+            "e_0eeea9ac17ba_p0028_165_207",
+            "e_0eeea9ac17ba_p0002_137_171",
+            "e_0eeea9ac17ba_p0008_190_223",
+            "e_0eeea9ac17ba_p0004_403_425",
+            "e_0eeea9ac17ba_p0021_209_240",
+            "e_0eeea9ac17ba_p0026_132_158",
+            "e_0eeea9ac17ba_p0028_259_288"
+          ],
+          "expectedLearningWords": 120,
+          "uniqueConcepts": 27,
+          "belowReference": false,
+          "aboveReference": false
+        },
+        "high": {
+          "level": "high",
+          "selectedOccurrenceIds": [
+            "e_0eeea9ac17ba_p0007_28_68",
+            "e_0eeea9ac17ba_p0017_307_350",
+            "e_0eeea9ac17ba_p0024_144_186",
+            "e_0eeea9ac17ba_p0028_165_207",
+            "e_0eeea9ac17ba_p0002_137_171",
+            "e_0eeea9ac17ba_p0008_190_223",
+            "e_0eeea9ac17ba_p0004_403_425",
+            "e_0eeea9ac17ba_p0021_209_240",
+            "e_0eeea9ac17ba_p0026_132_158",
+            "e_0eeea9ac17ba_p0028_259_288",
+            "e_0eeea9ac17ba_p0012_272_290",
+            "e_0eeea9ac17ba_p0024_48_82",
+            "e_0eeea9ac17ba_p0011_88_106",
+            "e_0eeea9ac17ba_p0013_163_173",
+            "e_0eeea9ac17ba_p0017_162_184",
+            "e_0eeea9ac17ba_p0007_98_113",
+            "e_0eeea9ac17ba_p0028_18_53",
+            "e_0eeea9ac17ba_p0008_89_100",
+            "e_0eeea9ac17ba_p0017_268_288",
+            "e_0eeea9ac17ba_p0028_443_468",
+            "e_0eeea9ac17ba_p0028_335_359",
+            "e_0eeea9ac17ba_p0028_485_495",
+            "e_0eeea9ac17ba_p0022_8_41",
+            "e_0eeea9ac17ba_p0025_10_41",
+            "e_0eeea9ac17ba_p0015_42_72",
+            "e_0eeea9ac17ba_p0016_134_171",
+            "e_0eeea9ac17ba_p0009_206_234",
+            "e_0eeea9ac17ba_p0012_100_147",
+            "e_0eeea9ac17ba_p0005_229_246",
+            "e_0eeea9ac17ba_p0013_117_141",
+            "e_0eeea9ac17ba_p0016_84_103",
+            "e_0eeea9ac17ba_p0011_56_77",
+            "e_0eeea9ac17ba_p0026_19_40",
+            "e_0eeea9ac17ba_p0002_47_64",
+            "e_0eeea9ac17ba_p0005_11_25",
+            "e_0eeea9ac17ba_p0002_355_373",
+            "e_0eeea9ac17ba_p0016_248_265",
+            "e_0eeea9ac17ba_p0005_380_390"
+          ],
+          "cardOccurrenceIds": [
+            "e_0eeea9ac17ba_p0007_28_68",
+            "e_0eeea9ac17ba_p0017_307_350",
+            "e_0eeea9ac17ba_p0024_144_186",
+            "e_0eeea9ac17ba_p0028_165_207",
+            "e_0eeea9ac17ba_p0002_137_171",
+            "e_0eeea9ac17ba_p0008_190_223",
+            "e_0eeea9ac17ba_p0004_403_425",
+            "e_0eeea9ac17ba_p0021_209_240",
+            "e_0eeea9ac17ba_p0026_132_158",
+            "e_0eeea9ac17ba_p0028_259_288",
+            "e_0eeea9ac17ba_p0012_272_290",
+            "e_0eeea9ac17ba_p0024_48_82"
+          ],
+          "expectedLearningWords": 156,
+          "uniqueConcepts": 37,
+          "belowReference": true,
+          "aboveReference": false
+        }
+      }
+    },
+    "rejectedCandidates": 0
+  }
+}

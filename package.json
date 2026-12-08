@@ -8,6 +8,8 @@
     "build:web": "npm run reading:build && next build",
     "reading:build": "node scripts/build-readalong.mjs",
     "daily:generate": "tsx scripts/prepare-daily.ts",
+    "daily:v2:demo": "tsx scripts/demo-daily-v2.ts",
+    "test:daily:v2": "vitest run tests/daily-counting-v2.test.ts tests/daily-plan-v2.test.ts tests/daily-v2-schema.test.ts",
     "prestart": "tsx scripts/prepare-start.ts",
     "start": "next start --hostname 0.0.0.0",
     "lint": "eslint .",

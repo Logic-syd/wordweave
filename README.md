@@ -115,6 +115,8 @@ npm run test:byok:browser
 
 浏览器验证使用本机 Chromium（默认 `/usr/bin/chromium`，可设置 `CHROMIUM_PATH`）和明确的模拟模型服务，检查直连自己的 Key、没有站主调用、代码保护、异常重试、本机持久化和浏览器隔离，不消耗真实 API 额度。`npm run test:practice` 验证共用练习结构与旧数据库集成，数据库集成需要 PostgreSQL。测试不证明翻译或发音质量。
 
+每日嵌词 V2 的离线核心可用 `npm run daily:v2:demo` 查看三档选词预算，`npm run test:daily:v2` 运行固定测试；均不调用模型或发布内容。[方案、已完成范围与示例](docs/daily-embedding-v2-plan.md#17-阶段-a-交付与运行方式)。
+
 ## English
 
 A language-learning tool for Chinese speakers. **The website is public, with no registration. Everyone supplies their own API key; articles, vocabulary and practice records stay in their browser.** Personal model requests go directly to the chosen provider. Free daily English editions are prepared in advance with the owner’s DeepSeek account; readers need no key.
