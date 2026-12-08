@@ -15,7 +15,9 @@ import {
   dailyRetentionPolicy,
   dailyRepairWordLimits,
   hasDistinctDailyRetention,
+  needsDailyDensityRepair,
 } from "../src/lib/daily-retention";
+import { chooseDailyDraft } from "./daily-draft-choice";
 import { publishReadyDailyEdition } from "./daily-delivery";
 import { restoreApprovedDailyVersions } from "./daily-resume";
 import { topicsForDay } from "./daily-topics";
@@ -421,7 +423,19 @@ async function main() {
             content,
             signal,
           );
-          const edited = structuredClone(polished);
+          const selection = chooseDailyDraft(
+            sourceText,
+            retention,
+            polished,
+            generationSchema.parse(
+              model.savedCheckpoints()[`${prefix}.medium`],
+            ),
+          );
+          if (selection.usedBase)
+            console.log(
+              `[daily] article ${prefix}: ${retention} reused a source-validated base draft within its word target; no extra model request`,
+            );
+          const edited = structuredClone(selection.content);
           for (const edit of editorialEdits.filter(
             (edit) =>
               edit.date === day &&
@@ -446,7 +460,9 @@ async function main() {
           }
           versions[retention] = {
             content: edited,
-            processing: model.receipt(stage),
+            processing: model.receipt(
+              selection.usedBase ? `${prefix}.medium` : stage,
+            ),
           };
           console.log(`[daily] article ${prefix}: ${retention} validated`);
         }
@@ -514,19 +530,16 @@ async function main() {
             const issues = issuesForLevel(review.issues, retention);
             const currentCounts = counts();
             const index = publicationLevels.indexOf(retention);
-            const belowPrevious =
-              index > 0 &&
-              currentCounts[index] <
-                currentCounts[index - 1] * dailyRetentionPolicy.separation;
+            const densityIssue = needsDailyDensityRepair(index, currentCounts);
             if (
               !issues.length &&
               (reviewed || review.issues.length > 0) &&
-              !belowPrevious
+              !densityIssue
             )
               continue;
             const densityOnly = densityOnlyRepair(
               issues,
-              belowPrevious,
+              densityIssue,
               reviewed,
               review.issues.length,
             );
@@ -538,8 +551,8 @@ async function main() {
             const feedback = issues.length
               ? issues
               : [
-                  belowPrevious
-                    ? `英文保留量不足：low/medium/high 实际为 ${currentCounts.join("/")}，相邻档位至少增加 ${Math.round((dailyRetentionPolicy.separation - 1) * 100)}%。`
+                  densityIssue
+                    ? `英文保留量需调整：low/medium/high 实际为 ${currentCounts.join("/")}，相邻档位至少增加 ${Math.round((dailyRetentionPolicy.separation - 1) * 100)}%。超出本档目标时减少英文，不要抬高后续所有档位。`
                     : "审校评分未达标，请修正忠实度、中文自然度和学习表达，保留原文事实与限制。",
                 ];
             const revised = await bounded((validationFeedback) =>

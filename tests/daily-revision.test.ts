@@ -66,6 +66,56 @@ function completion(value: unknown) {
 }
 
 describe("bounded daily editorial revisions", () => {
+  it("can reduce excessive English in planned prose without touching protected content", async () => {
+    const draft = candidate();
+    const count = learningEnglishWords(draft, source);
+    const fetcher = vi.fn(async (_url, init: RequestInit) => {
+      const request = JSON.parse(String(init.body));
+      const data = JSON.parse(request.messages[1].content);
+      expect(data.retentionPlan.removedWordsNeeded).toBe(1);
+      expect(data.retentionPlan.additionalWordsNeeded).toBe(0);
+      expect(data.retentionPlan.paragraphs.length).toBeGreaterThan(0);
+      expect(
+        data.retentionPlan.paragraphs.some(
+          (p: { currentEnglishWords: number; maximumEnglishWords: number }) =>
+            p.maximumEnglishWords < p.currentEnglishWords,
+        ),
+      ).toBe(true);
+      const paragraph = structuredClone(
+        data.current.paragraphs.find((p: { segments: { type: string }[] }) =>
+          p.segments.some((s) => s.type === "term"),
+        ),
+      );
+      const index = paragraph.segments.findIndex(
+        (s: { type: string }) => s.type === "term",
+      );
+      paragraph.segments[index] = {
+        type: "text",
+        text: paragraph.segments[index].meaning,
+      };
+      return completion({ terms: [], paragraphs: [paragraph] });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const result = await reviseDailyVersion(
+      new DailyModel(directory),
+      "1",
+      "low",
+      source,
+      draft,
+      {
+        minimum: 20,
+        maximum: count - 1,
+        issues: ["Reduce excessive English"],
+        densityOnly: true,
+      },
+      AbortSignal.timeout(5000),
+    );
+    expect(learningEnglishWords(result, source)).toBeLessThan(count);
+    for (const block of blocks.filter((b) => Object.keys(b.protected).length))
+      expect(result.paragraphs.find((p) => p.id === block.id)).toEqual(
+        draft.paragraphs.find((p) => p.id === block.id),
+      );
+  });
   it("keeps high's density repair local when the blocking review issues only name medium", () => {
     expect(densityOnlyRepair([], true, false, 5)).toBe(true);
     expect(
