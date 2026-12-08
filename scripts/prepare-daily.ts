@@ -11,6 +11,11 @@ import {
 import { resolve, join } from "node:path";
 import { z } from "zod";
 import { DailyModel } from "./daily-model";
+import {
+  dailyRetentionPolicy,
+  dailyRepairWordLimits,
+  hasDistinctDailyRetention,
+} from "../src/lib/daily-retention";
 import { publishReadyDailyEdition } from "./daily-delivery";
 import { restoreApprovedDailyVersions } from "./daily-resume";
 import { topicsForDay } from "./daily-topics";
@@ -497,7 +502,7 @@ async function main() {
               review.naturalness,
               review.learningValue,
             ) >= 4;
-          if (reviewed && low * 1.3 <= medium && medium * 1.3 <= high) break;
+          if (reviewed && hasDistinctDailyRetention([low, medium, high])) break;
           if (revisionRound === 2)
             throw new Error(
               "Daily editorial repair limit reached; the previous edition stays published.",
@@ -511,25 +516,30 @@ async function main() {
             const index = publicationLevels.indexOf(retention);
             const belowPrevious =
               index > 0 &&
-              currentCounts[index] < currentCounts[index - 1] * 1.3;
+              currentCounts[index] <
+                currentCounts[index - 1] * dailyRetentionPolicy.separation;
             if (
               !issues.length &&
               (reviewed || review.issues.length > 0) &&
               !belowPrevious
             )
               continue;
-            const minimum = index
-              ? Math.ceil(currentCounts[index - 1] * 1.5)
-              : 20;
-            const maximum =
-              index === 0
-                ? Math.max(20, Math.floor(currentCounts[1] / 1.5))
-                : undefined;
+            const densityOnly = densityOnlyRepair(
+              issues,
+              belowPrevious,
+              reviewed,
+              review.issues.length,
+            );
+            const { minimum, maximum } = dailyRepairWordLimits(
+              index,
+              currentCounts,
+              !densityOnly,
+            );
             const feedback = issues.length
               ? issues
               : [
                   belowPrevious
-                    ? `英文保留量不足：low/medium/high 实际为 ${currentCounts.join("/")}，相邻档位至少增加 30%。`
+                    ? `英文保留量不足：low/medium/high 实际为 ${currentCounts.join("/")}，相邻档位至少增加 ${Math.round((dailyRetentionPolicy.separation - 1) * 100)}%。`
                     : "审校评分未达标，请修正忠实度、中文自然度和学习表达，保留原文事实与限制。",
                 ];
             const revised = await bounded((validationFeedback) =>
@@ -543,12 +553,7 @@ async function main() {
                   issues: feedback,
                   minimum,
                   maximum,
-                  densityOnly: densityOnlyRepair(
-                    issues,
-                    belowPrevious,
-                    reviewed,
-                    review.issues.length,
-                  ),
+                  densityOnly,
                 },
                 signal,
                 validationFeedback,

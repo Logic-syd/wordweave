@@ -6,6 +6,7 @@ import {
   type DailyArticle,
 } from "../src/lib/daily-publication";
 import { dailyVersionsFingerprint } from "./daily-editorial";
+import { hasDistinctDailyRetention } from "../src/lib/daily-retention";
 
 /** Recover older journals that saved versions/reviews but not the complete
  * approved article. A matching approval and all current validators are required;
@@ -70,7 +71,7 @@ export function restoreApprovedDailyVersions(
   for (const low of candidates.low)
     for (const medium of candidates.medium)
       for (const high of candidates.high) {
-        if (low.words * 1.3 > medium.words || medium.words * 1.3 > high.words)
+        if (!hasDistinctDailyRetention([low.words, medium.words, high.words]))
           continue;
         const versions = {
           low: { content: low.content },

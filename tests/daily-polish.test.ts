@@ -8,6 +8,7 @@ import { parseSource } from "../src/lib/markdown";
 import { validateDailyLearningVersion } from "../src/lib/daily-publication";
 import { DailyModel } from "../scripts/daily-model";
 import { polishDailyVersion } from "../scripts/daily-polish";
+import { maskDailyProtectedText } from "../scripts/daily-protected";
 
 let directory: string;
 beforeEach(() => {
@@ -89,4 +90,68 @@ it("recovers from invalid polishing drafts on a later run without resetting usag
   expect(await run()).toEqual(recovered);
   expect(fetcher).toHaveBeenCalledTimes(3);
   expect(new DailyModel(directory).statistics().requests).toBe(3);
+});
+
+it("keeps every source-checked draft card eligible and retries invented IDs against an explicit enum", async () => {
+  const article = seed[0].articles[0];
+  const draft = generationSchema.parse(
+    structuredClone(article.versions.medium.content),
+  );
+  expect(draft.terms.length).toBeGreaterThan(12); // The former low-card sample.
+  const blocks = parseSource(article.sourceText).filter(
+    (b) => !["code", "html", "definition", "thematicBreak"].includes(b.kind),
+  );
+  const paragraphs = maskDailyProtectedText(
+    draft.paragraphs.filter((p) => blocks.some((b) => b.id === p.id)),
+    blocks,
+  );
+  const bad = structuredClone(paragraphs);
+  const invented = bad
+    .flatMap((p) => p.segments)
+    .find((s) => s.type === "term")!;
+  if (invented.type !== "term") throw new Error("Fixture needs an occurrence");
+  invented.termId = "invented_card_id";
+  let attempts = 0;
+  const fetcher = vi.fn(async (_url, init: RequestInit) => {
+    const request = JSON.parse(String(init.body));
+    const data = JSON.parse(request.messages[1].content);
+    expect(new Set(data.allowedTerms.map((t: { id: string }) => t.id))).toEqual(
+      new Set(draft.terms.map((t) => t.id)),
+    );
+    expect(request.messages[0].content).toContain('"enum"');
+    if (attempts) expect(data.feedback).toBeTruthy();
+    return Response.json({
+      id: `polish-id-regression-${attempts}`,
+      model: "fixture-model",
+      choices: [
+        {
+          finish_reason: "stop",
+          message: {
+            content: JSON.stringify({
+              paragraphs: attempts++ ? paragraphs : bad,
+            }),
+          },
+        },
+      ],
+      usage: { prompt_tokens: 20, completion_tokens: 10 },
+    });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const model = new DailyModel(directory);
+  const result = await polishDailyVersion(
+    model,
+    "1",
+    "low",
+    article.sourceText,
+    draft,
+    AbortSignal.timeout(5000),
+  );
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(model.statistics().requests).toBe(2);
+  expect(result.terms.map((t) => t.id).sort()).toEqual(
+    draft.terms.map((t) => t.id).sort(),
+  );
+  expect(() =>
+    validateDailyLearningVersion(result, article.sourceText),
+  ).not.toThrow();
 });

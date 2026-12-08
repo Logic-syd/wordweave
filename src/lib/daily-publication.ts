@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasDistinctDailyRetention } from "./daily-retention";
 import { generationSchema, type Generation, type Settings } from "./schemas";
 import {
   assertNoGeneratedMarkup,
@@ -192,7 +193,7 @@ export function validateDailyArticle(value: unknown): DailyArticle {
       article.sourceText,
     ),
   );
-  if (!(counts[0] * 1.3 <= counts[1] && counts[1] * 1.3 <= counts[2]))
+  if (!hasDistinctDailyRetention(counts))
     throw new Error(
       "English retention must increase meaningfully across the three versions.",
     );

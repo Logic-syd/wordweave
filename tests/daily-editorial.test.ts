@@ -1,10 +1,57 @@
 import { expect, it } from "vitest";
 import seed from "../src/content/daily-seed.json";
 import type { DailyArticle } from "../src/lib/daily-publication";
+import { validateDailyArticle } from "../src/lib/daily-publication";
 import {
   applyDailyEditorialCorrections,
   dailyVersionsFingerprint,
 } from "../scripts/daily-editorial";
+
+it("allows semantic editing before density repair but never publishes indistinguishable levels", () => {
+  const article = structuredClone(seed[0].articles[0]) as DailyArticle;
+  article.versions.high = structuredClone(article.versions.medium);
+  const paragraph = article.versions.medium.content.paragraphs.find((p) =>
+    p.segments.some((s) => s.type === "text" && s.text.includes("，")),
+  )!;
+  const index = paragraph.segments.findIndex(
+    (s) => s.type === "text" && s.text.includes("，"),
+  );
+  const before = paragraph.segments[index].text;
+  const records = [
+    {
+      date: "2026-12-08",
+      slot: 2,
+      expectedFingerprint: dailyVersionsFingerprint(
+        article.sourceText,
+        article.versions,
+      ),
+      reason: "Semantic patch before the independently required density repair",
+      edits: [
+        {
+          level: "medium",
+          paragraphId: paragraph.id,
+          segmentIndex: index,
+          before,
+          after: before.replace("，", "；"),
+        },
+      ],
+    },
+  ];
+  const fixed = applyDailyEditorialCorrections(
+    "2026-12-08",
+    2,
+    article.sourceText,
+    article.versions,
+    records,
+  );
+  expect(
+    fixed.medium.content.paragraphs.find((p) => p.id === paragraph.id)!
+      .segments[index].text,
+  ).toBe(before.replace("，", "；"));
+  expect(() => validateDailyArticle({ ...article, versions: fixed })).toThrow(
+    "retention",
+  );
+});
 
 it("binds documented edits to exact drafts and invalidates their previous review fingerprint", () => {
   const article = structuredClone(seed[0].articles[0]) as DailyArticle;

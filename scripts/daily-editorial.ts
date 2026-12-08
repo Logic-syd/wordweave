@@ -82,12 +82,10 @@ export function applyDailyEditorialCorrections(
       used.has(t.id),
     );
   }
-  const counts = publicationLevels.map((level) =>
-    validateDailyLearningVersion(result[level].content, sourceText),
-  );
-  if (!(counts[0] * 1.3 <= counts[1] && counts[1] * 1.3 <= counts[2]))
-    throw new Error(
-      "Editorial corrections must preserve distinct English retention levels.",
-    );
+  // Semantic edits can change density. Each version must remain structurally
+  // valid; the orchestrator remeasures the merged levels and repairs density
+  // before validateDailyArticle can authorize publication.
+  for (const level of publicationLevels)
+    validateDailyLearningVersion(result[level].content, sourceText);
   return result;
 }

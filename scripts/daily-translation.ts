@@ -31,4 +31,4 @@ paragraphs 保持输入的段落 id、顺序和 Markdown 块结构。text.text �
 所有 ⟦PROTECTED_i_j⟧ 保护标记必须在原段的 text 正文中原样保留一次，不能变成词卡，不能猜测隐藏的代码或链接。若原句有保护标记，词卡 sentence 中也必须保留。
 terms 只列出正文实际使用的词条，id 对应 termId。同词同义项复用已有 lemma、partOfSpeech、meaning，避免同义改写重复词条。explanation 用简短中文说明表达的用法，example 是完整自然英文句子，exampleTranslation 是中文翻译。不要输出额外字段。
 无法翻译的段落设 translationStatus="refused"，只保留一个空 text，不用道歉或概述冒充译文。
-这是公开每日范文的一个分块。low 每块选2–4个重点短语，medium 选4–6个搭配，high 选6–8个完整短语或分句；每段仍须有实质中文。保留事实、否定、条件和推测程度，避免中文残句。不要把专有产品名当词卡。explanation 不超过80个汉字。`;
+这是公开每日范文的一个分块。low 每块选2–4个重点短语，medium 选4–6个搭配，high 选6–8个完整短语或分句；每段仍须有实质中文。优先选择专业概念、名词短语和实用工作搭配。否定、条件、转折、时间和主谓衔接用中文完整表达，不要把 instead of、said on Wednesday 等负责句子结构的片段硬嵌成词卡；不能写成“instead of而是”“它让用户no path forward”“会affects”。某个表达难以自然嵌入时，译成中文并选择其他候选，不为凑数量强留。保留事实、否定、条件和推测程度，避免中文残句。不要把专有产品名当词卡。explanation 不超过80个汉字。`;

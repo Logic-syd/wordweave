@@ -42,7 +42,7 @@ jobs:
           day = os.environ['PUBLICATION_DATE']
           journal = json.loads(pathlib.Path(f'.local/daily-publisher/{day}/journal.json').read_text())
           selected = {key: value for key, value in journal['checkpoints'].items()
-                      if re.fullmatch(r'\d+\.(?:source|(?:low|medium|high)\.(?:polish-v1|revision-v[234]-[a-f0-9]+)|review-v[45]-[a-f0-9]+)', key)}
+                      if re.fullmatch(r'\d+\.(?:source|(?:low|medium|high)(?:\.(?:polish-v1|revision-v[234]-[a-f0-9]+))?|review-v[45]-[a-f0-9]+)', key)}
           report = {'date': day, 'attempts': journal['attempts'], 'inputCharacters': journal['inputCharacters'], 'drafts': selected}
           pathlib.Path('daily-reading-inspection.json').write_text(json.dumps(report, ensure_ascii=False))
           print(f"Exported {len(selected)} generated checkpoints; no credentials, request headers, or model calls.")

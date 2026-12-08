@@ -274,5 +274,174 @@
         "after": "有重叠之处"
       }
     ]
+  },
+  {
+    "date": "2026-12-08",
+    "slot": 2,
+    "expectedFingerprint": "bfd6474dd6b7515b2a33",
+    "reason": "Exact editing of saved drafts: express negation, contrast and predicate links in Chinese, preserve upload size/limit facts and all source content, and keep the character name consistent. This is a semantic correction before density repair, not an approval; final versions require the shared retention check and a fresh independent review.",
+    "edits": [
+      {
+        "level": "low",
+        "paragraphId": "p0007",
+        "segmentIndex": 0,
+        "before": "笼统的提示失效有两个原因。第一，它让用户",
+        "after": "笼统的提示失效有两个原因。第一，它没有给用户提供"
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0007",
+        "segmentIndex": 1,
+        "before": "no path forward",
+        "after": "明确的下一步方向"
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0015",
+        "segmentIndex": 1,
+        "before": "instead of",
+        "after": ""
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0019",
+        "segmentIndex": 1,
+        "before": "not tied to a specific library",
+        "after": "不依赖任何特定库："
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0023",
+        "segmentIndex": 1,
+        "before": "deliberately slowed",
+        "after": "人为放慢"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0007",
+        "segmentIndex": 0,
+        "before": "笼统的提示失效有两个原因。第一，它让用户",
+        "after": "笼统的提示失效有两个原因。第一，它没有给用户提供"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0007",
+        "segmentIndex": 1,
+        "before": "no path forward",
+        "after": "明确的下一步方向"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0015",
+        "segmentIndex": 1,
+        "before": "instead of",
+        "after": ""
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0019",
+        "segmentIndex": 1,
+        "before": "not tied to a specific library",
+        "after": "不依赖任何特定库："
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0023",
+        "segmentIndex": 3,
+        "before": "deliberately slowed",
+        "after": "人为放慢"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0024",
+        "segmentIndex": 1,
+        "before": "reset the progress bar",
+        "after": "重置进度条"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0027",
+        "segmentIndex": 0,
+        "before": "并非每个细节都属于提示信息。服务器日志可以记录确切的错误、请求 ID 和时间。用户只需要",
+        "after": "并非每个细节都属于提示信息。服务器日志可以记录确切的错误、请求 ID 和时间。用户只需要了解"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0027",
+        "segmentIndex": 1,
+        "before": "affects their next action",
+        "after": "会影响其下一步操作"
+      },
+      {
+        "level": "medium",
+        "paragraphId": "p0027",
+        "segmentIndex": 2,
+        "before": "的那部分内容。普里娅定下一条简单规则：提示用用户能懂的说法点明原因，说明文件是否已保存，并给出",
+        "after": "的那部分内容。Priya定下一条简单规则：提示用用户能懂的说法点明原因，说明文件是否已保存，并给出"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0007",
+        "segmentIndex": 0,
+        "before": "笼统的提示失效有两个原因。第一，它让用户",
+        "after": "笼统的提示失效有两个原因。第一，它没有给用户提供"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0007",
+        "segmentIndex": 1,
+        "before": "no path forward",
+        "after": "明确的下一步方向"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0015",
+        "segmentIndex": 1,
+        "before": "instead of",
+        "after": ""
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0019",
+        "segmentIndex": 1,
+        "before": "not tied to a specific library",
+        "after": "不依赖任何特定库："
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0023",
+        "segmentIndex": 3,
+        "before": "deliberately slowed",
+        "after": "人为放慢"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0024",
+        "segmentIndex": 1,
+        "before": "reset the progress bar",
+        "after": "重置进度条"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0027",
+        "segmentIndex": 0,
+        "before": "并非每个细节都属于提示信息。服务器日志可以记录确切的错误、请求 ID 和时间。用户只需要",
+        "after": "并非每个细节都属于提示信息。服务器日志可以记录确切的错误、请求 ID 和时间。用户只需要了解"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0027",
+        "segmentIndex": 1,
+        "before": "affects their next action",
+        "after": "会影响其下一步操作"
+      },
+      {
+        "level": "high",
+        "paragraphId": "p0027",
+        "segmentIndex": 2,
+        "before": "的那部分内容。普里娅定下一条简单规则：提示用用户能懂的说法点明原因，说明文件是否已保存，并给出",
+        "after": "的那部分内容。Priya定下一条简单规则：提示用用户能懂的说法点明原因，说明文件是否已保存，并给出"
+      }
+    ]
   }
 ]
