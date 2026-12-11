@@ -1,7 +1,7 @@
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
-import { parseSource } from "./markdown";
+import type { Nodes } from "mdast";
 import {
   entityProposalV2Schema,
   sourceRangeV2Schema,
@@ -9,11 +9,6 @@ import {
   type SourceRangeV2,
 } from "./daily-v2";
 
-type AstNode = {
-  type: string;
-  children?: AstNode[];
-  position?: { start: { offset?: number }; end: { offset?: number } };
-};
 type ProtectedRange = {
   start: number;
   end: number;
@@ -43,6 +38,7 @@ export type LearningSourceV2 = {
 };
 const parser = unified().use(remarkParse).use(remarkGfm);
 const prose = new Set(["paragraph", "list", "blockquote"]);
+export const isProtectedMarkdownV2 = (type: string) => protectedTypes.has(type);
 const protectedTypes = new Set([
   "code",
   "inlineCode",
@@ -96,42 +92,66 @@ export async function fingerprintV2(text: string) {
     n.toString(16).padStart(2, "0"),
   ).join("");
 }
-function protectedRanges(text: string) {
+function protectedRanges(text: string, root: Nodes, offset: number) {
   const ranges: ProtectedRange[] = [];
-  const visit = (node: AstNode) => {
-    if (protectedTypes.has(node.type)) {
+  const visit = (node: Nodes) => {
+    if (isProtectedMarkdownV2(node.type)) {
       ranges.push({
-        start: node.position!.start.offset!,
-        end: node.position!.end.offset!,
+        start: node.position!.start.offset! - offset,
+        end: node.position!.end.offset! - offset,
         kind: "protected",
       });
-    } else node.children?.forEach(visit);
+    } else if ("children" in node) node.children.forEach(visit);
   };
-  visit(parser.parse(text) as AstNode);
-  for (const match of text.matchAll(/⟦(?:EXPR[^⟧]*|PROTECTED_[^⟧]*)⟧/g))
-    if (
-      !ranges.some((r) =>
-        overlapsV2(r, {
-          start: match.index!,
-          end: match.index! + match[0].length,
-        }),
-      )
-    )
-      ranges.push({
-        start: match.index!,
-        end: match.index! + match[0].length,
-        kind: "marker",
-      });
-  return ranges.sort((a, b) => a.start - b.start);
+  visit(root);
+  for (const match of text.matchAll(/⟦[^⟦⟧]*⟧|[⟦⟧]/g))
+    ranges.push({
+      start: match.index!,
+      end: match.index! + match[0].length,
+      kind: "marker",
+    });
+  // A literal marker can itself contain Markdown, and vice versa.
+  const merged: ProtectedRange[] = [];
+  for (const range of ranges.sort((a, b) => a.start - b.start)) {
+    const last = merged.at(-1);
+    if (last && last.end > range.start)
+      last.end = Math.max(last.end, range.end);
+    else merged.push(range);
+  }
+  return merged;
+}
+export function protectedTokenV2(id: string, index: number) {
+  return `⟦PROTECTED_V2_${id}_${index}⟧`;
+}
+
+// Slice by the actual source coordinates. Replacing literal strings can target
+// an earlier identical span, or accidentally replace a token we just inserted.
+export function maskSourceV2(
+  block: Pick<
+    LearningSourceV2["blocks"][number],
+    "id" | "original" | "protectedRanges"
+  >,
+  start = 0,
+  end = block.original.length,
+) {
+  let masked = "",
+    cursor = start;
+  for (const [i, range] of block.protectedRanges.entries()) {
+    if (!overlapsV2(range, { start, end })) continue;
+    masked +=
+      block.original.slice(cursor, range.start) + protectedTokenV2(block.id, i);
+    cursor = range.end;
+  }
+  return masked + block.original.slice(cursor, end);
 }
 function sentenceTable(text: string, ranges: ProtectedRange[], id: string) {
-  // Same-length masking preserves UTF-16 offsets while keeping dots inside
-  // code/URLs out of sentence splitting. Original strings never change.
+  // A non-space sentinel keeps a leading code span with its own sentence.
+  // Use the exact UTF-16 length so all offsets refer to the unmodified source.
   let masked = text;
   for (const r of [...ranges].reverse())
     masked =
       masked.slice(0, r.start) +
-      " ".repeat(r.end - r.start) +
+      "X".repeat(r.end - r.start) +
       masked.slice(r.end);
   return Array.from(
     new Intl.Segmenter("en", { granularity: "sentence" }).segment(masked),
@@ -143,19 +163,16 @@ function sentenceTable(text: string, ranges: ProtectedRange[], id: string) {
       const leading = originalPart.length - originalPart.trimStart().length;
       const start = part.index + leading,
         end = part.index + originalPart.trimEnd().length;
-      let display = text.slice(start, end);
-      for (const [i, r] of [...ranges].entries())
-        if (r.start >= start && r.end <= end)
-          display = display.replace(
-            text.slice(r.start, r.end),
-            `⟦PROTECTED_V2_${id}_${i}⟧`,
-          );
       return {
         id: `v2_sentence_${id}_${index}`,
         start,
         end,
         text: text.slice(start, end),
-        masked: display,
+        masked: maskSourceV2(
+          { original: text, protectedRanges: ranges, id },
+          start,
+          end,
+        ),
       };
     },
   ).filter((s) => s.end > s.start);
@@ -166,18 +183,25 @@ export async function createLearningSourceV2(
 ): Promise<LearningSourceV2> {
   if (!text.trim() || text.length > 100000)
     throw Error("V2 source must be nonempty and bounded.");
-  const blocks = parseSource(text).map((b) => {
-    const ranges = protectedRanges(b.original);
+  // Match parseSource's block IDs, but retain offsets from the whole document.
+  // Reparsing a lone paragraph loses links with definitions in other blocks.
+  const blocks = parser.parse(text).children.map((node, index) => {
+    const id = `p${String(index + 1).padStart(4, "0")}`;
+    const start = node.position!.start.offset!;
+    const original = text.slice(start, node.position!.end.offset!);
+    const ranges = protectedRanges(original, node, start);
     return {
-      id: b.id,
-      kind: b.kind,
-      original: b.original,
+      id,
+      kind: node.type,
+      original,
       protectedRanges: ranges,
-      sentences: sentenceTable(b.original, ranges, b.id),
+      sentences: sentenceTable(original, ranges, id),
     };
   });
   const entities: ExcludedEntityV2[] = [];
-  for (const b of blocks.filter((b) => prose.has(b.kind))) {
+  for (const b of blocks.filter(
+    (b) => prose.has(b.kind) || b.kind === "heading",
+  )) {
     for (const name of knownBrands) {
       let from = 0;
       for (
@@ -230,12 +254,15 @@ export function locateQuoteV2(
     quote: string;
     occurrenceIndex: number;
   },
+  { allowHeading = false }: { allowHeading?: boolean } = {},
 ) {
   const b = source.blocks.find((b) => b.id === location.paragraphId);
-  if (!b || !prose.has(b.kind)) throw Error("Unknown or non-prose paragraph.");
+  if (!b || (!prose.has(b.kind) && !(allowHeading && b.kind === "heading")))
+    throw Error("Unknown or non-prose paragraph.");
   const s = b.sentences.find((s) => s.id === location.sourceSentenceId);
   if (!s) throw Error("Unknown sentence or sentence from another paragraph.");
   const matches: number[] = [];
+  let protectedMatch = false;
   let from = s.start;
   for (
     let start = b.original.indexOf(location.quote, from);
@@ -245,9 +272,16 @@ export function locateQuoteV2(
     const end = start + location.quote.length;
     from = start + 1;
     if (splitsEnglishWord(b.original, { start, end })) continue;
+    // Occurrence indices refer to the visible text shown to the model.
+    if (b.protectedRanges.some((r) => overlapsV2(r, { start, end }))) {
+      protectedMatch = true;
+      continue;
+    }
     matches.push(start);
   }
   const start = matches[location.occurrenceIndex];
+  if (!matches.length && protectedMatch)
+    throw Error("Quote intersects code, link or literal marker protection.");
   if (start === undefined)
     throw Error(
       "Quote occurrence does not match an exact whole-word source span.",
@@ -257,8 +291,6 @@ export function locateQuoteV2(
     start,
     end: start + location.quote.length,
   };
-  if (b.protectedRanges.some((r) => overlapsV2(r, range)))
-    throw Error("Quote intersects code, link or literal marker protection.");
   return range;
 }
 
@@ -284,7 +316,7 @@ export function addExcludedEntitiesV2(
       tokens.every((t) => /^(?:API|HTTP|SQL|LLM|CPU|GPU)$/i.test(t.text))
     )
       throw Error("Technical acronyms cannot be silently excluded as brands.");
-    const range = locateQuoteV2(source, p);
+    const range = locateQuoteV2(source, p, { allowHeading: true });
     if (
       !entities.some(
         (e) =>

@@ -88,7 +88,13 @@ export class DailyModel {
         };
     if (
       this.journal.version !== 1 ||
-      !Number.isInteger(this.journal.attempts) ||
+      !Number.isSafeInteger(this.journal.attempts) ||
+      this.journal.attempts < 0 ||
+      !Number.isSafeInteger(this.journal.inputCharacters) ||
+      this.journal.inputCharacters < 0 ||
+      !this.journal.checkpoints ||
+      typeof this.journal.checkpoints !== "object" ||
+      Array.isArray(this.journal.checkpoints) ||
       !Array.isArray(this.journal.calls)
     )
       throw new Error("Invalid daily publisher journal.");
@@ -128,13 +134,26 @@ export class DailyModel {
   ): Promise<T> {
     if (name in this.journal.checkpoints)
       return schema.parse(this.journal.checkpoints[name]);
-    const value = schema.parse(await action());
-    this.journal.checkpoints[name] = value;
-    this.save();
+    return this.saveCheckpoint(name, schema, await action());
+  }
+  /** One request may yield multiple independently validated paragraphs. */
+  saveCheckpoint<T>(name: string, schema: z.ZodType<T>, input: T): T {
+    const value = schema.parse(input);
+    const previous = this.journal.checkpoints;
+    this.journal.checkpoints = { ...previous, [name]: value };
+    try {
+      this.save();
+    } catch (error) {
+      this.journal.checkpoints = previous;
+      throw error;
+    }
     return value;
   }
   savedCheckpoints(): Record<string, unknown> {
     return structuredClone(this.journal.checkpoints);
+  }
+  hasCompletion(stage: string) {
+    return this.journal.calls.some((call) => call.stage === stage);
   }
   receipt(prefix: string) {
     const calls = this.journal.calls.filter((call) =>

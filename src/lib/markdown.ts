@@ -201,9 +201,12 @@ export function restoreAndValidate(
     })),
   };
 }
-export function chunkBlocks(blocks: SourceBlock[], max = 5000) {
-  const chunks: SourceBlock[][] = [];
-  let current: SourceBlock[] = [];
+export function chunkBlocks<Block extends Pick<SourceBlock, "masked">>(
+  blocks: Block[],
+  max = 5000,
+) {
+  const chunks: Block[][] = [];
+  let current: Block[] = [];
   let length = 0;
   for (const block of blocks) {
     if (current.length && length + block.masked.length > max) {

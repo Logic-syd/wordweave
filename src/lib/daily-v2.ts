@@ -130,7 +130,7 @@ export const learningPlanV2Schema = z
     policyVersion: z.literal(V2_POLICY.version),
     counterVersion: z.literal(V2_COUNTER_VERSION),
     sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
-    // Phase B will supply the validated Chinese base; phase A never invents it.
+    // Phase B supplies the Chinese base. The standalone planner can run without one.
     baseHash: z
       .string()
       .regex(/^[a-f0-9]{64}$/)
