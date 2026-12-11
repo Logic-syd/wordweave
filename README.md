@@ -115,7 +115,7 @@ npm run test:byok:browser
 
 浏览器验证使用本机 Chromium（默认 `/usr/bin/chromium`，可设置 `CHROMIUM_PATH`）和明确的模拟模型服务，检查直连自己的 Key、没有站主调用、代码保护、异常重试、本机持久化和浏览器隔离，不消耗真实 API 额度。`npm run test:practice` 验证共用练习结构与旧数据库集成，数据库集成需要 PostgreSQL。测试不证明翻译或发音质量。
 
-每日嵌词 V2 可用 `npm run daily:v2:base` 离线查看[中文底稿和候选表达](docs/examples/daily-v2-base.md)，用 `npm run daily:v2:demo` 查看另一篇旧文的三档预算。运行 `npm run test:daily:v2` 可检查两阶段的固定测试。这三条命令均不调用真实模型或发布内容。[实现范围与运行说明](docs/daily-embedding-v2-plan.md#18-阶段-b-底稿与候选)。
+每日嵌词 V2 可用 `npm run daily:v2:embed` 离线查看[同一篇文章的三档混排和词卡示例](docs/examples/daily-v2-embed.md)，用 `npm run daily:v2:base` 查看[中文底稿和候选表达](docs/examples/daily-v2-base.md)。`npm run daily:v2:demo` 演示另一篇旧文的三档预算，`npm run test:daily:v2` 运行固定测试。这四条命令均不调用真实模型或发布内容。[实现范围与运行说明](docs/daily-embedding-v2-plan.md#19-阶段-c-三档嵌入与审校)。
 
 ## English
 

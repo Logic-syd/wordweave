@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { termSchema } from "../src/lib/schemas";
 import {
   V2_POLICY,
   V2_LEVELS,
@@ -238,6 +239,13 @@ export function planLearningLevels(
       const cards = selected
         .filter((c) => {
           if (unique.has(c.conceptId)) return false;
+          // A full citation can exceed the existing card contract. Preserve
+          // the expression and its budget; never truncate or invent an example.
+          const sentence = pool.source.blocks
+            .find((b) => b.id === c.paragraphId)!
+            .sentences.find((s) => s.id === c.sourceSentenceId)!;
+          if (!termSchema.shape.example.safeParse(sentence.text).success)
+            return false;
           unique.add(c.conceptId);
           return true;
         })

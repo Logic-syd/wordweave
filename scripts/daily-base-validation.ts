@@ -4,6 +4,7 @@ import {
   addExcludedEntitiesV2,
   englishTokensV2,
   locateQuoteV2,
+  overlapsV2,
   type LearningSourceV2,
 } from "../src/lib/daily-counting";
 import {
@@ -12,6 +13,7 @@ import {
   entityProposalV2Schema,
   type CandidateProposalV2,
   type EntityProposalV2,
+  type SourceRangeV2,
   type VerifiedCandidateV2,
 } from "../src/lib/daily-v2";
 import { buildCandidatePoolV2 } from "./daily-plan";
@@ -61,17 +63,39 @@ export type CheckedBaseRecord = z.infer<typeof checkedBaseRecordSchema>;
 function validateChinese(source: LearningSourceV2, paragraph: BaseParagraph) {
   const { paragraphId, chinese } = paragraph;
   validateBaseText(source, paragraphId, chinese);
-  // Only locally verified names/units from this paragraph may survive in
-  // the base. Match the entire spelling, not individual words of a name.
-  let prose = chinese.replaceAll(/⟦PROTECTED_V2_[^⟧]*⟧/g, " ");
+  assertOnlyVerifiedEntitiesV2(source, paragraphId, chinese);
+}
+
+export function assertOnlyVerifiedEntitiesV2(
+  source: LearningSourceV2,
+  paragraphId: string,
+  maskedProse: string,
+  occupied: readonly SourceRangeV2[] = [],
+) {
+  // Only verified names/units may appear in ordinary prose. A source
+  // position already restored within an expression is no longer available.
+  let prose = maskedProse.replaceAll(/⟦PROTECTED_V2_[^⟧]*⟧/g, "\u0000");
+  const used = [...occupied];
   const entities = source.entities
     .filter((e) => e.paragraphId === paragraphId)
     .sort((a, b) => b.surface.length - a.surface.length);
-  for (const { surface } of entities) {
+  for (const entity of entities) {
+    if (used.some((r) => overlapsV2(r, entity))) continue;
+    const { surface } = entity;
     const start = prose.indexOf(surface);
-    if (start >= 0)
-      prose = prose.slice(0, start) + " " + prose.slice(start + surface.length);
+    if (start < 0) continue;
+    prose = prose.slice(0, start) + " " + prose.slice(start + surface.length);
+    used.push(entity);
   }
+  // Markdown readers decode numeric character references before display.
+  // Do not let them introduce uncounted Latin text into a Chinese paragraph.
+  prose = prose.replace(
+    /&#([0-9]{1,7}|[xX][a-fA-F0-9]{1,6});/g,
+    (raw, digits: string) => {
+      const code = Number(/^[xX]/.test(digits) ? "0" + digits : digits);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : raw;
+    },
+  );
   if (englishTokensV2(prose).length)
     throw Error(
       "Translate remaining English or declare the exact source name.",

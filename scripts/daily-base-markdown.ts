@@ -14,7 +14,7 @@ import {
 const parser = unified().use(remarkParse).use(remarkGfm);
 const fixedBlocks = new Set(["code", "html", "definition", "thematicBreak"]);
 
-function editable(
+export function editable(
   source: LearningSourceV2,
   block: LearningSourceV2["blocks"][number],
 ) {
@@ -27,6 +27,15 @@ function editable(
   ];
   return englishTokensV2(block.original).some(
     (t) => !excluded.some((r) => overlapsV2(t, r)),
+  );
+}
+
+export function protectedLiteralsV2(block: LearningSourceV2["blocks"][number]) {
+  return new Map(
+    block.protectedRanges.map((range, i) => [
+      protectedTokenV2(block.id, i),
+      block.original.slice(range.start, range.end),
+    ]),
   );
 }
 
@@ -90,12 +99,7 @@ export function validateBaseText(
   const block = source.blocks.find((block) => block.id === paragraphId);
   if (!block || !editable(source, block))
     throw Error("Unknown or noneditable base paragraph.");
-  const expected = new Map(
-    block.protectedRanges.map((range, i) => [
-      protectedTokenV2(block.id, i),
-      block.original.slice(range.start, range.end),
-    ]),
-  );
+  const expected = protectedLiteralsV2(block);
   const restored = chinese.replace(/⟦[^⟦⟧]*⟧|[⟦⟧]/g, (token) => {
     const literal = expected.get(token);
     if (literal === undefined)
