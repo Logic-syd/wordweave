@@ -172,17 +172,50 @@ a {
 .field input::placeholder {
   color: var(--ww-muted);
 }
-.api-base-preview {
-  margin: 8px 0 0;
-  padding: 8px 10px;
-  border: 1px solid var(--ww-line);
-  border-radius: 8px;
-  background: var(--ww-subtle);
+.field.provider-field {
+  margin-bottom: 6px;
+}
+.key-label,
+.key-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.key-toolbar:has(#key-state:not([hidden])) {
+  margin: 0 0 12px;
+}
+.key-toolbar #key-state {
+  color: var(--ww-success);
+  margin: 0;
+  font-weight: 600;
+}
+#get-key {
+  font-size: 12px;
+  text-decoration: none;
+}
+#get-key:hover {
+  text-decoration: underline;
+}
+#ai-key:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.save-actions .primary {
+  flex: 1;
+}
+#model-choice,
+.api-use-notice summary span {
+  float: right;
+  font-weight: 400;
+  color: var(--ww-muted);
+}
+#model-choice {
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--ww-strong);
-  font:
-    12px/1.6 ui-monospace,
-    monospace;
-  overflow-wrap: anywhere;
 }
 .inline-field {
   display: flex;
@@ -339,19 +372,9 @@ a {
 }
 .api-use-notice {
   margin: 0 0 16px;
-  padding: 12px 14px;
-  border: 1px solid var(--ww-line);
-  border-radius: 12px;
-  background: var(--ww-tint);
   color: var(--ww-strong);
   font-size: 12px;
   line-height: 1.75;
-}
-.api-use-notice p {
-  margin: 0;
-}
-.api-use-notice details {
-  margin-top: 6px;
 }
 .api-use-notice summary {
   font-weight: 600;
@@ -440,17 +463,19 @@ a {
   font-size: 13px;
   line-height: 1.65;
 }
-.credential-notice p {
-  margin: 7px 0 0;
-}
 .credential-notice strong {
   color: var(--ww-strong);
 }
 .api-destination {
+  margin: 0 0 16px;
   font-size: 12px;
   line-height: 1.6;
   overflow-wrap: anywhere;
   color: var(--ww-strong);
+}
+#base-address-preview {
+  color: var(--ww-muted);
+  margin-left: 4px;
 }
 input[readonly] {
   background: var(--ww-subtle);
@@ -823,8 +848,8 @@ html.popup-document {
 .embedded #free-description {
   display: none;
 }
-.embedded .field {
-  margin-bottom: 16px;
+.embedded .field:not(.provider-field) {
+  margin-bottom: 12px;
 }
 .embedded .field label {
   font-size: 12px;
@@ -836,58 +861,67 @@ html.popup-document {
   min-height: 41px;
 }
 .embedded .credential-notice {
-  padding: 11px;
-  margin-bottom: 14px;
-  font-size: 11px;
-}
-.embedded .credential-notice strong {
-  font-size: 11px;
-}
-.embedded .credential-notice p {
-  font-size: 10px;
-  line-height: 1.65;
-  margin: 5px 0;
+  padding: 10px 12px;
+  margin: 12px 0 10px;
+  font-size: 12px;
+  line-height: 1.6;
 }
 .embedded .help,
 .embedded .api-destination {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.65;
 }
+.embedded .api-destination {
+  margin-bottom: 12px;
+}
 .embedded .advanced {
-  margin-bottom: 14px;
-  padding: 10px 12px;
+  margin-bottom: 12px;
+  padding: 9px 12px;
 }
 .embedded .advanced summary {
-  font-size: 11px;
+  font-size: 12px;
 }
 .embedded .button-row {
   gap: 8px;
 }
 .embedded .api-use-notice {
-  padding: 10px 11px;
-  font-size: 11px;
   margin-bottom: 12px;
 }
 .embedded .button-row button {
-  font-size: 12px;
-  min-height: 38px;
-}
-.embedded .settings-footer {
-  margin-top: 17px;
-  padding-top: 13px;
+  font-size: 13px;
+  min-height: 42px;
 }
 .embedded .settings-footer p,
+.embedded .privacy-details,
 .embedded .privacy-link {
-  font-size: 10px;
+  display: none;
+}
+.embedded .settings-footer {
+  margin-top: 6px;
+  padding-top: 0;
+  border: none;
+  text-align: center;
+}
+.embedded #clear-cache {
+  color: var(--ww-muted);
+}
+.embedded .field :is(input, select):focus-visible {
+  outline: 2px solid var(--ww-strong);
+  outline-offset: -2px;
+  background: var(--ww-surface);
+}
+.popup #status:focus-visible {
+  outline: none;
+}
+.embedded .credential-actions {
+  margin: 6px 0 0;
 }
 .embedded .status {
-  font-size: 11px;
-}
-.embedded .privacy-details {
-  margin-top: 14px;
+  font-size: 12px;
+  margin: 8px 0;
 }
 .embedded .text-button {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* Language choices stay within the existing compact popup cards. */

@@ -32,6 +32,12 @@ const defaults = {
 };
 // Legacy data is a sentinel only: the new popup/settings must leave it untouched.
 const fixtureLibrary = { version: 1, jobs: [{ id: "legacy-article" }], words: [{ id: "legacy-favorite", favorite: true }] };
+const officialProviders = [
+  ["openai", "https://api.openai.com", "https://platform.openai.com/api-keys"],
+  ["anthropic", "https://api.anthropic.com", "https://platform.claude.com/keys/api-keys"],
+  ["xai", "https://api.x.ai", "https://console.x.ai/"],
+  ["deepseek", "https://api.deepseek.com", "https://platform.deepseek.com/api_keys"],
+];
 
 let browser;
 let server;
@@ -147,6 +153,9 @@ try {
         failAppearanceSave: false,
         messages: [],
         responses: [],
+        popupMessages: [],
+        savedNotifications: [],
+        grantPermission,
         permissionRequests: [],
         optionsOpened: 0,
         injectedScripts: [],
@@ -158,6 +167,12 @@ try {
         aiPending: null,
         pageState: { phase: "original", hasResult: false },
       };
+      // The simulated worker receives the consented draft, but the popup may
+      // only receive public configuration and a notification from the iframe.
+      if (window.parent === window && location.pathname === "/popup.html") {
+        window.addEventListener("message", (event) => state.popupMessages.push(event.data));
+        window.addEventListener("ww-ai-saved", (event) => state.savedNotifications.push(event.detail ?? null), true);
+      }
       function publicConfig() {
         const settings = { ...state.config, hasApiKey: !!state.config.aiApiKey };
         delete settings.aiApiKey;
@@ -174,6 +189,7 @@ try {
           onMessage: { addListener: () => {}, removeListener: () => {} },
           sendMessage: async (message) => {
             state.messages.push(structuredClone(message));
+            if (location.pathname === "/popup.html") state.popupMessages.push(structuredClone(message));
             let data;
             switch (message.type) {
               case "ww:appearance:get": data = state.appearance; break;
@@ -230,9 +246,17 @@ try {
         permissions: {
           request: (options) => {
             state.permissionRequests.push({ ...options, gestureTurn: Boolean(window.event?.isTrusted && ["click", "submit", "change"].includes(window.event.type)), userActivation: navigator.userActivation.isActive });
-            return new Promise((resolvePermission) => setTimeout(() => resolvePermission(grantPermission), permissionDelay));
+            if (state.grantPermission === null) {
+              return new Promise((resolvePermission) => {
+                window.parent.__resolvePermission = (granted) => {
+                  state.grantPermission = granted;
+                  resolvePermission(granted);
+                };
+              });
+            }
+            return new Promise((resolvePermission) => setTimeout(() => resolvePermission(state.grantPermission), permissionDelay));
           },
-          contains: async () => grantPermission,
+          contains: async () => state.grantPermission === true,
         },
         tabs: {
           query: async () => [{ id: 42, title: "React state updates · fixture", url: "https://article.fixture.invalid/react" }],
@@ -303,15 +327,19 @@ try {
     const { page, errors, externalRequests } = await fixture("/options.html");
     await expect(page.locator("#save")).toBeEnabled();
     await page.locator('input[name="translation-mode"][value="ai"]').check();
-    await expect(page.locator("#ai-key")).toBeVisible();
-    await expect(page.locator("#ai-key")).toHaveAttribute("type", "password");
+    await expect(page.locator("#ai-key:visible:enabled, #test:visible:enabled")).toHaveCount(0);
     await expect(page.locator("#ai-base-url")).toBeHidden();
     await expect(page.locator("#ai-model")).toBeHidden();
     await expect(page.locator("#ai-provider")).toHaveValue("");
+    await expect(page.locator("#get-key")).toBeHidden();
+    await expect(page.locator("#get-key")).not.toHaveAttribute("href");
     await page.locator("#ai-provider").selectOption("custom");
+    await expect(page.locator("#ai-key")).toBeVisible();
+    await expect(page.locator("#ai-key")).toHaveAttribute("type", "password");
     await page.locator("#ai-base-url").fill("http://localhost:43210/custom/v1/");
     await page.locator("#ai-key").fill("fixture-only-api-key");
     await page.locator("#ai-model").fill("fixture-model");
+    await expect(page.locator("#test:visible:enabled")).toHaveCount(0);
     await page.locator("#save").click();
     await expect(page.locator("#status")).toContainText("已保存");
     let state = await page.evaluate(() => window.__extensionUIFixture);
@@ -319,6 +347,8 @@ try {
     assert.equal(state.config.aiBaseUrl, "http://localhost:43210/custom/v1");
     assert.equal(state.config.aiModel, "fixture-model");
     assert.deepEqual(state.permissionRequests, [{ origins: ["http://localhost/*"], gestureTurn: true, userActivation: true }]);
+    assert.equal(state.messages.filter((message) => message.type === "ww:models:list").length, 0);
+    await expect(page.locator("#test")).toBeEnabled();
     await page.locator("#test").click();
     await expect(page.locator("#status")).toContainText("连接成功");
     state = await page.evaluate(() => window.__extensionUIFixture);
@@ -333,17 +363,12 @@ try {
     const { page, errors, externalRequests } = await fixture("/options.html");
     await expect(page.locator("#save")).toBeEnabled();
     await page.locator('input[name="translation-mode"][value="ai"]').check();
-    await expect(page.locator("#credential-privacy")).toBeVisible();
-    await expect(page.locator("#credential-privacy")).toContainText("不会上传到语境服务器");
-    await expect(page.locator("#credential-privacy")).toContainText("本次浏览器会话");
-    for (const [provider, origin] of [
-      ["openai", "https://api.openai.com"],
-      ["anthropic", "https://api.anthropic.com"],
-      ["xai", "https://api.x.ai"],
-      ["deepseek", "https://api.deepseek.com"],
-    ]) {
+    for (const [provider, origin] of officialProviders) {
       await page.locator("#ai-provider").selectOption(provider);
-      await expect(page.getByLabel("接口地址（Base URL）")).toBeVisible();
+      await expect(page.locator("#credential-privacy")).toBeVisible();
+      await expect(page.locator("#credential-privacy")).toContainText("不会上传到语境服务器");
+      await expect(page.locator("#credential-privacy")).toContainText("本次浏览器会话");
+      await expect(page.getByLabel("AI 服务商", { exact: true })).toBeVisible();
       await expect(page.locator("#base-address-preview")).toHaveText(`${origin}/v1`);
       await expect(page.locator("#ai-base-url")).toBeHidden();
       await expect(page.locator("#ai-base-url")).toHaveValue(`${origin}/v1`);
@@ -352,6 +377,7 @@ try {
       await expect(page.locator("#ai-key")).toHaveValue("");
       await expect(page.locator("#ai-model")).toHaveValue("");
       await page.locator("#ai-key").fill(`fixture-only-${provider}-key`);
+      await expect(page.locator("#test:visible:enabled")).toHaveCount(0);
       if (provider === "openai") {
         await page.setViewportSize({ width: 390, height: 844 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -367,6 +393,8 @@ try {
     }
     await page.locator("#ai-provider").selectOption("custom");
     await expect(page.locator("#base-address-preview")).toBeHidden();
+    await expect(page.locator("#get-key")).toBeHidden();
+    await expect(page.locator("#get-key")).not.toHaveAttribute("href");
     await expect(page.locator("#ai-base-url")).toBeVisible();
     await expect(page.locator("#ai-base-url")).not.toHaveAttribute("readonly", "");
     await page.locator("#ai-base-url").fill("https://fixture.example/v1");
@@ -383,7 +411,7 @@ try {
   await check("base URL presets restore saved custom addresses, show manual entry only for other addresses, and make no requests on selection", async () => {
     const config = { ...defaults, translationMode: "ai", aiProvider: "custom", aiBaseUrl: "https://saved.example/v1", aiApiKey: "fixture-saved-session-key" };
     const { page, errors, externalRequests } = await fixture("/options.html?popup=ai", { config, viewport: { width: 390, height: 844 } });
-    await expect(page.getByLabel("接口地址（Base URL）")).toBeVisible();
+    await expect(page.getByLabel("AI 服务商", { exact: true })).toBeVisible();
     await expect(page.locator("#ai-base-url")).toBeVisible();
     await expect(page.locator("#ai-base-url")).toHaveValue(config.aiBaseUrl);
     await expect(page.locator("#ai-key")).toBeHidden();
@@ -718,9 +746,9 @@ try {
   await check("appearance changes update embedded settings without resetting or sending a draft key", async () => {
     const { page, errors, externalRequests } = await fixture("/popup.html", { viewport: { width: 370, height: 600 } });
     await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
-    await page.locator("#translation-service").selectOption("ai");
+    await page.locator("#translation-service").selectOption("openai");
     const settings = page.frameLocator("#settings-frame");
-    await settings.locator("#ai-provider").selectOption("openai");
+    await expect(settings.locator("#ai-provider")).toHaveValue("openai");
     await settings.locator("#ai-key").fill("fixture-appearance-draft");
     await page.locator("#settings-appearance-toggle").click();
     await checkAppearanceDialog(page);
@@ -777,7 +805,7 @@ try {
     assert.ok(width >= 360 && width <= 400, `Popup preferred width collapsed to ${width}px`);
 
     const textFragments = () => page.evaluate(() => {
-      const selectors = [".brand h1", ".brand p", ".language-pair strong", "#convert-article", "#convert-selection", "#restore", "#settings"];
+      const selectors = [".brand h1", ".brand p", ".language-pair strong", "#article-label", "#convert-article", "#convert-selection", "#restore", "#settings"];
       return selectors.flatMap((selector) => [...document.querySelectorAll(selector)].flatMap((element) =>
         [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()).map((node) => {
           const range = document.createRange();
@@ -797,7 +825,11 @@ try {
       assert.ok(await page.locator("#translation-service").evaluate((select) => select.getBoundingClientRect().width >= 130), "Service choice is squeezed out");
       await page.locator("#settings").scrollIntoViewIfNeeded();
       await page.locator("#settings").click();
-      await expect(page.frameLocator("#settings-frame").locator("#ai-provider")).toBeVisible();
+      const settings = page.frameLocator("#settings-frame");
+      await expect(settings.locator("#ai-provider")).toBeVisible();
+      await expect(settings.locator("#ai-provider")).toHaveValue("");
+      await expect(settings.locator("#ai-key:visible:enabled, #test:visible:enabled")).toHaveCount(0);
+      await expect(settings.locator("#get-key")).toBeHidden();
       assert.ok(await page.locator("body").evaluate((body) => body.scrollWidth <= body.clientWidth), "Embedded settings overflow the popup");
       await page.locator("#back").click();
       await expect(page.locator("#translation-view")).toBeVisible();
@@ -811,27 +843,200 @@ try {
     assert.equal(state.permissionRequests.length, 0);
   });
 
-  await check("popup keeps AI setup inside the panel and never returns the saved key to the parent", async () => {
-    const { page, errors } = await fixture("/popup.html");
-    await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
-    await page.locator("#translation-service").selectOption("ai");
-    const settings = page.frameLocator("#settings-frame");
-    await expect(settings.locator("#ai-provider")).toBeVisible();
-    await settings.locator("#ai-provider").selectOption("openai");
-    await settings.locator("#ai-key").fill("fixture-only-popup-secret");
-    await settings.locator("#save").click();
-    await expect(settings.locator("#status")).toContainText("已保存");
-    await expect(settings.locator("#ai-key")).toHaveValue("");
-    await page.setViewportSize({ width: 390, height: 650 });
-    await page.screenshot({ path: join(screenshots, "popup-ai-settings.png"), fullPage: true });
-    await page.locator("#back").click();
-    await expect(page.locator("#mode-badge")).toHaveText("AI 翻译");
-    await expect(page.locator("#settings-frame")).not.toHaveAttribute("src", /options/);
+  const popupViewport = { width: 370, height: 580 };
+  async function checkSetupOnly(page, ...keys) {
     const state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.equal(state.closed, 0);
     assert.equal(state.optionsOpened, 0);
-    assert.equal(state.openedTabs.length, 0);
-    assert.ok(!JSON.stringify(state.responses).includes("fixture-only-popup-secret"));
+    assert.deepEqual(state.openedTabs, []);
+    assert.deepEqual(state.injectedScripts, []);
+    assert.deepEqual(state.tabMessages.filter(({ message }) => message.type !== "ww:page-state"), []);
+    const allowed = ["ww:launcher:get", "ww:appearance:get", "ww:config:get", "ww:config:set", "ww:config:prepare", "ww:config:permission"];
+    assert.deepEqual(state.messages.filter(({ type }) => !allowed.includes(type)), [], "Setup must not translate or test the connection");
+    const parentData = JSON.stringify([state.popupMessages, state.savedNotifications, state.responses, await page.content()]);
+    for (const key of keys) assert.ok(!parentData.includes(key), "Key leaked to the popup");
+    assert.ok(!JSON.stringify(state.responses).includes('"aiApiKey"'));
+    return state;
+  }
+
+  async function checkSaveInView(page, settings) {
+    const save = settings.locator("#save");
+    await expect(save).toBeVisible();
+    await expect(save).toBeInViewport({ ratio: 1 });
+    const box = await save.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= popupViewport.width &&
+      box.y >= 0 && box.y + box.height <= popupViewport.height,
+    `Save button outside the popup: ${JSON.stringify(box)}`);
+    for (const surface of [page, settings]) {
+      assert.ok(await surface.locator("body").evaluate((body) =>
+        !scrollY && !body.scrollTop && document.documentElement.scrollWidth <= innerWidth,
+      ), "Initial setup must fit without scrolling to find Save");
+    }
+  }
+
+  await check("popup service menu preselects each provider, keeps Save in view and never sends an unconfirmed draft", async () => {
+    const { page, errors, externalRequests } = await fixture("/popup.html", { viewport: popupViewport });
+    await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
+    const service = page.locator("#translation-service");
+    const settings = page.frameLocator("#settings-frame");
+    assert.deepEqual(await service.locator("option").evaluateAll((choices) => choices.map((choice) => choice.value).sort()),
+      ["free", ...officialProviders.map(([id]) => id), "custom"].sort());
+    for (const [provider, origin, keyPage] of officialProviders) {
+      await service.selectOption(provider);
+      await expect(settings.locator("#ai-provider")).toHaveValue(provider);
+      await expect(settings.locator("#ai-destination")).toContainText(`${origin}/v1`);
+      const link = settings.locator("#get-key");
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute("href", keyPage);
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      await expect(settings.locator("#ai-key")).toBeVisible();
+      await expect(settings.locator("#ai-key")).toHaveValue("");
+      await expect(settings.locator("#ai-key")).toHaveAttribute("type", "password");
+      await expect(settings.locator("#ai-model")).toHaveValue("");
+      await expect(settings.locator("#test:visible:enabled")).toHaveCount(0);
+      await checkSaveInView(page, settings);
+      await page.locator("#back").click();
+      await expect(service).toHaveValue("free");
+    }
+    await service.selectOption("custom");
+    await expect(settings.locator("#ai-provider")).toHaveValue("custom");
+    await expect(settings.locator("#ai-base-url")).toBeVisible();
+    await settings.locator("#ai-base-url").fill("https://custom.fixture.invalid/v1");
+    await expect(settings.locator("#get-key")).toBeHidden();
+    await expect(settings.locator("#get-key")).not.toHaveAttribute("href");
+    await settings.locator("#ai-key").fill("discard-this-draft");
+    await settings.locator("#ai-provider").selectOption("openai");
+    await expect(settings.locator("#ai-key")).toHaveValue("");
+    await expect(settings.locator("#ai-destination")).toContainText("https://api.openai.com/v1");
+    const state = await checkSetupOnly(page, "discard-this-draft");
+    assert.deepEqual(state.config, defaults);
+    assert.deepEqual(state.permissionRequests, []);
+    assert.ok(!state.messages.some(({ type }) => ["ww:config:set", "ww:config:prepare"].includes(type)));
     assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+  });
+
+  await check("popup saves a provider once, returns automatically and never returns the saved key to the parent", async () => {
+    const { page, errors, externalRequests } = await fixture("/popup.html", { viewport: popupViewport, grantPermission: null });
+    const key = "fixture-only-popup-secret";
+    await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
+    await page.locator("#translation-service").selectOption("deepseek");
+    const settings = page.frameLocator("#settings-frame");
+    await expect(settings.locator("#ai-provider")).toHaveValue("deepseek");
+    await expect(settings.locator("#credential-privacy")).toContainText("不会上传到语境服务器");
+    await expect(settings.locator("#credential-privacy")).toContainText("本次浏览器会话");
+    await checkSaveInView(page, settings);
+    await page.screenshot({ path: join(screenshots, "popup-ai-settings.png") });
+    await settings.locator("#ai-key").fill(key);
+    await expect(settings.locator("#test:visible:enabled")).toHaveCount(0);
+    await settings.locator("#save").click();
+    await expect(settings.locator("#save")).toBeDisabled();
+    await expect(settings.locator("#ai-key")).toHaveValue("");
+    await page.evaluate(() => window.__resolvePermission(true));
+    await expect(page.locator("#translation-view")).toBeVisible();
+    await expect(page.locator("#status")).toContainText("已保存");
+    await expect(page.locator("#mode-badge")).toHaveText("AI 翻译");
+    await expect(page.locator("#convert-article")).toContainText("翻译本页");
+    await expect(page.locator("#translation-service")).toHaveValue("deepseek");
+    await expect(page.locator("#settings-frame")).not.toHaveAttribute("src", /options/);
+    await page.screenshot({ path: join(screenshots, "popup-ai-ready.png") });
+    const state = await checkSetupOnly(page, key);
+    assert.deepEqual(state.savedNotifications, [null], "The parent must receive one payload-free notification");
+    assert.deepEqual(state.permissionRequests, [{ origins: ["https://api.deepseek.com/*"], gestureTurn: true, userActivation: true }]);
+    assert.equal(state.messages.filter(({ type }) => type === "ww:config:prepare").length, 1);
+    assert.equal(state.config.aiApiKey, key);
+    assert.equal(state.config.aiModel, "");
+    assert.equal(state.aiPending, null);
+    await page.locator("#settings").click();
+    await expect(settings.locator("#key-state")).toContainText("Key 已配置");
+    await expect(settings.locator("#ai-key")).toHaveValue("");
+    await expect(settings.locator("#ai-key")).toBeHidden();
+    await expect(settings.locator("#get-key")).toBeHidden();
+    await expect(settings.locator("#test")).toBeEnabled();
+    await checkSetupOnly(page, key);
+    await settings.locator("#test").click();
+    await expect(settings.locator("#status")).toContainText("连接成功");
+    assert.equal(await page.evaluate(() => window.__extensionUIFixture.messages.filter(({ type }) => type === "ww:models:list").length), 1);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+  });
+
+  await check("popup retries denied access in place and clears the rejected key", async () => {
+    const { page, errors, externalRequests } = await fixture("/popup.html", { viewport: popupViewport, grantPermission: false });
+    await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
+    await page.locator("#translation-service").selectOption("anthropic");
+    const settings = page.frameLocator("#settings-frame");
+    await expect(settings.locator("#ai-provider")).toHaveValue("anthropic");
+    await settings.locator("#ai-key").fill("denied-draft-key");
+    await settings.locator("#save").click();
+    await expect(settings.locator("#status")).toContainText("需要允许连接");
+    await expect(settings.locator("#ai-provider")).toHaveValue("anthropic");
+    await expect(settings.locator("#ai-key")).toHaveValue("");
+    await expect(settings.locator("#ai-key")).toBeEnabled();
+    const denied = await checkSetupOnly(page, "denied-draft-key");
+    assert.deepEqual(denied.savedNotifications, []);
+    assert.equal(denied.aiPending, null);
+    assert.deepEqual(denied.config, defaults);
+    await page.evaluate(() => { window.__extensionUIFixture.grantPermission = true; });
+    await settings.locator("#ai-key").fill("approved-retry-key");
+    await settings.locator("#save").click();
+    await expect(page.locator("#status")).toContainText("已保存");
+    await expect(page.locator("#translation-service")).toHaveValue("anthropic");
+    const saved = await checkSetupOnly(page, "denied-draft-key", "approved-retry-key");
+    assert.equal(saved.config.aiApiKey, "approved-retry-key");
+    assert.equal(saved.permissionRequests.length, 2);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+  });
+
+  await check("popup reuses a saved key only for its configured destination", async () => {
+    const config = { ...defaults, aiProvider: "xai", aiBaseUrl: "https://api.x.ai/v1", aiApiKey: "fixture-saved-xai-key" };
+    const { page, errors, externalRequests } = await fixture("/popup.html", { config, viewport: popupViewport });
+    const service = page.locator("#translation-service");
+    await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
+    await service.selectOption("xai");
+    await expect(page.locator("#mode-badge")).toHaveText("AI 翻译");
+    await expect(service).toHaveValue("xai");
+    await expect(page.locator("#settings-frame")).not.toHaveAttribute("src", /options/);
+    const active = await checkSetupOnly(page, config.aiApiKey);
+    assert.equal(active.config.translationMode, "ai");
+    assert.equal(active.config.aiApiKey, config.aiApiKey);
+    assert.deepEqual(active.permissionRequests, []);
+    await service.selectOption("free");
+    await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
+    await service.selectOption("deepseek");
+    const settings = page.frameLocator("#settings-frame");
+    await expect(settings.locator("#ai-provider")).toHaveValue("deepseek");
+    await expect(settings.locator("#ai-key")).toBeVisible();
+    await expect(settings.locator("#ai-key")).toHaveValue("");
+    await expect(settings.locator("#test:visible:enabled")).toHaveCount(0);
+    const draft = await checkSetupOnly(page, config.aiApiKey);
+    assert.equal(draft.config.aiProvider, "xai");
+    assert.equal(draft.config.aiApiKey, config.aiApiKey);
+    assert.deepEqual(draft.permissionRequests, []);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+  });
+
+  await check("popup main action refills an expired session key before reading the page", async () => {
+    const config = { ...defaults, translationMode: "ai", aiProvider: "openai", aiBaseUrl: "https://api.openai.com/v1" };
+    const { page, errors, externalRequests } = await fixture("/popup.html", { config, viewport: popupViewport });
+    await expect(page.locator("#translation-service")).toHaveValue("openai");
+    await expect(page.locator("#convert-article")).toContainText("补填 Key");
+    await expect(page.locator("#privacy")).toContainText("Key");
+    await page.locator("#convert-article").click();
+    const settings = page.frameLocator("#settings-frame");
+    await expect(settings.locator("#ai-provider")).toHaveValue("openai");
+    await expect(settings.locator("#ai-key")).toHaveValue("");
+    await settings.locator("#ai-key").fill("refilled-session-key");
+    await settings.locator("#save").click();
+    await expect(page.locator("#status")).toContainText("已保存");
+    await expect(page.locator("#convert-article")).toContainText("翻译本页");
+    const state = await checkSetupOnly(page, "refilled-session-key");
+    assert.equal(state.config.aiApiKey, "refilled-session-key");
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
   });
 
   await check("launcher opt-in requests site access in the gesture but never starts a translation; refusal keeps it off", async () => {

@@ -1,4 +1,5 @@
 import {
+  aiPermissionPattern,
   sendMessage,
   type ContentMessage,
   type PublicExtensionConfig,
@@ -7,7 +8,8 @@ import {
   type GlossMode,
   type PageState,
 } from "./protocol";
-import { AI_PROVIDERS, isAIProvider } from "./providers";
+import { inferAIProvider, isAIProvider, type AIProvider } from "./providers";
+import { addProviderChoices } from "./ai-setup";
 import { bindAppearancePicker } from "./appearance-picker";
 import {
   translationLanguages,
@@ -29,6 +31,7 @@ const gloss = document.querySelector<HTMLSelectElement>("#gloss-mode")!;
 const service = document.querySelector<HTMLSelectElement>(
   "#translation-service",
 )!;
+addProviderChoices(service.querySelector("optgroup")!);
 const floating = document.querySelector<HTMLInputElement>("#floating-enabled")!;
 floating.disabled = true;
 const frame = document.querySelector<HTMLIFrameElement>("#settings-frame")!;
@@ -39,10 +42,35 @@ let currentTab: chrome.tabs.Tab | undefined;
 let config: PublicExtensionConfig;
 let state: PageState = { phase: "original", hasResult: false };
 let pending = false;
+let needsPermission = false;
 let preferences: Promise<unknown> = Promise.resolve();
 function show(message: string, error = false) {
   status.textContent = message;
   status.classList.toggle("error", error);
+}
+function serviceValue() {
+  return config.translationMode === "ai"
+    ? config.aiProvider || "custom"
+    : "free";
+}
+// A remembered provider can outlive both the session key and a Chrome grant.
+async function loadService(settings: PublicExtensionConfig) {
+  needsPermission = false;
+  if (settings.hasApiKey) {
+    try {
+      needsPermission = !(await chrome.permissions.contains({
+        origins: [aiPermissionPattern(settings.aiBaseUrl)],
+      }));
+    } catch {
+      needsPermission = true;
+    }
+  }
+  applyConfig({
+    ...settings,
+    aiProvider: settings.aiProvider || inferAIProvider(settings.aiBaseUrl),
+  });
+  service.disabled = false;
+  refreshActions();
 }
 function applyConfig(settings: PublicExtensionConfig) {
   config = settings;
@@ -58,25 +86,30 @@ function applyConfig(settings: PublicExtensionConfig) {
     pair.targetLanguage === "en" ? "英语释义" : "中文释义";
   level.value = config.retention;
   gloss.value = config.glossMode;
-  service.value = config.translationMode;
-  document.querySelector("#mode-badge")!.textContent =
-    config.translationMode === "ai" ? "AI 翻译" : "免费翻译";
-  const aiOption =
-    service.querySelector<HTMLOptionElement>('option[value="ai"]')!;
-  aiOption.textContent =
-    config.hasApiKey && isAIProvider(config.aiProvider)
-      ? `${AI_PROVIDERS[config.aiProvider].label} · AI`
-      : "AI · 自己的 Key";
-  document.querySelector("#service-symbol")!.textContent =
-    config.translationMode === "ai" ? "AI" : "G";
-  document.querySelector("#privacy")!.textContent =
-    config.translationMode === "ai"
-      ? "点击翻译才发送正文，由你的 AI 服务商计费。"
-      : "点击翻译，正文才会发送给 Google。";
+  service.value = serviceValue();
+  const ai = config.translationMode === "ai";
+  const missingKey = ai && !config.hasApiKey;
+  const reauthorize = ai && needsPermission;
+  document.querySelector("#mode-badge")!.textContent = ai
+    ? "AI 翻译"
+    : "免费翻译";
+  document.querySelector("#service-symbol")!.textContent = ai ? "AI" : "G";
+  document.querySelector("#article-label")!.textContent = missingKey
+    ? "补填 Key"
+    : reauthorize
+      ? "重新授权"
+      : "翻译本页";
+  document.querySelector("#privacy")!.textContent = missingKey
+    ? "Key 仅保留在本次浏览器会话。请补填或切回 Google 免费翻译。"
+    : reauthorize
+      ? "Key 已保存，请重新允许连接所选服务。"
+      : ai
+        ? "点击翻译才发送正文，由你的 AI 服务商计费。"
+        : "点击翻译，正文才会发送给 Google。";
 }
 function refreshActions() {
   actionControls.forEach((button) => {
-    button.disabled = pending;
+    button.disabled = pending || service.disabled;
   });
   const restore = document.querySelector<HTMLButtonElement>("#restore")!;
   const display =
@@ -105,7 +138,7 @@ const initialized = Promise.all([
   sendMessage<{ enabled: boolean }>({ type: "ww:launcher:get" }),
 ]).then(async ([tabs, settings, launcher]) => {
   currentTab = tabs[0];
-  applyConfig(settings);
+  await loadService(settings);
   floating.checked = launcher.enabled;
   document.querySelector("#page-title")!.textContent =
     currentTab?.title || "当前网页";
@@ -118,21 +151,46 @@ void initialized.catch((error: unknown) =>
     true,
   ),
 );
-function openSettings() {
+function openSettings(provider?: AIProvider) {
   document.querySelector<HTMLElement>("#translation-view")!.hidden = true;
   document.querySelector<HTMLElement>("#settings-view")!.hidden = false;
-  frame.src = "options.html?popup=ai";
+  frame.src =
+    "options.html?popup=ai" + (provider ? "&provider=" + provider : "");
   document.querySelector<HTMLButtonElement>("#back")!.focus();
 }
-document.querySelector("#settings")!.addEventListener("click", openSettings);
-document.querySelector("#back")!.addEventListener("click", () => {
+document.querySelector("#settings")!.addEventListener("click", () => {
+  void preferences.then(() => openSettings()).catch(() => undefined);
+});
+function returnToTranslation(saved: boolean) {
+  service.disabled = true;
+  refreshActions();
   frame.removeAttribute("src");
   document.querySelector<HTMLElement>("#settings-view")!.hidden = true;
   document.querySelector<HTMLElement>("#translation-view")!.hidden = false;
   void sendMessage<PublicExtensionConfig>({ type: "ww:config:get" })
-    .then(applyConfig)
+    .then(loadService)
+    .then(() => {
+      if (saved) {
+        show(
+          config.aiModel
+            ? "设置已保存，将使用指定模型。"
+            : "设置已保存，首次翻译时自动选择模型。",
+        );
+        // Keep keyboard focus away from a billable action after pressing Enter.
+        status.focus({ preventScroll: true });
+      } else {
+        show("");
+        document.querySelector<HTMLButtonElement>("#settings")!.focus();
+      }
+    })
     .catch((error) => show(error.message, true));
-});
+}
+document
+  .querySelector("#back")!
+  .addEventListener("click", () => returnToTranslation(false));
+// A same-origin frame sends an empty notification. Read the actual settings
+// from the worker. Never forward a key or resume a billable action here.
+frame.addEventListener("ww-ai-saved", () => returnToTranslation(true));
 function savePreference() {
   const next = {
     sourceLanguage: sourceLanguage.value as SourceLanguage,
@@ -184,18 +242,26 @@ sourceLanguage.addEventListener("change", () => {
 });
 targetLanguage.addEventListener("change", savePreference);
 service.addEventListener("change", () => {
+  const selected = service.value;
+  service.disabled = true;
+  refreshActions();
   void initialized
     .then(async () => {
-      if (service.value === "ai" && !config.hasApiKey) {
-        service.value = config.translationMode;
-        openSettings();
-        return;
-      }
-      service.disabled = true;
       try {
         await preferences;
+        if (
+          isAIProvider(selected) &&
+          (selected !== config.aiProvider ||
+            !config.hasApiKey ||
+            needsPermission)
+        ) {
+          // Cancelling setup must leave the previous service untouched.
+          service.value = serviceValue();
+          openSettings(selected);
+          return;
+        }
         const next: ExtensionConfigUpdate = {
-          translationMode: service.value === "ai" ? "ai" : "free",
+          translationMode: selected === "free" ? "free" : "ai",
           aiProvider: config.aiProvider,
           aiBaseUrl: config.aiBaseUrl,
           aiModel: config.aiModel,
@@ -211,13 +277,14 @@ service.addEventListener("change", () => {
         );
         show("");
       } catch (error) {
-        service.value = config.translationMode;
+        service.value = serviceValue();
         show(
           error instanceof Error ? error.message : "切换失败，请重试。",
           true,
         );
       } finally {
         service.disabled = false;
+        refreshActions();
       }
     })
     .catch((error) =>
@@ -280,18 +347,18 @@ async function invoke(message: ContentMessage) {
   try {
     await initialized;
     await preferences;
+    if (
+      message.type === "ww:open" &&
+      config.translationMode === "ai" &&
+      (!config.hasApiKey || needsPermission)
+    ) {
+      openSettings();
+      return;
+    }
     if (!currentTab?.id || !/^https?:\/\//.test(currentTab.url ?? ""))
       throw new Error(
         "请先打开一篇英语或德语网页。浏览器设置页和 PDF 暂不支持。",
       );
-    if (
-      message.type === "ww:open" &&
-      config.translationMode === "ai" &&
-      !config.hasApiKey
-    ) {
-      openSettings();
-      throw new Error("请填写自己的 Key，或切回免费翻译。");
-    }
     await chrome.scripting.executeScript({
       target: { tabId: currentTab.id },
       files: ["content.js"],

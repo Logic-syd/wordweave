@@ -8,7 +8,15 @@
 
 支持英语→中文、德语→中文和德语→英语：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
 
-**当前自测版为 1.1.1，包含免费皮肤和德语翻译，尚未提交商店。已发布版本以 Chrome 商店为准。**
+**当前自测版为 1.1.2，包含简化的 AI 设置、免费皮肤和德语翻译，尚未提交商店。已发布版本以 Chrome 商店为准。**
+
+### 使用自己的 Key（1.1.2）
+
+1. 在弹窗「翻译服务」直接选择 DeepSeek、GPT、Claude 或 Grok。插件会填好官方接口地址。只有使用其他 OpenAI 兼容服务时才选择「自定义接口」并输入地址。
+2. 核对接收地址，粘贴该服务的 API Key，点击「知晓并保存 AI 设置」。模型可以留空。还没有 Key 时，可点「获取 Key」打开服务商控制台。
+3. Chrome 如询问网站权限，请核对域名后允许。授权成功后回到翻译面板。如果 Chrome 关闭了弹窗，重新打开即可。保存不会发送文章，点击「翻译本页」或「翻译选中段落」才开始翻译。
+
+同一浏览器会话里，切换到免费翻译后再选回同一服务可复用原 Key。一次仅保存一组凭据，更换接口并保存会替换原凭据。重启浏览器或重载插件后，点「补填 Key」即可沿用之前的服务商和模型。若仅撤销了网站权限，点「重新授权」进入设置，再次保存即可申请权限。
 
 ### 免费皮肤（1.1.1）
 
@@ -28,7 +36,7 @@
 
 1.0.1 修复普通文章里带股票、批注等行内按钮／SVG 时整段被跳过的问题。提取器忽略控件标签，翻译其余完整正文并保留链接；该类段落在原文下方显示译文，原按钮与事件保持原位。按钮状态改变不撤掉译文，原正文或链接改变时丢弃旧译文。操作控件行、表单、输入框和媒体仍不作为文章正文。`npm run test:extension:news` 使用自写的同类新闻页面结构验证；云环境访问用户提供的 CNBC 链接返回 403，未取得该页实时 DOM，不宣称已经完成 CNBC 原生安装实测。
 
-已提交的 1.0.0 商店资料见[首次提交说明](store/chrome/submission.md)。本分支的 1.1.1 仅准备自测包。完整商店更新资料尚未刷新，`extension:release` 的版本检查会阻止复用旧截图。开发构建仍使用 `npm run extension:dev`。
+已提交的 1.0.0 商店资料见[首次提交说明](store/chrome/submission.md)。本分支的 1.1.2 仅准备自测包。完整商店更新资料尚未刷新，`extension:release` 的版本检查会阻止复用旧截图。开发构建仍使用 `npm run extension:dev`。
 
 0.4.8 修复 DeepSeek 返回词卡时因标题大小写、共享词条的单复数、原句格式差异而中断翻译的问题。插件提供原句编号并在本机还原引用；能确定对应关系的表达恢复成原文实际写法。没有标成词卡、但已有定义且能对应原文的英文会在本地补上词卡，不增加请求。编造原句、跨段误引用及无依据的表达仍会拒绝；一次自动重试会得到具体的引用纠错提示。隔离旧 AI 缓存，免费翻译不受影响。
 
@@ -67,7 +75,7 @@ Chrome 打开 `chrome://extensions` → 开发者模式 → 加载已解压的�
 
 `extension:dev` 只生成可加载的开发目录，不生成安装 ZIP 或商店素材。不要用旧 ZIP 测试本轮功能。
 
-需要 AI 时，打开插件设置 →「AI 翻译」→ 选择服务商、填写 Key → 保存。官方地址自动填写，模型可留空；「测试连接」查询模型列表，不发送文章。聊天会员通常不包含 API 额度。从旧版升级时，原来长期保存的 Key 会迁入本次浏览器会话并从长期存储中移除。
+保存后可从「AI 设置」手动「测试连接」。它仅查询模型列表，无法验证翻译额度或指定模型能否使用。聊天会员通常不包含 API 额度。从旧版升级时，原来长期保存的 Key 会迁入本次浏览器会话并从长期存储中移除。
 
 保存后输入框清空，只显示「Key 已配置」，可点击「替换 Key」或「清除 Key」。设置页和弹窗不会从后台拿回完整 Key；修改普通偏好无需重填。清除或替换 Key、改变接收地址或切回免费模式，会停止相关 AI 任务，保留已完成段落，取消尚未发送的请求并尝试中断进行中的请求。已发送的请求无法撤回，服务商仍可能处理并计费。
 
@@ -107,7 +115,9 @@ The browser translation tool in **语境 · Wordweave**, maintained in the same 
 
 The extension translates English into Chinese, and German into Chinese or English, with useful source expressions retained inline. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
 
-**The current self-test build is 1.1.1 and includes free themes and German → Chinese / English. The store listing determines the published version.**
+**The current self-test build is 1.1.2 and includes simplified AI setup, free themes and German → Chinese / English. The store listing determines the published version.**
+
+Choose a provider from the translation service menu, verify the destination, paste its API key and save. Official services have preset endpoints and a link to their console. Leave the model blank for automatic selection. Approve access to the selected host if prompted. If Chrome closes the popup, reopen it. Start translation explicitly. Switching to free translation and back reuses the same session key. Saving another destination replaces it. After a browser restart or extension reload, the main button takes you directly to key entry with your previous provider and model selected.
 
 Open the palette in the top right of the popup or choose Appearance (`外观`) in settings. Choose Sakura Pink, Mist Blue, Pine Green or Graphite Gray and independently select System, Light or Dark. Sakura Pink with System is the default. Changes are saved locally and update existing word cards and translations without making another translation request. The page keeps its own background and font.
 
@@ -154,7 +164,7 @@ In Chrome, open `chrome://extensions` → enable **Developer mode** → choose *
 
 `extension:dev` creates only a loadable development directory, not an installation ZIP or store materials. Do not use the previous ZIP to test these changes.
 
-For AI, open extension settings → **AI translation** (`AI 翻译`) → select a provider and enter your key → save. Official endpoints are filled automatically; the model name can be left blank. **Test connection** (`测试连接`) queries the model list without sending an article. A chat subscription generally does not include API credits. Upgrading migrates an older, persistently saved key into the current browser session and removes its persistent copy.
+After saving, **Test connection** (`测试连接`) in AI settings queries the model list without sending an article. This does not verify translation quota or access to a particular model. A chat subscription generally does not include API credits. Upgrading migrates an older, persistently saved key into the current browser session and removes its persistent copy.
 
 After saving, the input is cleared and only **Key configured** is shown, with **Replace key** and **Clear key** actions. Settings and popup messages never return the saved key; changing preferences does not require re-entering it. Clearing or replacing a key, changing its destination, or switching to free mode stops related AI tasks, keeps completed paragraphs, cancels unsent requests, and attempts to abort in-flight requests. Already sent requests cannot be recalled and may still be processed and charged by the provider.
 

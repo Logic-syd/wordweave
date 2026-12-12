@@ -16,8 +16,10 @@ import {
 } from "./providers";
 import { bindAppearancePage } from "./appearance-page";
 import { bindAppearancePicker } from "./appearance-picker";
+import { addProviderChoices, keyPages } from "./ai-setup";
 
-const embedded = new URLSearchParams(location.search).get("popup") === "ai";
+const params = new URLSearchParams(location.search);
+const embedded = params.get("popup") === "ai";
 if (embedded) {
   document.body.classList.add("embedded");
   // The popup keeps its own picker above this frame so AI drafts stay mounted.
@@ -29,6 +31,8 @@ if (embedded) {
 const form = document.querySelector<HTMLFormElement>("#config-form")!;
 const key = document.querySelector<HTMLInputElement>("#ai-key")!;
 const provider = document.querySelector<HTMLSelectElement>("#ai-provider")!;
+addProviderChoices(provider);
+const getKey = document.querySelector<HTMLAnchorElement>("#get-key")!;
 const base = document.querySelector<HTMLInputElement>("#ai-base-url")!;
 const model = document.querySelector<HTMLInputElement>("#ai-model")!;
 const level = document.querySelector<HTMLSelectElement>("#retention")!;
@@ -69,47 +73,44 @@ function hasSavedKey() {
   }
 }
 function showDestination() {
-  const destination = document.querySelector<HTMLElement>("#ai-destination")!;
+  const destination =
+    document.querySelector<HTMLElement>("#destination-label")!;
   const custom = provider.value === "custom";
   const preview = document.querySelector<HTMLElement>("#base-address-preview")!;
   preview.hidden = custom || !provider.value;
   preview.textContent = preview.hidden ? "" : base.value;
+  const url = isAIProvider(provider.value) ? keyPages[provider.value] : "";
+  getKey.hidden = !url;
+  if (url) getKey.href = url;
+  else getKey.removeAttribute("href");
   document.querySelector<HTMLElement>("#custom-base-field")!.hidden = !custom;
   try {
-    const url = new URL(normalizeAIBaseUrl(base.value));
-    destination.textContent = `请求发送至：${url.origin}${provider.value === "custom" ? "（你指定的接口会接收 Key 和正文）" : "（官方接口）"}`;
+    const origin = new URL(normalizeAIBaseUrl(base.value)).origin;
+    destination.textContent = custom ? "接收方 · " + origin : "官方接口";
   } catch {
-    destination.textContent =
-      provider.value === "custom"
-        ? "请求发送至：请填写有效的接口地址"
-        : "请求发送至：选择服务商后显示";
+    destination.textContent = custom ? "请填写有效的接口地址" : "";
   }
-  document.querySelector<HTMLElement>("#provider-help")!.textContent =
-    provider.value === "anthropic"
-      ? "使用 Claude 官方 Messages 接口。"
-      : custom
-        ? "填写你使用的 OpenAI 兼容接口地址。"
-        : "选择常用地址即可；列表里没有，再选择「其他地址」。";
 }
 function clearCredentialForDestinationChange() {
   replacingKey = false;
   key.value = "";
   model.value = "";
   document.querySelector("#model-list")!.replaceChildren();
-  show("接收地址已更改，请填写对应服务的 Key。");
+  show("");
 }
-provider.addEventListener("change", () => {
+function selectProvider() {
   clearCredentialForDestinationChange();
   base.value = isAIProvider(provider.value)
     ? AI_PROVIDERS[provider.value].baseUrl
     : "";
   base.readOnly = provider.value !== "custom";
-  if (provider.value === "custom")
-    document.querySelector<HTMLDetailsElement>("#ai-settings details")!.open =
-      true;
+  document.querySelector<HTMLDetailsElement>("#ai-settings details")!.open =
+    provider.value === "custom";
+  if (hasSavedKey()) model.value = savedConfig.aiModel;
   showDestination();
   updateMode();
-});
+}
+provider.addEventListener("change", selectProvider);
 base.addEventListener("input", () => {
   clearCredentialForDestinationChange();
   showDestination();
@@ -150,20 +151,38 @@ function updateMode() {
   const enteringKey = !configured || replacingKey;
   key.required = ai && enteringKey;
   document.querySelector<HTMLElement>("#key-entry")!.hidden = !enteringKey;
-  document.querySelector<HTMLElement>("#key-state")!.textContent = configured
-    ? "Key 已配置 · 仅本次浏览器会话"
-    : "尚未配置 Key";
+  const keyState = document.querySelector<HTMLElement>("#key-state")!;
+  keyState.hidden = !configured;
+  keyState.textContent = !configured
+    ? ""
+    : replacingKey
+      ? "正在替换 Key"
+      : "Key 已配置 · 本次会话";
+  document.querySelector<HTMLElement>("#key-replacement")!.hidden =
+    configured || !savedConfig.hasApiKey || !provider.value;
   replaceKey.hidden = !configured || replacingKey;
   cancelKeyEdit.hidden = !configured || !replacingKey;
   provider.required = ai;
   provider.disabled = !ai || busy || !ready;
   base.required = ai && provider.value === "custom";
-  key.disabled = !ai || !enteringKey || busy || !ready;
+  key.disabled = !ai || !provider.value || !enteringKey || busy || !ready;
+  key.placeholder = provider.value ? "粘贴你的 API Key" : "请先选择服务商";
   base.disabled = !ai || busy || !ready;
   model.disabled = !ai || busy || !ready;
-  test.hidden = !ai;
+  document.querySelector<HTMLElement>("#model-choice")!.textContent =
+    model.value.trim() || "自动选择";
+  test.hidden =
+    !ai ||
+    enteringKey ||
+    savedConfig.translationMode !== "ai" ||
+    model.value.trim() !== savedConfig.aiModel ||
+    level.value !== savedConfig.retention ||
+    gloss.value !== savedConfig.glossMode;
   save.textContent = ai ? "知晓并保存 AI 设置" : "使用免费翻译";
 }
+model.addEventListener("input", updateMode);
+level.addEventListener("change", updateMode);
+gloss.addEventListener("change", updateMode);
 function values(): ExtensionConfigUpdate {
   const ai = selectedMode() === "ai";
   return {
@@ -222,7 +241,23 @@ modes.forEach((radio) =>
   }),
 );
 void sendMessage<PublicExtensionConfig>({ type: "ww:config:get" })
-  .then(applyConfig)
+  .then((config) => {
+    applyConfig(config);
+    // The menu can suggest a provider ID, never a URL, credential or model.
+    const selected = params.get("provider");
+    if (embedded && isAIProvider(selected) && selected !== provider.value) {
+      provider.value = selected;
+      selectProvider();
+    }
+    if (embedded && !hasSavedKey()) {
+      const field = !provider.value
+        ? provider
+        : provider.value === "custom" && !base.value
+          ? base
+          : key;
+      field.focus({ preventScroll: true });
+    }
+  })
   .catch((error: unknown) =>
     show(
       error instanceof Error ? error.message : "无法读取设置，请重新打开。",
@@ -250,6 +285,7 @@ form.addEventListener("submit", (event) => {
   }
   setBusy(true);
   const ai = next.translationMode === "ai";
+  show(ai ? "正在保存。如 Chrome 询问，请允许访问所选服务。" : "正在保存…");
   const requestId = crypto.randomUUID();
   // Hand the consented save to the worker before a native permission prompt
   // can close this popup. No await before request: keep the original gesture.
@@ -287,10 +323,14 @@ form.addEventListener("submit", (event) => {
       )
         throw new Error("这次授权尚未完成或设置已变更，请重新保存。");
       applyConfig(saved);
+      if (ai && embedded && window.frameElement) {
+        window.frameElement.dispatchEvent(new Event("ww-ai-saved"));
+        return;
+      }
       show(
         ai
-          ? "已保存到本次浏览器会话，尚未发送正文。可以测试连接，或打开英文网页开始翻译。"
-          : "已保存。打开英文网页，点小精灵就能翻译。",
+          ? "已保存到本次浏览器会话。点击翻译才会发送正文。"
+          : "已保存。打开英语或德语网页，点小精灵就能翻译。",
       );
     })
     .catch(async (error: unknown) => {
@@ -302,6 +342,7 @@ form.addEventListener("submit", (event) => {
           granted: false,
         }).catch(() => undefined);
       show(error instanceof Error ? error.message : "保存失败，请重试。", true);
+      if (embedded) status.scrollIntoView({ block: "nearest" });
     })
     .finally(() => {
       setBusy(false);
@@ -341,7 +382,7 @@ test.addEventListener("click", () => {
       );
       show(
         models.length
-          ? `连接成功。${current.aiModel ? "将使用你指定的模型。" : "翻译时会自动选择可用模型。"}`
+          ? "连接成功，已获取模型列表。未发送正文或验证翻译额度。"
           : "服务已响应，但没有返回可用模型。请在高级设置中填写服务支持的模型名称。",
         !models.length,
       );
