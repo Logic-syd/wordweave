@@ -13,6 +13,7 @@ import {
   type TranslationMode,
 } from "./protocol";
 import { translateArticle, discoverModels } from "./translation";
+import { translationLanguages, type LanguagePair } from "./languages";
 import { inferAIProvider, isAIProvider, validateProvider } from "./providers";
 import {
   initializeLauncher,
@@ -30,16 +31,17 @@ const CACHE_KEY = "wordweave.translation.cache";
 const MAX_ENTRIES = 20;
 const MAX_BYTES = 3 * 1024 * 1024;
 const workerId = crypto.randomUUID();
-type LocalJob = JobRecord & {
-  input: ArticleInput;
-  retention: Retention;
-  translationMode: TranslationMode;
-  fingerprint: string;
-  providerSignature: string;
-  touched: number;
-  workerId: string;
-  runToken: string | null;
-};
+type LocalJob = JobRecord &
+  Partial<LanguagePair> & {
+    input: ArticleInput;
+    retention: Retention;
+    translationMode: TranslationMode;
+    fingerprint: string;
+    providerSignature: string;
+    touched: number;
+    workerId: string;
+    runToken: string | null;
+  };
 type TranslationCache = { version: 1; jobs: LocalJob[] };
 type ObjectValue = Record<string, unknown>;
 class RequestError extends Error {
@@ -89,6 +91,11 @@ function normalizedConfig(saved: unknown): ExtensionConfig {
   const source = record(saved) ? saved : {};
   return {
     ...DEFAULT_CONFIG,
+    sourceLanguage: source.sourceLanguage === "de" ? "de" : "en",
+    targetLanguage:
+      source.sourceLanguage === "de" && source.targetLanguage === "en"
+        ? "en"
+        : "zh-CN",
     // An older website-backed installation never opts a person into paid AI.
     translationMode: source.translationMode === "ai" ? "ai" : "free",
     aiProvider: isAIProvider(source.aiProvider)
@@ -138,6 +145,7 @@ function publicConfig(value: ExtensionConfig): PublicExtensionConfig {
     aiProvider: value.aiProvider,
     aiBaseUrl: value.aiBaseUrl,
     aiModel: value.aiModel,
+    ...translationLanguages(value),
     retention: value.retention,
     glossMode: value.glossMode,
     hasApiKey: !!value.aiApiKey,
@@ -168,6 +176,10 @@ function assertConfigUpdate(
     !retention(update.retention) ||
     typeof update.glossMode !== "string" ||
     !["all", "first", "click"].includes(update.glossMode) ||
+    (update.sourceLanguage !== undefined &&
+      !["en", "de"].includes(String(update.sourceLanguage))) ||
+    (update.targetLanguage !== undefined &&
+      !["zh-CN", "en"].includes(String(update.targetLanguage))) ||
     typeof update.aiBaseUrl !== "string" ||
     update.aiBaseUrl.length > 2048 ||
     (update.aiApiKey !== undefined &&
@@ -184,7 +196,11 @@ function resolveConfigUpdate(
   update: ExtensionConfigUpdate,
   previous: ExtensionConfig,
 ) {
-  const next = normalizedConfig(update);
+  const pair = translationLanguages({
+    sourceLanguage: update.sourceLanguage ?? previous.sourceLanguage,
+    targetLanguage: update.targetLanguage ?? previous.targetLanguage,
+  });
+  const next = normalizedConfig({ ...update, ...pair });
   next.aiModel = next.aiModel.trim();
   if (next.aiBaseUrl) next.aiBaseUrl = normalizeAIBaseUrl(next.aiBaseUrl);
   const sameDestination =
@@ -219,6 +235,8 @@ async function applyConfigUpdate(update: ExtensionConfigUpdate) {
     previous.aiApiKey !== next.aiApiKey;
   if (
     credentialChanged ||
+    JSON.stringify(translationLanguages(previous)) !==
+      JSON.stringify(translationLanguages(next)) ||
     (previous.translationMode === "ai" && next.translationMode === "free")
   )
     await stopAiRequests();
@@ -282,6 +300,7 @@ async function prepareAiSetup(
     aiBaseUrl: next.aiBaseUrl,
     aiApiKey: next.aiApiKey,
     aiModel: next.aiModel,
+    ...translationLanguages(next),
     retention: next.retention,
     glossMode: next.glossMode,
   };
@@ -427,10 +446,11 @@ async function digest(value: string): Promise<string> {
 }
 async function providerSignature(value: ExtensionConfig) {
   return value.translationMode === "free"
-    ? "google-free-v9-linked-prose"
+    ? `google-free-v10-german:${JSON.stringify(translationLanguages(value))}`
     : digest(
         JSON.stringify({
-          provider: `native-providers-v8-linked-prose:${value.aiProvider}`,
+          provider: `native-providers-v9-german:${value.aiProvider}`,
+          ...translationLanguages(value),
           baseUrl: normalizeAIBaseUrl(value.aiBaseUrl),
           model: value.aiModel.trim(),
           keyHash: await digest(value.aiApiKey),
@@ -545,7 +565,7 @@ function safeError(error: unknown, value: ExtensionConfig) {
   return message.slice(0, 400);
 }
 /** Called under serial(): stop network work before awaiting any storage operation. */
-async function stopAiRequests() {
+async function stopAiRequests(message = stoppedMessage) {
   for (const controller of aiRequests) controller.abort();
   const stopped = [...activeJobs.values()].filter(
     (job) => job.translationMode === "ai" && job.status === "running",
@@ -554,12 +574,12 @@ async function stopAiRequests() {
     Object.assign(job, liveResults.get(job.id), {
       status: "failed",
       runToken: null,
-      error: stoppedMessage,
+      error: message,
     });
     // Detach cancelled work immediately; a late callback must not remove a new run.
     activeJobs.delete(job.id);
     running.delete(job.id);
-    persistenceFailures.set(job.id, stoppedMessage);
+    persistenceFailures.set(job.id, message);
   }
   if (!stopped.length) return;
   try {
@@ -589,6 +609,7 @@ async function execute(
     const article = await translateArticle(job.input, {
       id: job.id,
       mode: job.translationMode,
+      ...translationLanguages(job),
       retention: job.retention,
       ...(ai ? { ai, signal } : {}),
       onProgress: (progress) => {
@@ -708,6 +729,7 @@ async function startJob(
     status: "running",
     input,
     retention: level,
+    ...translationLanguages(value),
     translationMode: value.translationMode,
     providerSignature: signature,
     fingerprint,
@@ -829,6 +851,7 @@ async function handle(
     case "ww:preferences:get": {
       const value = await config();
       return {
+        ...translationLanguages(value),
         retention: value.retention,
         glossMode: value.glossMode,
         translationMode: value.translationMode,
@@ -839,15 +862,31 @@ async function handle(
       if (
         (msg.retention !== undefined && !retention(msg.retention)) ||
         (msg.glossMode !== undefined &&
-          !["all", "first", "click"].includes(msg.glossMode))
+          !["all", "first", "click"].includes(msg.glossMode)) ||
+        (msg.sourceLanguage !== undefined &&
+          !["en", "de"].includes(msg.sourceLanguage)) ||
+        (msg.targetLanguage !== undefined &&
+          !["zh-CN", "en"].includes(msg.targetLanguage))
       )
         throw new RequestError("阅读偏好无效。", 400);
       return serial(async () => {
         const value = await config();
+        const pair = translationLanguages({
+          sourceLanguage: msg.sourceLanguage ?? value.sourceLanguage,
+          targetLanguage: msg.targetLanguage ?? value.targetLanguage,
+        });
+        if (
+          JSON.stringify(translationLanguages(value)) !== JSON.stringify(pair)
+        )
+          await stopAiRequests(
+            "翻译语言已更改，旧 AI 翻译已停止。已完成内容仍保留在缓存中。",
+          );
+        Object.assign(value, pair);
         if (msg.retention !== undefined) value.retention = msg.retention;
         if (msg.glossMode !== undefined) value.glossMode = msg.glossMode;
         await saveConfig(value);
         return {
+          ...translationLanguages(value),
           retention: value.retention,
           glossMode: value.glossMode,
           translationMode: value.translationMode,
@@ -902,9 +941,20 @@ async function handle(
     case "ww:job:start": {
       if (!page) throw new RequestError("请从文章网页启动转换。", 403);
       if (!retention(msg.retention))
-        throw new RequestError("英文保留量无效。", 400);
+        throw new RequestError("原文词保留量无效。", 400);
       return serial(async () => {
         const value = await config();
+        if (
+          msg.sourceLanguage !== undefined ||
+          msg.targetLanguage !== undefined
+        ) {
+          const requested = translationLanguages(msg);
+          if (
+            JSON.stringify(requested) !==
+            JSON.stringify(translationLanguages(value))
+          )
+            throw new RequestError("翻译语言已更改，请重新点击翻译。", 409);
+        }
         if ((msg.translationMode ?? "free") !== value.translationMode)
           throw new RequestError("翻译方式已改变，请重新打开插件后确认。", 409);
         return startJob(

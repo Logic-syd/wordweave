@@ -6,9 +6,17 @@
 
 「语境 · Wordweave」的浏览器翻译工具，与[阅读器](../README.md#简体中文)、[听说工作台](../workbench/README.md#简体中文)同仓库维护，独立运行。插件使用免费翻译或使用者自己的 AI Key，不读取网站／工作台的服务端 `LLM_*` 配置，也不共享其学习记录。
 
-当前聚焦英文网页翻译：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
+支持英语→中文、德语→中文和德语→英语：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
 
-**当前修复源码为 1.0.3，自测包尚未提交商店；用户已提交 1.0.0 审核，审核结果尚未确认。提供紧凑翻译弹窗、弹窗内 AI 设置和可选的网页悬浮按钮；生词仍只保留在译文对应位置。**
+**当前开发候选为 1.1.0，包含德语翻译，尚未提交商店。已发布版本以 Chrome 商店为准。**
+
+### 德语翻译（1.1.0 开发版）
+
+在图标弹窗把「原文」选为「德语」，「译文」选为「简体中文」或「英语」，再点「翻译本页」。免费 Google 和自己的 AI Key 均支持，不需要额外权限。保留密度、释义和原文切换沿用原有控件；德语词卡使用设备德语语音，未安装时明确提示。
+
+句子结构译为目标语言，保留原句中的完整德语表达、名词大小写、变音符和实际变位。优先专业及有学习价值的抽象词，不保留 `ist/und/haben` 等句子骨架。免费模式使用有限的本地德语对照词表，只在目标译文能可靠匹配时插词，不为凑密度额外查询或猜词义；覆盖不足时保留正常译文。AI 模式适用范围更广，并在本机限制过量词卡、分散位置；释义使用所选目标语言。
+
+切换译向后恢复当前原文，重新点击翻译；不同译向分开缓存，切换不会自动发送正文。继续旧的 AI 重试会检查当前译向，不能复用另一个方向的任务。词义对齐与模型翻译仍有局限；验证范围见 [德语验证记录](../docs/extension-german.md)。
 
 1.0.3 修复链接文字整段留成英文、破坏句子结构的问题。可见链接文字与周围正文一起翻译，目标地址与标题由本地保护、还原；例如 `said on Wednesday` 不再因位于链接里而强制保留英文。免费和 AI 翻译共用该规则，不为翻译每个链接增加请求；边界丢失、重复或错位时保留原文。补齐 `NSA warning` 等词卡两侧的英文单词空格，点击链接里的词卡不会跳走。旧译文缓存已隔离；网页版默认的 Markdown 链接保护不变。
 
@@ -16,7 +24,7 @@
 
 1.0.1 修复普通文章里带股票、批注等行内按钮／SVG 时整段被跳过的问题。提取器忽略控件标签，翻译其余完整正文并保留链接；该类段落在原文下方显示译文，原按钮与事件保持原位。按钮状态改变不撤掉译文，原正文或链接改变时丢弃旧译文。操作控件行、表单、输入框和媒体仍不作为文章正文。`npm run test:extension:news` 使用自写的同类新闻页面结构验证；云环境访问用户提供的 CNBC 链接返回 403，未取得该页实时 DOM，不宣称已经完成 CNBC 原生安装实测。
 
-已提交的 1.0.0 商店资料见[首次提交说明](store/chrome/submission.md)。本分支的 1.0.3 仅准备自测修复包；完整商店更新资料尚未刷新，`extension:release` 的版本检查会阻止复用旧截图。开发构建仍使用 `npm run extension:dev`。
+已提交的 1.0.0 商店资料见[首次提交说明](store/chrome/submission.md)。本分支的 1.1.0 仅准备自测包；完整商店更新资料尚未刷新，`extension:release` 的版本检查会阻止复用旧截图。开发构建仍使用 `npm run extension:dev`。
 
 0.4.8 修复 DeepSeek 返回词卡时因标题大小写、共享词条的单复数、原句格式差异而中断翻译的问题。插件提供原句编号并在本机还原引用；能确定对应关系的表达恢复成原文实际写法。没有标成词卡、但已有定义且能对应原文的英文会在本地补上词卡，不增加请求。编造原句、跨段误引用及无依据的表达仍会拒绝；一次自动重试会得到具体的引用纠错提示。隔离旧 AI 缓存，免费翻译不受影响。
 
@@ -38,7 +46,7 @@ AI 保存前显示费用、数据去向和第三方服务的简短提示，可�
 - 「恢复原文」与「显示翻译」来回切换复用本页已有结果，不重新请求翻译。滚动加载的新帖子需点「翻译新内容」，只发送尚未翻译的正文；页面更新不会自动发起请求。帖子被编辑或复用时移除旧译文，避免错配。
 - AI 可选：选择 GPT / OpenAI、Claude / Anthropic、Grok / xAI、DeepSeek 或自定义 OpenAI 兼容接口，再填自己的 Key。Claude 使用原生 Messages 接口。按组显示已验证的译文，优先处理较小的首组；自动选择的模型短期缓存，不硬编码模型名称。
 - Key 仅保留在当前浏览器会话，重启浏览器或重新加载插件后需要重新填写。不会上传到语境服务器，但翻译时会连同正文发送给你选择的模型服务。保存前显示接收域名，切换服务或修改地址会清空待填的 Key，可随时「清除 Key」。
-- 词卡只提供释义、原句、必要的表达说明与英语发音。没有文章库、收藏或学习打卡流程；德语学习仍在网页版。
+- 词卡只提供释义、原句、必要的表达说明与对应英语／德语发音。没有文章库、收藏或学习打卡流程。
 - 英文保留量：少／中／多。释义：全部／首次／点击。
 - 相同正文、设置和服务配置复用本机缓存。缓存最多 20 条、3 MiB，超限自动淘汰旧结果，无需手动管理文章。旧版本的文章与收藏数据另行保留，清除新缓存不会删除旧数据。
 
@@ -77,7 +85,7 @@ npm run test:extension -- --content-harness
 
 ### 边界
 
-- 只处理英文网页，界面中文。支持普通正文、标题、列表内的段落、代码保护及 X 的 `tweetText`、长文章只读 Draft 正文结构。长文在公开保存的真实页面 HTML 上验证过；云环境访问用户提供的 X 链接返回 403，不能据此声称已通过该链接的登录实测。PDF、浏览器内部页面、iframe、Shadow DOM 和其他未适配的复杂交互应用不在本版范围。X 改变页面结构时可能需要更新适配。
+- 处理英语和德语网页，界面中文。支持普通正文、标题、列表内的段落、代码保护及 X 的 `tweetText`、长文章只读 Draft 正文结构。长文在公开保存的真实页面 HTML 上验证过；云环境访问用户提供的 X 链接返回 403，不能据此声称已通过该链接的登录实测。PDF、浏览器内部页面、iframe、Shadow DOM 和其他未适配的复杂交互应用不在本版范围。X 改变页面结构时可能需要更新适配。
 - 每批最多 80 段、20,000 字符。X 长文可识别最多 240 段、60,000 字符，自动按顺序分批；其他网页／选区仍限制为单批。超限明确提示选取一节，不静默截断。同时最多两篇翻译任务，服务请求有限并发。
 - 免费服务使用 Google 公开网页接口，网络、限流或接口变化可能导致失败，不承诺持续可用。
 - AI 使用个人 Key，没有每日调用配额；单次长度限制、超时与有限重试用于保持响应和稳定性。失败不会自动切换服务，后台中断后需主动重试。
@@ -93,9 +101,9 @@ npm run test:extension -- --content-harness
 
 The browser translation tool in **语境 · Wordweave**, maintained in the same repository as the [reader](../README.md#english) and [listening & speaking workbench](../workbench/README.md#english). It runs independently, using free translation or the user's own AI key. It does not read the server-side `LLM_*` configuration or share learning records with the other tools.
 
-The extension focuses on translating English webpages into Chinese while retaining useful English expressions. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
+The extension translates English into Chinese, and German into Chinese or English, with useful source expressions retained inline. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
 
-**The current fix candidate is 1.0.3, not submitted to the store. The user submitted 1.0.0 for review; its approval status is unconfirmed. Includes a compact popup, in-popup AI settings, and an optional floating page button. Vocabulary stays inline with its matching translation.**
+**The current development candidate is 1.1.0 and adds German → Chinese / English. It has not been submitted to the store; the store listing determines the published version.**
 
 Version 1.0.3 translates visible link wording with its surrounding sentence instead of forcing the entire label to stay English. Exact destinations and titles are restored locally. Free and AI modes share this rule without a separate request per link; missing, repeated or misordered link markers keep the paragraph original. English words adjacent to term buttons receive spaces, including across emphasis or links. Clicking a word card inside a link does not navigate away. Older cached translations are isolated; the web app's default Markdown protection is unchanged.
 
@@ -123,7 +131,7 @@ Before saving AI settings, a short notice explains charges, data destinations, a
 - **Original / translation:** Display switches reuse existing in-page results without new translation requests. Click **Translate new content** (`翻译新内容`) after scrolling to send only untranslated posts; DOM updates do not trigger provider calls. Edited or recycled posts discard stale translations.
 - **Optional AI:** Choose GPT / OpenAI, Claude / Anthropic, Grok / xAI, DeepSeek, or a custom OpenAI-compatible endpoint, then enter your key. Claude uses its native Messages API. Validated chunks appear progressively, with a smaller first chunk prioritized. Automatically selected models are briefly cached; no model name is hard-coded.
 - **Session-only keys:** Re-enter your key after restarting the browser or reloading the extension. Keys are never uploaded to Wordweave servers; translation sends them and the content directly to your chosen provider. The destination is visible before saving. Changing the provider or address clears the key input, and **Clear key** is always available for a saved key.
-- **Word cards:** Contextual meanings, original sentences, explanations when needed, and English pronunciation. There is no article library, favorites management, or learning-status workflow. German learning remains in the web app.
+- **Word cards:** Contextual meanings, original sentences, explanations when needed, and English/German pronunciation. There is no article library, favorites management, or learning-status workflow.
 - **Reading preferences:** Low/medium/high English retention, plus glosses shown always, on first occurrence, or on click.
 - **Local cache:** The same source, settings, and provider configuration reuse a result. Up to 20 entries or 3 MiB are cached, with older results evicted automatically. There is no article-management task for the user. Older versions' article and favorite data is preserved separately; clearing the new cache does not delete that legacy data.
 
@@ -162,7 +170,7 @@ Automated tests use controlled Chrome API and translation-service substitutes, w
 
 ### Scope and limits
 
-- English webpages only; the interface is in Chinese. Ordinary prose, headings, paragraphs within lists, code protection, X's `tweetText`, and read-only Draft article structures are supported. Articles were checked against independently saved real-page HTML. The cloud environment received HTTP 403 for the user's X URL, so these checks do not establish a successful signed-in live test of that link. PDFs, browser-internal pages, iframes, Shadow DOM and other unsupported interactive applications are outside the current scope. X markup changes may require adapter updates.
+- English and German webpages; the interface is in Chinese. Ordinary prose, headings, paragraphs within lists, code protection, X's `tweetText`, and read-only Draft article structures are supported. Articles were checked against independently saved real-page HTML. The cloud environment received HTTP 403 for the user's X URL, so these checks do not establish a successful signed-in live test of that link. PDFs, browser-internal pages, iframes, Shadow DOM and other unsupported interactive applications are outside the current scope. X markup changes may require adapter updates.
 - Each batch supports up to 80 paragraphs and 20,000 characters. X long articles can contain up to 240 blocks and 60,000 characters, automatically split into ordered batches; other pages/selections remain limited to one batch. Larger inputs prompt you to select a shorter section instead of silently truncating it. At most two translation jobs run at once, with bounded provider-request concurrency.
 - Free mode uses Google's public webpage translation endpoint. Network restrictions, rate limits, or service changes can make it unavailable; continued availability is not guaranteed.
 - AI uses your own key and has no daily-call quota. Input limits, timeouts, and bounded retries keep the extension responsive. Failures never switch providers automatically; an interrupted background task requires an explicit retry.

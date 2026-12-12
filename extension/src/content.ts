@@ -1,4 +1,5 @@
 import { extractPage, splitExtraction, type Extraction } from "./extract";
+import { translationLanguages, type LanguagePair } from "./languages";
 import { ReadingReplacement } from "./render";
 import { WordCard } from "./word-card";
 import { button, ui, UI_STYLE, spriteIcon } from "./ui";
@@ -145,7 +146,38 @@ class ContentController {
     this.history.forEach((entry) => entry.replacement?.setGlossMode(glossMode));
     this.render();
   }
+  async refreshLanguages() {
+    const preferences = await sendMessage<ExtensionPreferences>({
+      type: "ww:preferences:get",
+    });
+    this.applyLanguages(translationLanguages(preferences));
+  }
+  applyLanguages(pair: LanguagePair) {
+    pair = translationLanguages(pair);
+    if (
+      JSON.stringify(translationLanguages(this.prefs)) === JSON.stringify(pair)
+    )
+      return;
+    this.restore();
+    this.history = [];
+    this.article = null;
+    this.extraction = null;
+    this.queued = [];
+    this.jobId = null;
+    this.revision = -1;
+    this.resumePolling = false;
+    this.failed = false;
+    this.restored = false;
+    this.prefs = { ...this.prefs, ...pair };
+    this.render();
+  }
   private async quickToggle() {
+    try {
+      await this.refreshLanguages();
+    } catch (error) {
+      this.showError(error);
+      return;
+    }
     this.resetForRoute();
     if (this.pageState().phase === "error") {
       this.panel.hidden = false;
@@ -161,6 +193,12 @@ class ContentController {
     this.launcher.update(this.pageState());
   }
   async open(scope: "article" | "selection", quiet = false) {
+    try {
+      await this.refreshLanguages();
+    } catch (error) {
+      this.showError(error);
+      return;
+    }
     this.quiet = quiet;
     this.panel.hidden = false;
     this.collapse(false);
@@ -245,7 +283,7 @@ class ContentController {
       if (this.replacement || this.history.length) this.render();
       else {
         this.extraction = null;
-        this.title.textContent = "语境 · 等待英文正文";
+        this.title.textContent = "语境 · 等待原文正文";
         this.body.replaceChildren(
           button("重试识别正文", () => void this.open(scope), "primary"),
           this.message,
@@ -436,9 +474,9 @@ class ContentController {
             : this.translatedCount
               ? "语境 · 正文尚未译完"
               : "语境 · 未显示译文";
-      const label = ui("label", "保留英文的释义");
+      const label = ui("label", "保留原文词的释义");
       const select = ui("select");
-      select.setAttribute("aria-label", "中文释义");
+      select.setAttribute("aria-label", "译文释义");
       for (const [value, text] of [
         ["all", "全部显示"],
         ["first", "每词首次显示"],
@@ -499,7 +537,7 @@ class ContentController {
         ui(
           "p",
           this.wordCount
-            ? `已标注 ${this.wordCount} 处生词，点击英文查看词卡。`
+            ? `已标注 ${this.wordCount} 处生词，点击原文词查看词卡。`
             : "暂未匹配到词典中的学习词语。",
           "muted",
         ),
@@ -554,9 +592,9 @@ class ContentController {
         "preview",
       ),
     );
-    const label = ui("label", "英文保留量");
+    const label = ui("label", "原文词保留量");
     const select = ui("select");
-    select.setAttribute("aria-label", "英文保留量");
+    select.setAttribute("aria-label", "原文词保留量");
     for (const [value, text] of [
       ["low", "少"],
       ["medium", "中"],
@@ -657,6 +695,7 @@ class ContentController {
             })
           : await sendMessage<JobRecord>({
               type: "ww:job:start",
+              ...translationLanguages(this.prefs),
               translationMode: this.prefs.translationMode ?? "free",
               input: {
                 title: this.extraction.title,
@@ -790,6 +829,13 @@ if (!window.__wordweaveContentInstalled) {
       ) {
         controller.applyGloss(message.glossMode);
         respond({ ok: true, data: null });
+      } else if (message.type === "ww:languages") {
+        try {
+          controller.applyLanguages(translationLanguages(message));
+          respond({ ok: true, data: null });
+        } catch {
+          respond({ ok: false, error: "翻译语言无效。" });
+        }
       } else if (message.type === "ww:open") {
         void controller.open(message.scope);
         respond({ ok: true, data: null });
@@ -797,7 +843,13 @@ if (!window.__wordweaveContentInstalled) {
         controller.restore();
         respond({ ok: true, data: null });
       } else if (message.type === "ww:show-translation") {
-        controller.showTranslation();
+        void controller
+          .refreshLanguages()
+          .then(() =>
+            controller.pageState().hasResult
+              ? controller.showTranslation()
+              : controller.open("article"),
+          );
         respond({ ok: true, data: null });
       }
       return false;

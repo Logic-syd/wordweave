@@ -11,6 +11,17 @@ import {
 } from "./expression-meanings";
 import { learningWord, professionalWord } from "./learning-words";
 import { keepAIExpression } from "./retention-policy";
+import {
+  germanExpressions,
+  germanWordPattern,
+  keepGermanExpression,
+} from "./german-words";
+import {
+  translationLanguages,
+  sourceName,
+  targetName,
+  type LanguagePair,
+} from "./languages";
 
 const parser = unified().use(remarkParse);
 const wordPattern = /(?<![\w'’\-])[A-Za-z]+(?:[-'’][A-Za-z]+)*(?![\w'’\-])/g;
@@ -20,8 +31,16 @@ function prose(block: SourceBlock) {
     " ",
   );
 }
-export function retentionDensity(block: SourceBlock, retention: Retention) {
-  const wordCount = [...prose(block).matchAll(wordPattern)].length;
+export function retentionDensity(
+  block: SourceBlock,
+  retention: Retention,
+  pair: Partial<LanguagePair> = {},
+) {
+  const wordCount = [
+    ...prose(block).matchAll(
+      pair.sourceLanguage === "de" ? germanWordPattern : wordPattern,
+    ),
+  ].length;
   const interval = { low: 35, medium: 20, high: 12 }[retention];
   const target = wordCount
     ? Math.min(
@@ -48,13 +67,23 @@ type Candidate = {
   score: number;
 };
 
-export function selectExpressions(block: SourceBlock): Candidate[] {
+export function selectExpressions(
+  block: SourceBlock,
+  pair: Partial<LanguagePair> = {},
+): Candidate[] {
+  const languages = translationLanguages(pair);
+  const keep =
+    languages.sourceLanguage === "de" ? keepGermanExpression : keepAIExpression;
   const text = prose(block);
-  const words = [...text.matchAll(wordPattern)];
-  const sentences = Array.from(
-    new Intl.Segmenter("en", { granularity: "sentence" }).segment(
-      toString(parser.parse(block.original)),
+  const words = [
+    ...text.matchAll(
+      languages.sourceLanguage === "de" ? germanWordPattern : wordPattern,
     ),
+  ];
+  const sentences = Array.from(
+    new Intl.Segmenter(languages.sourceLanguage, {
+      granularity: "sentence",
+    }).segment(toString(parser.parse(block.original))),
     (part) => part.segment.trim(),
   );
   const found: Candidate[] = [];
@@ -66,11 +95,7 @@ export function selectExpressions(block: SourceBlock): Candidate[] {
     >,
   ) => {
     const sentence = sentences.find((part) => part.includes(match[0]));
-    if (
-      !sentence ||
-      sentence.length > 1200 ||
-      !keepAIExpression(match[0], sentence)
-    )
+    if (!sentence || sentence.length > 1200 || !keep(match[0], sentence))
       return;
     const start = match.index!;
     found.push({
@@ -82,6 +107,14 @@ export function selectExpressions(block: SourceBlock): Candidate[] {
       wordIndex: words.filter((w) => w.index! < start).length,
     });
   };
+  if (languages.sourceLanguage === "de") {
+    for (const { match, ...word } of germanExpressions(
+      text,
+      languages.targetLanguage,
+    ))
+      add(match, word);
+    return found;
+  }
   for (const match of text.matchAll(learningExpressionPattern)) {
     const category = expressionCategory(match[0]);
     add(match, {
@@ -122,14 +155,20 @@ export function retainLearningExpressions(
   retention: Retention,
   idPrefix: string,
   label: "免费翻译" | "本地补充",
+  pair: Partial<LanguagePair> = {},
 ): { segments: Segment[]; terms: Term[] } {
   if (["code", "html", "definition", "thematicBreak"].includes(block.kind))
     return { segments, terms: [] };
-  const density = retentionDensity(block, retention);
-  const candidates = selectExpressions(block);
+  const languages = translationLanguages(pair);
+  const density = retentionDensity(block, retention, languages);
+  const candidates = selectExpressions(block, languages);
   const text = segments.map((s) => s.text).join("");
   const source = prose(block);
-  const sourceWords = [...source.matchAll(wordPattern)];
+  const sourceWords = [
+    ...source.matchAll(
+      languages.sourceLanguage === "de" ? germanWordPattern : wordPattern,
+    ),
+  ];
   const existing: (Range & {
     segment: Extract<Segment, { type: "term" }>;
     wordIndex: number;
@@ -167,14 +206,25 @@ export function retainLearningExpressions(
       if (
         meaning.length < 2 ||
         meaning.length > 300 ||
-        !/[\u3400-\u9fff]/.test(meaning)
+        (languages.targetLanguage === "zh-CN" &&
+          !/[\u3400-\u9fff]/.test(meaning))
       )
         continue;
       const positions: number[] = [];
-      let start = text.indexOf(meaning);
+      const translated =
+        languages.targetLanguage === "en" ? text.toLowerCase() : text;
+      const needle =
+        languages.targetLanguage === "en" ? meaning.toLowerCase() : meaning;
+      let start = translated.indexOf(needle);
       while (start >= 0) {
-        positions.push(start);
-        start = text.indexOf(meaning, start + meaning.length);
+        const end = start + needle.length;
+        if (
+          languages.targetLanguage !== "en" ||
+          (!/[\p{L}\p{N}_-]/u.test(text[start - 1] ?? "") &&
+            !/[\p{L}\p{N}_-]/u.test(text[end] ?? ""))
+        )
+          positions.push(start);
+        start = translated.indexOf(needle, end);
       }
       // Repeated identical source forms may align by order only when the counts
       // also agree. Otherwise ambiguity is left in Chinese, never guessed.
@@ -274,7 +324,7 @@ export function retainLearningExpressions(
         currentForm: "",
         note: "",
       },
-      explanation: `${label} · 英文表达与本段中文译文匹配。词典释义请结合原句理解。`,
+      explanation: `${label} · ${sourceName(languages.sourceLanguage)}表达与本段${targetName(languages.targetLanguage)}译文匹配。词典释义请结合原句理解。`,
       example: candidate.sentence,
       exampleTranslation: "",
       category: candidate.category,

@@ -1,6 +1,6 @@
 # 语境插件隐私说明 · Wordweave Extension Privacy Notice
 
-适用于 1.0.3，更新于 2026-12-03。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
+适用于 1.1.0，更新于 2026-12-04。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
 
 ## 简体中文
 
@@ -10,13 +10,13 @@
 
 ### 正文与 Key 的去向
 
-你主动点击翻译后，插件读取当前英文网页正文或选中段落。免费模式把待译文字发送给 Google 的 `translate.googleapis.com`，使用 HTTPS 请求参数。AI 模式把待译段落、翻译要求和你填写的 API Key 直接发送给你选择的服务商：OpenAI（`api.openai.com`）、Anthropic（`api.anthropic.com`）、xAI（`api.x.ai`）、DeepSeek（`api.deepseek.com`），或自定义接口。不额外发送网页标题和来源网址；这些信息若出现在所选正文里，仍会随正文发送。自定义接口的运营者也会接收 Key 和正文。
+你主动点击翻译后，插件读取当前英语或德语网页正文或选中段落。免费模式把待译文字发送给 Google 的 `translate.googleapis.com`，使用 HTTPS 请求参数。AI 模式把待译段落、翻译要求和你填写的 API Key 直接发送给你选择的服务商：OpenAI（`api.openai.com`）、Anthropic（`api.anthropic.com`）、xAI（`api.x.ai`）、DeepSeek（`api.deepseek.com`），或自定义接口。不额外发送网页标题和来源网址；这些信息若出现在所选正文里，仍会随正文发送。自定义接口的运营者也会接收 Key 和正文。
 
 新安装默认免费，不预选 AI 服务商。保存前会显示请求的接收域名，切换服务商或修改地址会清空待填写的 Key。保存设置不会调用模型；点击「测试连接」，或未指定模型时首次翻译，会使用 Key 查询模型列表。翻译失败不会自动切换服务。
 
 正文和 Key 不发送给语境服务器；Key 不交给正在阅读的网页或内容脚本。服务商会接收 IP 等连接信息，并可能记录请求，保存和使用规则取决于其政策。插件无法撤回已经发送的请求。插件不会自动读取全部浏览历史，也未加入广告或行为统计服务。
 
-点击词卡发音时，词语交由浏览器或系统的英语语音服务朗读。部分语音可能使用在线服务，数据处理取决于浏览器、系统和所选语音。
+点击词卡发音时，词语交由浏览器或系统的对应英语／德语语音服务朗读。部分语音可能使用在线服务，数据处理取决于浏览器、系统和所选语音。
 
 网页链接的可见文字作为正文参与翻译；链接目标地址、原始代码、图片与 HTML 仍由本地保护和恢复。免费模式的生词筛选与词典释义使用插件内置数据，在本机完成，不为打开词卡或查词额外发送请求。代码保护标记被服务改写时，可能另行发送周围文字重试；链接边界标记被改写时保留该段原文，不拆开句子猜测链接位置。
 
@@ -46,7 +46,7 @@
 
 ## English
 
-Applies to version 1.0.3, updated 2026-12-03. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
+Applies to version 1.1.0, updated 2026-12-04. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
 
 ### Limited use
 
@@ -54,13 +54,13 @@ Wordweave handles data only for user-initiated translation, reading assistance, 
 
 ### Where content and keys are sent
 
-When you initiate translation, the extension reads the current English article or selected paragraphs. Free mode sends text to Google's `translate.googleapis.com` using HTTPS query parameters. AI mode sends the selected paragraphs, translation instructions, and your API key directly to the selected provider: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), xAI (`api.x.ai`), DeepSeek (`api.deepseek.com`), or your custom endpoint. The page title and source URL are not attached separately; any such information within the selected text is still sent. A custom endpoint's operator also receives the key and text.
+When you initiate translation, the extension reads the current English or German article or selected paragraphs. Free mode sends text to Google's `translate.googleapis.com` using HTTPS query parameters. AI mode sends the selected paragraphs, translation instructions, and your API key directly to the selected provider: OpenAI (`api.openai.com`), Anthropic (`api.anthropic.com`), xAI (`api.x.ai`), DeepSeek (`api.deepseek.com`), or your custom endpoint. The page title and source URL are not attached separately; any such information within the selected text is still sent. A custom endpoint's operator also receives the key and text.
 
 New installations default to free translation, with no AI provider selected. The receiving domain is shown before saving; changing providers or addresses clears the key input. Saving settings does not call a model. Testing the connection, or translating without a specified model, queries the provider's model list using your key. A failed translation never switches providers automatically.
 
 Content and keys are not sent to Wordweave servers. Keys are not passed to the webpage or content scripts. Providers receive connection information such as your IP address and may log requests according to their own policies. Sent requests cannot be recalled. The extension does not automatically read your full browsing history and includes no advertising or behavioral analytics service.
 
-Clicking pronunciation sends the word to the browser or operating system's English speech service. Some voices may use online services; data handling depends on the browser, system, and selected voice.
+Clicking pronunciation sends the word to the browser or operating system's English or German speech service. Some voices may use online services; data handling depends on the browser, system, and selected voice.
 
 Visible link text is translated as part of the prose. Link destinations, original code, images and HTML remain protected and restored locally. Free-mode vocabulary selection and dictionary meanings use bundled data locally, without extra lookup or word-card requests. If the service alters code protection markers, surrounding prose may be sent again. Damaged link-boundary markers leave the paragraph original rather than splitting the sentence and guessing link positions.
 

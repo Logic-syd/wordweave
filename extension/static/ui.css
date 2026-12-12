@@ -922,3 +922,13 @@ html.popup-document {
 .embedded .text-button {
   font-size: 11px;
 }
+
+/* Language choices stay within the existing compact popup cards. */
+.popup .language-pair select {
+  width: 100%;
+  min-width: 0;
+  padding-left: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: #342d33;
+}

@@ -17,13 +17,21 @@
         </div>
         <span id="mode-badge" class="badge">免费翻译</span>
       </header>
-      <div class="language-pair" aria-label="英文翻译为简体中文">
+      <div class="language-pair" aria-label="翻译语言">
         <div>
-          <small>原文</small><strong>英语 <span>EN</span></strong>
+          <label for="source-language"><small>原文</small></label
+          ><select id="source-language" aria-label="原文语言">
+            <option value="en">英语</option>
+            <option value="de">德语</option>
+          </select>
         </div>
         <span class="language-arrow" aria-hidden="true">→</span>
         <div>
-          <small>译文</small><strong>简体中文 <span>中</span></strong>
+          <label for="target-language"><small>译文</small></label
+          ><select id="target-language" aria-label="译文语言">
+            <option value="zh-CN">简体中文</option>
+            <option value="en" disabled>英语</option>
+          </select>
         </div>
       </div>
       <section class="quick-settings" aria-label="翻译设置">
@@ -38,10 +46,10 @@
           </select>
         </label>
         <div class="quick-row">
-          <label for="retention">英文保留密度</label
+          <label for="retention">原文词保留密度</label
           ><select
             id="retention"
-            title="每约 35 / 20 / 12 个原文词，保留一个英文词或完整词组；优先术语，均匀穿插。"
+            title="每约 35 / 20 / 12 个原文词，保留一个原文词或完整词组；优先术语，均匀穿插。"
           >
             <option value="low">少 · 每35词</option>
             <option value="medium" selected>中 · 每20词</option>

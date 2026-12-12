@@ -10,7 +10,7 @@ const bundle = join(temporary, "dom.js");
 await build({
   stdin: {
     contents:
-      'export { extractPage } from "./extension/src/extract"; export { ReadingReplacement } from "./extension/src/render"; export { WordCard } from "./extension/src/word-card"; export { parseSource } from "./src/lib/markdown";',
+      'export { translateArticle } from "./extension/src/translation"; export { extractPage } from "./extension/src/extract"; export { ReadingReplacement } from "./extension/src/render"; export { WordCard } from "./extension/src/word-card"; export { parseSource } from "./src/lib/markdown";',
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -34,17 +34,17 @@ const browser = await chromium.launch({
   headless: true,
 });
 let passed = 0;
-async function fixture(html) {
+async function fixture(html, origin = "http://fixture.test") {
   const page = await browser.newPage({
     viewport: { width: 1000, height: 760 },
   });
-  await page.route("http://fixture.test/**", (route) =>
+  await page.route(`${origin}/**`, (route) =>
     route.fulfill({
       contentType: "text/html; charset=utf-8",
       body: `<!doctype html><html><head><meta charset="utf-8"><title>React learning</title></head><body>${html}</body></html>`,
     }),
   );
-  await page.goto("http://fixture.test/article");
+  await page.goto(`${origin}/article`);
   await page.addScriptTag({ path: bundle });
   return page;
 }
@@ -611,6 +611,76 @@ try {
       assert.equal(await page.getByText("语境 · 正在翻译", { exact: true }).count(), 0);
       await page.close();
     }
+  });
+
+  await check("German page translates in both directions and changing language restores original before replacing", async () => {
+    const original = "Datenschutz und Zuverlässigkeit sind wichtige Voraussetzungen für eine sichere Datenverarbeitung.";
+    const page = await fixture(`<article><p id="german-source">${original}</p></article>`, "https://fixture.test");
+    await page.evaluate(() => {
+      window.prefs = { sourceLanguage: "de", targetLanguage: "zh-CN", retention: "medium", glossMode: "first", translationMode: "free" };
+      window.translations = [];
+      window.jobs = new Map();
+      window.chrome = { runtime: {
+        id: "fixture", getURL: () => "chrome-extension://fixture/",
+        onMessage: { addListener: (listener) => { window.contentListener = listener; } },
+        sendMessage: async (message) => {
+          if (message.type === "ww:preferences:get") return { ok: true, data: window.prefs };
+          if (message.type === "ww:launcher:get") return { ok: true, data: { enabled: false } };
+          if (message.type === "ww:job:start") {
+            const id = `german-${window.jobs.size}`;
+            const article = await WWDom.translateArticle(message.input, { ...window.prefs, id, mode: "free" }, async (url) => {
+              const request = new URL(url); window.translations.push({ source: request.searchParams.get("sl"), target: request.searchParams.get("tl") });
+              const t = request.searchParams.get("tl") === "en" ? "Data protection and reliability are important prerequisites for secure data processing." : "数据保护和可靠性是安全数据处理的重要前提条件。";
+              return new Response(JSON.stringify([[[t]]]), { headers: { "content-type": "application/json" } });
+            });
+            const job = { id, status: "succeeded", article, revision: 1 };
+            window.jobs.set(id, job); return { ok: true, data: { id, status: "succeeded" } };
+          }
+          if (message.type === "ww:job:get") return { ok: true, data: window.jobs.get(message.id) };
+          return { ok: true, data: {} };
+        },
+      } };
+    });
+    await page.addScriptTag({ path: contentBundle });
+    const command = (message) => page.evaluate((message) => new Promise((resolve) => window.contentListener(message, { id: "fixture", url: "chrome-extension://fixture/popup.html" }, resolve)), message);
+    await command({ type: "ww:open", scope: "article" });
+    await page.locator("[data-wordweave-learning]").waitFor();
+    assert.ok((await page.locator("[data-wordweave-learning]").evaluate((host) => host.shadowRoot.textContent)).includes("重要前提条件"));
+    await page.evaluate(() => { window.prefs.targetLanguage = "en"; });
+    await command({ type: "ww:languages", sourceLanguage: "de", targetLanguage: "en" });
+    assert.equal(await page.locator("#german-source").innerText(), original);
+    assert.equal(await page.locator("[data-wordweave-learning]").count(), 0);
+    await command({ type: "ww:open", scope: "article" });
+    await page.locator("[data-wordweave-learning]").waitFor();
+    const mixed = await page.locator("[data-wordweave-learning]").evaluate((host) => host.shadowRoot.textContent);
+    assert.ok(mixed.includes("are important"));
+    assert.ok(mixed.includes("Datenschutz"));
+    assert.equal(/[\u3400-\u9fff]/.test(mixed), false);
+    assert.deepEqual(await page.evaluate(() => window.translations), [{ source: "de", target: "zh-CN" }, { source: "de", target: "en" }]);
+    await command({ type: "ww:restore" });
+    assert.equal(await page.locator("#german-source").innerText(), original);
+    await page.close();
+  });
+
+  await check("German word cards select a German speech voice", async () => {
+    const page = await fixture('<button id="trigger">Zuverlässigkeit</button>');
+    await page.evaluate(() => {
+      Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+        getVoices: () => [{ lang: "en-US" }, { lang: "de-DE" }], cancel: () => {},
+        speak: (utterance) => { window.spoken = { text: utterance.text, lang: utterance.lang }; },
+      } });
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      const host = document.createElement("div"); document.body.append(host);
+      const card = new WWDom.WordCard(host.attachShadow({ mode: "open" }));
+      card.open({ vocabularyId: "de", meaning: "reliability", sentence: "Zuverlässigkeit ist wichtig.", word: {
+        language: "de", lemma: "Zuverlässigkeit", explanation: "A German noun.", grammar: { note: "" },
+        example: "Zuverlässigkeit ist wichtig.", exampleTranslation: "Reliability matters.", user: null,
+      } }, document.querySelector("#trigger"));
+    });
+    await page.getByText("DEUTSCH · 语境词卡", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "朗读", exact: true }).click();
+    assert.deepEqual(await page.evaluate(() => window.spoken), { text: "Zuverlässigkeit", lang: "de-DE" });
+    await page.close();
   });
 
   console.log(`${passed} extension DOM browser checks passed.`);

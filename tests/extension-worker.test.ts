@@ -1389,3 +1389,95 @@ describe("local worker translation cache", () => {
     ).toBeLessThan(3 * 1024 * 1024);
   });
 });
+
+it("persists language choices, separates all three language-pair caches, and preserves them through AI settings updates", async () => {
+  const worker = createWorker();
+  const english = await startAndComplete(worker);
+  for (const targetLanguage of ["zh-CN", "en"]) {
+    expect(
+      await worker.send({
+        type: "ww:preferences:set",
+        sourceLanguage: "de",
+        targetLanguage,
+      }),
+    ).toMatchObject({ ok: true });
+    const result = await startAndComplete(worker);
+    expect(result.id).not.toBe(english.id);
+    expect(worker.translate).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ sourceLanguage: "de", targetLanguage }),
+    );
+  }
+  expect(worker.translate).toHaveBeenCalledTimes(3);
+  expect(
+    await worker.send({ type: "ww:config:set", config: freeConfig }, uiSender),
+  ).toMatchObject({
+    ok: true,
+    data: { sourceLanguage: "de", targetLanguage: "en" },
+  });
+  expect(
+    await worker.send({
+      type: "ww:preferences:set",
+      sourceLanguage: "en",
+      targetLanguage: "en",
+    }),
+  ).toMatchObject({ ok: false });
+  expect(await worker.send({ type: "ww:preferences:get" })).toMatchObject({
+    ok: true,
+    data: { sourceLanguage: "de", targetLanguage: "en" },
+  });
+  await worker.send({
+    type: "ww:preferences:set",
+    sourceLanguage: "en",
+    targetLanguage: "zh-CN",
+  });
+  expect((await startAndComplete(worker)).id).toBe(english.id);
+  expect(worker.translate).toHaveBeenCalledTimes(3);
+});
+
+it("stops old AI work on language changes and refuses stale language requests", async () => {
+  let finish!: () => void;
+  let active!: TranslationContext;
+  const worker = createWorker({
+    store: { [configKey]: aiConfig },
+    granted: ["https://api.deepseek.com/*"],
+    translate: async (input, context) => {
+      active = context;
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      return fixtureArticle(input, context);
+    },
+  });
+  const started = success<Job>(
+    await worker.send({ ...startMessage, translationMode: "ai" }),
+  );
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+  expect(
+    await worker.send({
+      type: "ww:preferences:set",
+      sourceLanguage: "de",
+      targetLanguage: "en",
+    }),
+  ).toMatchObject({ ok: true });
+  expect(active.signal?.aborted).toBe(true);
+  expect(
+    await worker.send({
+      ...startMessage,
+      translationMode: "ai",
+      sourceLanguage: "en",
+      targetLanguage: "zh-CN",
+    }),
+  ).toMatchObject({ ok: false, status: 409 });
+  finish();
+  await vi.waitFor(async () =>
+    expect(
+      success<Job>(await worker.send({ type: "ww:job:get", id: started.id }))
+        .status,
+    ).toBe("failed"),
+  );
+  expect(
+    await worker.send({ type: "ww:job:retry", id: started.id }),
+  ).toMatchObject({ ok: false, status: 409 });
+  expect(worker.translate).toHaveBeenCalledTimes(1);
+});

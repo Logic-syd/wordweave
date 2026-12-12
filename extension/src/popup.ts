@@ -8,6 +8,16 @@ import {
   type PageState,
 } from "./protocol";
 import { AI_PROVIDERS, isAIProvider } from "./providers";
+import {
+  translationLanguages,
+  sourceName,
+  type SourceLanguage,
+  type TargetLanguage,
+} from "./languages";
+const sourceLanguage =
+  document.querySelector<HTMLSelectElement>("#source-language")!;
+const targetLanguage =
+  document.querySelector<HTMLSelectElement>("#target-language")!;
 
 const status = document.querySelector<HTMLParagraphElement>("#status")!;
 const level = document.querySelector<HTMLSelectElement>("#retention")!;
@@ -32,6 +42,16 @@ function show(message: string, error = false) {
 }
 function applyConfig(settings: PublicExtensionConfig) {
   config = settings;
+  const pair = translationLanguages(config);
+  sourceLanguage.value = pair.sourceLanguage;
+  targetLanguage.value = pair.targetLanguage;
+  targetLanguage.querySelector<HTMLOptionElement>(
+    'option[value="en"]',
+  )!.disabled = pair.sourceLanguage === "en";
+  document.querySelector('label[for="retention"]')!.textContent =
+    `${sourceName(pair.sourceLanguage)}保留密度`;
+  document.querySelector('label[for="gloss-mode"]')!.textContent =
+    pair.targetLanguage === "en" ? "英语释义" : "中文释义";
   level.value = config.retention;
   gloss.value = config.glossMode;
   service.value = config.translationMode;
@@ -111,6 +131,8 @@ document.querySelector("#back")!.addEventListener("click", () => {
 });
 function savePreference() {
   const next = {
+    sourceLanguage: sourceLanguage.value as SourceLanguage,
+    targetLanguage: targetLanguage.value as TargetLanguage,
     retention: level.value as Retention,
     glossMode: gloss.value as GlossMode,
   };
@@ -119,7 +141,19 @@ function savePreference() {
     .then(async () => {
       await initialized;
       await sendMessage({ type: "ww:preferences:set", ...next });
-      config = { ...config, ...next };
+      const changed =
+        JSON.stringify(translationLanguages(config)) !==
+        JSON.stringify(translationLanguages(next));
+      applyConfig({ ...config, ...next });
+      if (changed && currentTab?.id) {
+        await chrome.tabs
+          .sendMessage(currentTab.id, {
+            type: "ww:languages",
+            ...translationLanguages(next),
+          })
+          .catch(() => undefined);
+        await readPageState();
+      }
       if (currentTab?.id)
         await chrome.tabs
           .sendMessage(currentTab.id, {
@@ -137,6 +171,14 @@ function savePreference() {
 }
 level.addEventListener("change", savePreference);
 gloss.addEventListener("change", savePreference);
+sourceLanguage.addEventListener("change", () => {
+  if (sourceLanguage.value === "en") targetLanguage.value = "zh-CN";
+  targetLanguage.querySelector<HTMLOptionElement>(
+    'option[value="en"]',
+  )!.disabled = sourceLanguage.value === "en";
+  savePreference();
+});
+targetLanguage.addEventListener("change", savePreference);
 service.addEventListener("change", () => {
   void initialized
     .then(async () => {
@@ -153,6 +195,7 @@ service.addEventListener("change", () => {
           aiProvider: config.aiProvider,
           aiBaseUrl: config.aiBaseUrl,
           aiModel: config.aiModel,
+          ...translationLanguages(config),
           retention: config.retention,
           glossMode: config.glossMode,
         };
@@ -234,7 +277,9 @@ async function invoke(message: ContentMessage) {
     await initialized;
     await preferences;
     if (!currentTab?.id || !/^https?:\/\//.test(currentTab.url ?? ""))
-      throw new Error("请先打开一篇英文网页。浏览器设置页和 PDF 暂不支持。");
+      throw new Error(
+        "请先打开一篇英语或德语网页。浏览器设置页和 PDF 暂不支持。",
+      );
     if (
       message.type === "ww:open" &&
       config.translationMode === "ai" &&
@@ -258,7 +303,7 @@ async function invoke(message: ContentMessage) {
       /Cannot access|Missing host|extensions gallery|Receiving end/.test(
         message,
       )
-        ? "这个页面暂时无法翻译，请刷新或换一篇英文文章。"
+        ? "这个页面暂时无法翻译，请刷新或换一篇英语或德语文章。"
         : message,
       true,
     );

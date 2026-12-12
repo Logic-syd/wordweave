@@ -145,7 +145,7 @@ function candidates(
       // Button labels and SVG titles are UI, not article prose. Their presence
       // must not veto an otherwise complete paragraph or qualify a controls row.
       const text = proseText(element);
-      const english = (text.match(/[a-zA-Z]/g) ?? []).length;
+      const english = (text.match(/[\p{Script=Latin}]/gu) ?? []).length;
       const chinese = (text.match(/[\u3400-\u9fff]/g) ?? []).length;
       return english >= 3 && english > chinese;
     },
@@ -254,7 +254,9 @@ export function extractPage(
   }
   if (scope === "selection") {
     if (!selection || selection.isCollapsed || !selection.rangeCount)
-      throw new Error("请先选中一些英文正文，再从插件选择「翻译选中段落」。");
+      throw new Error(
+        "请先选中一些英语或德语正文，再从插件选择「翻译选中段落」。",
+      );
     const ranges = Array.from({ length: selection.rangeCount }, (_, i) =>
       selection.getRangeAt(i).cloneRange(),
     );
@@ -264,7 +266,7 @@ export function extractPage(
   }
   if (!elements.length)
     throw new Error(
-      "没有找到尚未翻译的英文正文。请等帖子加载出来，或选中英文后重试；输入框和代码块会保持原样。",
+      "没有找到尚未翻译的英语或德语正文。请等帖子加载出来，或选中原文后重试；输入框和代码块会保持原样。",
     );
   const safeElements = elements.filter(
     (element) =>
@@ -275,7 +277,7 @@ export function extractPage(
   const skippedMultilineCode = elements.length - safeElements.length;
   if (!safeElements.length)
     throw new Error(
-      "这些段落包含多行行内代码，为保持代码原样已跳过。请选取其他英文段落。 ",
+      "这些段落包含多行行内代码，为保持代码原样已跳过。请选取其他正文段落。 ",
     );
   const blocks = safeElements
     .map((element, index) => {

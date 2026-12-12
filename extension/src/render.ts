@@ -145,8 +145,8 @@ function markdownFragment(
       previous &&
       (term || previousTerm) &&
       term !== previousTerm &&
-      /[A-Za-z0-9]$/.test(previous.data) &&
-      /^[A-Za-z0-9]/.test(text.data)
+      /[\p{Script=Latin}0-9]$/u.test(previous.data) &&
+      /^[\p{Script=Latin}0-9]/u.test(text.data)
     ) {
       const space = document.createTextNode(" ");
       if (term) term.before(space);

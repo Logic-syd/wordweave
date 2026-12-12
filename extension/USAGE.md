@@ -1,6 +1,6 @@
 # 语境插件使用须知 · Wordweave Extension Usage Notice
 
-适用于插件 1.0.3，更新于 2026-12-03。本说明不适用于独立网页版或旧版安装包。
+适用于插件 1.1.0，更新于 2026-12-04。本说明不适用于独立网页版或旧版安装包。
 
 ## 简体中文
 
@@ -24,8 +24,8 @@ Key 仅保存在扩展的本次浏览器会话存储，保存后不回显，不�
 
 ### 当前支持的功能
 
-- 英文网页正文、选中段落翻译为中文，并在译文中保留部分英文表达。
-- 语境词卡、英文保留量与释义显示设置。
+- 英语网页译为中文，德语网页译为中文或英语，并在译文中保留部分原文表达。
+- 语境词卡、原文词保留量与释义显示设置。
 - 恢复原文、显示已有译文，以及可选的网页悬浮按钮。
 
 暂不支持 PDF、图片文字识别、视频字幕、输入框翻译或其他源语言。网站结构、登录限制和翻译服务状态可能影响正文识别与翻译；代码与链接目标地址会受到保护，链接文字参与正文翻译，无法安全恢复的段落保留原文。
@@ -40,7 +40,7 @@ Key 仅保存在扩展的本次浏览器会话存储，保存后不回显，不�
 
 ## English
 
-Applies to extension version 1.0.3, updated 2026-12-03. This notice does not cover the separate web app or older packages.
+Applies to extension version 1.1.0, updated 2026-12-04. This notice does not cover the separate web app or older packages.
 
 Free translation needs no account or key. AI translation is optional. Before connecting your own API, review the following information about costs, data, and supported features.
 
@@ -62,8 +62,8 @@ Machine translations, AI output, and dictionary meanings may contain errors, omi
 
 ### Currently supported features
 
-- Translating English webpage text or selected paragraphs into Chinese, with some English expressions retained inline.
-- Contextual word cards, English retention levels, and meaning-display settings.
+- Translating English into Chinese, or German into Chinese or English, with selected source expressions retained inline.
+- Contextual word cards, source-language retention levels, and meaning-display settings.
 - Restoring originals, showing existing translations, and an optional floating page button.
 
 PDFs, image OCR, video subtitles, input-field translation, and other source languages are not currently supported. Website structure, login restrictions, and provider availability may affect extraction and translation. Code and link destinations are protected, while visible link text participates in prose translation. Paragraphs that cannot be safely restored remain in their original form.

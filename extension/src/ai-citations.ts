@@ -40,10 +40,16 @@ export class CitationError extends TranslationError {
 
 /** IDs avoid asking the model to copy the same long, formatted sentence for
  * every vocabulary occurrence. All references are resolved locally, in scope. */
-export function citationSources(blocks: SourceBlock[]) {
-  const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+export function citationSources(
+  blocks: SourceBlock[],
+  sourceLanguage: "en" | "de" = "en",
+) {
+  const segmenter = new Intl.Segmenter(sourceLanguage, {
+    granularity: "sentence",
+  });
   return blocks.map((block) => ({
     block,
+    sourceLanguage,
     sentences: Array.from(
       segmenter.segment(readable(block.masked)),
       (part, i) => ({
@@ -104,7 +110,11 @@ export function citationContainsForm(sentence: string, form: string) {
   );
 }
 
-function sourceForm(form: string, sentence: string) {
+function sourceForm(
+  form: string,
+  sentence: string,
+  language: "en" | "de" = "en",
+) {
   // Code and link destinations remain protected; visible link labels are prose.
   const text = readable(sentence).replace(/⟦PROTECTED_\d+_\d+⟧/g, " ");
   const forms = [...text.matchAll(formPattern(form))].map((match) => match[0]);
@@ -120,6 +130,7 @@ function sourceForm(form: string, sentence: string) {
   ];
   if (unique.length === 1) return unique[0];
   if (unique.length > 1) return form;
+  if (language === "de") return form; // Never apply English inflection repair to German.
   const phrases = [...text.matchAll(learningExpressionPattern)]
     .map((match) => match[0])
     .filter((candidate) => sameLearningExpression(form, candidate));
@@ -157,7 +168,7 @@ function markDeclaredForms(
     return forms.flatMap((form) => {
       if (!/[A-Za-z]/.test(form) || form.length > 250) return [];
       const local = source.sentences.filter(({ text }) =>
-        formPattern(sourceForm(form, text)).test(
+        formPattern(sourceForm(form, text, source.sourceLanguage)).test(
           text.replace(/⟦PROTECTED_\d+_\d+⟧/g, " "),
         ),
       );
@@ -169,7 +180,7 @@ function markDeclaredForms(
       return [
         {
           term,
-          form: sourceForm(form, sentence.text),
+          form: sourceForm(form, sentence.text, source.sourceLanguage),
           searchForm: form,
           sentence: sentence.text,
         },
@@ -279,7 +290,7 @@ export function resolveAICitations(
         return {
           ...segment,
           sentence,
-          text: sourceForm(segment.text, sentence),
+          text: sourceForm(segment.text, sentence, source.sourceLanguage),
         };
       });
       return {

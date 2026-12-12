@@ -241,7 +241,7 @@ try {
         await installController(page);
         await command(page);
         await expect(
-          page.getByText("语境 · 等待英文正文", { exact: true }),
+          page.getByText("语境 · 等待原文正文", { exact: true }),
         ).toBeVisible();
         assert.equal(await page.evaluate(() => window.inputs.length), 0);
         assert.equal(

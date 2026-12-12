@@ -1,12 +1,13 @@
 import type { ArticleDetail, UserWord } from "../../src/lib/types";
 import type { AIProvider } from "./providers";
+import type { LanguagePair } from "./languages";
 
 export type { ArticleDetail, UserWord };
 
 export type Retention = "low" | "medium" | "high";
 export type GlossMode = "all" | "first" | "click";
 export type TranslationMode = "free" | "ai";
-export type ExtensionPreferences = {
+export type ExtensionPreferences = Partial<LanguagePair> & {
   retention: Retention;
   glossMode: GlossMode;
   translationMode?: TranslationMode;
@@ -66,12 +67,18 @@ export type ExtensionMessage =
   | { type: "ww:launcher:prepare"; requestId: string; tabId?: number }
   | { type: "ww:launcher:permission"; requestId: string; granted: boolean }
   | { type: "ww:preferences:get" }
-  | { type: "ww:preferences:set"; retention?: Retention; glossMode?: GlossMode }
+  | ({
+      type: "ww:preferences:set";
+      retention?: Retention;
+      glossMode?: GlossMode;
+    } & Partial<LanguagePair>)
   | {
       type: "ww:job:start";
       input: ArticleInput;
       retention: Retention;
       translationMode?: TranslationMode;
+      sourceLanguage?: LanguagePair["sourceLanguage"];
+      targetLanguage?: LanguagePair["targetLanguage"];
     }
   | { type: "ww:job:get"; id: string; afterRevision?: number }
   | { type: "ww:job:retry"; id: string }
@@ -86,9 +93,12 @@ export type ContentMessage =
   | { type: "ww:show-translation" }
   | { type: "ww:page-state" }
   | { type: "ww:launcher:show"; enabled: boolean }
-  | { type: "ww:gloss"; glossMode: GlossMode };
+  | { type: "ww:gloss"; glossMode: GlossMode }
+  | ({ type: "ww:languages" } & LanguagePair);
 
 export const DEFAULT_CONFIG: ExtensionConfig = {
+  sourceLanguage: "en",
+  targetLanguage: "zh-CN",
   translationMode: "free",
   aiProvider: "",
   aiBaseUrl: "",

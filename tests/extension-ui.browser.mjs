@@ -566,6 +566,27 @@ try {
     assert.deepEqual(externalRequests, []);
   });
 
+  await check("German source and both targets persist without permission or model calls", async () => {
+    const { page, errors, externalRequests } = await fixture("/popup.html");
+    await expect(page.locator("#source-language")).toHaveValue("en");
+    await expect(page.locator('#target-language option[value="en"]')).toBeDisabled();
+    await page.locator("#source-language").selectOption("de");
+    await expect(page.locator('label[for="retention"]')).toHaveText("德语保留密度");
+    await page.locator("#target-language").selectOption("en");
+    await expect(page.locator('label[for="gloss-mode"]')).toHaveText("英语释义");
+    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.config.targetLanguage)).toBe("en");
+    let state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.equal(state.config.sourceLanguage, "de");
+    assert.equal(state.permissionRequests.length, 0);
+    assert.equal(state.messages.some((m) => m.type === "ww:job:start"), false);
+    await page.screenshot({ path: join(screenshots, "popup-german-english.png"), fullPage: true });
+    await page.locator("#source-language").selectOption("en");
+    await expect(page.locator("#target-language")).toHaveValue("zh-CN");
+    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.config.sourceLanguage)).toBe("en");
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+  });
+
   await check("popup intrinsic width survives a narrow initial viewport and enlarged display", async () => {
     // A native popup asks for its preferred size before expanding its viewport.
     // A normal wide browser page cannot catch a viewport-dependent width loop.

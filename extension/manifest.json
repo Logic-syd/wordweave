@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "语境 · 在网页里学英语",
-  "version": "1.0.3",
-  "description": "翻译英文网页并保留有用表达，完成的段落即时显示。默认免费，可选使用自己的 AI Key。",
+  "version": "1.1.0",
+  "description": "翻译英语或德语网页，在中文或英语译文中保留有用的原文表达。默认免费，可选使用自己的 AI Key。",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["https://translate.googleapis.com/*"],

@@ -3,6 +3,12 @@ import type { SourceBlock } from "../../src/lib/markdown";
 import type { Generation, Term } from "../../src/lib/schemas";
 import type { Retention } from "./protocol";
 import {
+  translationLanguages,
+  hasTargetProse,
+  targetName,
+  type LanguagePair,
+} from "./languages";
+import {
   requestJson,
   requestQueue,
   TranslationError,
@@ -57,7 +63,9 @@ export async function freeTranslation(
   fetcher: typeof fetch,
   onProgress?: (completed: number, total: number) => void,
   onParagraph?: (result: Generation, source: SourceBlock) => Promise<void>,
+  pair: Partial<LanguagePair> = {},
 ): Promise<Generation> {
+  const languages = translationLanguages(pair);
   const queue = requestQueue(2);
   const controller = new AbortController();
   const textCache = new Map<string, Promise<string>>();
@@ -73,8 +81,8 @@ export async function freeTranslation(
           const url = new URL(FREE_TRANSLATION_ENDPOINT);
           url.search = new URLSearchParams({
             client: "gtx",
-            sl: "en",
-            tl: "zh-CN",
+            sl: languages.sourceLanguage,
+            tl: languages.targetLanguage,
             dt: "t",
             q: piece,
           }).toString();
@@ -219,10 +227,10 @@ export async function freeTranslation(
         const translatedProse = chinese.replace(/⟦PROTECTED_\d+_\d+⟧/g, " ");
         if (
           (sourceProse.match(/[A-Za-z]+/g)?.length ?? 0) >= 5 &&
-          !/[\u3400-\u9fff]/.test(translatedProse)
+          !hasTargetProse(sourceProse, translatedProse, languages)
         )
           throw new TranslationError(
-            "免费服务没有返回中文译文，已保留原文。请重试。",
+            `免费服务没有返回${targetName(languages.targetLanguage)}译文，已保留原文。请重试。`,
             false,
             "paragraph",
           );
@@ -232,6 +240,7 @@ export async function freeTranslation(
           retention,
           `f${index}`,
           "免费翻译",
+          languages,
         );
         terms.push(...paragraphTerms);
         return await emit(
