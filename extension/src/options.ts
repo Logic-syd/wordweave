@@ -14,9 +14,17 @@ import {
   isAIProvider,
   validateProvider,
 } from "./providers";
+import { bindAppearancePage } from "./appearance-page";
+import { bindAppearancePicker } from "./appearance-picker";
 
 const embedded = new URLSearchParams(location.search).get("popup") === "ai";
-if (embedded) document.body.classList.add("embedded");
+if (embedded) {
+  document.body.classList.add("embedded");
+  // The popup keeps its own picker above this frame so AI drafts stay mounted.
+  bindAppearancePage();
+} else {
+  bindAppearancePicker();
+}
 
 const form = document.querySelector<HTMLFormElement>("#config-form")!;
 const key = document.querySelector<HTMLInputElement>("#ai-key")!;

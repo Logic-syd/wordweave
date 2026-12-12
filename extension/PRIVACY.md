@@ -1,6 +1,6 @@
 # 语境插件隐私说明 · Wordweave Extension Privacy Notice
 
-适用于 1.1.0，更新于 2026-12-04。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
+适用于 1.1.1，更新于 2026-12-12。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
 
 ## 简体中文
 
@@ -28,7 +28,7 @@
 
 - API Key 仅存于扩展的 `chrome.storage.session` 会话存储，仅插件受信任页面和后台可访问，不写入长期设置或翻译缓存。关闭设置页、后台暂时休眠不会清除 Key；重启浏览器、禁用、更新或重新加载插件后需重新填写。
 - 设置页和弹窗通过消息只获取“已配置”状态，不获取保存的完整 Key。保存后清空输入框；普通偏好修改不要求重新填写 Key。只有用户输入新 Key 时才向后台提交凭据。
-- 翻译偏好、服务地址和模型名称存于 `chrome.storage.local`，不通过浏览器账号同步。
+- 主题色、显示模式、翻译偏好、服务地址和模型名称存于 `chrome.storage.local`，不通过浏览器账号同步。切换外观不会发送网页内容或重新翻译。
 - 标题、来源网址、原文和译文作为本机翻译缓存保存，最多 20 条、3 MiB，超限淘汰旧结果。
 - 从旧版升级时，将原来长期保存的 Key 转入本次会话并移除长期副本，同时清除旧版网站访问令牌。旧版文章和收藏记录单独保留，本版不提供文章库界面。
 
@@ -46,7 +46,7 @@
 
 ## English
 
-Applies to version 1.1.0, updated 2026-12-04. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
+Applies to version 1.1.1, updated 2026-12-12. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
 
 ### Limited use
 
@@ -72,7 +72,7 @@ Saving AI settings first stages the submitted key, destination and save identifi
 
 - Keys are held only in the extension's `chrome.storage.session`, accessible to trusted extension pages and the background worker. They are not written to persistent preferences or translation caches. Closing settings or suspending the worker does not clear the key. Restarting the browser, disabling, updating, or reloading the extension requires entering it again.
 - Settings and popup messages return only whether a key is configured, never the saved key itself. Saving clears the input. Preference changes do not require re-entering a key; credentials are submitted to the worker only when you enter a new key.
-- Preferences, service addresses, and model names use `chrome.storage.local`, without browser-account synchronization.
+- Theme, display mode, translation preferences, service addresses and model names use `chrome.storage.local`, without browser-account synchronization. Changing appearance does not send page content or trigger translation.
 - Titles, source URLs, source text, and translations are cached locally, up to 20 entries or 3 MiB, with older entries evicted automatically.
 - Upgrading moves an older persistently saved key into the current browser session and removes its persistent copy, along with obsolete website-access tokens. Older article and favorite records are preserved separately; this version has no article-library interface.
 

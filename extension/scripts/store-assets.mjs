@@ -209,6 +209,7 @@ try {
     "content.js",
     "popup.js",
     "options.js",
+    "appearance-info.js",
     "ui.css",
     "popup.html",
     "options.html",

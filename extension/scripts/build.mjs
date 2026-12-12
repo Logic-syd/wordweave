@@ -13,9 +13,13 @@ await cp(path.join(root, "static"), dist, { recursive: true });
 await cp(path.join(root, "manifest.json"), path.join(dist, "manifest.json"));
 const bundle = await build({
   absWorkingDir: path.resolve(root, ".."),
-  entryPoints: ["background", "popup", "options", "content"].map((file) =>
-    path.join(root, "src", `${file}.ts`),
-  ),
+  entryPoints: [
+    "background",
+    "popup",
+    "options",
+    "content",
+    "appearance-info",
+  ].map((file) => path.join(root, "src", `${file}.ts`)),
   outdir: dist,
   bundle: true,
   format: "iife",

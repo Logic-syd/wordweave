@@ -8,7 +8,11 @@
 
 支持英语→中文、德语→中文和德语→英语：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
 
-**当前开发候选为 1.1.0，包含德语翻译，尚未提交商店。已发布版本以 Chrome 商店为准。**
+**当前自测版为 1.1.1，包含免费皮肤和德语翻译，尚未提交商店。已发布版本以 Chrome 商店为准。**
+
+### 免费皮肤（1.1.1）
+
+点击插件弹窗右上角的调色盘或设置页的「外观」，可选樱花粉、雾蓝、松叶绿或石墨灰，再选跟随系统、浅色或深色。默认使用樱花粉并跟随系统。选中即生效并自动保存在这台设备上。已经打开的词卡和网页面板会同步更新，无需再次翻译。网页沿用原来的背景和正文字体。详见[外观功能和后续设想](../docs/extension-appearance.md)。
 
 ### 德语翻译（1.1.0 开发版）
 
@@ -24,7 +28,7 @@
 
 1.0.1 修复普通文章里带股票、批注等行内按钮／SVG 时整段被跳过的问题。提取器忽略控件标签，翻译其余完整正文并保留链接；该类段落在原文下方显示译文，原按钮与事件保持原位。按钮状态改变不撤掉译文，原正文或链接改变时丢弃旧译文。操作控件行、表单、输入框和媒体仍不作为文章正文。`npm run test:extension:news` 使用自写的同类新闻页面结构验证；云环境访问用户提供的 CNBC 链接返回 403，未取得该页实时 DOM，不宣称已经完成 CNBC 原生安装实测。
 
-已提交的 1.0.0 商店资料见[首次提交说明](store/chrome/submission.md)。本分支的 1.1.0 仅准备自测包；完整商店更新资料尚未刷新，`extension:release` 的版本检查会阻止复用旧截图。开发构建仍使用 `npm run extension:dev`。
+已提交的 1.0.0 商店资料见[首次提交说明](store/chrome/submission.md)。本分支的 1.1.1 仅准备自测包。完整商店更新资料尚未刷新，`extension:release` 的版本检查会阻止复用旧截图。开发构建仍使用 `npm run extension:dev`。
 
 0.4.8 修复 DeepSeek 返回词卡时因标题大小写、共享词条的单复数、原句格式差异而中断翻译的问题。插件提供原句编号并在本机还原引用；能确定对应关系的表达恢复成原文实际写法。没有标成词卡、但已有定义且能对应原文的英文会在本地补上词卡，不增加请求。编造原句、跨段误引用及无依据的表达仍会拒绝；一次自动重试会得到具体的引用纠错提示。隔离旧 AI 缓存，免费翻译不受影响。
 
@@ -103,7 +107,9 @@ The browser translation tool in **语境 · Wordweave**, maintained in the same 
 
 The extension translates English into Chinese, and German into Chinese or English, with useful source expressions retained inline. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
 
-**The current development candidate is 1.1.0 and adds German → Chinese / English. It has not been submitted to the store; the store listing determines the published version.**
+**The current self-test build is 1.1.1 and includes free themes and German → Chinese / English. The store listing determines the published version.**
+
+Open the palette in the top right of the popup or choose Appearance (`外观`) in settings. Choose Sakura Pink, Mist Blue, Pine Green or Graphite Gray and independently select System, Light or Dark. Sakura Pink with System is the default. Changes are saved locally and update existing word cards and translations without making another translation request. The page keeps its own background and font.
 
 Version 1.0.3 translates visible link wording with its surrounding sentence instead of forcing the entire label to stay English. Exact destinations and titles are restored locally. Free and AI modes share this rule without a separate request per link; missing, repeated or misordered link markers keep the paragraph original. English words adjacent to term buttons receive spaces, including across emphasis or links. Clicking a word card inside a link does not navigate away. Older cached translations are isolated; the web app's default Markdown protection is unchanged.
 

@@ -10,12 +10,20 @@
   <body class="popup">
     <main id="translation-view">
       <header class="brand">
-        <img src="icons/icon-48.png" width="42" height="42" alt="" />
+        <span class="brand-mark" aria-hidden="true"></span>
         <div>
           <h1>语境</h1>
           <p>读懂，也记住。</p>
         </div>
         <span id="mode-badge" class="badge">免费翻译</span>
+        <button
+          id="appearance-toggle"
+          class="appearance-toggle"
+          type="button"
+          title="外观"
+          aria-label="外观"
+          aria-haspopup="dialog"
+        ></button>
       </header>
       <div class="language-pair" aria-label="翻译语言">
         <div>
@@ -103,7 +111,22 @@
       <p id="privacy" class="privacy">点击翻译，正文才会发送给 Google。</p>
       <footer class="popup-footer">
         <button id="settings" class="text-button" type="button">
-          <span aria-hidden="true">⚙</span>AI 设置
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M10 2h4l.6 2.7 2.5 1.4 2.7-.7 2 3.5-2 2v2.2l2 2-2 3.5-2.7-.7-2.5 1.4L14 22h-4l-.6-2.7-2.5-1.4-2.7.7-2-3.5 2-2v-2.2l-2-2 2-3.5 2.7.7 2.5-1.4Z"
+            />
+            <circle cx="12" cy="12" r="3.5" />
+          </svg>
+          AI 设置
         </button>
         <span class="popup-policy-links">
           <a href="usage.html" target="_blank" rel="noopener">使用须知</a>
@@ -127,6 +150,14 @@
           <h2>AI 设置</h2>
           <p>可选，使用你自己的 Key</p>
         </div>
+        <button
+          id="settings-appearance-toggle"
+          class="appearance-toggle"
+          type="button"
+          title="外观"
+          aria-label="外观"
+          aria-haspopup="dialog"
+        ></button>
       </header>
       <iframe id="settings-frame" title="AI 服务与密钥设置"></iframe>
     </section>

@@ -44,7 +44,7 @@ try {
   await cp(join(repository, "extension/static"), staticDirectory, { recursive: true });
   await build({
     absWorkingDir: repository,
-    entryPoints: ["options", "popup"].map((name) => join(repository, "extension/src", `${name}.ts`)),
+    entryPoints: ["options", "popup", "appearance-info"].map((name) => join(repository, "extension/src", `${name}.ts`)),
     outdir: staticDirectory,
     bundle: true,
     platform: "browser",
@@ -136,9 +136,15 @@ try {
       return route.continue();
     });
     await context.addInitScript(({ config, library, grantPermission, permissionDelay, baseURL }) => {
+      // Only appearance survives a fixture reload. The popup and its settings
+      // iframe share one simulated worker and receive the same local changes.
+      const appearanceKey = "wordweave.appearance";
+      const listeners = window.parent.__extensionStorageListeners ??= new Set();
       const state = window.__extensionUIFixture = window.parent !== window ? window.parent.__extensionUIFixture : {
         config,
         library,
+        appearance: JSON.parse(sessionStorage.getItem(appearanceKey)) ?? { theme: "sakura", mode: "system" },
+        failAppearanceSave: false,
         messages: [],
         responses: [],
         permissionRequests: [],
@@ -170,6 +176,16 @@ try {
             state.messages.push(structuredClone(message));
             let data;
             switch (message.type) {
+              case "ww:appearance:get": data = state.appearance; break;
+              case "ww:appearance:set": {
+                if (state.failAppearanceSave) return { ok: false, error: "外观保存失败，请重试。" };
+                const oldValue = state.appearance;
+                data = state.appearance = { ...oldValue, ...message.patch };
+                sessionStorage.setItem(appearanceKey, JSON.stringify(data));
+                for (const listener of listeners)
+                  listener(structuredClone({ [appearanceKey]: { oldValue, newValue: data } }), "local");
+                break;
+              }
               case "ww:config:get": data = publicConfig(); break;
               case "ww:launcher:get": data = { enabled: state.launcherEnabled }; break;
               case "ww:launcher:set": state.launcherEnabled = message.enabled; data = { enabled: message.enabled }; break;
@@ -232,7 +248,13 @@ try {
           executeScript: async (options) => { state.injectedScripts.push(options); return []; },
         },
         storage: {
-          onChanged: { addListener: () => {}, removeListener: () => {} },
+          onChanged: {
+            addListener(listener) {
+              listeners.add(listener);
+              window.addEventListener("pagehide", () => listeners.delete(listener), { once: true });
+            },
+            removeListener: (listener) => listeners.delete(listener),
+          },
           local: { get: async () => ({}), set: async () => {} },
         },
       };
@@ -583,6 +605,162 @@ try {
     await page.locator("#source-language").selectOption("en");
     await expect(page.locator("#target-language")).toHaveValue("zh-CN");
     await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.config.sourceLanguage)).toBe("en");
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+  });
+
+  async function checkAppearanceDialog(page) {
+    const dialog = page.locator("#appearance-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("[data-theme-choice]")).toHaveCount(4);
+    await expect(dialog.locator("[data-mode-choice]")).toHaveCount(3);
+    assert.ok(await dialog.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      return bounds.left >= 0 && bounds.right <= innerWidth &&
+        element.scrollWidth <= element.clientWidth &&
+        document.documentElement.scrollWidth <= innerWidth;
+    }), "Appearance controls overflow the narrow viewport");
+  }
+
+  async function checkAppearanceEffects(page, config = defaults) {
+    const state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.deepEqual(state.config, config);
+    assert.deepEqual(state.library, fixtureLibrary);
+    assert.deepEqual(state.permissionRequests, []);
+    assert.deepEqual(state.injectedScripts, []);
+    assert.deepEqual(state.openedTabs, []);
+    assert.deepEqual(state.tabMessages.filter(({ message }) => message.type !== "ww:page-state"), []);
+    const allowed = ["ww:config:get", "ww:launcher:get", "ww:appearance:get", "ww:appearance:set"];
+    assert.deepEqual(state.messages.filter(({ type }) => !allowed.includes(type)), []);
+    return state;
+  }
+
+  await check("free appearance offers four distinct themes, follows system changes and remembers manual overrides", async () => {
+    const { page, errors, externalRequests } = await fixture("/popup.html", { viewport: { width: 370, height: 600 }, deviceScaleFactor: 2 });
+    const root = page.locator("html");
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(root).toHaveAttribute("data-ww-scheme", "light");
+    await page.locator("#appearance-toggle").click();
+    await checkAppearanceDialog(page);
+    await expect(page.locator("[data-mode-choice=system]")).toBeChecked();
+    await expect(page.locator("[data-theme-choice=sakura]")).toBeChecked();
+    await page.screenshot({ path: join(screenshots, "appearance-picker.png"), animations: "disabled" });
+    const accents = new Set();
+    for (const theme of ["sakura", "mist", "pine", "graphite"]) {
+      const choice = page.locator(`[data-theme-choice="${theme}"]`);
+      await choice.check();
+      await expect(choice).toBeChecked();
+      await expect(root).toHaveAttribute("data-ww-theme", theme);
+      const accent = await choice.evaluate((el) => getComputedStyle(el.parentElement.querySelector(".theme-swatch")).backgroundColor);
+      await expect(page.locator("#convert-article")).toHaveCSS("background-color", accent);
+      accents.add(accent);
+    }
+    assert.equal(accents.size, 4);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(root).toHaveAttribute("data-ww-scheme", "dark");
+    await expect(root).toHaveCSS("color-scheme", "dark");
+    await page.locator("[data-mode-choice=light]").check();
+    await expect(root).toHaveAttribute("data-ww-scheme", "light");
+    await expect(root).toHaveCSS("color-scheme", "light");
+    await page.locator("[data-mode-choice=dark]").check();
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(root).toHaveAttribute("data-ww-scheme", "dark");
+    const state = await checkAppearanceEffects(page);
+    assert.deepEqual(state.appearance, { theme: "graphite", mode: "dark" });
+    assert.deepEqual(state.messages.filter(({ type }) => type === "ww:appearance:set").map(({ patch }) => patch),
+      [{ theme: "mist" }, { theme: "pine" }, { theme: "graphite" }, { mode: "light" }, { mode: "dark" }]);
+    await page.reload();
+    await expect(root).toHaveAttribute("data-ww-theme", "graphite");
+    await expect(root).toHaveAttribute("data-ww-scheme", "dark");
+    await page.screenshot({ path: join(screenshots, "appearance-graphite-dark.png"), animations: "disabled" });
+    await page.locator("#appearance-toggle").click();
+    await expect(page.locator("[data-theme-choice=graphite]")).toBeChecked();
+    await expect(page.locator("[data-mode-choice=dark]")).toBeChecked();
+    await page.locator("[data-mode-choice=system]").check();
+    await expect(root).toHaveAttribute("data-ww-scheme", "light");
+    await page.locator("#appearance-close").click();
+    await expect(page.locator("#appearance-dialog")).toBeHidden();
+    await checkAppearanceEffects(page);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+  });
+
+  await check("rapid edits survive delayed responses and apply on both read-only info pages", async () => {
+    const { page, errors, externalRequests } = await fixture("/popup.html", { viewport: { width: 370, height: 600 } });
+    await page.locator("#appearance-toggle").click();
+    await page.evaluate(() => {
+      // Simulate delayed local storage events and responses arriving out of order.
+      window.__extensionStorageListeners.clear();
+      const send = chrome.runtime.sendMessage;
+      chrome.runtime.sendMessage = async (message) => {
+        const reply = await send(message);
+        if (message.patch?.theme) await new Promise(resolve => setTimeout(resolve, 70));
+        return reply;
+      };
+      document.querySelector("[data-theme-choice=pine]").click();
+      document.querySelector("[data-mode-choice=dark]").click();
+    });
+    await expect(page.locator("#appearance-status")).toHaveText("已保存");
+    await expect(page.locator("html")).toHaveAttribute("data-ww-theme", "pine");
+    await expect(page.locator("html")).toHaveAttribute("data-ww-scheme", "dark");
+    for (const file of ["privacy.html", "usage.html"]) {
+      await page.goto(new URL(file, page.url()).href);
+      await expect(page.locator("html")).toHaveAttribute("data-ww-theme", "pine");
+      await expect(page.locator("html")).toHaveAttribute("data-ww-scheme", "dark");
+      await expect(page.locator(".appearance-toggle")).toHaveCount(0);
+      const state = await checkAppearanceEffects(page);
+      assert.deepEqual(state.messages, [{ type: "ww:appearance:get" }]);
+    }
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+  });
+
+  await check("appearance changes update embedded settings without resetting or sending a draft key", async () => {
+    const { page, errors, externalRequests } = await fixture("/popup.html", { viewport: { width: 370, height: 600 } });
+    await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
+    await page.locator("#translation-service").selectOption("ai");
+    const settings = page.frameLocator("#settings-frame");
+    await settings.locator("#ai-provider").selectOption("openai");
+    await settings.locator("#ai-key").fill("fixture-appearance-draft");
+    await page.locator("#settings-appearance-toggle").click();
+    await checkAppearanceDialog(page);
+    await page.locator("[data-theme-choice=mist]").check();
+    await page.locator("[data-mode-choice=dark]").check();
+    await expect(settings.locator("html")).toHaveAttribute("data-ww-theme", "mist");
+    await expect(settings.locator("html")).toHaveAttribute("data-ww-scheme", "dark");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#appearance-dialog")).toBeHidden();
+    await expect(settings.locator("#ai-provider")).toHaveValue("openai");
+    await expect(settings.locator("#ai-key")).toHaveValue("fixture-appearance-draft");
+    const state = await checkAppearanceEffects(page);
+    assert.ok(!JSON.stringify(state.messages).includes("fixture-appearance-draft"));
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+  });
+
+  await check("appearance save failure restores the last saved choice and leaves the configured AI key intact", async () => {
+    const config = { ...defaults, translationMode: "ai", aiProvider: "deepseek", aiBaseUrl: "https://api.deepseek.com/v1", aiApiKey: "fixture-appearance-saved" };
+    const { page, errors, externalRequests } = await fixture("/options.html", { config, viewport: { width: 320, height: 700 } });
+    await expect(page.locator("#key-state")).toContainText("Key 已配置");
+    await page.locator("#appearance-toggle").click();
+    await checkAppearanceDialog(page);
+    await page.locator("[data-theme-choice=pine]").check();
+    await expect(page.locator("html")).toHaveAttribute("data-ww-theme", "pine");
+    await page.evaluate(() => { window.__extensionUIFixture.failAppearanceSave = true; });
+    await page.locator("[data-theme-choice=mist]").click();
+    await expect(page.locator("#appearance-status")).toContainText("外观保存失败");
+    await expect(page.locator("[data-theme-choice=pine]")).toBeChecked();
+    await expect(page.locator("html")).toHaveAttribute("data-ww-theme", "pine");
+    const state = await checkAppearanceEffects(page, config);
+    assert.deepEqual(state.appearance, { theme: "pine", mode: "system" });
+    assert.ok(!JSON.stringify([state.messages, state.responses]).includes(config.aiApiKey));
+    await page.evaluate(() => { window.__extensionUIFixture.failAppearanceSave = false; });
+    await page.locator("[data-theme-choice=mist]").check();
+    await expect(page.locator("#appearance-status")).toHaveText("已保存");
+    await expect(page.locator("html")).toHaveAttribute("data-ww-theme", "mist");
+    await page.locator("#appearance-close").click();
+    await expect(page.locator("#key-state")).toContainText("Key 已配置");
+    await checkAppearanceEffects(page, config);
     assert.deepEqual(errors, []);
     assert.deepEqual(externalRequests, []);
   });

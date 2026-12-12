@@ -8,12 +8,16 @@ import {
   type PageState,
 } from "./protocol";
 import { AI_PROVIDERS, isAIProvider } from "./providers";
+import { bindAppearancePicker } from "./appearance-picker";
 import {
   translationLanguages,
   sourceName,
   type SourceLanguage,
   type TargetLanguage,
 } from "./languages";
+
+bindAppearancePicker();
+
 const sourceLanguage =
   document.querySelector<HTMLSelectElement>("#source-language")!;
 const targetLanguage =

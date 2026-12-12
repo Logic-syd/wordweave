@@ -13,6 +13,12 @@ import {
   type TranslationMode,
 } from "./protocol";
 import { translateArticle, discoverModels } from "./translation";
+import {
+  APPEARANCE_KEY,
+  readAppearance,
+  validAppearancePatch,
+  type Appearance,
+} from "./appearance";
 import { translationLanguages, type LanguagePair } from "./languages";
 import { inferAIProvider, isAIProvider, validateProvider } from "./providers";
 import {
@@ -748,11 +754,34 @@ async function startJob(
   launch(job, value);
   return { id: job.id, status: job.status };
 }
-function uiSender(sender: chrome.runtime.MessageSender): boolean {
+async function loadAppearance(): Promise<Appearance> {
+  const values = await chrome.storage.local.get(APPEARANCE_KEY);
+  return readAppearance(values[APPEARANCE_KEY]);
+}
+async function updateAppearance(patch: Partial<Appearance>) {
+  const previous = await loadAppearance();
+  const appearance = { ...previous, ...patch };
+  if (previous.theme === appearance.theme && previous.mode === appearance.mode)
+    return previous;
+  await chrome.storage.local.set({ [APPEARANCE_KEY]: appearance });
+  // Only notify already-injected scripts. No URL access, injection or reload.
+  const tabs = await chrome.tabs.query({}).catch(() => []);
+  for (const { id } of tabs) {
+    if (id === undefined) continue;
+    void chrome.tabs
+      .sendMessage(id, { type: "ww:appearance:changed", appearance })
+      .catch(() => undefined);
+  }
+  return appearance;
+}
+function extensionSender(
+  sender: chrome.runtime.MessageSender,
+  files: readonly string[],
+): boolean {
   if (!sender.url) return false;
   try {
     const url = new URL(sender.url);
-    return ["popup.html", "options.html"].some(
+    return files.some(
       (file) =>
         `${url.protocol}//${url.host}${url.pathname}` ===
         chrome.runtime.getURL(file),
@@ -778,11 +807,16 @@ async function handle(
     typeof message.type !== "string"
   )
     throw new RequestError("此消息来源不受信任。", 403);
-  const trusted = uiSender(sender);
+  const trusted = extensionSender(sender, ["popup.html", "options.html"]);
   const page = pageSender(sender);
-  if (!trusted && !page) throw new RequestError("此消息来源不受信任。", 403);
+  const info =
+    message.type === "ww:appearance:get" &&
+    extensionSender(sender, ["privacy.html", "usage.html"]);
+  if (!trusted && !page && !info)
+    throw new RequestError("此消息来源不受信任。", 403);
   if (
     [
+      "ww:appearance:set",
       "ww:config:get",
       "ww:config:set",
       "ww:config:prepare",
@@ -801,6 +835,12 @@ async function handle(
   await initialize();
   const msg = message as ExtensionMessage;
   switch (msg.type) {
+    case "ww:appearance:get":
+      return serial(loadAppearance);
+    case "ww:appearance:set":
+      if (!validAppearancePatch(msg.patch))
+        throw new RequestError("外观设置无效。", 400);
+      return serial(() => updateAppearance(msg.patch));
     case "ww:launcher:get":
       return launcherState();
     case "ww:launcher:prepare":

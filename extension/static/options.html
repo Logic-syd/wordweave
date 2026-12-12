@@ -10,11 +10,21 @@
   <body class="options">
     <main class="settings-card">
       <header class="brand">
-        <img src="icons/icon-48.png" width="48" height="48" alt="" />
+        <span class="brand-mark" aria-hidden="true"></span>
         <div>
           <h1>想怎么翻译？</h1>
           <p>默认免费，无需账号。</p>
         </div>
+        <button
+          id="appearance-toggle"
+          class="appearance-toggle"
+          type="button"
+          title="外观"
+          aria-label="外观"
+          aria-haspopup="dialog"
+        >
+          <span>外观</span>
+        </button>
       </header>
       <form id="config-form">
         <fieldset class="mode-picker">

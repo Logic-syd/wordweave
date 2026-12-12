@@ -38,6 +38,7 @@ let worker, browser, context, providerServer, fixtureServer, temporary;
 let providerUrl, fixtureUrl, backgroundCode, storageFile;
 let googleMode = "valid", aiMode = "valid";
 let launcherPage, launcherGranted = false, permissionPromptCalls = 0;
+let launcherInjections = 0;
 const aiGrantedOrigins = new Set();
 let googleRequests = 0, aiRequests = 0, modelsRequests = 0;
 const uiSender = { id: extensionId, url: `${extensionUrl}options.html` };
@@ -174,6 +175,7 @@ function createWorker() {
       registerContentScripts: async (scripts) => { registeredScripts.push(...scripts); },
       unregisterContentScripts: async () => { registeredScripts = []; },
       executeScript: async ({ target, files }) => {
+        launcherInjections++;
         assert.equal(target.tabId, 7); assert.deepEqual(Array.from(files), ["content.js"]);
         assert.ok(launcherPage);
         await launcherPage.addScriptTag({ path: path.join(root, "extension/dist/content.js") });
@@ -331,6 +333,33 @@ try {
   assert.equal(await card.getByRole("button", { name: /收藏|想学|认识/ }).count(), 0);
   await expect(card.getByRole("button", { name: "朗读", exact: true })).toBeVisible();
   await page.screenshot({ path: path.join(results, "desktop-word-card.png"), fullPage: true });
+  launcherPage = page;
+  const host = page.locator("[data-wordweave-ui]");
+  const originalTerm = await term.first().elementHandle();
+  const readingState = () => page.evaluate(() => ({
+    top: scrollY, root: document.documentElement.getAttribute("style"),
+    article: document.querySelector("article").innerHTML,
+  }));
+  const beforeTheme = await readingState();
+  const beforeRequests = providerRequests.length;
+  const initialUnderline = await term.first().evaluate(node => getComputedStyle(node).borderBottomColor);
+  await sendData({ type: "ww:appearance:set", patch: { theme: "pine", mode: "dark" } });
+  await expect(host).toHaveAttribute("data-ww-theme", "pine");
+  await expect(host).toHaveAttribute("data-ww-scheme", "dark");
+  await expect(card).toBeVisible();
+  await expect(card).toHaveCSS("background-color", "rgb(36, 37, 44)");
+  assert.notEqual(await term.first().evaluate(node => getComputedStyle(node).borderBottomColor), initialUnderline);
+  assert.equal(await originalTerm.evaluate(node => node.isConnected), true);
+  assert.deepEqual(await readingState(), beforeTheme);
+  await sendData({ type: "ww:appearance:set", patch: { theme: "sakura", mode: "system" } });
+  await expect(host).toHaveAttribute("data-ww-scheme", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(host).toHaveAttribute("data-ww-scheme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(host).toHaveAttribute("data-ww-scheme", "light");
+  assert.equal(providerRequests.length, beforeRequests);
+  launcherPage = undefined;
+  report("Changing appearance updates the open card and translated terms in place without touching the website, scroll or provider");
   await card.getByRole("button", { name: "关闭词卡" }).click();
   await page.getByRole("button", { name: "切换本段原文与学习版" }).first().click(); await expect(page.locator("h1")).toContainText("React state updates"); await restore();
   assert.equal((await page.locator("article").innerHTML()).replaceAll(' style=""', ""), originalHtml.replaceAll(' style=""', ""));
@@ -648,6 +677,14 @@ try {
   assert.equal(permissionPromptCalls, 1);
   assert.equal(providerRequests.length, beforeGrant);
   await launcherPage.screenshot({ path: path.join(results, "launcher-after-permission.png") });
+  const injectionsBeforeAppearance = launcherInjections;
+  await sendData({ type: "ww:appearance:set", patch: { theme: "mist", mode: "light" } });
+  await expect(launcherPage.locator(".launcher-button")).toHaveCSS("background-color", "rgb(168, 204, 248)");
+  await expect(launcherPage.locator(".panel")).toBeHidden();
+  assert.equal(launcherInjections, injectionsBeforeAppearance);
+  assert.equal(permissionPromptCalls, 1);
+  assert.equal(providerRequests.length, beforeGrant);
+  report("The floating button follows a theme change without a new permission, injection or translation");
   await sendData({ type: "ww:launcher:set", enabled: false });
   await expect(launcherPage.locator(".launcher")).toBeHidden();
   assert.equal(providerRequests.length, beforeGrant);

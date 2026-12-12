@@ -1,6 +1,7 @@
 import type { ArticleDetail, UserWord } from "../../src/lib/types";
 import type { AIProvider } from "./providers";
 import type { LanguagePair } from "./languages";
+import type { Appearance } from "./appearance";
 
 export type { ArticleDetail, UserWord };
 
@@ -51,6 +52,8 @@ export type ArticleInput = {
   blocks: { id: string; markdown: string }[];
 };
 export type ExtensionMessage =
+  | { type: "ww:appearance:get" }
+  | { type: "ww:appearance:set"; patch: Partial<Appearance> }
   | { type: "ww:config:get" }
   | { type: "ww:config:set"; config: ExtensionConfigUpdate }
   | {
@@ -88,6 +91,7 @@ export type PageState = {
   hasResult: boolean;
 };
 export type ContentMessage =
+  | { type: "ww:appearance:changed"; appearance: Appearance }
   | { type: "ww:open"; scope: "article" | "selection" }
   | { type: "ww:restore" }
   | { type: "ww:show-translation" }
