@@ -1,4 +1,5 @@
-import { ui } from "@/lib/ui";
+"use client";
+import { useUI } from "@/components/interface-language";
 import Link from "next/link";
 import { ArrowUpRight, Coffee, Check, ChevronRight } from "lucide-react";
 import { SpriteIcon } from "@/components/sprite-icon";
@@ -10,6 +11,7 @@ export function ArticleCard({
   article: LibraryArticle;
   compact?: boolean;
 }) {
+  const ui = useUI();
   const de = a.mode === "german";
   return (
     <Link
@@ -27,14 +29,14 @@ export function ArticleCard({
           <span className="meta-dot">·</span>
           <span>
             {a.origin === "demo-authored-long"
-              ? "原创练习长文 / Original practice article"
+              ? ui("原创练习长文", "Original practice article")
               : a.id.startsWith("sample-")
                 ? ui("免费范文")
                 : a.origin.startsWith("demo")
                   ? ui("演示文章")
                   : a.origin === "generated"
                     ? ui("生成短文")
-                    : ui("导入文章")}
+                    : ui("导入文章", "Imported article")}
           </span>
         </div>
         <h3>{a.title}</h3>

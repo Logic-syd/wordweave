@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "@/components/interface-language";
 
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
@@ -31,6 +31,7 @@ export function useBrowserAi() {
   return JSON.parse(snapshot) as BrowserAiConfig;
 }
 export function LocalAiNotice() {
+  const ui = useUI();
   const config = useBrowserAi();
   let destination = "";
   try {
@@ -43,8 +44,7 @@ export function LocalAiNotice() {
       <KeyRound size={14} />
       {browserAiReady(config) ? (
         <>
-          {ui("使用我的 API ·")}
-          {destination} / {config.model}
+          {ui("使用我的 API ·")} {destination} / {config.model}
         </>
       ) : (
         <>{ui("范文、朗读和收藏免费使用；AI 功能需填写自己的 Key。")}</>
@@ -54,6 +54,7 @@ export function LocalAiNotice() {
   );
 }
 export function BrowserAiSettings() {
+  const ui = useUI();
   return useHydrated() ? (
     <SettingsForm />
   ) : (
@@ -64,6 +65,7 @@ export function BrowserAiSettings() {
   );
 }
 function SettingsForm() {
+  const ui = useUI();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   async function exportData() {
@@ -94,16 +96,16 @@ function SettingsForm() {
       link.download = "wordweave-learning.json";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMessage(ui("已导出文章、词条和练习记录，不包含 API Key。"));
+      setMessage("已导出文章、词条和练习记录，不包含 API Key。");
     } catch {
-      setError(ui("导出失败，请检查浏览器存储权限。"));
+      setError("导出失败，请检查浏览器存储权限。");
     }
   }
   return (
     <main className="page api-settings-page">
       <span className="skill-kicker" data-skill="read">
         <KeyRound size={16} />
-        {ui("我的 API / MY API")}
+        {ui("我的 API")}
       </span>
       <h1>{ui("免费学习，AI 按需开启。")}</h1>
       <p className="page-subtitle">
@@ -112,12 +114,12 @@ function SettingsForm() {
       <BrowserAiConnection />
       {message && (
         <p className="practice-notice" role="status">
-          {message}
+          {ui(message)}
         </p>
       )}
       {error && (
         <p className="practice-notice error" role="alert">
-          {error}
+          {ui(error)}
         </p>
       )}
       <section className="local-data-note">
@@ -141,8 +143,10 @@ function SettingsForm() {
           {ui("导出学习记录（不含 Key）")}
         </button>
         <p>
-          JSON 备份不包含音频文件，请保留原始音频。 / JSON backups exclude audio
-          files. Keep your original recordings.
+          {ui(
+            "JSON 备份不包含音频文件，请保留原始音频。",
+            "JSON backups exclude audio files. Keep your original recordings.",
+          )}
         </p>
         <Link href="/listen">{ui("去听一段 →")}</Link>
       </section>

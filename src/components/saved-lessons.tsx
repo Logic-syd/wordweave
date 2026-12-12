@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useUI } from "@/components/interface-language";
+import { practiceTitle } from "./daily-lesson";
 import {
   lessonHref,
   lessonKey,
@@ -8,25 +10,29 @@ import {
   savedLessons,
   type SavedLesson,
 } from "@/lib/saved-lessons";
-const labels = {
-  read: "阅读 / Read",
-  listen: "听力 / Listen",
-  speak: "口语 / Speak",
-};
 export function SavedLessons() {
+  const ui = useUI();
+  const labels = {
+    read: ui("阅读"),
+    listen: ui("听力"),
+    speak: ui("口语"),
+  };
   const [items, setItems] = useState<SavedLesson[]>([]),
     [filter, setFilter] = useState("all"),
     [loading, setLoading] = useState(true),
-    [error, setError] = useState("");
+    [error, setError] = useState<"load" | "remove" | null>(null);
   useEffect(() => {
     let live = true;
     const refresh = () => {
       void savedLessons()
         .then((v) => {
-          if (live) setItems(v);
+          if (live) {
+            setItems(v);
+            setError(null);
+          }
         })
         .catch(() => {
-          if (live) setError("无法读取收藏 / Unable to load your library");
+          if (live) setError("load");
         })
         .finally(() => {
           if (live) setLoading(false);
@@ -43,14 +49,19 @@ export function SavedLessons() {
     (item) => filter === "all" || item.skill === filter,
   );
   return (
-    <section className="page saved-lessons" aria-label="我的听说读收藏">
-      <h1>我的库 / My library</h1>
+    <section
+      className="page saved-lessons"
+      aria-label={ui("我的听说读收藏", "Saved lessons")}
+    >
+      <h1>{ui("我的库", "My library")}</h1>
       <p>
-        主动保存的阅读、听力和口语。没保存也可以直接学。 / Your saved reading,
-        listening and speaking. Saving is optional.
+        {ui(
+          "这里收录你保存的阅读、听力和口语练习。",
+          "Find your saved reading, listening and speaking exercises here.",
+        )}
       </p>
       <div className="filter-tabs">
-        {Object.entries({ all: "全部 / All", ...labels }).map(
+        {Object.entries({ all: ui("全部", "All"), ...labels }).map(
           ([value, label]) => (
             <button
               key={value}
@@ -63,40 +74,57 @@ export function SavedLessons() {
           ),
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert">
+          {error === "load"
+            ? ui("无法读取收藏", "Unable to load your library.")
+            : ui("移除失败，请重试", "Could not remove this item. Try again.")}
+        </p>
+      )}
       {loading ? (
-        <p role="status">正在读取 / Loading…</p>
+        <p role="status">{ui("正在读取…")}</p>
       ) : shown.length ? (
         <div className="saved-lesson-grid">
-          {shown.map((item) => (
-            <article key={lessonKey(item)} className="saved-lesson-card">
-              <small>{labels[item.skill]}</small>
-              <h2>
-                <Link href={lessonHref(item)}>{item.title}</Link>
-              </h2>
-              <div>
-                <Link href={lessonHref(item)}>继续学习 / Continue →</Link>
-                <button
-                  type="button"
-                  aria-label={`移出我的库：${item.title}`}
-                  onClick={() => {
-                    void removeSavedLesson(item).catch(() =>
-                      setError(
-                        "移除失败，请重试 / Could not remove. Try again.",
-                      ),
-                    );
-                  }}
-                >
-                  移出 / Remove
-                </button>
-              </div>
-            </article>
-          ))}
+          {shown.map((item) => {
+            const title =
+              item.skill === "listen"
+                ? practiceTitle(ui, item.contentId, item.title)
+                : item.title;
+            return (
+              <article key={lessonKey(item)} className="saved-lesson-card">
+                <small>{labels[item.skill]}</small>
+                <h2>
+                  <Link href={lessonHref(item)}>{title}</Link>
+                </h2>
+                <div>
+                  <Link href={lessonHref(item)}>
+                    {ui("继续学习", "Continue")} →
+                  </Link>
+                  <button
+                    type="button"
+                    aria-label={ui(
+                      `移出我的库：${title}`,
+                      `Remove “${title}” from my library`,
+                    )}
+                    onClick={() => {
+                      void removeSavedLesson(item).catch(() =>
+                        setError("remove"),
+                      );
+                    }}
+                  >
+                    {ui("移出", "Remove")}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <p className="saved-empty">
-          还没有保存。遇到想留的内容，点击「保存到我的库」。 / Nothing saved
-          yet. Save a lesson whenever you want to keep it.
+          {ui(
+            "还没有保存。遇到想留的内容，点击「保存到我的库」。",
+            "Nothing saved yet. Select “Save to my library” to keep a lesson.",
+          )}
         </p>
       )}
     </section>

@@ -21,8 +21,10 @@ test("daily reading defaults to English and German only opens after an explicit 
   await expect(
     modes.getByRole("button", { name: uiName("德语"), exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  // The German form has the longest bilingual controls; all must fit the sidebar.
-  await page.getByLabel(uiName("AI 服务商")).selectOption("deepseek");
+  // The German form has the longest controls; all must fit the sidebar.
+  await page
+    .getByRole("combobox", { name: "AI 服务商", exact: true })
+    .selectOption("deepseek");
   await page.getByLabel(uiName("自己的 API Key")).fill("fixture-layout-key");
   await page.getByLabel(uiName("模型名称")).fill("user-selected-model");
   await page
@@ -85,15 +87,14 @@ test("desktop inbox imports beside contextual reading and preserves Markdown wit
   const left = await inbox.boundingBox(),
     right = await page.locator(".reader-document").boundingBox();
   expect(left!.x + left!.width).toBeLessThan(right!.x);
-  for (const [label, english] of [
-    ["听力", "Listen"],
-    ["口语", "Speak"],
-    ["阅读", "Read"],
-  ]) {
+  const contentWidth = right!.x + right!.width - left!.x;
+  expect(contentWidth).toBeGreaterThan(1000);
+  expect(contentWidth).toBeLessThanOrEqual(1104);
+  for (const label of ["听力", "口语", "阅读"]) {
     const link = page
       .locator("nav.study-nav")
-      .getByRole("link", { name: new RegExp(label) });
-    await expect(link).toContainText(english);
+      .getByRole("link", { name: label, exact: true });
+    await expect(link).toHaveText(label);
     const style = await link.evaluate((el) => ({
       border: getComputedStyle(el).borderTopWidth,
       height: el.getBoundingClientRect().height,
@@ -102,12 +103,14 @@ test("desktop inbox imports beside contextual reading and preserves Markdown wit
     expect(style.height).toBeGreaterThanOrEqual(48);
   }
   await page.screenshot({
-    path: "test-results/bilingual-reading-desktop.png",
+    path: "test-results/zh-reading-desktop.png",
     fullPage: true,
   });
   const original =
     '# State updates\n\nKeep `state` and the condition unchanged.\n\n```js\nconst kept = "<tag> & original";\n```\n\n- Only update when ready.\n';
-  await expect(inbox.getByLabel(uiName("AI 服务商"))).toBeVisible();
+  await expect(
+    inbox.getByRole("combobox", { name: "AI 服务商", exact: true }),
+  ).toBeVisible();
   await expect(inbox.getByLabel(uiName("英文正文"))).toHaveCount(0);
   await inbox
     .getByRole("button", { name: uiName("只导入原文（免费）") })
@@ -132,12 +135,12 @@ test("desktop inbox imports beside contextual reading and preserves Markdown wit
   );
   expect(providerCalls).toEqual([]);
   await page.screenshot({
-    path: "test-results/bilingual-reading-import.png",
+    path: "test-results/zh-reading-import.png",
     fullPage: true,
   });
 });
 
-test("mobile starts with the article and has visible bilingual mode buttons", async ({
+test("mobile starts with the article and has localized mode buttons", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -158,14 +161,16 @@ test("mobile starts with the article and has visible bilingual mode buttons", as
   await page
     .getByRole("button", { name: "导入文章与阅读设置", exact: true })
     .click();
-  await expect(page.getByLabel(uiName("AI 服务商"))).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "AI 服务商", exact: true }),
+  ).toBeVisible();
   await page.getByLabel("释义显示方式").selectOption("click");
   await page
     .getByRole("button", { name: "导入文章与阅读设置", exact: true })
     .click();
   await expect(page.locator(".article-heading h1")).toBeInViewport();
   await page.screenshot({
-    path: "test-results/bilingual-reading-mobile.png",
+    path: "test-results/zh-reading-mobile.png",
     fullPage: true,
   });
   await page
@@ -173,8 +178,8 @@ test("mobile starts with the article and has visible bilingual mode buttons", as
     .getByRole("link", { name: /口语/ })
     .click();
   await expect(page.locator("#sentences .sentence")).toHaveCount(5);
-  await expect(page.locator("nav.study-nav [aria-current=page]")).toContainText(
-    "Speak",
+  await expect(page.locator("nav.study-nav [aria-current=page]")).toHaveText(
+    "口语",
   );
   expect(
     await page.evaluate(
@@ -182,15 +187,15 @@ test("mobile starts with the article and has visible bilingual mode buttons", as
     ),
   ).toBe(true);
   await page.screenshot({
-    path: "test-results/bilingual-speaking-mobile.png",
+    path: "test-results/zh-speaking-mobile.png",
     fullPage: true,
   });
   await page
     .locator("nav.study-nav")
     .getByRole("link", { name: /听力/ })
     .click();
-  await expect(page.locator("nav.study-nav [aria-current=page]")).toContainText(
-    "Listen",
+  await expect(page.locator("nav.study-nav [aria-current=page]")).toHaveText(
+    "听力",
   );
   expect(
     await page.evaluate(

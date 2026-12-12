@@ -1,6 +1,7 @@
+import { pageTitle } from "@/lib/interface-request";
 import { DirectReading } from "@/components/learning-entry";
 import { redirect } from "next/navigation";
-export const metadata = { title: "语境阅读 / Contextual reading" };
+export const generateMetadata = pageTitle("/read");
 export default async function ReadingPage({
   searchParams,
 }: {

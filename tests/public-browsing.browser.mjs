@@ -8,7 +8,7 @@ export async function checkPublicBrowsing(baseURL) {
     executablePath: process.env.CHROMIUM_PATH ?? "/usr/bin/chromium",
     headless: true,
   });
-  const context = await browser.newContext({ baseURL });
+  const context = await browser.newContext({ baseURL, locale: "zh-CN" });
   context.setDefaultTimeout(10000);
   const page = await context.newPage();
   const privateWrites = [];
@@ -90,6 +90,7 @@ export async function checkPublicBrowsing(baseURL) {
 
     const visitor = await browser.newContext({
       baseURL,
+      locale: "zh-CN",
       viewport: { width: 390, height: 844 },
     });
     const mobile = await visitor.newPage();

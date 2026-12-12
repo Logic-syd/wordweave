@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "./interface-language";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,9 +12,10 @@ import { useBrowserAi } from "./browser-ai-settings";
 import { NewForm } from "./new-form";
 
 function InboxForm({ mode }: { mode: "tech" | "german" }) {
+  const ui = useUI();
   const config = useBrowserAi();
   const [data, setData] = useState<{ settings: Settings; due: string[] }>();
-  const [error, setError] = useState("");
+  const [error, setError] = useState(false);
   useEffect(() => {
     let live = true;
     void Promise.all([
@@ -29,7 +30,7 @@ function InboxForm({ mode }: { mode: "tech" | "german" }) {
           });
       })
       .catch(() => {
-        if (live) setError(ui("无法读取导入设置，请检查浏览器存储权限。"));
+        if (live) setError(true);
       });
     return () => {
       live = false;
@@ -38,7 +39,9 @@ function InboxForm({ mode }: { mode: "tech" | "german" }) {
   if (!data)
     return (
       <p role={error ? "alert" : "status"}>
-        {error || ui("正在读取导入设置…")}
+        {error
+          ? ui("无法读取导入设置，请检查浏览器存储权限。")
+          : ui("正在读取导入设置…")}
       </p>
     );
   return (
@@ -66,6 +69,7 @@ export function ArticleInbox({
   daily?: boolean;
   children: ReactNode;
 }) {
+  const ui = useUI();
   const [mode, setMode] = useState(initialMode);
   const router = useRouter();
   function changeMode(next: "tech" | "german") {
@@ -77,11 +81,16 @@ export function ArticleInbox({
       });
   }
   return (
-    <aside className="reading-inbox" aria-label="文章导入与阅读设置">
+    <aside
+      className="reading-inbox"
+      aria-label={ui(
+        "文章导入与阅读设置",
+        "Article import and reading settings",
+      )}
+    >
       <button
         type="button"
         className="inbox-toggle"
-        aria-label="导入文章与阅读设置"
         aria-expanded={expanded}
         aria-controls="reading-inbox-body"
         onClick={() => onExpandedChange(!expanded)}
@@ -95,37 +104,28 @@ export function ArticleInbox({
         className={`inbox-body study-panel${expanded ? " is-open" : ""}`}
       >
         <div className="inbox-heading reading-inbox-heading">
-          <h2 aria-label={ui("文章收件箱")}>
-            <span>文章收件箱</span>
-            <small lang="en">Article inbox</small>
-          </h2>
+          <h2>{ui("文章收件箱")}</h2>
           <Link href="/library" aria-label={ui("我的文章 →")}>
-            <span>
-              我的文章<small lang="en">My articles</small>
-            </span>
+            <span>{ui("我的文章")}</span>
             <ArrowUpRight size={15} aria-hidden="true" />
           </Link>
         </div>
         <div className="segmented inbox-modes" aria-label={ui("文章语言")}>
           <button
             type="button"
-            aria-label={ui("英语")}
             aria-pressed={mode === "tech"}
             className={mode === "tech" ? "selected" : ""}
             onClick={() => changeMode("tech")}
           >
-            <span>英语</span>
-            <small lang="en">English</small>
+            <span>{ui("英语")}</span>
           </button>
           <button
             type="button"
-            aria-label={ui("德语")}
             aria-pressed={mode === "german"}
             className={mode === "german" ? "selected" : ""}
             onClick={() => changeMode("german")}
           >
-            <span>德语</span>
-            <small lang="en">German</small>
+            <span>{ui("德语")}</span>
           </button>
         </div>
         <InboxForm key={mode} mode={mode} />

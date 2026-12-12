@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useLanguage, useUI } from "./interface-language";
 
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Check, Heart, Volume2, X, ChevronDown } from "lucide-react";
@@ -7,18 +7,18 @@ import type { Word, UserWord } from "@/lib/types";
 import { saveSampleWord } from "@/lib/sample-storage";
 import { browserFetch } from "@/lib/browser-api";
 export const statusLabels: Record<string, string> = {
-  NEW: ui("初次遇见"),
-  LEARNING: ui("想学"),
-  KNOWN: ui("认识"),
-  IGNORED: ui("暂不学习"),
+  NEW: "初次遇见",
+  LEARNING: "想学",
+  KNOWN: "认识",
+  IGNORED: "暂不学习",
 };
 const posLabels: Record<string, string> = {
-  noun: ui("名词"),
-  verb: ui("动词"),
-  phrase: ui("短语"),
-  adjective: ui("形容词"),
-  adverb: ui("副词"),
-  other: ui("表达"),
+  noun: "名词",
+  verb: "动词",
+  phrase: "短语",
+  adjective: "形容词",
+  adverb: "副词",
+  other: "表达",
 };
 export function WordCard({
   word,
@@ -31,6 +31,8 @@ export function WordCard({
   onClose: () => void;
   onUpdate: (user: UserWord) => void;
 }) {
+  const ui = useUI();
+  const { language } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -50,7 +52,7 @@ export function WordCard({
     try {
       if (word.id.startsWith("sample-")) {
         onUpdate(saveSampleWord(word.id, data));
-        setMessage(ui("已保存在这个浏览器"));
+        setMessage("已保存在这个浏览器");
         return;
       }
       const response = await (
@@ -67,19 +69,19 @@ export function WordCard({
       setMessage(
         data.favorite !== undefined
           ? data.favorite
-            ? ui("已收藏，初次学习的词已加入待复习")
-            : ui("已取消收藏")
-          : ui("学习状态已保存"),
+            ? "已收藏，初次学习的词已加入待复习"
+            : "已取消收藏"
+          : "学习状态已保存",
       );
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : ui("保存失败"));
+      setMessage(e instanceof Error ? e.message : "保存失败");
     } finally {
       setBusy(false);
     }
   }
   function speak() {
     if (!("speechSynthesis" in window)) {
-      setMessage(ui("当前浏览器不支持语音朗读。"));
+      setMessage("当前浏览器不支持语音朗读。");
       return;
     }
     const voices = window.speechSynthesis.getVoices();
@@ -88,7 +90,9 @@ export function WordCard({
     );
     if (!voice) {
       setMessage(
-        `没有可用的${word.language === "de" ? "德语" : "英语"}语音，请安装对应语音包。 / No ${word.language === "de" ? "German" : "English"} voice is available. Install a voice pack on your device.`,
+        word.language === "de"
+          ? "没有可用的德语语音，请安装对应语音包。"
+          : "没有可用的英语语音，请安装对应语音包。",
       );
       return;
     }
@@ -97,8 +101,7 @@ export function WordCard({
     utterance.lang = voice.lang;
     utterance.voice = voice;
     utterance.rate = 0.85;
-    utterance.onerror = () =>
-      setMessage(ui("语音播放失败，请检查设备语音设置。"));
+    utterance.onerror = () => setMessage("语音播放失败，请检查设备语音设置。");
     window.speechSynthesis.speak(utterance);
   }
   const g = word.grammar;
@@ -116,12 +119,12 @@ export function WordCard({
         <div className="word-drag-handle" />
         <div className="word-topline">
           <span className="eyebrow">
-            {word.language === "de" ? "DEUTSCH" : "ENGLISH"} ·{" "}
-            {posLabels[word.partOfSpeech] ?? ui("表达")}
+            {word.language === "de" ? ui("德语") : ui("英语")} ·{" "}
+            {ui(posLabels[word.partOfSpeech] ?? "表达")}
           </span>
           <button
             className="icon-button"
-            aria-label="关闭词卡"
+            aria-label={ui("关闭词卡", "Close word card")}
             onClick={onClose}
           >
             <X size={20} />
@@ -136,22 +139,22 @@ export function WordCard({
             ) : null}
             {word.lemma}
           </h2>
-          <button className="icon-button" aria-label="朗读词语" onClick={speak}>
+          <button
+            className="icon-button"
+            aria-label={ui("朗读词语", "Read word aloud")}
+            onClick={speak}
+          >
             <Volume2 size={20} />
           </button>
         </div>
         {g.plural && (
           <p className="word-form">
-            {ui("复数 ·")}
-            {g.plural}
+            {ui("复数 ·")} {g.plural}
           </p>
         )}
         {word.partOfSpeech === "verb" && g.infinitive && (
           <p className="word-form">
-            {ui("原形")}
-            {g.infinitive}
-            {ui("· 本句")}
-            {g.currentForm}
+            {ui("原形")} {g.infinitive} {ui("· 本句")} {g.currentForm}
           </p>
         )}
         <p className="context-meaning">{context?.meaning ?? word.meaning}</p>
@@ -237,14 +240,30 @@ export function WordCard({
           {word.user?.favorite ? ui("已收藏") : ui("收藏到生词本")}
         </button>
         <p className="review-rule">
-          {word.user?.status === "KNOWN"
-            ? `主动确认认识后，按 1、3、7、14、30 天间隔复习。 / After choosing Know, review after 1, 3, 7, 14 and 30 days. ${word.user?.dueAt ? ui("下次：") + new Date(word.user.dueAt).toLocaleDateString("zh-CN") : ""}`
-            : ui(
-                "选“想学”或收藏新词后进入待复习队列；听过、说过、读过，都不会自动判定掌握。",
+          {word.user?.status === "KNOWN" ? (
+            <>
+              {ui(
+                "主动确认认识后，按 1、3、7、14、30 天间隔复习。",
+                "After choosing Know, review after 1, 3, 7, 14 and 30 days.",
               )}
+              {word.user.dueAt && (
+                <>
+                  {" "}
+                  {ui("下次：")}{" "}
+                  {new Date(word.user.dueAt).toLocaleDateString(
+                    language === "zh" ? "zh-CN" : "en",
+                  )}
+                </>
+              )}
+            </>
+          ) : (
+            ui(
+              "选“想学”或收藏新词后进入待复习队列；听过、说过、读过，都不会自动判定掌握。",
+            )
+          )}
         </p>
         <div className="word-message" role="status">
-          {message}
+          {ui(message)}
         </div>
       </div>
     </dialog>

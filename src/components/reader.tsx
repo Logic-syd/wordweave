@@ -1,5 +1,6 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useLanguage, useUI } from "./interface-language";
+import type { UI } from "@/lib/ui";
 
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -46,36 +47,81 @@ const GENERATION_STALE_MS = 6 * 60_000;
 const generationStages = [
   {
     id: "preparing",
-    label: ui("准备文章"),
-    description: ui("正在整理正文与学习目标"),
+    label: "准备文章",
+    description: "正在整理正文与学习目标",
   },
   {
     id: "translating",
-    label: ui("生成内容"),
-    description: ui("正在生成学习版"),
+    label: "生成内容",
+    description: "正在生成学习版",
   },
   {
     id: "validating",
-    label: ui("检查内容"),
-    description: ui("正在检查段落对应、代码与词卡"),
+    label: "检查内容",
+    description: "正在检查段落对应、代码与词卡",
   },
   {
     id: "saving",
-    label: ui("保存文章"),
-    description: ui("正在保存学习版与词卡"),
+    label: "保存文章",
+    description: "正在保存学习版与词卡",
   },
 ];
 function timestamp(value: string | null | undefined) {
   const result = value ? Date.parse(value) : NaN;
   return Number.isFinite(result) ? result : 0;
 }
-function elapsedTime(milliseconds: number) {
+function elapsedTime(milliseconds: number, ui: UI) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
-  return seconds < 60
-    ? `${seconds} 秒 / s`
-    : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} 分钟 / min`;
+  if (seconds < 60) return ui(`${seconds} 秒`, `${seconds} s`);
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  return ui(`${clock} 分钟`, `${clock} min`);
+}
+
+// Persisted progress and error strings come from the browser and server
+// generators. Translate them only when displaying them, never in the request.
+function readerMessage(message: string, ui: UI) {
+  const progress = message.match(
+    /^已处理 (\d+) \/ (\d+) 个分块(，部分段落保留原文)?$/,
+  );
+  if (progress)
+    return ui(
+      message,
+      `Processed ${progress[1]} of ${progress[2]} sections.${progress[3] ? " Some paragraphs remain in the original language." : ""}`,
+    );
+  const retry = message.match(/^(.+) 等待约 (\d+) 秒后重试一次。$/);
+  if (retry)
+    return ui(
+      message,
+      `${ui(retry[1])} Retrying once in about ${retry[2]} seconds.`,
+    );
+  const validation = message.match(
+    /^模型输出未通过校验：(.+)。已有版本未受影响。$/,
+  );
+  if (validation)
+    return ui(
+      message,
+      `Validation failed. ${ui(validation[1])} Your previous version is unchanged.`,
+    );
+  const words = message.match(
+    /^实际覆盖 (\d+) 个新词，与设置的 (\d+) 个不一致，已拒绝保存。可重试或调整设置。$/,
+  );
+  if (words)
+    return ui(
+      message,
+      `The model used ${words[1]} new words instead of ${words[2]}. Nothing was saved. Try again or adjust your settings.`,
+    );
+  const density = message.match(
+    /^模型把短段落拆成了过多零散词。该段最多保留 (\d+) 个连续完整表达，其他内容请自然翻译成中文。$/,
+  );
+  if (density)
+    return ui(
+      message,
+      `The model kept too many isolated words. This paragraph allows up to ${density[1]} complete expressions.`,
+    );
+  return ui(message);
 }
 function GenerationElapsed({ startedAt }: { startedAt: number }) {
+  const ui = useUI();
   const hydrated = useHydrated();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -85,8 +131,8 @@ function GenerationElapsed({ startedAt }: { startedAt: number }) {
   }, [startedAt]);
   return (
     <span className="reader-generation-elapsed">
-      {ui("已用时")}
-      {hydrated && startedAt ? elapsedTime(now - startedAt) : "—"}
+      {ui("已用时")}{" "}
+      {hydrated && startedAt ? elapsedTime(now - startedAt, ui) : "—"}
     </span>
   );
 }
@@ -106,6 +152,7 @@ function MarkdownLink({
   href?: string;
   children?: React.ReactNode;
 }) {
+  const ui = useUI();
   const context = useContext(TermContext);
   if (context && href?.startsWith("/__term/")) {
     const occurrence = context.occurrences.find((o) => o.id === href.slice(8));
@@ -122,7 +169,7 @@ function MarkdownLink({
           className={`term-button ${occurrence.word.user?.favorite ? "favorited" : ""}`}
           data-occurrence={occurrence.id}
           disabled={!context.hydrated}
-          aria-label={`查看词卡：${occurrence.form}`}
+          aria-label={ui("查看词卡：", "View word card: ") + occurrence.form}
           onClick={() => context.open(occurrence)}
         >
           {children}
@@ -137,18 +184,22 @@ function MarkdownLink({
     </a>
   );
 }
+function ImagePlaceholder({ alt }: { alt?: string }) {
+  const ui = useUI();
+  return (
+    <span className="reader-image-placeholder">
+      {ui("[图片", "[Image")}
+      {alt ? ui("：", ": ") + alt : ""}]
+    </span>
+  );
+}
 // Stable component identities keep terms, code and keyboard focus mounted while
 // progress feedback or a wordcard updates elsewhere in the reader.
 const readingComponents: Components = {
   a: MarkdownLink,
   // Article and model image URLs are not fetched automatically: they may track
   // readers or be instructions embedded in untrusted source material.
-  img: ({ alt }) => (
-    <span className="reader-image-placeholder">
-      {ui("[图片")}
-      {alt ? `：${alt}` : ""}]
-    </span>
-  ),
+  img: ImagePlaceholder,
   pre: ({ children }) => (
     <div className="code-scroll">
       <pre>{children}</pre>
@@ -183,6 +234,9 @@ export function Reader({
   dailyPart?: 0 | 1;
 }) {
   const hydrated = useHydrated();
+  const ui = useUI();
+  const { language } = useLanguage();
+  const locale = language === "zh" ? "zh-CN" : "en";
   const browserLocal = initial.id.startsWith("local-article-");
   useEffect(() => {
     rememberReading(initial.id);
@@ -241,16 +295,16 @@ export function Reader({
       if (local) {
         try {
           saveSampleProgress(initial.id, data);
-          setSaveState(ui("进度保存在这个浏览器"));
+          setSaveState("进度保存在这个浏览器");
         } catch (error) {
-          setSaveState(error instanceof Error ? error.message : ui("保存失败"));
+          setSaveState(error instanceof Error ? error.message : "保存失败");
         }
         return;
       }
       if (browserLocal) {
         void saveLocalProgress(initial.id, data)
-          .then(() => setSaveState(ui("进度保存在这个浏览器")))
-          .catch(() => setSaveState(ui("本地保存失败，请检查浏览器存储空间")));
+          .then(() => setSaveState("进度保存在这个浏览器"))
+          .catch(() => setSaveState("本地保存失败，请检查浏览器存储空间"));
         return;
       }
       pendingProgress.current = { ...pendingProgress.current, ...data };
@@ -265,11 +319,9 @@ export function Reader({
           keepalive: true,
         })
           .then((r) => {
-            setSaveState(
-              r.ok ? ui("阅读进度已保存") : ui("进度保存失败，请检查连接"),
-            );
+            setSaveState(r.ok ? "阅读进度已保存" : "进度保存失败，请检查连接");
           })
-          .catch(() => setSaveState(ui("进度保存失败，请检查连接")));
+          .catch(() => setSaveState("进度保存失败，请检查连接"));
       }, 400);
     },
     [initial.id, local, browserLocal],
@@ -297,7 +349,7 @@ export function Reader({
         cache: "no-store",
         signal: controller.signal,
       });
-      if (!r.ok) throw new Error(ui("无法查询文章状态"));
+      if (!r.ok) throw new Error("无法查询文章状态");
       const data = (await r.json()) as ArticleDetail;
       setArticle(data);
       setProgressError("");
@@ -321,7 +373,7 @@ export function Reader({
       }
       return data;
     } catch {
-      setProgressError(ui("暂时无法读取最新生成进度，请稍后重试。"));
+      setProgressError("暂时无法读取最新生成进度，请稍后重试。");
       return undefined;
     } finally {
       clearTimeout(timeout);
@@ -379,7 +431,7 @@ export function Reader({
       const result = await r.json().catch(() => null);
       if (!r.ok && r.status !== 409)
         throw new Error(
-          result?.error || ui("生成请求中断，正在读取最新保存结果。"),
+          result?.error || "生成请求中断，正在读取最新保存结果。",
         );
       const latest = await refresh();
       showSuccessfulVersion(latest);
@@ -389,10 +441,10 @@ export function Reader({
       } else {
         setError(
           controller.signal.aborted
-            ? ui("本次等待已结束，正在读取最新保存结果。")
+            ? "本次等待已结束，正在读取最新保存结果。"
             : e instanceof Error
               ? e.message
-              : ui("生成失败，请稍后重试"),
+              : "生成失败，请稍后重试",
         );
         await refresh();
       }
@@ -496,14 +548,14 @@ export function Reader({
       setSelected(null);
       setClickedGloss(new Set());
       setError("");
-      setSaveState(ui("进度保存在这个浏览器"));
+      setSaveState("进度保存在这个浏览器");
       requestAnimationFrame(() => {
         const after = document.getElementById(id)?.getBoundingClientRect().top;
         if (before !== undefined && after !== undefined)
           window.scrollBy({ top: after - before, behavior: "instant" });
       });
     } catch (error) {
-      setError(error instanceof Error ? error.message : ui("保存失败"));
+      setError(error instanceof Error ? error.message : "保存失败");
     }
   }
   function updateWord(user: UserWord) {
@@ -596,6 +648,10 @@ export function Reader({
     totalBlocks,
     Math.max(0, Math.floor(generationProgress?.completed ?? 0)),
   );
+  const completionLabel = ui(
+    `已完成 ${completedBlocks} / ${totalBlocks} 块`,
+    `${completedBlocks} of ${totalBlocks} sections complete`,
+  );
   const de = article.mode === "german";
   const coverage = article.version?.coverage;
   const untranslated = new Map(
@@ -644,7 +700,10 @@ export function Reader({
               disabled={pending}
               hint={
                 local
-                  ? "少：中文更多；多：英文更多。范文立即切换，无需 API。 / Low: more Chinese. High: more English. Samples switch instantly, without an API."
+                  ? ui(
+                      "少：中文更多；多：英文更多。范文立即切换，无需 API。",
+                      "Low keeps less English, high keeps more. Samples switch instantly without an API call.",
+                    )
                   : undefined
               }
             />
@@ -652,7 +711,7 @@ export function Reader({
           <label className="gloss-control">
             {ui("释义")}
             <select
-              aria-label="释义显示方式"
+              aria-label={ui("释义显示方式", "Display meanings")}
               value={gloss}
               onChange={(e) => {
                 setGloss(e.target.value);
@@ -668,7 +727,7 @@ export function Reader({
         {!local && (
           <button
             className="button secondary full"
-            aria-label="生成设置"
+            aria-label={ui("生成设置", "Generation settings")}
             aria-expanded={showSettings}
             onClick={() => setShowSettings(!showSettings)}
           >
@@ -682,7 +741,7 @@ export function Reader({
               <h3>{ui("调整这篇学习材料")}</h3>
               <button
                 className="icon-button"
-                aria-label="关闭生成设置"
+                aria-label={ui("关闭生成设置", "Close generation settings")}
                 onClick={() => setShowSettings(false)}
               >
                 <X size={17} />
@@ -700,8 +759,10 @@ export function Reader({
             ) : article.version &&
               settings.retention !== article.version.settings.retention ? (
               <p className="retention-pending" role="status">
-                当前仍是上一次的学习版。点击下方重新生成后生效。 / The current
-                version stays unchanged until you regenerate below.
+                {ui(
+                  "当前仍是上一次的学习版。点击下方重新生成后生效。",
+                  "Your current version stays the same until you regenerate it below.",
+                )}
               </p>
             ) : null}
             <p className="field-hint">
@@ -758,15 +819,21 @@ export function Reader({
           />
         ) : null}
         {pending && (
-          <section className="reader-generation-status" aria-label="生成进度">
+          <section
+            className="reader-generation-status"
+            aria-label={ui("生成进度", "Generation progress")}
+          >
             <div className="reader-generation-heading">
               <div role="status" aria-live="polite">
                 <LoaderCircle className="spin" size={19} />
-                <strong>{currentStage.description}</strong>
+                <strong>{ui(currentStage.description)}</strong>
               </div>
               <GenerationElapsed startedAt={startedAt} />
             </div>
-            <ol className="reader-generation-stages" aria-label="生成步骤">
+            <ol
+              className="reader-generation-stages"
+              aria-label={ui("生成步骤", "Generation steps")}
+            >
               {generationStages.map((stage, index) => (
                 <li
                   key={stage.id}
@@ -782,29 +849,29 @@ export function Reader({
                   <span aria-hidden="true">
                     {index < stageIndex ? <Check size={12} /> : index + 1}
                   </span>
-                  {stage.label}
+                  {ui(stage.label)}
                 </li>
               ))}
             </ol>
             {totalBlocks > 0 && (
               <div className="reader-generation-blocks">
                 <div>
-                  <strong>
-                    已完成 {completedBlocks} / {totalBlocks} 块 / Completed
-                    chunks
-                  </strong>
+                  <strong>{completionLabel}</strong>
                   <span>{ui("按实际完成的内容更新")}</span>
                 </div>
                 <progress
                   value={completedBlocks}
                   max={totalBlocks}
-                  aria-label={`已完成 ${completedBlocks} 块，共 ${totalBlocks} 块`}
+                  aria-label={ui(
+                    `已完成 ${completedBlocks} 块，共 ${totalBlocks} 块`,
+                    completionLabel,
+                  )}
                 />
               </div>
             )}
             {generationProgress?.message && (
               <p className="reader-generation-detail">
-                {generationProgress.message}
+                {readerMessage(generationProgress.message, ui)}
               </p>
             )}
             <p className="reader-generation-help">
@@ -814,8 +881,7 @@ export function Reader({
             </p>
             {progressError && (
               <p className="reader-generation-connection" role="status">
-                {progressError}
-                {ui("正在自动重试查询，请勿重复提交。")}
+                {ui(progressError)} {ui("正在自动重试查询，请勿重复提交。")}
               </p>
             )}
           </section>
@@ -823,22 +889,21 @@ export function Reader({
         {staleGeneration && (
           <section
             className="reader-generation-status reader-generation-stale"
-            aria-label="生成任务状态"
+            aria-label={ui("生成任务状态", "Generation status")}
           >
             <div className="reader-generation-heading">
               <strong role="status">{ui("进度较长时间没有更新")}</strong>
               <GenerationElapsed startedAt={startedAt} />
             </div>
             <p>
-              {ui("任务可能已中断。最后记录：")}
-              {currentStage.label}
-              {totalBlocks
-                ? `，已完成 ${completedBlocks} / ${totalBlocks} 块 / Completed chunks`
-                : ""}
+              {ui("任务可能已中断。最后记录：")} {ui(currentStage.label)}
+              {totalBlocks ? ` · ${completionLabel}` : ""}
               {ui("。可以先检查最新状态，再决定是否重新生成。")}
             </p>
             {progressError && (
-              <p className="reader-generation-connection">{progressError}</p>
+              <p className="reader-generation-connection">
+                {ui(progressError)}
+              </p>
             )}
             <div className="reader-generation-actions">
               <button className="text-button" onClick={() => void refresh()}>
@@ -864,7 +929,7 @@ export function Reader({
           <div className="error-box reader-error" role="alert">
             <AlertCircle size={17} />
             <div>
-              {article.generationError || error}
+              {readerMessage(article.generationError || error, ui)}
               <button
                 className="text-button"
                 onClick={() =>
@@ -884,7 +949,7 @@ export function Reader({
               <span className="meta-dot">·</span>{" "}
               {de
                 ? (article.version?.settings.level ?? settings.level)
-                : "语境阅读 / Context reading"}
+                : ui("语境阅读", "Contextual reading")}
             </div>
             <h1>{article.title}</h1>
             <div className="reading-meta">
@@ -895,9 +960,12 @@ export function Reader({
                     ? ui("结构化演示 · ")
                     : ""}
                 {article.origin === "daily-deepseek"
-                  ? "免费原创长文 / Free original article"
+                  ? ui("免费原创长文", "Free original article")
                   : article.origin === "demo-authored-long"
-                    ? "原创练习长文（AI 辅助） / Original practice article (AI-assisted)"
+                    ? ui(
+                        "原创练习长文（AI 辅助）",
+                        "AI-assisted practice article",
+                      )
                     : article.origin.includes("generated")
                       ? ui("生成短文")
                       : de
@@ -906,7 +974,8 @@ export function Reader({
               </span>
               {proseWords > 0 && (
                 <span className="reading-length" data-word-count={proseWords}>
-                  {proseWords.toLocaleString()} 英文词 / English words
+                  {proseWords.toLocaleString(locale)}{" "}
+                  {ui("英文词", "English words")}
                 </span>
               )}
               {article.publication && !daily && (
@@ -919,10 +988,9 @@ export function Reader({
               )}
               {article.version && (
                 <span>
-                  {coverage?.newWords.length ?? 0}
-                  {ui("个学习表达")}
+                  {coverage?.newWords.length ?? 0} {ui("个学习表达")}
                   {coverage?.reviewWords.length
-                    ? ` · ${coverage.reviewWords.length} 个复习词 / review words`
+                    ? ` · ${coverage.reviewWords.length} ${ui("个复习词", "review words")}`
                     : ""}
                 </span>
               )}
@@ -977,14 +1045,12 @@ export function Reader({
             <div
               className="notice no-version"
               role="status"
-              aria-label="翻译完成情况"
+              aria-label={ui("翻译完成情况", "Translation status")}
             >
               <AlertCircle size={19} />
               <div>
                 <strong>
-                  {ui("部分翻译完成 ·")}
-                  {untranslated.size}
-                  {ui("段保留原文")}
+                  {ui("部分翻译完成 ·")} {untranslated.size} {ui("段保留原文")}
                 </strong>
                 <p>
                   {ui(
@@ -1019,7 +1085,7 @@ export function Reader({
                 }
               >
                 {view === "learning" && untranslated.has(p.sourceId) && (
-                  <p className="field-hint" lang="zh-CN">
+                  <p className="field-hint" lang={locale}>
                     {untranslated.get(p.sourceId) === "content_refused"
                       ? ui("模型拒绝翻译本段，已保留原文。")
                       : ui(
@@ -1046,7 +1112,7 @@ export function Reader({
                       ?.kind ?? "",
                   ) && (
                     <details className="original-details">
-                      <summary>
+                      <summary lang={locale}>
                         <ChevronDown size={12} />
                         {de ? ui("对照德语") : ui("查看英文原文")}
                       </summary>
@@ -1087,22 +1153,18 @@ export function Reader({
                 <ChevronDown size={15} />
               </summary>
               <p>
-                新词 {coverage.newWords.length} / 目标 {coverage.requestedNew}
-                {" · "}New words {coverage.newWords.length} / target{" "}
-                {coverage.requestedNew}：
-                {coverage.newWords.join("、") || ui("无（只复习）")}
+                {ui("新词", "New words")} {coverage.newWords.length}{" "}
+                {ui("/ 目标")} {coverage.requestedNew} ·{" "}
+                {coverage.newWords.join(ui("、", ", ")) || ui("无（只复习）")}
               </p>
               <p>
-                复习 {coverage.reviewWords.length} / 待复习目标{" "}
-                {coverage.requestedReview}
-                {" · "}Review words {coverage.reviewWords.length} / target{" "}
-                {coverage.requestedReview}：
-                {coverage.reviewWords.join("、") || ui("无")}
+                {ui("复习", "Review words")} {coverage.reviewWords.length}{" "}
+                {ui("/ 待复习目标")} {coverage.requestedReview} ·{" "}
+                {coverage.reviewWords.join(ui("、", ", ")) || ui("无")}
               </p>
               {coverage.missing.length > 0 && (
                 <p className="error-text">
-                  {ui("未覆盖：")}
-                  {coverage.missing.join("、")}
+                  {ui("未覆盖：")} {coverage.missing.join(ui("、", ", "))}
                   {ui("。未计入本篇出现记录。")}
                 </p>
               )}
@@ -1112,7 +1174,7 @@ export function Reader({
             </details>
           )}
           <div className="reader-save-state" role="status">
-            {saveState ||
+            {ui(saveState) ||
               (local
                 ? ui("范文免费阅读，收藏与进度保存在这个浏览器")
                 : ui("进度与偏好会自动保存"))}

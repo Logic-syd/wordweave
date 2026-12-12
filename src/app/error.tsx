@@ -1,7 +1,8 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "@/components/interface-language";
 
 export default function ErrorPage({ reset }: { reset: () => void }) {
+  const ui = useUI();
   return (
     <main className="page">
       <div className="empty-state">

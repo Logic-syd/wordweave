@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "@/components/interface-language";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -136,7 +136,7 @@ export function BrowserPracticePage({
           (w) => w.id === target,
         );
         if (target && !item)
-          throw new Error(ui("这个词不在当前浏览器里，请从自己的单词库选择。"));
+          throw new Error("这个词不在当前浏览器里，请从自己的单词库选择。");
         if (live)
           setData({
             state,
@@ -180,6 +180,7 @@ export function BrowserPracticePage({
   );
 }
 export function LocalRecentReading() {
+  const ui = useUI();
   const [articles, setArticles] = useState<LibraryArticle[]>([]);
   useEffect(() => {
     let live = true;
@@ -212,11 +213,12 @@ export function LocalRecentReading() {
   );
 }
 function Loading({ error }: { error: string }) {
+  const ui = useUI();
   return (
     <main className="page">
       <h1>{error ? ui("暂时无法打开") : ui("正在打开本地学习空间…")}</h1>
       <p className="practice-notice" role={error ? "alert" : "status"}>
-        {error || ui("文章、词卡和练习记录只保存在当前浏览器。")}
+        {error ? ui(error) : ui("文章、词卡和练习记录只保存在当前浏览器。")}
       </p>
       <Link href="/">{ui("返回首页 →")}</Link>
     </main>

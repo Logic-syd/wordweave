@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import { InterfaceLanguageProvider } from "@/components/interface-language";
+import { requestLanguage } from "@/lib/interface-request";
 import { Shell } from "@/components/shell";
 import "./globals.css";
 import "./learning.css";
@@ -8,23 +9,31 @@ import "./daily-learning.css";
 import "./study-workspace.css";
 import "./api-connection.css";
 import "./study-themes.css";
-export const metadata: Metadata = {
-  title: {
-    default: "语境 · 听说读 / WordWeave · Listen, Speak, Read",
-    template: "%s · WordWeave",
-  },
-  description:
-    "英语与德语的听力、口语和语境阅读，共用一个单词库。 / Practise English and German listening, speaking and contextual reading with shared vocabulary.",
-};
-export default function RootLayout({
+export async function generateMetadata() {
+  const { language } = await requestLanguage();
+  return language === "zh"
+    ? {
+        title: "语境 · 听说读",
+        description: "英语与德语的听力、口语和语境阅读，共用一个单词库。",
+      }
+    : {
+        title: "WordWeave · Listen, Speak, Read",
+        description:
+          "Practice English and German listening, speaking and contextual reading with a shared vocabulary list.",
+      };
+}
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const { preference, language } = await requestLanguage();
   return (
-    <html lang="zh-CN">
+    <html lang={language === "zh" ? "zh-CN" : "en"}>
       <body>
-        <Shell>{children}</Shell>
+        <InterfaceLanguageProvider initial={language} preference={preference}>
+          <Shell>{children}</Shell>
+        </InterfaceLanguageProvider>
       </body>
     </html>
   );

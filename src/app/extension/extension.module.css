@@ -1,5 +1,27 @@
-.page {
+:global(.learning-shell) .page {
   max-width: 900px;
+}
+:global(.learning-shell) .privacy {
+  max-width: 760px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.privacy h1 {
+  margin-top: 20px;
+  font-size: clamp(24px, 3vw, 30px);
+  line-height: 1.35;
+}
+.privacy h2 {
+  margin-top: 28px;
+  font-size: 19px;
+  line-height: 1.5;
+}
+.privacy p {
+  margin-top: 10px;
+}
+.privacy a {
+  color: var(--study-accent);
+  text-decoration: underline;
 }
 .hero {
   display: flex;

@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "./interface-language";
 
 import { useState } from "react";
 import type { ArticleDetail } from "@/lib/types";
@@ -39,6 +39,7 @@ export function SampleReader({
   daily?: string;
   dailyPart?: 0 | 1;
 }) {
+  const ui = useUI();
   const hydrated = useHydrated();
   return hydrated ? (
     <SavedSample

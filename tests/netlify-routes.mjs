@@ -138,7 +138,7 @@ try {
     headless: true,
     args: ["--no-sandbox"],
   });
-  const page = await browser.newPage();
+  const page = await browser.newPage({ locale: "zh-CN" });
   await page.clock.setFixedTime(new Date("2026-11-20T12:00:00Z"));
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));

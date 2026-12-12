@@ -99,9 +99,7 @@ test("audio dictation compares the entire supplied transcript and keeps earlier 
   );
   await expect(page.locator(".transcript-text")).toHaveCount(0);
   await page.getByText(/^换个练法/).click();
-  await page
-    .getByRole("button", { name: "听写对照 / Dictation", exact: true })
-    .click();
+  await page.getByRole("button", { name: "听写对照", exact: true }).click();
   await page
     .locator(".practice-workspace textarea")
     .fill("We missed the bus. The next one arrives in ten minutes.");

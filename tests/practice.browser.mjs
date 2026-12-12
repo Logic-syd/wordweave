@@ -68,6 +68,7 @@ try {
     ],
   });
   const context = await browser.newContext({
+    locale: "zh-CN",
     viewport: { width: 1440, height: 1080 },
     permissions: ["microphone"],
   });
@@ -160,23 +161,23 @@ try {
     uiName("测试：团队更新"),
   );
   await page
-    .getByLabel(uiName("我听到的重点"))
+    .getByRole("textbox", { name: uiName("我听到的重点") })
     .fill("They batch updates and check the result together.");
   await page.getByLabel(uiName("朗读语速")).selectOption("0.65");
   await expect(page.locator(".practice-bottom")).toContainText(
     "已保存在这个浏览器",
   );
   await page.reload();
-  await expect(page.getByLabel(uiName("我听到的重点"))).toHaveValue(
-    "They batch updates and check the result together.",
-  );
+  await expect(
+    page.getByRole("textbox", { name: uiName("我听到的重点") }),
+  ).toHaveValue("They batch updates and check the result together.");
   await expect(page.getByLabel(uiName("朗读语速"))).toHaveValue("0.65");
   await page.getByText(uiName("换个练法"), { exact: true }).click();
   await page
     .getByRole("button", { name: uiName("逐句听写"), exact: true })
     .click();
   await page
-    .getByLabel(uiName("把听到的这句写下来"))
+    .getByRole("textbox", { name: uiName("把听到的这句写下来") })
     .fill("We batch updates to reduce work.");
   await page
     .getByRole("button", { name: uiName("保存并对照听写"), exact: true })
@@ -188,9 +189,9 @@ try {
   await page
     .getByRole("button", { name: uiName("听懂大意"), exact: true })
     .click();
-  await expect(page.getByLabel(uiName("我听到的重点"))).toHaveValue(
-    "They batch updates and check the result together.",
-  );
+  await expect(
+    page.getByRole("textbox", { name: uiName("我听到的重点") }),
+  ).toHaveValue("They batch updates and check the result together.");
   await page.screenshot({
     path: `${shots}/listen-desktop.png`,
     fullPage: true,
@@ -305,7 +306,7 @@ try {
   await page.getByRole("button", { name: uiName("关闭词卡") }).click();
   assert.ok(Math.abs((await page.evaluate(() => scrollY)) - scroll) < 4);
   await page
-    .getByLabel(uiName("我听到的重点"))
+    .getByRole("textbox", { name: uiName("我听到的重点") })
     .fill("Resume my word-based listening exercise.");
   await expect(page.locator(".practice-bottom")).toContainText(
     "已保存在这个浏览器",
@@ -317,9 +318,9 @@ try {
   await expect(page.locator(".practice-material-heading h2")).toHaveText(
     uiName("练一句 · batch"),
   );
-  await expect(page.getByLabel(uiName("我听到的重点"))).toHaveValue(
-    "Resume my word-based listening exercise.",
-  );
+  await expect(
+    page.getByRole("textbox", { name: uiName("我听到的重点") }),
+  ).toHaveValue("Resume my word-based listening exercise.");
   await page
     .getByRole("button", { name: uiName("换一段"), exact: true })
     .click();

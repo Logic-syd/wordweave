@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "@/components/interface-language";
 
 import { useEffect, useState } from "react";
 import { localShelf } from "@/lib/browser-store";
@@ -15,6 +15,7 @@ function SavedShelf({
   personal: LibraryArticle[];
   mode: string;
 }) {
+  const ui = useUI();
   const [initial, setInitial] = useState<LibraryArticle[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -32,7 +33,7 @@ function SavedShelf({
     return (
       <main className="page">
         <h1>{ui("本地书架")}</h1>
-        <p>{error || ui("正在读取…")}</p>
+        <p>{error ? ui(error) : ui("正在读取…")}</p>
       </main>
     );
   return <Library initial={initial} initialMode={mode} />;
@@ -44,6 +45,7 @@ export function SampleLibrary({
   personal: LibraryArticle[];
   mode: string;
 }) {
+  const ui = useUI();
   return useHydrated() ? (
     <SavedShelf personal={personal} mode={mode} />
   ) : (

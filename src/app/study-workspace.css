@@ -1,6 +1,8 @@
 /* Shared by Next.js listening/reading and the standalone speaking page.
    Speaking is the visual reference; task-specific controls stay in their own CSS. */
 :root {
+  --study-width: 1160px;
+  --study-gutter: clamp(16px, 2.5vw, 28px);
   --study-bg: #f6f7fb;
   --study-ink: #252439;
   --study-muted: #71697e;
@@ -52,9 +54,9 @@ body {
   justify-content: space-between;
   min-height: 68px;
   width: 100%;
-  max-width: 1640px;
+  max-width: var(--study-width);
   margin: auto;
-  padding: 8px 3%;
+  padding: 10px var(--study-gutter);
   gap: 16px;
 }
 .study-app .platform-brand {
@@ -144,14 +146,14 @@ body {
 .study-app .study-frame,
 .study-app .page.listen-workspace {
   width: 100%;
-  max-width: 1640px;
+  max-width: var(--study-width);
   margin: auto;
-  padding: 16px 3% 40px;
+  padding: 20px var(--study-gutter) 40px;
 }
 .study-app .study-grid,
 .study-app .listen-workspace .study-grid {
   display: grid;
-  grid-template-columns: 310px minmax(0, 1fr);
+  grid-template-columns: 292px minmax(0, 1fr);
   align-items: start;
   gap: 12px 20px;
 }
@@ -307,21 +309,37 @@ body {
   color: var(--study-muted);
   font-size: 12px;
 }
-.study-app .practice-inline-import input[type="file"] {
-  max-width: 100%;
-  padding: 8px;
-  border-color: #dddbe7;
+.study-app label.practice-file-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 4px;
+  padding: 9px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--study-accent);
+  border: 1px solid var(--theme-field-border, var(--study-line));
+  border-radius: 9px;
   background: var(--study-input);
-  color: var(--study-muted);
-  font-size: 12px;
 }
-.study-app input[type="file"]::file-selector-button {
-  padding: 6px 8px;
-  margin-right: 7px;
-  border: 0;
-  border-radius: 5px;
+.study-app .practice-file-picker:hover {
   background: var(--study-soft);
-  color: #8e3158;
+}
+.study-app .practice-file-picker:focus-within {
+  outline: 2px solid var(--study-accent);
+  outline-offset: 3px;
+}
+.study-app .practice-file-picker input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
   cursor: pointer;
 }
 .study-app .button {
@@ -457,8 +475,8 @@ body {
   display: none;
 }
 .study-app .reader-workspace .reading-content {
-  max-width: 900px;
-  margin: 0;
+  max-width: 740px;
+  margin-inline: auto;
 }
 .study-app .article-heading {
   border-color: var(--study-line);
@@ -498,8 +516,13 @@ body {
 }
 .study-app .reading-paragraph {
   color: var(--study-ink);
-  font-size: 20px;
-  line-height: 2;
+  font-size: 18px;
+  line-height: 1.95;
+}
+.study-app .article-heading .eyebrow {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  letter-spacing: normal;
 }
 .study-app .term-button {
   font-family: inherit;
@@ -750,6 +773,18 @@ body {
     min-height: 44px;
     max-width: 100%;
   }
+  @media (max-width: 480px) {
+    .study-app .daily-lesson:has(.daily-reading-switch) {
+      display: flex;
+      gap: 10px;
+    }
+    .study-app .daily-lesson:has(.daily-reading-switch) > div:first-child {
+      flex-basis: 100%;
+    }
+    .study-app .daily-reading-switch {
+      margin-right: auto;
+    }
+  }
   .study-app .transport {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr) minmax(0, 1fr);
@@ -808,9 +843,6 @@ body {
   }
 }
 @media (max-width: 380px) {
-  .study-app .platform-brand-icon {
-    display: none;
-  }
   .study-app .platform-header-inner {
     gap: 4px;
     padding-inline: 10px;

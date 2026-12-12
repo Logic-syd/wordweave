@@ -1,4 +1,4 @@
-import { ui } from "../../src/lib/ui";
+import { ui, setText, setLabel } from "./interface-language.js";
 import { dailyLesson, speakingPicks } from "../../src/lib/daily";
 import {
   saveLesson,
@@ -65,7 +65,7 @@ function save() {
     localStorage.setItem("readalong.articles", JSON.stringify(articles));
     return true;
   } catch {
-    $("status").textContent = ui("存储空间不足，请导出备份。");
+    setText("status", "存储空间不足，请导出备份。");
     return false;
   }
 }
@@ -88,7 +88,7 @@ function stop() {
   token++;
   clearTimeout(timer);
   if (synth) synth.cancel();
-  $("play").textContent = ui("开始跟读");
+  setText("play", "开始跟读");
 }
 function render() {
   const root = $("sentences");
@@ -165,8 +165,8 @@ function render() {
     content.append(document.createTextNode(s.slice(cursor)));
     const play = document.createElement("button");
     play.className = "sentence-trigger";
-    play.textContent = ui("播放");
-    play.setAttribute("aria-label", ui("播放第 ") + (i + 1) + ui(" 句"));
+    setText(play, "播放");
+    setLabel(play, `播放第 ${i + 1} 句`, `Play sentence ${i + 1}`);
     row.append(n, content, play);
     row.onclick = () => {
       if (window.getSelection()?.toString().trim()) return;
@@ -177,16 +177,20 @@ function render() {
     };
     root.append(row);
   });
-  $("count").textContent = sentences.length + ui(" 句");
+  setText(
+    "count",
+    `${sentences.length} 句`,
+    `${sentences.length} ${sentences.length === 1 ? "sentence" : "sentences"}`,
+  );
   updateVocabularyStatus();
   highlight();
 }
 function updateVocabularyStatus() {
-  $("vocabulary-status").textContent = ui("选词免费查中文");
+  setText("vocabulary-status", "选词免费查中文");
 }
 function setFocus(active) {
   document.body.classList.toggle("reading-focus", active);
-  $("focus-reading").textContent = active ? ui("文章与设置") : ui("展开正文");
+  setText("focus-reading", active ? "文章与设置" : "展开正文");
   $("focus-reading").setAttribute("aria-pressed", String(active));
   try {
     localStorage.setItem("readalong.focus", String(active));
@@ -265,7 +269,9 @@ function library() {
   let root = $("library");
   root.replaceChildren();
   if (!articles.length) {
-    root.textContent = ui("保存的文章会出现在这里。");
+    const empty = document.createElement("span");
+    setText(empty, "保存的文章会出现在这里。");
+    root.append(empty);
     return;
   }
   articles.forEach((a) => {
@@ -276,7 +282,7 @@ function library() {
     open.onclick = () => load(a);
     let del = document.createElement("button");
     del.textContent = "×";
-    del.setAttribute("aria-label", ui("删除 ") + a.title);
+    setLabel(del, () => ui("删除 ") + a.title);
     del.onclick = () => {
       if (!confirm(ui("删除这篇文章？"))) return;
       hiddenArticles.add(a.id);
@@ -295,7 +301,7 @@ function library() {
       if (current?.id === a.id) {
         stop();
         current = null;
-        $("status").textContent = ui("文章已从收藏删除。");
+        setText("status", "文章已从收藏删除。");
       }
       save();
       library();
@@ -307,17 +313,22 @@ function library() {
 }
 function updateDaily() {
   const isToday = current?.id === today.speaking.id;
-  $("daily-label").textContent = isToday
-    ? "今日口语 / Daily speaking"
-    : "口语短文 / Speaking passage";
-  $("daily-date").textContent = isToday
-    ? `${today.day} · 精选轮换 / Curated rotation`
-    : "听一句，跟一句 / Listen and repeat";
+  if (isToday) {
+    setText("daily-label", "今日口语", "Daily speaking");
+    setText(
+      "daily-date",
+      `${today.day} · 精选轮换`,
+      `${today.day} · Curated rotation`,
+    );
+  } else {
+    setText("daily-label", "口语短文", "Speaking passage");
+    setText("daily-date", "听一句，跟一句", "Listen and repeat");
+  }
   $("daily-pick").dataset.day = today.day;
   $("daily-pick").dataset.contentId = current?.id ?? "";
   $("today-lesson").hidden = isToday;
   $("save-lesson").disabled = !current;
-  $("save-lesson").textContent = "保存到我的库 / Save to my library";
+  setText("save-lesson", "保存到我的库", "Save to my library");
   const id = current?.id;
   void savedLessons()
     .then((items) => {
@@ -326,9 +337,7 @@ function updateDaily() {
         (item) => item.skill === "speak" && item.contentId === id,
       );
       $("save-lesson").disabled = saved || !current;
-      $("save-lesson").textContent = saved
-        ? "已保存到我的库 / Saved"
-        : "保存到我的库 / Save to my library";
+      if (saved) setText("save-lesson", "已保存到我的库", "Saved");
     })
     .catch(() => {});
 }
@@ -353,7 +362,7 @@ $("today-lesson").onclick = loadToday;
 $("save-lesson").onclick = async () => {
   if (!current || $("save-lesson").disabled) return;
   $("save-lesson").disabled = true;
-  $("save-lesson-status").textContent = "";
+  setText("save-lesson-status", "");
   const article = current;
   try {
     if (!articles.some((a) => a.id === article.id)) {
@@ -377,7 +386,7 @@ $("save-lesson").onclick = async () => {
     library();
     updateDaily();
   } catch (e) {
-    $("save-lesson-status").textContent = e.message;
+    setText("save-lesson-status", e.message);
     $("save-lesson").disabled = false;
   }
 };
@@ -387,8 +396,8 @@ function load(a) {
   try {
     localStorage.setItem("readalong.last", a.id);
   } catch {}
-  $("import-status").textContent = "";
-  $("ai-status").textContent = "";
+  setText("import-status", "");
+  setText("ai-status", "");
   current = a;
   $("title").value = a.title;
   $("text").value = a.text;
@@ -398,25 +407,26 @@ function load(a) {
   refreshLinks();
   sentences = split(a.text);
   index = Math.min(a.index || 0, Math.max(0, sentences.length - 1));
-  $("practiceTitle").textContent = a.title;
+  setText("practiceTitle", () => a.title);
   render();
   updateDaily();
-  $("status").textContent = ui("已就绪");
+  setText("status", "已就绪");
 }
 function start() {
   if (sentences.length) setFocus(true);
   if (!sentences.length) {
-    $("status").textContent = ui("请先粘贴文章并生成练习。");
+    setText("status", "请先粘贴文章并生成练习。");
     return;
   }
   if (!synth || !voices.length) {
-    $("status").textContent = ui(
+    setText(
+      "status",
       "没有可用英语声音，请在设备设置中安装英语语音，或更换浏览器。",
     );
     return;
   }
   playing = true;
-  $("play").textContent = ui("停止 / 休息");
+  setText("play", "停止", "Stop");
   speak(token);
 }
 function speak(run) {
@@ -428,8 +438,8 @@ function speak(run) {
   utterance.lang = utterance.voice.lang;
   utterance.rate = Number($("rate").value);
   let startTime = performance.now();
-  $("status").textContent =
-    `正在听 / Listening · ${index + 1} / ${sentences.length}`;
+  const position = `${index + 1} / ${sentences.length}`;
+  setText("status", `正在听 · ${position}`, `Listening · ${position}`);
   utterance.onend = () => {
     if (!playing || run !== token) return;
     const mode = $("mode").value;
@@ -440,8 +450,10 @@ function speak(run) {
             2000,
             (performance.now() - startTime) * Number($("gap").value),
           );
-    $("status").textContent =
-      mode === "listen" ? ui("准备下一句…") : ui("轮到你了 · 跟着说一遍");
+    setText(
+      "status",
+      mode === "listen" ? "准备下一句…" : "轮到你了 · 跟着说一遍",
+    );
     timer = setTimeout(() => {
       if (run !== token || !playing) return;
       if (mode !== "loop") index++;
@@ -449,7 +461,7 @@ function speak(run) {
         index = 0;
         stop();
         $("progress").value = sentences.length;
-        $("status").textContent = ui("这一篇练完了。再读一轮，或换一篇。");
+        setText("status", "这一篇练完了。再读一轮，或换一篇。");
         if (current) {
           current.index = 0;
           save();
@@ -462,15 +474,13 @@ function speak(run) {
   utterance.onerror = () => {
     if (run !== token) return;
     stop();
-    $("status").textContent = ui("朗读未完成，请重试或切换声音。");
+    setText("status", "朗读未完成，请重试或切换声音。");
   };
   synth.speak(utterance);
 }
 function getVoices() {
   if (!synth) {
-    $("status").textContent = ui(
-      "此浏览器不支持朗读，请使用支持语音合成的浏览器。",
-    );
+    setText("status", "此浏览器不支持朗读，请使用支持语音合成的浏览器。");
     return;
   }
   const old = $("voice").value;
@@ -485,25 +495,23 @@ function getVoices() {
   if (voices.some((v) => v.voiceURI === old)) $("voice").value = old;
   if (!voices.length) {
     let o = document.createElement("option");
-    o.textContent = ui("暂无英语声音");
+    setText(o, "暂无英语声音");
     $("voice").append(o);
   }
 }
 function generate() {
   let text = $("text").value.trim();
   if (!text) {
-    $("status").textContent = ui("请先粘贴英文正文。");
+    setText("status", "请先粘贴英文正文。");
     $("text").focus();
     return;
   }
   if (text.length > 16000) {
-    $("status").textContent = ui(
-      "正文最多 16,000 字，请拆成小篇，输入已保留。",
-    );
+    setText("status", "正文最多 16,000 字，请拆成小篇，输入已保留。");
     return;
   }
   if (!current && articles.length >= 200) {
-    $("status").textContent = ui("已保存 200 篇，请导出并整理文章。");
+    setText("status", "已保存 200 篇，请导出并整理文章。");
     return;
   }
   let title =
@@ -529,13 +537,13 @@ function generate() {
   void saveLesson({ skill: "speak", contentId: a.id, title: a.title })
     .then(updateDaily)
     .catch((e) => {
-      $("save-lesson-status").textContent = e.message;
+      setText("save-lesson-status", e.message);
     });
 }
 $("play").onclick = () => {
   if (playing) {
     stop();
-    $("status").textContent = ui("已停止，再次开始将重读当前句。");
+    setText("status", "已停止，再次开始将重读当前句。");
   } else start();
 };
 for (const [id, delta] of [
@@ -547,8 +555,11 @@ for (const [id, delta] of [
     if (!sentences.length) return;
     index = Math.max(0, Math.min(sentences.length - 1, index + delta));
     highlight();
-    $("status").textContent =
-      `已选择第 ${index + 1} 句 / Selected sentence ${index + 1}`;
+    setText(
+      "status",
+      `已选择第 ${index + 1} 句`,
+      `Selected sentence ${index + 1}`,
+    );
   };
 for (const id of ["voice", "rate", "mode", "gap"])
   $(id).onchange = () => {
@@ -570,12 +581,12 @@ $("new").onclick = () => {
   prepared = null;
   showHelp(null);
   refreshLinks();
-  $("import-status").textContent = "";
-  $("ai-status").textContent = "";
-  $("practiceTitle").textContent = ui("新的一篇");
+  setText("import-status", "");
+  setText("ai-status", "");
+  setText("practiceTitle", "新的一篇");
   render();
   updateDaily();
-  $("status").textContent = ui("粘贴正文，开始新的练习。");
+  setText("status", "粘贴正文，开始新的练习。");
   $("text").focus();
 };
 $("demo").onclick = () => {
@@ -658,18 +669,21 @@ async function extract() {
   $("text").value = result.text;
   $("title").value = result.title || selected.title;
   refreshLinks();
-  $("import-status").textContent = ui("正文已提取，可以直接生成跟读练习。");
+  setText("import-status", "正文已提取，可以直接生成跟读练习。");
   return true;
 }
 $("fetch-source").onclick = async () => {
   if (busy) return;
   setBusy(true);
-  $("import-status").textContent = ui("正在提取正文…");
+  setText("import-status", "正在提取正文…");
   try {
     await extract();
   } catch (e) {
-    $("import-status").textContent =
-      (e.message || ui("提取失败")) + ui(" 可以直接粘贴正文，原内容仍保留。");
+    setText(
+      "import-status",
+      () =>
+        ui(e.message || "提取失败") + ui(" 可以直接粘贴正文，原内容仍保留。"),
+    );
   } finally {
     setBusy(false);
   }
@@ -679,27 +693,26 @@ $("generate").onclick = async () => {
   const fromLink = isLinkInput($("text").value);
   if (fromLink) {
     setBusy(true);
-    $("import-status").textContent = ui("正在提取正文…");
+    setText("import-status", "正在提取正文…");
     try {
       await extract();
     } catch (e) {
-      $("import-status").textContent =
-        (e.message || ui("提取失败")) + ui(" 请改为粘贴正文。");
+      setText(
+        "import-status",
+        () => ui(e.message || "提取失败") + ui(" 请改为粘贴正文。"),
+      );
       return;
     } finally {
       setBusy(false);
     }
   }
   generate();
-  if (fromLink)
-    $("import-status").textContent = ui("正文已提取，跟读练习已生成。");
+  if (fromLink) setText("import-status", "正文已提取，跟读练习已生成。");
 };
 function acceptPaste(raw) {
   if (busy) return;
   if (raw.length > 16000) {
-    $("import-status").textContent = ui(
-      "正文超过 16000 字，请拆成小篇再粘贴。",
-    );
+    setText("import-status", "正文超过 16000 字，请拆成小篇再粘贴。");
     return;
   }
   const parsed = pasteArticleParts(raw);
@@ -708,16 +721,18 @@ function acceptPaste(raw) {
   sourceUrl = "";
   prepared = null;
   showHelp(null);
-  $("ai-status").textContent = "";
+  setText("ai-status", "");
   $("text").value = parsed.text;
   $("title").value = parsed.title;
   const links = refreshLinks();
-  $("import-status").textContent =
+  setText(
+    "import-status",
     links.length > 1
-      ? ui("检测到多篇推荐，请选一篇再生成跟读练习。")
+      ? "检测到多篇推荐，请选一篇再生成跟读练习。"
       : links.length
-        ? ui("已识别文章链接，点击「生成跟读练习」即可提取正文。")
-        : ui("正文已填入，点击「生成跟读练习」。");
+        ? "已识别文章链接，点击「生成跟读练习」即可提取正文。"
+        : "正文已填入，点击「生成跟读练习」。",
+  );
 }
 $("text").addEventListener("paste", (event) => {
   const field = $("text");
@@ -747,12 +762,12 @@ $("text").addEventListener("paste", (event) => {
 $("text").addEventListener("input", () => {
   prepared = null;
   refreshLinks();
-  $("ai-status").textContent = "";
+  setText("ai-status", "");
 });
 async function readFile(file) {
   if (!file || busy) return;
   if (file.size > 1000000) {
-    $("import-status").textContent = ui("文件太大，请拆成小篇再导入。");
+    setText("import-status", "文件太大，请拆成小篇再导入。");
     return;
   }
   try {
@@ -774,7 +789,7 @@ async function readFile(file) {
       save();
       library();
       load(articles[0]);
-      $("import-status").textContent = ui("文章备份已导入。");
+      setText("import-status", "文章备份已导入。");
     } else {
       if (raw.length > 16000) throw Error(ui("正文超过 16000 字，请拆成小篇"));
       acceptPaste(raw);
@@ -782,7 +797,8 @@ async function readFile(file) {
         $("title").value = file.name.replace(/\.[^.]+$/, "");
     }
   } catch {
-    $("import-status").textContent = ui(
+    setText(
+      "import-status",
       "文件读取失败。请检查 TXT / Markdown，或使用导出的 JSON 备份（最多 200 篇，每篇 16,000 字）。",
     );
   } finally {
@@ -807,26 +823,26 @@ async function prepare(action) {
   if (busy) return;
   const raw = $("text").value.trim();
   if (!raw || isLinkInput(raw)) {
-    $("ai-status").textContent = ui("请先粘贴正文，或点击「提取正文」。");
+    setText("ai-status", "请先粘贴正文，或点击「提取正文」。");
     return;
   }
   const editingId = current?.id;
   setBusy(true);
-  $("ai-status").textContent =
-    action === "segment" ? ui("正在整理段落…") : ui("正在生成中文参考…");
+  setText(
+    "ai-status",
+    action === "segment" ? "正在整理段落…" : "正在生成中文参考…",
+  );
   try {
     if (action === "segment") {
       const units = split(raw);
-      if (units.length > 160) throw Error(ui("文章较长，请拆成两篇处理"));
+      if (units.length > 160) throw Error("文章较长，请拆成两篇处理");
       const result = await requestJson("/api/ai/segment", {
         lang: "en",
         paragraphs: units,
       });
       $("text").value = groupUnits(units, result.groups).join("\n\n");
       prepared = null;
-      $("ai-status").textContent = ui(
-        "分段已整理，原句保留。点击「生成跟读练习」应用。",
-      );
+      setText("ai-status", "分段已整理，原句保留。点击「生成跟读练习」应用。");
     } else {
       const paragraphs = raw.split(/\n\s*\n/).filter(Boolean),
         help = [];
@@ -844,11 +860,13 @@ async function prepare(action) {
         showHelp(help);
         $("article-help").open = true;
       }
-      $("ai-status").textContent = ui("中文参考已准备好，可在正文下方展开。");
+      setText("ai-status", "中文参考已准备好，可在正文下方展开。");
     }
   } catch (e) {
-    $("ai-status").textContent =
-      (e.message || ui("处理失败")) + ui(" 原文仍保留，可直接跟读。");
+    setText(
+      "ai-status",
+      () => ui(e.message || "处理失败") + ui(" 原文仍保留，可直接跟读。"),
+    );
   } finally {
     setBusy(false);
   }
@@ -910,17 +928,15 @@ async function translateSelection() {
   if (!lookup) return;
   const target = lookup,
     run = ++lookupRun;
-  $("lookup-status").textContent = ui("正在免费查义…");
+  setText("lookup-status", "正在免费查义…");
   $("lookup-retry").disabled = true;
   try {
     const meaning = await lookupEnglish(target.form);
     if (run !== lookupRun) return;
     $("lookup-meaning").value = meaning;
-    $("lookup-status").textContent = ui(
-      "Google 免费翻译 · 只发送选中词，可修改释义",
-    );
+    setText("lookup-status", "Google 免费翻译 · 只发送选中词，可修改释义");
   } catch (e) {
-    if (run === lookupRun) $("lookup-status").textContent = e.message;
+    if (run === lookupRun) setText("lookup-status", e.message);
   } finally {
     if (run === lookupRun) $("lookup-retry").disabled = false;
   }
@@ -951,13 +967,13 @@ function selection() {
   $("lookup-word").textContent = form;
   $("lookup-meaning").value = "";
   $("word-card").hidden = false;
-  $("lookup-save").textContent = ui("想学");
+  setText("lookup-save", "想学");
   $("lookup-save").disabled = false;
   const known = current.vocabulary?.find((t) => t.text === form);
   if (known) {
     lookupRun++;
     $("lookup-meaning").value = known.meaning;
-    $("lookup-status").textContent = ui("已保存的释义");
+    setText("lookup-status", "已保存的释义");
     $("lookup-retry").disabled = false;
   } else void translateSelection();
 }
@@ -972,7 +988,7 @@ $("lookup-save").onclick = async () => {
     article = current,
     meaning = $("lookup-meaning").value.trim();
   if (!meaning) {
-    $("lookup-status").textContent = ui("请先查义或填写中文释义。");
+    setText("lookup-status", "请先查义或填写中文释义。");
     return;
   }
   $("lookup-save").disabled = true;
@@ -986,15 +1002,11 @@ $("lookup-save").onclick = async () => {
       save();
     }
     if (lookup === target) {
-      $("lookup-save").textContent = ui("已加入单词库");
-      $("lookup-status").textContent = ui(
-        "听力、口语和阅读共用，已保存在这个浏览器。",
-      );
+      setText("lookup-save", "已加入单词库");
+      setText("lookup-status", "听力、口语和阅读共用，已保存在这个浏览器。");
     }
   } catch {
-    $("lookup-status").textContent = ui(
-      "收藏未成功，释义和原文仍保留，请重试。",
-    );
+    setText("lookup-status", "收藏未成功，释义和原文仍保留，请重试。");
     $("lookup-save").disabled = false;
   }
 };

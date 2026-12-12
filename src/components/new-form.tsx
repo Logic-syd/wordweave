@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "@/components/interface-language";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { MAX_INPUT, settingsSchema, type Settings } from "@/lib/schemas";
 import { useHydrated } from "./use-hydrated";
-import { SettingsFields } from "./settings-fields";
+import { SettingsFields, topicLabel } from "./settings-fields";
 import { SpriteIcon } from "./sprite-icon";
 import { PersonalLoginPrompt } from "./personal-login-prompt";
 import { GenerationAllowance } from "./generation-allowance";
@@ -38,6 +38,7 @@ export function NewForm({
   browserLocal?: boolean;
   embedded?: boolean;
 }) {
+  const ui = useUI();
   const router = useRouter();
   const hydrated = useHydrated();
   const [settings, setSettings] = useState(initialSettings);
@@ -63,11 +64,11 @@ export function NewForm({
     if (submitting.current) return;
     setError("");
     if ((tech || importGerman) && !text.trim()) {
-      setError(ui("请先输入文章正文。"));
+      setError("请先输入文章正文。");
       return;
     }
     if (text.length > MAX_INPUT) {
-      setError(ui("正文最多 40,000 个字符，请拆分成独立文章。"));
+      setError("正文最多 40,000 个字符，请拆分成独立文章。");
       return;
     }
     if (!canCreate) {
@@ -75,7 +76,7 @@ export function NewForm({
       return;
     }
     if (settings.reviewOnly && !dueWords.length) {
-      setError(ui("目前没有待复习词。先读一篇演示文章，在词卡中选择“想学”。"));
+      setError("目前没有待复习词。先读一篇演示文章，在词卡中选择“想学”。");
       return;
     }
     if (
@@ -83,7 +84,7 @@ export function NewForm({
         .length > settings.newWordCount &&
       !settings.reviewOnly
     ) {
-      setError(ui("指定词数量不能超过每篇新词数。"));
+      setError("指定词数量不能超过每篇新词数。");
       return;
     }
     submitting.current = true;
@@ -100,7 +101,12 @@ export function NewForm({
           body: JSON.stringify({
             title:
               title.trim() ||
-              (tech ? ui("未命名技术文章") : `关于${settings.topic}的德语短文`),
+              (tech
+                ? ui("未命名技术文章")
+                : ui(
+                    `关于${settings.topic}的德语短文`,
+                    `German story about ${topicLabel(settings.topic, ui)}`,
+                  )),
             text,
             sourceUrl,
             mode,
@@ -119,7 +125,7 @@ export function NewForm({
       if (!response.ok) throw new Error(data.error);
       router.push(`/read/${data.id}${configured ? "?generate=1" : ""}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : ui("保存失败，请重试。"));
+      setError(e instanceof Error ? e.message : "保存失败，请重试。");
       submitting.current = false;
       setBusy(false);
     }
@@ -128,11 +134,11 @@ export function NewForm({
     if (!file) return;
     setError("");
     if (!/\.(txt|md|markdown)$/i.test(file.name)) {
-      setError(ui("请选择 UTF-8 编码的 TXT 或 Markdown 文件。"));
+      setError("请选择 UTF-8 编码的 TXT 或 Markdown 文件。");
       return;
     }
     if (file.size > 200000) {
-      setError(ui("文件过大；正文最多 40,000 个字符。"));
+      setError("文件过大；正文最多 40,000 个字符。");
       return;
     }
     try {
@@ -140,16 +146,16 @@ export function NewForm({
         await file.arrayBuffer(),
       );
       if (content.length > MAX_INPUT)
-        throw new Error(ui("正文最多 40,000 个字符，请拆分文章。"));
+        throw new Error("正文最多 40,000 个字符，请拆分文章。");
       setText(content);
       if (!title) setTitle(file.name.replace(/\.[^.]+$/, ""));
     } catch (e) {
       setError(
         e instanceof TypeError
-          ? ui("无法读取 UTF-8 内容，请检查文件编码。")
+          ? "无法读取 UTF-8 内容，请检查文件编码。"
           : e instanceof Error
             ? e.message
-            : ui("文件读取失败"),
+            : "文件读取失败",
       );
     }
   }
@@ -216,7 +222,7 @@ export function NewForm({
             </span>
             <div>
               <span className="eyebrow">
-                {tech ? "TECHNICAL ENGLISH" : "DEUTSCH IM ALLTAG"}
+                {tech ? ui("技术英语") : ui("日常德语", "Everyday German")}
               </span>
               <h1>
                 {tech
@@ -236,7 +242,7 @@ export function NewForm({
             <div className="notice">
               <Info size={19} />
               <div>
-                {ui("尚未配置模型 API。")}
+                {ui("尚未配置模型 API。")}{" "}
                 {tech
                   ? ui(
                       "你可以先保存、阅读原文；生成学习版请在「我的 API」填写自己的 Key。",
@@ -261,21 +267,17 @@ export function NewForm({
               <div className="segmented small import-kind-switch">
                 <button
                   type="button"
-                  aria-label={ui("生成短文")}
                   className={!importGerman ? "selected" : ""}
                   onClick={() => setImportGerman(false)}
                 >
-                  <span>生成短文</span>
-                  <small lang="en">Create story</small>
+                  <span>{ui("生成短文", "Create story")}</span>
                 </button>
                 <button
                   type="button"
-                  aria-label={ui("导入德语")}
                   className={importGerman ? "selected" : ""}
                   onClick={() => setImportGerman(true)}
                 >
-                  <span>导入德语</span>
-                  <small lang="en">Import German</small>
+                  <span>{ui("导入德语")}</span>
                 </button>
               </div>
             )}
@@ -356,8 +358,7 @@ export function NewForm({
               <div className="input-footer">
                 <span>{ui("仅支持文本，不解析 PDF")}</span>
                 <span className={text.length > MAX_INPUT ? "error-text" : ""}>
-                  {text.length.toLocaleString()}
-                  {ui("/ 40,000 字符")}
+                  {text.length.toLocaleString()} {ui("/ 40,000 字符")}
                 </span>
               </div>
             </>
@@ -394,8 +395,7 @@ export function NewForm({
                   <strong>{ui("让旧词再见一面")}</strong>
                   {dueWords.length ? (
                     <p>
-                      {ui("本次可带入复习：")}
-                      {dueWords.join("、")}
+                      {ui("本次可带入复习：")} {dueWords.join(ui("、", ", "))}
                       {ui("。生成后只记录实际覆盖的词。")}
                     </p>
                   ) : (
@@ -427,13 +427,13 @@ export function NewForm({
           )}
           {error && (
             <div className="error-box" role="alert">
-              {error}
+              {ui(error)}
             </div>
           )}
           {canCreate && configured && !browserLocal && <GenerationAllowance />}
           {loginMessage && (
             <p role="status" className="field-hint">
-              {loginMessage}
+              {ui(loginMessage)}
             </p>
           )}
           <button
@@ -468,7 +468,7 @@ export function NewForm({
           onSuccess={() => {
             setCanCreate(true);
             setLoginOpen(false);
-            setLoginMessage(ui("已验证，可以继续上传或生成。"));
+            setLoginMessage("已验证，可以继续上传或生成。");
             window.dispatchEvent(new Event("wordweave:session"));
             router.refresh();
           }}

@@ -53,9 +53,9 @@ test("a single published article loads without a nonexistent second choice", asy
     );
   }
   const levels = page.locator(".inbox-reading-options .retention-control");
-  await levels.getByRole("button", { name: "多 / High", exact: true }).click();
+  await levels.getByRole("button", { name: "多", exact: true }).click();
   await expect(
-    levels.getByRole("button", { name: "多 / High", exact: true }),
+    levels.getByRole("button", { name: "多", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -125,14 +125,14 @@ test("real processed daily reads work without a key and preserve reading levels 
   await expect(page.locator(".daily-lesson")).toContainText("DeepSeek");
   const levels = page.locator(".inbox-reading-options .retention-control");
   const text = await page.locator(".paragraphs").innerText();
-  await levels.getByRole("button", { name: "少 / Low", exact: true }).click();
+  await levels.getByRole("button", { name: "少", exact: true }).click();
   expect(await page.locator(".paragraphs").innerText()).not.toBe(text);
-  await levels.getByRole("button", { name: "多 / High", exact: true }).click();
+  await levels.getByRole("button", { name: "多", exact: true }).click();
   await page.getByLabel("释义显示方式", { exact: true }).selectOption("click");
   await page
     .locator(".daily-lesson")
     .getByRole("button", {
-      name: "保存到我的库 / Save to my library",
+      name: "保存到我的库",
       exact: true,
     })
     .click();
@@ -151,7 +151,7 @@ test("real processed daily reads work without a key and preserve reading levels 
     .toBe("p0012");
   await page.reload();
   await expect(
-    levels.getByRole("button", { name: "多 / High", exact: true }),
+    levels.getByRole("button", { name: "多", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("释义显示方式", { exact: true })).toHaveValue(
     "click",
@@ -159,7 +159,7 @@ test("real processed daily reads work without a key and preserve reading levels 
   await expect(
     page
       .locator(".daily-lesson")
-      .getByRole("button", { name: "已保存到我的库 / Saved", exact: true }),
+      .getByRole("button", { name: "已保存到我的库", exact: true }),
   ).toBeDisabled();
   await page.goto("/read?part=2");
   await expect(page.locator(".daily-lesson")).toHaveAttribute(

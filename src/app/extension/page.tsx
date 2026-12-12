@@ -1,14 +1,13 @@
-import { ui } from "@/lib/ui";
-import type { Metadata } from "next";
+"use client";
+import { useUI } from "@/components/interface-language";
 import Link from "next/link";
 import { Download, ExternalLink } from "lucide-react";
 import { SpriteIcon } from "@/components/sprite-icon";
 import { ExtensionSetup } from "@/components/extension-setup";
 import styles from "./extension.module.css";
 
-export const metadata: Metadata = { title: ui("安装语境小精灵") };
-
 export default function ExtensionPage() {
+  const ui = useUI();
   return (
     <main className={`page ${styles.page}`}>
       <header className={styles.hero}>
@@ -44,8 +43,9 @@ export default function ExtensionPage() {
             <span>2</span> {ui("解压")}
           </h2>
           <p className={styles.instruction}>
-            {ui("右键刚下载的文件 →")}
-            <strong>{ui("全部解压")}</strong>。
+            {ui("右键刚下载的文件 →")}{" "}
+            <strong>{ui("全部解压")}</strong>
+            {ui("。", ".")}
           </p>
           <p className={styles.shortHint}>
             {ui("Mac 双击文件即可。解压后的文件夹先别删。")}
@@ -62,7 +62,7 @@ export default function ExtensionPage() {
             <span>4</span> {ui("加进浏览器")}
           </h2>
           <p className={styles.instruction}>
-            {ui("打开")}
+            {ui("打开", "Turn on ")}
             <strong>{ui("开发者模式")}</strong> {ui("→ 点")}{" "}
             <strong>{ui("加载已解压的扩展程序")}</strong>{" "}
             {ui("→ 选择刚解压的文件夹。")}
@@ -75,8 +75,9 @@ export default function ExtensionPage() {
       <section className={styles.ready}>
         <h2>{ui("装好了？读一小段试试。")}</h2>
         <p>
-          {ui("打开英文网页 → 点小精灵 →")}
-          <strong>{ui("翻译本页")}</strong>。
+          {ui("打开英文网页 → 点小精灵 →")}{" "}
+          <strong>{ui("翻译本页")}</strong>
+          {ui("。", ".")}
         </p>
         <a
           className={styles.example}

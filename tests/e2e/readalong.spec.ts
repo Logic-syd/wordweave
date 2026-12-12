@@ -68,14 +68,15 @@ test("original design, imported sentences, expanded playback and position surviv
   await expect(page.locator("#text")).toHaveValue(source);
   await page.locator("#generate").click();
   await expect(page.locator(".sentence")).toHaveCount(60);
-  await expect(page.locator("#save-lesson")).toHaveText(
-    "已保存到我的库 / Saved",
-  );
+  await expect(page.locator("#save-lesson")).toHaveText("已保存到我的库");
+  const normalPane = await page.locator("#sentences").boundingBox();
   await page.locator("#play").click();
   await expect(page.locator("body")).toHaveClass(/\breading-focus\b/);
   await expect(page.locator("#status")).toContainText("正在听");
   const pane = await page.locator("#sentences").boundingBox();
-  expect(pane!.width).toBeGreaterThan(1100);
+  expect(pane!.width).toBeGreaterThan(normalPane!.width);
+  expect(pane!.width).toBeGreaterThan(1000);
+  expect(pane!.width).toBeLessThanOrEqual(1104);
   expect(pane!.height).toBeGreaterThan(550);
   await page.locator("#play").click();
   await expect(page.locator("body")).toHaveClass(/\breading-focus\b/);
@@ -301,9 +302,9 @@ test("old Read Along bookmarks still open the saved speaking sentence", async ({
     await expect(page.locator(".sentence.active")).toContainText(
       "Third original sentence.",
     );
-    await expect(page.locator('nav.study-nav [aria-current="page"]')).toHaveText(
-      uiName("口语"),
-    );
+    await expect(
+      page.locator('nav.study-nav [aria-current="page"]'),
+    ).toHaveText(uiName("口语"));
   }
   await page.goto("/read");
   await expect(

@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useLanguage } from "@/components/interface-language";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -13,10 +13,12 @@ import {
 } from "lucide-react";
 import type { VocabularyView, UserWord } from "@/lib/types";
 import { WordCard, statusLabels } from "./word-card";
+import { practiceTitle } from "./daily-lesson";
 import { sampleVocabulary } from "@/lib/sample-storage";
 import { browserFetch } from "@/lib/browser-api";
 import { learningAppearance, practicePath } from "@/lib/learning-links";
 export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
+  const { language: interfaceLanguage, ui } = useLanguage();
   const [words, setWords] = useState(initial);
   const [language, setLanguage] = useState("all");
   const [status, setStatus] = useState("all");
@@ -86,23 +88,26 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
     <main className="page vocabulary-page">
       <div className="page-title-row">
         <div>
-          <span className="eyebrow">WORDS WORTH KEEPING</span>
-          <h1>{ui("听说读，共用一个单词库。")}</h1>
-          <p className="page-subtitle">
-            {ui("连同出现过的句子一起记住，再拿去听一遍、说一次。")}
-          </p>
+          <h1>{ui("单词库")}</h1>
+          <p className="page-subtitle">{ui("听说读，共用一个单词库。")}</p>
         </div>
         <span className="word-count">
           {words.length}
-          <small>{ui("个语境词条")}</small>
+          <small>
+            {ui("个语境词条", words.length === 1 ? "entry" : "entries")}
+          </small>
         </span>
       </div>
       {due.length > 0 && (
         <div className="review-invitation">
           <span>
-            {ui("有")}
-            <strong>{due.length}</strong>
-            {ui("个德语词等着在新故事里与你重逢。")}
+            <strong>{due.length}</strong>{" "}
+            {ui(
+              "个德语词待复习",
+              due.length === 1
+                ? "German word due for review"
+                : "German words due for review",
+            )}
           </span>
           <Link href="/new?mode=german">
             {ui("读一篇复习故事")}
@@ -120,6 +125,7 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
             <button
               key={v}
               className={language === v ? "selected" : ""}
+              aria-pressed={language === v}
               onClick={() => setLanguage(v)}
             >
               {l}
@@ -129,7 +135,7 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
         <label className="search-field">
           <Search size={17} />
           <input
-            aria-label="搜索词条"
+            aria-label={ui("搜索词条", "Search vocabulary")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={ui("搜索词语或含义…")}
@@ -140,7 +146,7 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
         <label>
           {ui("遇见它的地方")}
           <select
-            aria-label="词条来源筛选"
+            aria-label={ui("词条来源筛选", "Filter by source")}
             value={source}
             onChange={(e) => setSource(e.target.value)}
           >
@@ -153,14 +159,14 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
         <label>
           {ui("学习状态")}
           <select
-            aria-label="学习状态筛选"
+            aria-label={ui("学习状态筛选", "Filter by learning status")}
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           >
             <option value="all">{ui("全部状态")}</option>
             {Object.entries(statusLabels).map(([v, l]) => (
               <option key={v} value={v}>
-                {l}
+                {ui(l)}
               </option>
             ))}
           </select>
@@ -207,12 +213,13 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
                 <p>{w.meaning}</p>
                 <div className="word-row-meta">
                   <span className={`status-tag status-${w.user?.status}`}>
-                    {statusLabels[w.user?.status ?? "NEW"]}
+                    {ui(statusLabels[w.user?.status ?? "NEW"])}
                   </span>
                   <span>
-                    {ui("遇见")}
-                    {w.user?.exposureCount ?? 0}
-                    {ui("次")}
+                    {ui(
+                      `遇见 ${w.user?.exposureCount ?? 0} 次`,
+                      `Seen ${w.user?.exposureCount ?? 0}×`,
+                    )}
                   </span>
                   {[
                     ...new Set(w.appearances.map((a) => a.skill ?? "read")),
@@ -233,7 +240,7 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
                     <span>
                       {new Date(w.user.dueAt) <= new Date()
                         ? ui("待复习")
-                        : `下次 / Next: ${new Date(w.user.dueAt).toLocaleDateString("zh-CN")}`}
+                        : `${ui("下次：")} ${new Date(w.user.dueAt).toLocaleDateString(interfaceLanguage)}`}
                     </span>
                   )}
                 </div>
@@ -257,7 +264,9 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
                               ? ui("口语")
                               : ui("阅读")}
                         </span>
-                        {a.title}
+                        {a.skill === "listen" || a.skill === "speak"
+                          ? practiceTitle(ui, a.articleId, a.title)
+                          : a.title}
                         <ArrowUpRight size={14} />
                       </a>
                       <p lang={w.language}>{a.sentence}</p>

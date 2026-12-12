@@ -1,6 +1,8 @@
-import { ui } from "@/lib/ui";
+"use client";
+import { useUI } from "@/components/interface-language";
 import Link from "next/link";
 export default function NotFound() {
+  const ui = useUI();
   return (
     <main className="page">
       <div className="empty-state">

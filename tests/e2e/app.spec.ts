@@ -80,7 +80,11 @@ test("desktop: correspondence, code, favorite, wordbook and preferences survive 
       exact: true,
     }),
   ).toBeVisible();
-  await page.getByText(uiName("出现过的语境")).first().click();
+  await page
+    .locator(".appearance-details summary")
+    .filter({ hasText: /^出现过的语境\s*\d+$/ })
+    .first()
+    .click();
   await expect(
     page.getByText(
       "React batches state updates to avoid unnecessary re-renders.",
@@ -147,7 +151,9 @@ test("mobile: bottom wordcard keeps position, review selection and German view w
     ),
   ).toBe(true);
   await page.goto("/new?mode=german");
-  await page.getByLabel(uiName("AI 服务商")).selectOption("deepseek");
+  await page
+    .getByRole("combobox", { name: "AI 服务商", exact: true })
+    .selectOption("deepseek");
   await page.getByLabel(uiName("自己的 API Key")).fill("fixture-review-key");
   await page.getByLabel(uiName("模型名称")).fill("user-selected-model");
   await page

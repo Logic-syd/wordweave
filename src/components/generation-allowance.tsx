@@ -1,11 +1,12 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "@/components/interface-language";
 
 import { useEffect, useState } from "react";
 import type { GenerationBudget } from "@/lib/generation-budget";
 
 /** A display only: all spending checks happen atomically on the server. */
 export function GenerationAllowance() {
+  const ui = useUI();
   const [budget, setBudget] = useState<GenerationBudget | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
@@ -59,9 +60,9 @@ export function GenerationAllowance() {
   return (
     <details className="generation-allowance">
       <summary>
-        {ui("今日已生成")}
-        {budget.generations.used} / {budget.generations.limit}
-        {ui("次")}
+        {ui("今日已生成")} {budget.generations.used} /{" "}
+        {budget.generations.limit}
+        {ui("次", "")}
         {budget.paused
           ? ui(" · 生成已暂停")
           : exhausted
@@ -69,11 +70,11 @@ export function GenerationAllowance() {
             : ""}
       </summary>
       <p>
-        {ui("模型请求")}
-        {budget.modelRequests.used} / {budget.modelRequests.limit}
-        {ui("次； 输入字符")}
-        {budget.inputCharacters.used.toLocaleString("zh-CN")} /{" "}
-        {budget.inputCharacters.limit.toLocaleString("zh-CN")}。
+        {ui("模型请求")} {budget.modelRequests.used} /{" "}
+        {budget.modelRequests.limit}
+        {ui("次 · 输入字符", " · Input characters")}{" "}
+        {budget.inputCharacters.used.toLocaleString()} /{" "}
+        {budget.inputCharacters.limit.toLocaleString()}
       </p>
       <p>
         {ui(

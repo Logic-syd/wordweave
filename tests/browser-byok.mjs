@@ -235,6 +235,7 @@ try {
     args: ["--no-sandbox"],
   });
   const context = await browser.newContext({
+      locale: "zh-CN",
       viewport: { width: 1360, height: 1000 },
     }),
     page = await context.newPage();
@@ -281,8 +282,10 @@ try {
   );
 
   await page.goto(base + "/settings");
-  await page.getByLabel(uiName("AI 服务商")).selectOption("custom");
-  await page.getByLabel(uiName("API 地址（Base URL）")).fill(providerBase);
+  await page
+    .getByRole("combobox", { name: "AI 服务商", exact: true })
+    .selectOption("custom");
+  await page.getByLabel(uiName("API 地址")).fill(providerBase);
   await page.getByLabel(uiName("模型名称")).fill("user-model");
   await page.getByLabel(uiName("自己的 API Key")).fill(userKey);
   await page.getByText(uiName("存储与高级设置"), { exact: true }).click();
@@ -409,7 +412,7 @@ try {
     "avoid unnecessary re-renders",
   );
   await page
-    .getByLabel(uiName("我听到的重点"))
+    .getByRole("textbox", { name: uiName("我听到的重点") })
     .fill("React batches state updates.");
   await page
     .getByRole("button", { name: uiName("保存并获取 AI 反馈"), exact: true })
@@ -429,7 +432,7 @@ try {
   await page.getByText(uiName("换个练法"), { exact: true }).click();
   await page.getByRole("button", { name: uiName("复述"), exact: true }).click();
   await page
-    .getByLabel(uiName("记下我刚才说的话"))
+    .getByRole("textbox", { name: uiName("记下我刚才说的话") })
     .fill("React batches updates to avoid extra renders.");
   await page
     .getByRole("button", { name: uiName("保存并获取 AI 反馈"), exact: true })
@@ -438,9 +441,9 @@ try {
     page.getByRole("region", { name: uiName("本次练习反馈") }),
   ).toContainText("本次文字回答的 AI 反馈");
   await page.reload();
-  await expect(page.getByLabel(uiName("记下我刚才说的话"))).toHaveValue(
-    "React batches updates to avoid extra renders.",
-  );
+  await expect(
+    page.getByRole("textbox", { name: uiName("记下我刚才说的话") }),
+  ).toHaveValue("React batches updates to avoid extra renders.");
   await page.goto(base + "/vocabulary");
   await expect(page.locator(".vocabulary-row")).toHaveCount(1);
   await expect(page.locator(".vocabulary-row")).toContainText("听力");
@@ -449,7 +452,7 @@ try {
     "PASS browser-local shared words, direct listening/speaking feedback and saved practice across refresh",
   );
 
-  const other = await browser.newContext(),
+  const other = await browser.newContext({ locale: "zh-CN" }),
     otherPage = await other.newPage();
   await otherPage.goto(base + "/vocabulary");
   await expect(
@@ -493,7 +496,9 @@ try {
     assert.equal(r.status, 403, path);
   }
   await page.goto(base + "/new?mode=german");
-  await page.getByLabel(uiName("每篇新词")).selectOption("3");
+  await page
+    .getByRole("combobox", { name: "每篇新词", exact: true })
+    .selectOption("3");
   await page
     .getByRole("button", { name: uiName("生成我的故事"), exact: true })
     .click();

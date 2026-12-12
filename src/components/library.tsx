@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useLanguage } from "@/components/interface-language";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -14,6 +14,7 @@ export function Library({
   initial: LibraryArticle[];
   initialMode?: string;
 }) {
+  const { language, ui } = useLanguage();
   const [articles, setArticles] = useState(initial);
   const [mode, setMode] = useState(initialMode);
   const [query, setQuery] = useState("");
@@ -37,7 +38,7 @@ export function Library({
       setArticles((prev) => prev.filter((a) => a.id !== id));
       setConfirm(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : ui("删除失败"));
+      setError(e instanceof Error ? e.message : "删除失败");
     } finally {
       setBusy(false);
     }
@@ -46,8 +47,7 @@ export function Library({
     <main className="page">
       <div className="page-title-row">
         <div>
-          <span className="eyebrow">YOUR READING SHELF</span>
-          <h1>{ui("每一篇，都是新的语境。")}</h1>
+          <h2>{ui("阅读书架", "Reading shelf")}</h2>
           <p className="page-subtitle">
             {ui("范文直接读。自己的文章、收藏和进度只保存在这个浏览器。")}
           </p>
@@ -67,6 +67,7 @@ export function Library({
             <button
               key={v}
               className={mode === v ? "selected" : ""}
+              aria-pressed={mode === v}
               onClick={() => setMode(v)}
             >
               {l}
@@ -79,7 +80,7 @@ export function Library({
         <label className="search-field">
           <Search size={17} />
           <input
-            aria-label="搜索文章"
+            aria-label={ui("搜索文章", "Search articles")}
             placeholder={ui("找一篇文章…")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -88,7 +89,7 @@ export function Library({
       </div>
       {error && (
         <div className="error-box" role="alert">
-          {error}
+          {ui(error)}
         </div>
       )}
       {filtered.length ? (
@@ -103,12 +104,15 @@ export function Library({
                     : a.progress?.paragraphId
                       ? ui("阅读中")
                       : ui("未开始")}{" "}
-                  · {new Date(a.createdAt).toLocaleDateString("zh-CN")}
+                  · {new Date(a.createdAt).toLocaleDateString(language)}
                 </span>
                 {!a.id.startsWith("sample-") && (
                   <button
                     className="icon-button"
-                    aria-label={`删除文章：${a.title}`}
+                    aria-label={ui(
+                      `删除文章：${a.title}`,
+                      `Delete article “${a.title}”`,
+                    )}
                     onClick={() => setConfirm(a.id)}
                   >
                     <Trash2 size={16} />

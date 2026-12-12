@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "@/components/interface-language";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -11,6 +11,7 @@ export function PersonalLoginPrompt({
   onClose: () => void;
   onSuccess: () => void;
 }) {
+  const ui = useUI();
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef(false);
   const [token, setToken] = useState("");
@@ -38,12 +39,10 @@ export function PersonalLoginPrompt({
         body: JSON.stringify({ token: token.trim() }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? ui("验证失败"));
+      if (!response.ok) throw new Error(result.error ?? "验证失败");
       onSuccess();
     } catch (error) {
-      setError(
-        error instanceof Error ? error.message : ui("连接失败，请重试。"),
-      );
+      setError(error instanceof Error ? error.message : "连接失败，请重试。");
     } finally {
       pending.current = false;
       setBusy(false);
@@ -77,7 +76,7 @@ export function PersonalLoginPrompt({
         />
         {error && (
           <p className="error-text" role="alert">
-            {error}
+            {ui(error)}
           </p>
         )}
         <div className="invite-prompt-actions">

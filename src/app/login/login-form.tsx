@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "@/components/interface-language";
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -32,6 +32,7 @@ function safeNextPath(value: string | null) {
 }
 
 export function LoginForm() {
+  const ui = useUI();
   const params = useSearchParams();
   const [session, setSession] = useState<Session | null>(null);
   const [checkError, setCheckError] = useState("");
@@ -70,7 +71,7 @@ export function LoginForm() {
         setSession(data);
       } catch {
         if (!controller.signal.aborted)
-          setCheckError(ui("暂时无法检查访问设置，请稍后重试。"));
+          setCheckError("暂时无法检查访问设置，请稍后重试。");
       }
     }
     void check();
@@ -85,7 +86,7 @@ export function LoginForm() {
     event.preventDefault();
     if (submitting.current) return;
     if (!token.trim()) {
-      setError(ui("请输入访问密码。"));
+      setError("请输入访问密码。");
       return;
     }
     submitting.current = true;
@@ -103,7 +104,7 @@ export function LoginForm() {
         setError(
           typeof data.error === "string"
             ? data.error
-            : ui("暂时无法登录，请稍后重试。"),
+            : "暂时无法登录，请稍后重试。",
         );
         return;
       }
@@ -111,7 +112,7 @@ export function LoginForm() {
       enter();
       navigating = true;
     } catch {
-      setError(ui("连接失败，请检查网络后重试。"));
+      setError("连接失败，请检查网络后重试。");
     } finally {
       if (!navigating) {
         submitting.current = false;
@@ -123,7 +124,7 @@ export function LoginForm() {
   if (checkError)
     return (
       <div className={styles.help}>
-        <p role="alert">{checkError}</p>
+        <p role="alert">{ui(checkError)}</p>
         <button
           className={styles.secondary}
           onClick={() => setAttempt((value) => value + 1)}
@@ -156,8 +157,7 @@ export function LoginForm() {
         <details className={styles.setup}>
           <summary>{ui("我是站主，查看首次设置")}</summary>
           <p>
-            {ui("在部署平台设置")}
-            <code>ADMIN_ACCESS_TOKEN</code>
+            {ui("在部署平台设置")} <code>ADMIN_ACCESS_TOKEN</code>{" "}
             {ui(
               "，使用至少 32 个字符的随机值， 保存并重新部署一次。以后只需用这个密码登录。",
             )}
@@ -171,7 +171,7 @@ export function LoginForm() {
       <div className={styles.help}>
         <p>
           {ui("你已登录")}
-          {session.ownerId ? `：${session.ownerId}` : ""}。
+          {session.ownerId ? ` · ${session.ownerId}` : ""}
         </p>
         <button className={styles.primary} onClick={enter}>
           {ui("继续阅读")}
@@ -205,7 +205,7 @@ export function LoginForm() {
       </p>
       {error && (
         <p id="login-error" className={styles.error} role="alert">
-          {error}
+          {ui(error)}
         </p>
       )}
       <button

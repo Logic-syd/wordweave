@@ -1,5 +1,7 @@
-import { ui } from "@/lib/ui";
+"use client";
+import { useUI } from "@/components/interface-language";
 export default function Loading() {
+  const ui = useUI();
   return (
     <main className="page">
       <div className="skeleton heading-skeleton" />

@@ -1,8 +1,10 @@
-import { ui } from "@/lib/ui";
+"use client";
+import { useUI } from "@/components/interface-language";
+import type { UI } from "@/lib/ui";
 import { ArrowUpRight, Compass } from "lucide-react";
 import styles from "./learning-resources.module.css";
 
-const groups = [
+const groups = (ui: UI) => [
   {
     id: "english",
     title: ui("技术英语"),
@@ -77,6 +79,7 @@ const firstReads = [
 ];
 
 export function LearningResources() {
+  const ui = useUI();
   return (
     <section
       id="learning-resources"
@@ -93,7 +96,7 @@ export function LearningResources() {
         {ui("为技术英语和德语起步挑选的学习网站，点击会在新标签页打开。")}
       </p>
       <div className={styles.grid}>
-        {groups.map((group) => (
+        {groups(ui).map((group) => (
           <div
             key={group.id}
             className={`${styles.group} ${group.id === "english" ? styles.english : styles.german}`}

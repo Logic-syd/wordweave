@@ -93,7 +93,7 @@ h2 {
 .eyebrow {
   margin: 0 0 8px;
 }
-label {
+main label {
   display: block;
   font-size: 14px;
   color: #6b6578;
@@ -379,6 +379,7 @@ select {
   align-items: flex-start;
 }
 .practice > .heading h2 {
+  overflow-wrap: anywhere;
   margin-bottom: 12px;
 }
 .practice > .heading .tag {
@@ -501,6 +502,7 @@ select {
 .sentence-content {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .sentence-trigger {
   align-self: flex-start;

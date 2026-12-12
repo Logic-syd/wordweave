@@ -2,6 +2,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Check } from "lucide-react";
+import { useUI } from "./interface-language";
+import type { UI } from "@/lib/ui";
+import { practiceSamples } from "@/lib/practice-content";
 import { dailyReadings } from "@/lib/daily";
 import {
   lessonKey,
@@ -10,7 +13,20 @@ import {
   type Lesson,
 } from "@/lib/saved-lessons";
 
+// Only localize built-in titles and the generated prefix, never learner input.
+export function practiceTitle(ui: UI, id: string, title: string) {
+  const prefix = "练一句 · ";
+  if (id.startsWith("word:") && title.startsWith(prefix))
+    return ui("练一句", "Practice") + " · " + title.slice(prefix.length);
+  return practiceSamples.some(
+    (sample) => sample.id === id && sample.title === title,
+  )
+    ? ui(title)
+    : title;
+}
+
 export function SaveLessonButton({ lesson }: { lesson: Lesson }) {
+  const ui = useUI();
   const [saved, setSaved] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -61,12 +77,12 @@ export function SaveLessonButton({ lesson }: { lesson: Lesson }) {
       >
         {saved ? <Check size={16} /> : <Bookmark size={16} />}{" "}
         {saved
-          ? "已保存到我的库 / Saved"
+          ? ui("已保存到我的库", "Saved")
           : busy
-            ? "正在保存 / Saving"
-            : "保存到我的库 / Save to my library"}
+            ? ui("正在保存", "Saving")
+            : ui("保存到我的库", "Save to my library")}
       </button>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{ui(error)}</p>}
     </div>
   );
 }
@@ -81,10 +97,11 @@ export function DailyLessonBar({
   readingPart?: 0 | 1;
   publication?: { date: string; provider: string };
 }) {
+  const ui = useUI();
   const title = {
-    listen: "今日听力 / Daily listening",
-    speak: "今日口语 / Daily speaking",
-    read: "今日阅读 / Daily reading",
+    listen: ui("今日听力", "Daily listening"),
+    speak: ui("今日口语", "Daily speaking"),
+    read: ui("今日阅读", "Daily reading"),
   }[lesson.skill];
   const readingParts =
     readingPart !== undefined && lesson.skill === "read"
@@ -93,33 +110,35 @@ export function DailyLessonBar({
   return (
     <section
       className="daily-lesson"
-      aria-label="每日精选"
+      aria-label={ui("每日精选", "Daily selection")}
       data-day={day}
       data-content-id={lesson.contentId}
     >
       <div>
         <strong>
           {publication && publication.date < day
-            ? "最近一期阅读 / Latest reading"
+            ? ui("最近一期阅读", "Latest reading")
             : title}
         </strong>
         <small>
           <time>{publication?.date ?? day}</time> ·{" "}
           {publication
-            ? "DeepSeek 编辑 / Processed with DeepSeek"
-            : "精选轮换 / Curated rotation"}
+            ? ui("DeepSeek 编辑", "Processed with DeepSeek")
+            : ui("精选轮换", "Curated rotation")}
         </small>
         {publication && publication.date < day && (
           <small className="daily-edition-status">
-            今日新内容尚未发布，先读最近一期。 / Today&apos;s new edition is not
-            published yet.
+            {ui(
+              "今日新内容尚未发布，先读最近一期。",
+              "Today’s edition is not available yet. Here’s the latest one.",
+            )}
           </small>
         )}
       </div>
       {readingParts.length > 1 && (
         <nav
           className="daily-reading-switch"
-          aria-label="今日英语阅读篇目 / Today's English articles"
+          aria-label={ui("今日英语阅读篇目", "Today's English articles")}
         >
           {readingParts.map((part) => (
             <Link
@@ -127,15 +146,18 @@ export function DailyLessonBar({
               href={part === 0 ? "/read" : "/read?part=2"}
               aria-current={readingPart === part ? "page" : undefined}
             >
-              <span>{part === 0 ? "第一篇" : "第二篇"}</span>
-              <small lang="en">Article {part + 1}</small>
+              <span>
+                {part === 0
+                  ? ui("第一篇", "Article 1")
+                  : ui("第二篇", "Article 2")}
+              </span>
             </Link>
           ))}
         </nav>
       )}
       <SaveLessonButton key={lessonKey(lesson)} lesson={lesson} />
       <Link className="daily-library-link" href="/library">
-        我的库 / My library →
+        {ui("我的库", "My library")} →
       </Link>
     </section>
   );

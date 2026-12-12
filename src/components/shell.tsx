@@ -1,11 +1,19 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { LanguageSelect, useLanguage } from "./interface-language";
+import { interfaceTitle } from "@/lib/interface-titles";
 
 /* eslint-disable @next/next/no-html-link-for-pages -- Read Along is a standalone document; navigation to it must load HTML. */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { NotebookPen, Puzzle, KeyRound, Ellipsis, Library } from "lucide-react";
+import {
+  NotebookPen,
+  Puzzle,
+  KeyRound,
+  Ellipsis,
+  Library,
+  Mic,
+} from "lucide-react";
 import { rememberSkill } from "@/lib/learning-entry";
 import { SpriteIcon } from "./sprite-icon";
 const nav = [
@@ -29,8 +37,12 @@ const nav = [
   },
 ] as const;
 export function Shell({ children }: { children: React.ReactNode }) {
+  const { ui, language } = useLanguage();
   const path = usePathname(),
     menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    document.title = interfaceTitle(path, language);
+  }, [path, language]);
   useEffect(() => {
     const skill = nav.find(
       (item) => path === item.href || path.startsWith(item.href + "/"),
@@ -38,7 +50,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
     if (skill) rememberSkill(skill);
     if (menu.current) menu.current.open = false;
   }, [path]);
-  if (path === "/login") return <>{children}</>;
+  if (path === "/login")
+    return (
+      <>
+        <div className="login-language">
+          <LanguageSelect />
+        </div>
+        {children}
+      </>
+    );
   const active = (href: string) =>
     href === "/read"
       ? path === "/" ||
@@ -55,16 +75,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
     >
       <header className="platform-header">
         <div className="platform-header-inner">
-          <a href="/" className="platform-brand" aria-label="语境 · 继续学习">
+          <a
+            href="/"
+            className="platform-brand"
+            aria-label={ui("语境 · 继续学习", "WordWeave · Continue learning")}
+          >
             <span className="platform-brand-icon">
               <SpriteIcon size={27} />
             </span>
-            <span>
-              语境<small>WordWeave</small>
-            </span>
+            <span>{ui("语境", "WordWeave")}</span>
           </a>
           <div className="platform-controls">
-            <nav className="platform-nav study-nav" aria-label="听说读导航">
+            <nav
+              className="platform-nav study-nav"
+              aria-label={ui("听说读导航", "Learning activities")}
+            >
               {nav.map(({ href, label, english, skill }) => (
                 <a
                   key={href}
@@ -74,11 +99,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   aria-current={active(href) ? "page" : undefined}
                 >
                   <span>
-                    <strong>{label}</strong> <small lang="en">{english}</small>
+                    <strong>{ui(label, english)}</strong>
                   </span>
                 </a>
               ))}
             </nav>
+            <LanguageSelect />
             <details
               className="platform-more"
               ref={menu}
@@ -89,7 +115,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 }
               }}
             >
-              <summary aria-label="更多功能">
+              <summary aria-label={ui("更多功能", "More options")}>
                 <Ellipsis size={21} />
               </summary>
               <div
@@ -104,14 +130,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </Link>
                 <Link href="/library">
                   <Library size={17} />
-                  我的库 / My library
+                  {ui("我的库", "My library")}
                 </Link>
                 <Link href="/settings">
                   <KeyRound size={17} />
                   {ui("我的 API")}
                 </Link>
                 <Link href="/speak/practice">
-                  复述与录音 / Retell &amp; record
+                  <Mic size={17} />
+                  {ui("复述与录音", "Retell & record")}
                 </Link>
                 <Link href="/extension">
                   <Puzzle size={17} />

@@ -99,6 +99,16 @@ try {
     plugins: [{
       name: "next-link-component-fixture",
       setup(bundler) {
+        // The article inbox uses Next navigation. Exercise this isolated fixture
+        // without bundling the server router or silently navigating away.
+        bundler.onResolve({ filter: /^next\/navigation$/ }, () => ({
+          path: "navigation",
+          namespace: "reader-router",
+        }));
+        bundler.onLoad({ filter: /.*/, namespace: "reader-router" }, () => ({
+          contents: 'const router = {}; export function useRouter() { return router; }',
+          loader: "js",
+        }));
         bundler.onResolve({ filter: /^next\/link$/ }, () => ({
           path: "next-link-fixture",
           namespace: "fixture",
@@ -137,7 +147,7 @@ try {
   });
 
   async function fixture(initial, { autoGenerate = false } = {}) {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1280, height: 900 } });
     pages.add(page);
     const state = {
       article: initial,
@@ -192,6 +202,7 @@ try {
       await expect(page.getByRole("heading", { name: initial.title })).toBeVisible();
     };
     await page.goto(`${baseURL}/fixture`);
+    assert.deepEqual(state.errors, [], "Reader fixture must load before mounting");
     await mount();
     return { page, state, mount };
   }

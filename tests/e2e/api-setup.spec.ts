@@ -43,7 +43,10 @@ test("reading configures a personal API in place, preserves drafts and keeps key
   );
   await page.goto("/");
   const inbox = page.locator(".reading-inbox");
-  const provider = inbox.getByLabel(uiName("AI 服务商"));
+  const provider = inbox.getByRole("combobox", {
+    name: "AI 服务商",
+    exact: true,
+  });
   const key = inbox.getByLabel(uiName("自己的 API Key"));
   const model = inbox.getByLabel(uiName("模型名称"));
   await expect(provider).toHaveValue("");
@@ -58,7 +61,7 @@ test("reading configures a personal API in place, preserves drafts and keeps key
   }
   await provider.selectOption("custom");
   await expect(key).toHaveValue("");
-  const baseUrl = inbox.getByLabel(uiName("API 地址（Base URL）"));
+  const baseUrl = inbox.getByLabel(uiName("API 地址"));
   await baseUrl.fill(new URL(page.url()).origin + "/v1");
   await key.fill("fixture-personal-key");
   await model.fill("user-selected-model");
@@ -150,7 +153,9 @@ test("mobile API setup is usable and remembering a key is an explicit choice", a
   await page
     .getByRole("button", { name: "导入文章与阅读设置", exact: true })
     .click();
-  await page.getByLabel(uiName("AI 服务商")).selectOption("deepseek");
+  await page
+    .getByRole("combobox", { name: "AI 服务商", exact: true })
+    .selectOption("deepseek");
   await page
     .getByLabel(uiName("自己的 API Key"))
     .fill("fixture-remembered-key");
@@ -179,7 +184,9 @@ test("mobile API setup is usable and remembering a key is an explicit choice", a
     ),
   ).toBe(true);
   await page.goto("/settings");
-  await expect(page.getByLabel(uiName("AI 服务商"))).toHaveValue("deepseek");
+  await expect(
+    page.getByRole("combobox", { name: "AI 服务商", exact: true }),
+  ).toHaveValue("deepseek");
   await page
     .getByRole("button", { name: uiName("移除 Key"), exact: true })
     .click();
@@ -188,5 +195,7 @@ test("mobile API setup is usable and remembering a key is an explicit choice", a
     .getByRole("button", { name: "导入文章与阅读设置", exact: true })
     .click();
   await expect(page.getByLabel(uiName("自己的 API Key"))).toHaveValue("");
-  await expect(page.getByLabel(uiName("AI 服务商"))).toHaveValue("");
+  await expect(
+    page.getByRole("combobox", { name: "AI 服务商", exact: true }),
+  ).toHaveValue("");
 });

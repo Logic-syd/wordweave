@@ -19,7 +19,9 @@
 
 三个学习页面可以互相跳转，在**同一浏览器、同一网站地址**下共用单词库。附带 12 篇结构化阅读范文（含 4 篇千词英语长文）与 15 份英德听说材料；范文、浏览器朗读、听写对照、收藏和进度保存无需 Key。旧范文保留演示标识；每日新英语长文另标明 DeepSeek 处理日期，不冒充读者现场生成。
 
-听力与阅读均采用左侧导入、右侧学习的布局，与口语收件箱保持一致。阅读页导入、学习版／原文切换和释义设置集中在左栏，手机默认收起左栏。右上角是明确的阅读／听力／口语切换按钮。公开学习界面的标签、按钮和说明同时显示中文与英文；文章、原文、代码和生成内容按学习内容原样显示。
+听力与阅读均采用左侧导入、右侧学习的布局，与口语收件箱保持一致。阅读页导入、学习版／原文切换和释义设置集中在左栏，手机默认收起左栏。桌面学习区最大宽度为 1160 像素，阅读正文最多 740 像素。
+
+右上角的地球图标可以切换「跟随系统」「简体中文」和「English」。默认按浏览器偏好顺序匹配中文或英文，都不匹配时显示英文。界面一次只显示一种语言。手动选择保存在当前浏览器的本地存储和本站 Cookie 中，跟读页也会沿用。切换界面语言不会改变学习语种、文章、译文、代码或练习内容。
 
 阅读设置直接显示 **英文保留量：少／中／多**，独立于释义显示方式。八篇旧英语范文内置三档内容；新的每日英语长文三档均预先通过 DeepSeek 处理。少／中／多对应：少档中文更多，中档保留重点表达，多档保留更多完整英文句子；立即切换，不调用 API，并按文章在浏览器保存选择和阅读进度。自己导入的文章先选择程度，再明确点击重新生成，才使用自己的 Key；失败保留已有成功版本。
 
@@ -132,7 +134,9 @@ Website: <https://weavie.netlify.app/> (rename confirmed by the owner on 2026-11
 
 All three pages link to one another and share words within the **same browser and website origin**. Twelve structured reading samples (including four English long reads of over 1,000 words each) and fifteen English/German practice materials work without a key. Samples, system-voice playback, dictation comparison, favorites and progress are available for free; samples are explicitly labeled.
 
-Listening and reading both use a left import inbox and a right learning workspace, consistent with the speaking page. Import, learning/original views and gloss settings live in the sidebar, collapsed initially on phones. Clear Read / Listen / Speak buttons switch pages. Public learning controls and instructions display Chinese and English together; article content, source text, code and generated learning content retain their original format.
+Listening and reading use a left import inbox and a right learning workspace, consistent with the speaking page. Import, learning/original views and gloss settings live in the sidebar, collapsed initially on phones. The desktop workspace is capped at 1160px and reading text at 740px.
+
+Use the globe in the top navigation to select System default, 简体中文 or English. By default the site uses the first Chinese or English entry in your browser’s language list, falling back to English. It displays one interface language at a time. Manual choices are stored in local storage and a first-party cookie in this browser and apply to Read Along as well. Switching the interface leaves your study language, articles, translations, code and exercises unchanged.
 
 Reading settings expose **English retention: Low / Medium / High**, separately from gloss visibility. All eight legacy English samples include three versions: more Chinese at Low, key expressions at Medium, and more complete English sentences at High. Switching is instant and makes no API requests; the level and reading progress are saved per article in the browser. Imported articles use the learner's key only after an explicit regeneration click. Failed generation preserves the last successful version.
 

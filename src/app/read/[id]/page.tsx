@@ -1,4 +1,5 @@
 import { withPageOwner } from "@/lib/auth-page";
+import { pageTitle } from "@/lib/interface-request";
 import { notFound } from "next/navigation";
 import { getArticle, requireArticle } from "@/lib/repository";
 import { Reader } from "@/components/reader";
@@ -11,6 +12,7 @@ import { BrowserReader } from "@/components/browser-pages";
 import { PublishedReader } from "@/components/published-reader";
 import { dailySampleId } from "@/lib/daily-publication";
 export const dynamic = "force-dynamic";
+export const generateMetadata = pageTitle("/read");
 export default async function ReadPage({
   params,
   searchParams,

@@ -1,5 +1,6 @@
+import { pageTitle } from "@/lib/interface-request";
 import { BrowserAiSettings } from "@/components/browser-ai-settings";
-export const metadata = { title: "我的 API · 本地设置 / My API settings" };
+export const generateMetadata = pageTitle("/settings");
 export default function SettingsPage() {
   return <BrowserAiSettings />;
 }

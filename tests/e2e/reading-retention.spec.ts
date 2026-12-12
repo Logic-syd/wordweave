@@ -13,7 +13,7 @@ test("free reading levels change prose and preserve favorites, original, code an
   const levels = page.locator(".inbox-reading-options .retention-control");
   await expect(levels).toBeVisible();
   await expect(
-    levels.getByRole("button", { name: "中 / Medium", exact: true }),
+    levels.getByRole("button", { name: "中", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   const code = await page.locator("pre code").innerText();
   const snapshot = page.getByRole("button", {
@@ -26,12 +26,12 @@ test("free reading levels change prose and preserve favorites, original, code an
     .getByRole("button", { name: uiName("收藏到生词本"), exact: true })
     .click();
   await page.getByRole("button", { name: "关闭词卡", exact: true }).click();
-  await levels.getByRole("button", { name: "少 / Low", exact: true }).click();
+  await levels.getByRole("button", { name: "少", exact: true }).click();
   await expect(snapshot).toHaveCount(0);
   await expect(page.locator("#p0003")).toContainText(
     "每次渲染接收的都是 状态快照",
   );
-  await levels.getByRole("button", { name: "多 / High", exact: true }).click();
+  await levels.getByRole("button", { name: "多", exact: true }).click();
   await expect(page.locator("#p0003 > p")).toContainText(
     "A useful starting point is that each render receives a",
   );
@@ -53,7 +53,7 @@ test("free reading levels change prose and preserve favorites, original, code an
     .toBe("p0012");
   await page.reload();
   await expect(
-    levels.getByRole("button", { name: "多 / High", exact: true }),
+    levels.getByRole("button", { name: "多", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("释义显示方式", { exact: true })).toHaveValue(
     "click",
@@ -70,7 +70,7 @@ test("free reading levels change prose and preserve favorites, original, code an
     .getByRole("button", { name: uiName("英文原文"), exact: true })
     .click();
   const original = await page.locator(".paragraphs").innerText();
-  await levels.getByRole("button", { name: "少 / Low", exact: true }).click();
+  await levels.getByRole("button", { name: "少", exact: true }).click();
   await expect(page.locator(".paragraphs")).toHaveText(original);
   await expect(page.locator("pre code")).toHaveText(code);
   await page.goto("/vocabulary");
@@ -79,7 +79,7 @@ test("free reading levels change prose and preserve favorites, original, code an
   );
   await page.goto("/read?part=2");
   await expect(
-    levels.getByRole("button", { name: "中 / Medium", exact: true }),
+    levels.getByRole("button", { name: "中", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   expect(writes).toEqual([]);
 });
@@ -95,11 +95,9 @@ test("reading level controls fit small phones and stay separate from gloss setti
       .click();
     const levels = page.locator(".inbox-reading-options .retention-control");
     await levels.scrollIntoViewIfNeeded();
-    await levels
-      .getByRole("button", { name: "多 / High", exact: true })
-      .click();
+    await levels.getByRole("button", { name: "多", exact: true }).click();
     await expect(
-      levels.getByRole("button", { name: "多 / High", exact: true }),
+      levels.getByRole("button", { name: "多", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByLabel("释义显示方式", { exact: true })).toHaveValue(
       "first",
@@ -220,15 +218,17 @@ test("an imported article sends the selected level only on explicit generation a
   await page.waitForURL(/\/read\/local-article-/);
   const articleUrl = page.url();
   const levels = page.locator(".inbox-reading-options .retention-control");
-  await levels.getByRole("button", { name: "多 / High", exact: true }).click();
+  await levels.getByRole("button", { name: "多", exact: true }).click();
   await expect(
     page.getByRole("button", { name: uiName("明确重新生成"), exact: true }),
   ).toBeDisabled();
   expect(sent).toEqual([]);
   await page.goto("/settings");
-  await page.getByLabel(uiName("AI 服务商")).selectOption("custom");
   await page
-    .getByLabel(uiName("API 地址（Base URL）"))
+    .getByRole("combobox", { name: "AI 服务商", exact: true })
+    .selectOption("custom");
+  await page
+    .getByLabel(uiName("API 地址"))
     .fill("https://retention-provider.example/v1");
   await page.getByLabel(uiName("模型名称")).fill("fixture-model");
   await page.getByLabel(uiName("自己的 API Key")).fill("fixture-user-key");
@@ -236,7 +236,7 @@ test("an imported article sends the selected level only on explicit generation a
     .getByRole("button", { name: uiName("保存配置"), exact: true })
     .click();
   await page.goto(articleUrl);
-  await levels.getByRole("button", { name: "多 / High", exact: true }).click();
+  await levels.getByRole("button", { name: "多", exact: true }).click();
   expect(sent).toEqual([]);
   const generate = page.getByRole("button", {
     name: uiName("明确重新生成"),
@@ -244,7 +244,7 @@ test("an imported article sends the selected level only on explicit generation a
   });
   await generate.click();
   await expect(
-    levels.getByRole("button", { name: "少 / Low", exact: true }),
+    levels.getByRole("button", { name: "少", exact: true }),
   ).toBeDisabled();
   await expect(page.locator(".reading-content .term-button")).toHaveCount(1);
   expect(sent).toEqual([
@@ -255,7 +255,7 @@ test("an imported article sends the selected level only on explicit generation a
   );
   const previous = (await page.locator(".paragraphs").textContent())!;
   fail = true;
-  await levels.getByRole("button", { name: "少 / Low", exact: true }).click();
+  await levels.getByRole("button", { name: "少", exact: true }).click();
   await expect(page.locator(".retention-pending")).toBeVisible();
   expect(sent).toHaveLength(1);
   await expect(page.locator(".paragraphs")).toHaveText(previous);
@@ -266,7 +266,7 @@ test("an imported article sends the selected level only on explicit generation a
   await expect(page.locator(".paragraphs")).toHaveText(previous);
   await page.reload();
   await expect(
-    levels.getByRole("button", { name: "多 / High", exact: true }),
+    levels.getByRole("button", { name: "多", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".paragraphs")).toHaveText(previous);
   expect(siteWrites).toEqual([]);

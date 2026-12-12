@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "@/components/interface-language";
 
 import { useState } from "react";
 import type { VocabularyView } from "@/lib/types";
@@ -15,6 +15,7 @@ function SavedWords({ personal }: { personal: VocabularyView[] }) {
   return <Vocabulary initial={initial} />;
 }
 export function SampleVocabulary({ personal }: { personal: VocabularyView[] }) {
+  const ui = useUI();
   return useHydrated() ? (
     <SavedWords personal={personal} />
   ) : (

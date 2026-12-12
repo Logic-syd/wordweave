@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>口语跟读 · 语境 / Speaking practice · WordWeave</title
+  /><title data-ui>口语跟读 · 语境</title
   ><link rel="stylesheet" href="/readalong.css" /><link
     rel="stylesheet"
     href="/read-along/learning-nav.css"
@@ -12,7 +12,12 @@
   <body class="study-app">
     <header class="platform-header">
       <div class="platform-header-inner">
-        <a class="platform-brand" href="/" aria-label="语境 · 继续学习">
+        <a
+          class="platform-brand"
+          href="/"
+          aria-label="语境 · 继续学习"
+          data-ui-label="WordWeave · Continue learning"
+        >
           <span class="platform-brand-icon">
             <svg
               width="27"
@@ -38,32 +43,76 @@
               <path d="M14 21c1.2 1.2 2.8 1.2 4 0" />
             </svg>
           </span>
-          <span>语境<small>WordWeave</small></span>
+          <span data-ui>语境</span>
         </a>
         <div class="platform-controls">
-          <nav class="study-nav" aria-label="听说读导航">
+          <nav
+            class="platform-nav study-nav"
+            aria-label="听说读导航"
+            data-ui-label="Learning activities"
+          >
             <a href="/read" data-skill="read"
-              ><span
-                ><strong>阅读</strong> <small lang="en">Read</small></span
-              ></a
+              ><span><strong data-ui>阅读</strong></span></a
             ><a href="/listen" data-skill="listen"
-              ><span
-                ><strong>听力</strong> <small lang="en">Listen</small></span
-              ></a
-            ><a href="/speak" data-skill="speak" aria-current="page"
-              ><span
-                ><strong>口语</strong> <small lang="en">Speak</small></span
-              ></a
+              ><span><strong data-ui>听力</strong></span></a
+            ><a
+              href="/speak"
+              data-skill="speak"
+              class="active"
+              aria-current="page"
+              ><span><strong data-ui>口语</strong></span></a
             >
           </nav>
+          <label class="interface-language">
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path
+                d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"
+              />
+            </svg>
+            <span aria-hidden="true" data-ui="EN">中</span>
+            <select
+              id="interface-language"
+              aria-label="界面语言"
+              data-ui-label="Interface language"
+            >
+              <option data-ui="System default" value="system">跟随系统</option>
+              <option value="zh" lang="zh-CN">简体中文</option>
+              <option value="en" lang="en">English</option>
+            </select>
+          </label>
           <details class="platform-more">
-            <summary aria-label="更多功能">···</summary>
+            <summary aria-label="更多功能" data-ui-label="More options">
+              <svg
+                aria-hidden="true"
+                width="21"
+                height="21"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <circle cx="5" cy="12" r="2" />
+                <circle cx="12" cy="12" r="2" />
+                <circle cx="19" cy="12" r="2" />
+              </svg>
+            </summary>
             <div class="platform-menu">
-              <a href="/vocabulary">单词库 / Vocabulary</a>
-              <a href="/library">我的库 / My library</a>
-              <a href="/settings">我的 API / My API</a>
-              <a href="/speak/practice">复述与录音 / Retell &amp; record</a>
-              <a href="/extension">浏览器插件 / Browser extension</a>
+              <a href="/vocabulary" data-ui>单词库</a>
+              <a href="/library" data-ui="My library">我的库</a>
+              <a href="/settings" data-ui>我的 API</a>
+              <a href="/speak/practice" data-ui="Retell &amp; record"
+                >复述与录音</a
+              >
+              <a href="/extension" data-ui>浏览器插件</a>
             </div>
           </details>
         </div>
@@ -71,8 +120,10 @@
     </header>
     <main class="study-frame">
       <section class="intro study-intro">
-        <h1>口语跟读 / Shadowing</h1>
-        <p class="study-intro-hint">听一句，跟一句 / Listen and repeat</p>
+        <h1 data-ui="Shadowing">口语跟读</h1>
+        <p class="study-intro-hint" data-ui="Listen and repeat">
+          听一句，跟一句
+        </p>
       </section>
       <div class="layout study-grid">
         <aside class="speaking-inbox">
@@ -83,104 +134,113 @@
             aria-expanded="false"
             aria-controls="speaking-inbox-body"
           >
-            <span>导入与我的库 / Import &amp; my library</span
+            <span data-ui="Import &amp; my library">导入与我的库</span
             ><span aria-hidden="true">⌄</span>
           </button>
           <div id="speaking-inbox-body" class="inbox-body study-sidebar-body">
             <div class="card study-panel">
               <div class="heading">
-                <h2>文章收件箱 / Article inbox</h2>
-                <button id="new" class="link">＋ 新文章 / ＋ New</button>
+                <h2 data-ui>文章收件箱</h2>
+                <button id="new" class="link" data-ui>＋ 新文章</button>
               </div>
-              <label for="title">标题 / Title</label
+              <label for="title" data-ui>标题</label
               ><input
                 id="title"
-                placeholder="今天想读什么？ / What would you like to read?"
+                placeholder="今天想读什么？"
+                data-ui-placeholder
                 maxlength="150"
-              /><label for="text"
-                >英文正文或文章链接 / English text or article URL</label
+              /><label for="text" data-ui>英文正文或文章链接</label
               ><textarea
                 id="text"
                 maxlength="16000"
-                placeholder="直接粘贴正文、原文链接，或整条文章推荐… / Paste text, an original URL, or an article recommendation…"
+                placeholder="直接粘贴正文、原文链接，或整条文章推荐…"
+                data-ui-placeholder
               ></textarea>
               <div id="link-choice" hidden>
-                <label for="source-choice"
-                  >选择一篇文章 / Choose an article</label
+                <label for="source-choice" data-ui>选择一篇文章</label
                 ><select id="source-choice"></select>
               </div>
               <p id="import-status" class="hint" role="status"></p>
               <div class="import-actions">
                 <label class="file-button" for="text-file"
-                  >导入文件 / Import file<input
+                  ><span data-ui>导入文件</span
+                  ><input
                     id="text-file"
                     type="file"
                     accept=".txt,.md,.json,text/plain,text/markdown,application/json" /></label
-                ><button id="fetch-source" class="link" type="button" hidden>
-                  提取正文 / Extract text
+                ><button
+                  id="fetch-source"
+                  class="link"
+                  type="button"
+                  hidden
+                  data-ui
+                >
+                  提取正文
                 </button>
               </div>
               <details class="import-options">
-                <summary>AI 辅助（可选） / AI assistance (optional)</summary>
-                <p class="hint">
-                  先粘贴或提取正文，再按需处理。 / Paste or extract the text
-                  first, then choose an optional action.
-                </p>
+                <summary data-ui>AI 辅助（可选）</summary>
+                <p class="hint" data-ui>先粘贴或提取正文，再按需处理。</p>
                 <div class="import-actions">
-                  <button id="ai-segment" type="button">
-                    整理分段 / Group paragraphs</button
-                  ><button id="ai-translate" type="button">
-                    全文中文参考 / Chinese reference
+                  <button id="ai-segment" type="button" data-ui>整理分段</button
+                  ><button id="ai-translate" type="button" data-ui>
+                    全文中文参考
                   </button>
                 </div>
                 <p id="ai-status" class="hint" role="status"></p>
               </details>
-              <button id="generate" class="primary wide">
-                生成跟读练习 / Create speaking practice
+              <button id="generate" class="primary wide" data-ui>
+                生成跟读练习
               </button>
-              <p class="hint">
-                自动分句 · 保存在当前浏览器 / Local sentence splitting · Saved
-                in this browser
-              </p>
+              <p class="hint" data-ui>自动分句 · 保存在当前浏览器</p>
             </div>
             <div class="card library study-panel">
-              <h2>我的文章 / My articles</h2>
+              <h2 data-ui>我的文章</h2>
               <div id="library"></div>
-              <button id="export" class="link">
-                导出文章备份 / Export article backup
-              </button>
+              <button id="export" class="link" data-ui>导出文章备份</button>
             </div>
           </div>
         </aside>
         <section class="card practice study-panel" id="exercise">
-          <section id="daily-pick" class="daily-lesson" aria-label="每日精选">
+          <section
+            id="daily-pick"
+            class="daily-lesson"
+            aria-label="每日精选"
+            data-ui-label="Daily pick"
+          >
             <div>
-              <strong id="daily-label">今日口语 / Daily speaking</strong
+              <strong id="daily-label" data-ui="Daily speaking">今日口语</strong
               ><small id="daily-date"></small>
             </div>
-            <button id="save-lesson" type="button">
-              保存到我的库 / Save to my library</button
-            ><a href="/library">我的库 / My library →</a
-            ><button id="today-lesson" type="button" class="link" hidden>
-              回到今日 / Back to today
+            <button id="save-lesson" type="button" data-ui="Save to my library">
+              保存到我的库</button
+            ><a href="/library" data-ui="My library →">我的库 →</a
+            ><button
+              id="today-lesson"
+              type="button"
+              class="link"
+              hidden
+              data-ui="Back to today"
+            >
+              回到今日
             </button>
           </section>
           <p id="save-lesson-status" role="status" class="hint"></p>
           <div class="heading">
             <div>
-              <h2 id="practiceTitle">
-                先听，再跟着说 / Listen first, then repeat
-              </h2>
+              <h2 id="practiceTitle" data-ui>先听，再跟着说</h2>
             </div>
             <span id="count" class="tag"></span>
           </div>
           <div class="practice-toolbar">
             <div class="toolbar-row">
               <div class="transport">
-                <button id="prev" aria-label="上一句">上一句 / Previous</button
-                ><button id="play" class="primary">
-                  开始跟读 / Start shadowing</button
-                ><button id="next" aria-label="下一句">下一句 / Next</button>
+                <button id="prev" aria-label="上一句" data-ui-label data-ui>
+                  上一句</button
+                ><button id="play" class="primary" data-ui>开始跟读</button
+                ><button id="next" aria-label="下一句" data-ui-label data-ui>
+                  下一句
+                </button>
               </div>
               <div class="toolbar-options">
                 <button
@@ -188,80 +248,75 @@
                   class="link"
                   type="button"
                   aria-pressed="false"
+                  data-ui
                 >
-                  展开正文 / Expand text
+                  展开正文
                 </button>
                 <details class="playback-options">
-                  <summary>播放设置 / Playback settings</summary>
+                  <summary data-ui>播放设置</summary>
                   <div class="settings">
                     <label
-                      >语速 / Speed<select id="rate">
-                        <option value="0.7">0.7× 慢速 / Slow</option>
-                        <option value="0.85" selected>
-                          0.85× 舒缓 / Gentle
+                      ><span data-ui>语速</span
+                      ><select id="rate">
+                        <option value="0.7" data-ui>0.7× 慢速</option>
+                        <option value="0.85" selected data-ui>
+                          0.85× 舒缓
                         </option>
-                        <option value="1">1.0× 正常 / Normal</option>
-                        <option value="1.15">1.15× 稍快 / Faster</option>
+                        <option value="1" data-ui>1.0× 正常</option>
+                        <option value="1.15" data-ui>1.15× 稍快</option>
                       </select></label
                     >
                     <label
-                      >朗读声音 / Voice<select id="voice">
-                        <option>加载声音… / Loading voices…</option>
+                      ><span data-ui>朗读声音</span
+                      ><select id="voice">
+                        <option data-ui>加载声音…</option>
                       </select></label
                     ><label
-                      >练习模式 / Practice mode<select id="mode">
-                        <option value="shadow">
-                          留白跟读 / Pause to repeat
-                        </option>
-                        <option value="listen">
-                          连续听读 / Continuous playback
-                        </option>
-                        <option value="loop">
-                          单句循环 / Repeat one sentence
-                        </option>
+                      ><span data-ui>练习模式</span
+                      ><select id="mode">
+                        <option value="shadow" data-ui>留白跟读</option>
+                        <option value="listen" data-ui>连续听读</option>
+                        <option value="loop" data-ui>单句循环</option>
                       </select></label
                     ><label
-                      >跟读留白 / Pause length<select id="gap">
-                        <option value="1">
-                          与原句等长 / Same as the sentence
+                      ><span data-ui>跟读留白</span
+                      ><select id="gap">
+                        <option value="1" data-ui>与原句等长</option>
+                        <option value="1.5" selected data-ui>
+                          原句的 1.5 倍
                         </option>
-                        <option value="1.5" selected>
-                          原句的 1.5 倍 / 1.5× sentence length
-                        </option>
-                        <option value="2">
-                          原句的 2 倍 / 2× sentence length
-                        </option>
+                        <option value="2" data-ui>原句的 2 倍</option>
                       </select></label
                     >
                   </div>
                 </details>
               </div>
             </div>
-            <p id="status" role="status" aria-live="polite">
-              粘贴文章，或先试试示例。 / Paste an article or try the sample.
+            <p id="status" role="status" aria-live="polite" data-ui>
+              粘贴文章，或先试试示例。
             </p>
             <progress id="progress" value="0" max="1"></progress>
             <div class="vocabulary-bar">
-              <span id="vocabulary-status" role="status"
-                >选词免费查中文 / Select text for free lookup</span
+              <span id="vocabulary-status" role="status" data-ui
+                >选词免费查中文</span
               >
             </div>
           </div>
           <div id="sentences" class="sentences">
             <div class="empty">
               <span>“</span>
-              <h3>让阅读有声音 / Give the words a voice</h3>
-              <p>
-                每一句都可以单独播放。跟读模式会留出时间，让你开口练习。 / Play
-                any sentence. Shadowing mode leaves time for you to repeat.
+              <h3 data-ui>让阅读有声音</h3>
+              <p data-ui>
+                每一句都可以单独播放。跟读模式会留出时间，让你开口练习。
               </p>
-              <button id="demo">试读一段日常英语 / Try everyday English</button>
+              <button id="demo" data-ui>试读一段日常英语</button>
             </div>
           </div>
           <section
             id="word-card"
             class="word-card"
             aria-label="词语释义"
+            data-ui-label="Word meaning"
             hidden
           >
             <div class="heading">
@@ -271,35 +326,36 @@
                 class="link"
                 type="button"
                 aria-label="关闭词卡"
+                data-ui-label="Close word card"
+                data-ui
               >
-                关闭 / Close
+                关闭
               </button>
             </div>
-            <label for="lookup-meaning">中文释义 / Chinese meaning</label
+            <label for="lookup-meaning" data-ui>中文释义</label
             ><input
               id="lookup-meaning"
               maxlength="300"
-              placeholder="可以修改释义 / You can edit the meaning"
+              placeholder="可以修改释义"
+              data-ui-placeholder
             />
             <p id="lookup-status" class="hint" role="status"></p>
             <div class="import-actions">
-              <button id="lookup-retry" type="button">
-                免费查义 / Free lookup</button
-              ><button id="lookup-save" class="primary" type="button">
-                想学 / Learn
+              <button id="lookup-retry" type="button" data-ui>免费查义</button
+              ><button id="lookup-save" class="primary" type="button" data-ui>
+                想学
               </button>
             </div>
           </section>
           <details id="article-help" class="import-options" hidden>
-            <summary>全文中文参考 / Chinese reference</summary>
+            <summary data-ui>全文中文参考</summary>
             <div id="article-help-body"></div>
           </details>
-          <p class="hint footer">
-            使用设备的英语朗读声音，无需 API
-            Key。声音与可用性取决于浏览器；本版提供即时播放，不生成音频下载。 /
-            Uses your device's English voice, with no API key. Voice
-            availability depends on the browser. Live playback only; no audio
-            download.
+          <p
+            class="hint footer"
+            data-ui="Uses your device’s English voice. No API key needed. Audio downloads are unavailable."
+          >
+            使用设备的英语语音，无需 API Key。仅支持即时播放，不提供音频下载。
           </p>
         </section>
       </div>

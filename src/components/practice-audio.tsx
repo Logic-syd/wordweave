@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "./interface-language";
 
 import { useEffect, useRef, useState } from "react";
 import { Download, Mic2, Play, Square, Volume2 } from "lucide-react";
@@ -14,6 +14,7 @@ export function LocalAudioPlayer({
   speed: number;
   onSpeed: (speed: number) => void;
 }) {
+  const ui = useUI();
   const audio = useRef<HTMLAudioElement>(null);
   const [url, setUrl] = useState(""),
     [error, setError] = useState("");
@@ -40,14 +41,14 @@ export function LocalAudioPlayer({
   }, [speed, url]);
   return (
     <div className="practice-audio local-audio-player">
-      <strong>听你自己的音频 / Listen to your audio</strong>
+      <strong>{ui("听你自己的音频", "Listen to your audio")}</strong>
       {url ? (
         <audio
           ref={audio}
           src={url}
           controls
           preload="metadata"
-          aria-label="本地音频播放器"
+          aria-label={ui("本地音频播放器", "Local audio player")}
           onError={() =>
             setError(
               "浏览器无法播放此音频，请尝试 MP3 或 WAV 文件。 / Your browser cannot play this file. Try MP3 or WAV.",
@@ -55,7 +56,9 @@ export function LocalAudioPlayer({
           }
         />
       ) : (
-        !error && <p role="status">正在读取本机音频 / Loading local audio…</p>
+        !error && (
+          <p role="status">{ui("正在读取本机音频", "Loading local audio…")}</p>
+        )
       )}
       <div className="local-audio-controls">
         <button
@@ -69,7 +72,7 @@ export function LocalAudioPlayer({
               );
           }}
         >
-          回退 5 秒 / Back 5s
+          {ui("回退 5 秒", "Back 5s")}
         </button>
         <button
           type="button"
@@ -82,10 +85,10 @@ export function LocalAudioPlayer({
               );
           }}
         >
-          前进 5 秒 / Forward 5s
+          {ui("前进 5 秒", "Forward 5s")}
         </button>
         <label>
-          语速 / Speed
+          {ui("语速")}
           <select
             value={speed}
             onChange={(e) => onSpeed(Number(e.target.value))}
@@ -98,12 +101,14 @@ export function LocalAudioPlayer({
         </label>
       </div>
       <p className="field-hint">
-        仅在当前浏览器播放和保存，不上传、不自动转写。 / Stored and played in
-        this browser. No upload or automatic transcription.
+        {ui(
+          "仅在当前浏览器播放和保存，不上传、不自动转写。",
+          "Stored and played in this browser. No upload or automatic transcription.",
+        )}
       </p>
       {error && (
         <p role="alert" className="practice-notice error">
-          {error}
+          {ui(error)}
         </p>
       )}
     </div>
@@ -123,6 +128,7 @@ export function PracticePlayer({
   onSpeed: (speed: number) => void;
   speaking: boolean;
 }) {
+  const ui = useUI();
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState("");
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
@@ -146,9 +152,7 @@ export function PracticePlayer({
   }, []);
   function play() {
     if (!("speechSynthesis" in window)) {
-      setError(
-        ui("当前浏览器没有语音朗读功能，请使用支持语音的 Chrome 或 Edge。"),
-      );
+      setError("当前浏览器没有语音朗读功能，请使用支持语音的 Chrome 或 Edge。");
       return;
     }
     const synth = window.speechSynthesis;
@@ -176,7 +180,7 @@ export function PracticePlayer({
     speech.onerror = (event) => {
       setPlaying(false);
       if (!["canceled", "interrupted"].includes(event.error))
-        setError(ui("播放失败，请检查设备声音和语音设置后重试。"));
+        setError("播放失败，请检查设备声音和语音设置后重试。");
     };
     utterance.current = speech;
     setPlaying(true);
@@ -229,7 +233,7 @@ export function PracticePlayer({
         <label className="play-speed">
           {ui("语速")}
           <select
-            aria-label="朗读语速"
+            aria-label={ui("朗读语速", "Playback speed")}
             value={speed}
             onChange={(e) => {
               if (playing) {
@@ -248,12 +252,18 @@ export function PracticePlayer({
       <p className="audio-caption">
         <Volume2 size={13} />
         {language === "de"
-          ? "浏览器德语语音 · 可重复播放 / German system voice · Replay anytime"
-          : "浏览器英语语音 · 可重复播放 / English system voice · Replay anytime"}
+          ? ui(
+              "浏览器德语语音 · 可重复播放",
+              "German system voice · Replay anytime",
+            )
+          : ui(
+              "浏览器英语语音 · 可重复播放",
+              "English system voice · Replay anytime",
+            )}
       </p>
       {error && (
         <p className="practice-notice error" role="alert">
-          {error}
+          {ui(error)}
         </p>
       )}
     </div>
@@ -262,6 +272,7 @@ export function PracticePlayer({
 
 /** Record locally for listening back; never send microphone audio to an API. */
 export function PracticeRecorder() {
+  const ui = useUI();
   const [recording, setRecording] = useState(false);
   const [url, setUrl] = useState("");
   const [message, setMessage] = useState("");
@@ -291,7 +302,7 @@ export function PracticeRecorder() {
     }
     if (!navigator.mediaDevices?.getUserMedia || !("MediaRecorder" in window)) {
       setMessage(
-        ui("当前浏览器无法录音。请使用 HTTPS 或本机地址，并允许麦克风访问。"),
+        "当前浏览器无法录音。请使用 HTTPS 或本机地址，并允许麦克风访问。",
       );
       return;
     }
@@ -327,7 +338,7 @@ export function PracticeRecorder() {
         audio.getTracks().forEach((t) => t.stop());
         if (mounted.current) {
           setRecording(false);
-          setMessage(ui("录音中断，请检查麦克风权限后重试。"));
+          setMessage("录音中断，请检查麦克风权限后重试。");
         }
       };
       media.start();
@@ -335,7 +346,7 @@ export function PracticeRecorder() {
     } catch {
       stream.current?.getTracks().forEach((t) => t.stop());
       if (mounted.current)
-        setMessage(ui("未能打开麦克风，请允许本站使用麦克风后重试。"));
+        setMessage("未能打开麦克风，请允许本站使用麦克风后重试。");
     } finally {
       pending.current = false;
     }
@@ -375,7 +386,7 @@ export function PracticeRecorder() {
       </small>
       {message && (
         <p role="alert" className="practice-notice error">
-          {message}
+          {ui(message)}
         </p>
       )}
     </div>

@@ -14,7 +14,7 @@ import {
   type BrowserAiConfig,
   type BrowserAiProvider,
 } from "@/lib/browser-ai";
-import { ui } from "@/lib/ui";
+import { useUI } from "@/components/interface-language";
 
 /** Shared by the reading inbox and settings; saving never makes a model request. */
 export function BrowserAiConnection({
@@ -26,6 +26,7 @@ export function BrowserAiConnection({
   onSaved?: () => void;
   onCancel?: () => void;
 }) {
+  const ui = useUI();
   const [config, setConfig] = useState(readBrowserAi);
   const [provider, setProvider] = useState<BrowserAiProvider | "">(() =>
     browserAiProvider(config.baseUrl),
@@ -47,11 +48,11 @@ export function BrowserAiConnection({
     try {
       saveBrowserAi(config, remember);
       setCanRemove(true);
-      setMessage(ui("配置已保存，可导入文章生成学习版。"));
+      setMessage("配置已保存，可导入文章生成学习版。");
       setError("");
       onSaved?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : ui("保存失败"));
+      setError(e instanceof Error ? e.message : "保存失败");
     }
   }
   async function test() {
@@ -73,11 +74,11 @@ export function BrowserAiConnection({
         value.ok !== true
       )
         throw new Error(
-          ui("已连接，但模型未按要求返回 JSON。请确认模型支持结构化输出。"),
+          "已连接，但模型未按要求返回 JSON。请确认模型支持结构化输出。",
         );
-      setMessage(ui("连接成功。点击保存即可继续。"));
+      setMessage("连接成功。点击保存即可继续。");
     } catch (e) {
-      setError(e instanceof Error ? e.message : ui("连接失败"));
+      setError(e instanceof Error ? e.message : "连接失败");
     } finally {
       setBusy(false);
     }
@@ -129,14 +130,16 @@ export function BrowserAiConnection({
             </option>
             {Object.entries(BROWSER_AI_PROVIDERS).map(([id, value]) => (
               <option key={id} value={id}>
-                {value.label}
+                {id === "custom"
+                  ? ui("自定义 · 兼容 OpenAI", "Custom · OpenAI compatible")
+                  : value.label}
               </option>
             ))}
           </select>
         </label>
         {provider === "custom" && (
           <label>
-            {ui("API 地址（Base URL）")}
+            {ui("API 地址", "API base URL")}
             <input
               value={config.baseUrl}
               onChange={(e) => change({ baseUrl: e.target.value, apiKey: "" })}
@@ -215,7 +218,10 @@ export function BrowserAiConnection({
                 }
               >
                 <option value="auto">
-                  {ui("自动（DeepSeek 默认关闭，加快响应）")}
+                  {ui(
+                    "自动（DeepSeek 默认关闭，加快响应）",
+                    "Auto (off for DeepSeek)",
+                  )}
                 </option>
                 <option value="disabled">{ui("关闭")}</option>
                 <option value="enabled">{ui("开启")}</option>
@@ -230,12 +236,12 @@ export function BrowserAiConnection({
         </details>
         {error && (
           <p className="practice-notice error" role="alert">
-            {error}
+            {ui(error)}
           </p>
         )}
         {message && (
           <p className="practice-notice" role="status">
-            {message}
+            {ui(message)}
           </p>
         )}
         <div className="api-connection-actions">
@@ -247,7 +253,9 @@ export function BrowserAiConnection({
             className="text-button"
             onClick={() => void test()}
           >
-            {busy ? ui("正在测试…") : ui("测试连接（使用少量额度）")}
+            {busy
+              ? ui("正在测试…")
+              : ui("测试连接（使用少量额度）", "Test connection (uses credit)")}
           </button>
         </div>
       </fieldset>
@@ -272,7 +280,7 @@ export function BrowserAiConnection({
               change({ apiKey: "" });
               setRemember(false);
               setCanRemove(false);
-              setMessage(ui("API Key 已从当前浏览器移除，学习记录保留。"));
+              setMessage("API Key 已从当前浏览器移除，学习记录保留。");
             }}
           >
             <Trash2 size={14} />

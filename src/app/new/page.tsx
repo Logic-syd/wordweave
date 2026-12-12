@@ -1,4 +1,6 @@
 import { BrowserNewPage } from "@/components/browser-pages";
+import { pageTitle } from "@/lib/interface-request";
+export const generateMetadata = pageTitle("/new");
 export default async function NewPage({
   searchParams,
 }: {

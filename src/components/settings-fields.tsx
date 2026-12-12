@@ -1,5 +1,7 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "@/components/interface-language";
+import { useState } from "react";
+import type { UI } from "@/lib/ui";
 
 import type { Settings } from "@/lib/schemas";
 import { RetentionControl } from "./retention-control";
@@ -13,6 +15,11 @@ const topics = [
   "足球",
   "旅行",
 ];
+
+export function topicLabel(topic: string, ui: UI) {
+  return topics.includes(topic) ? ui(topic) : topic;
+}
+
 export function SettingsFields({
   mode,
   value,
@@ -26,6 +33,8 @@ export function SettingsFields({
   disabled?: boolean;
   compact?: boolean;
 }) {
+  const ui = useUI();
+  const [customTopic, setCustomTopic] = useState(false);
   const set = (key: keyof Settings, next: Settings[keyof Settings]) =>
     onChange({ ...value, [key]: next });
   if (mode === "tech")
@@ -91,19 +100,25 @@ export function SettingsFields({
                 <button
                   type="button"
                   disabled={disabled}
-                  key={ui(t)}
+                  key={t}
                   className={value.topic === t ? "chip selected" : "chip"}
-                  onClick={() => set("topic", t)}
+                  onClick={() => {
+                    setCustomTopic(false);
+                    set("topic", t);
+                  }}
                 >
-                  {t}
+                  {ui(t)}
                 </button>
               ))}
             </div>
             <input
               disabled={disabled}
-              value={value.topic}
+              value={customTopic ? value.topic : topicLabel(value.topic, ui)}
               maxLength={120}
-              onChange={(e) => set("topic", e.target.value)}
+              onChange={(e) => {
+                setCustomTopic(true);
+                set("topic", e.target.value);
+              }}
               placeholder={ui("也可以输入一个自己的主题")}
             />
           </label>

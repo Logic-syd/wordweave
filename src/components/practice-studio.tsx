@@ -1,5 +1,6 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useLanguage, useUI } from "./interface-language";
+import type { UI } from "@/lib/ui";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +15,7 @@ import {
   NotebookPen,
   Plus,
   Sparkles,
+  Upload,
   X,
 } from "lucide-react";
 import {
@@ -23,6 +25,7 @@ import {
 import {
   materialFromWord,
   practiceQuestion,
+  practiceSamples,
   practiceSource,
   practiceTasks,
   tasksForSkill,
@@ -54,7 +57,11 @@ import {
   PracticeRecorder,
   LocalAudioPlayer,
 } from "./practice-audio";
-import { DailyLessonBar, SaveLessonButton } from "./daily-lesson";
+import {
+  DailyLessonBar,
+  SaveLessonButton,
+  practiceTitle,
+} from "./daily-lesson";
 import { StudyIntro } from "./study-intro";
 import { localDay } from "@/lib/daily";
 import { savedLessons, saveLesson } from "@/lib/saved-lessons";
@@ -118,7 +125,7 @@ async function requestJson(path: string, body?: unknown, method = "POST") {
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok)
-    throw new Error(result.error ?? ui("保存失败，请检查网络后重试。"));
+    throw new Error(result.error ?? "保存失败，请检查网络后重试。");
   return result;
 }
 const saveRecord = (kind: string, id: string, value: unknown) =>
@@ -127,6 +134,7 @@ const announceWords = () =>
   window.dispatchEvent(new Event("wordweave:vocabulary"));
 
 export function PracticeStudio(props: Props) {
+  const ui = useUI();
   return useHydrated() ? (
     <Studio {...props} />
   ) : (
@@ -151,6 +159,8 @@ function Studio({
   aiAvailable,
   daily,
 }: Props) {
+  const ui = useUI();
+  const { language } = useLanguage();
   const storageKey = `wordweave.practice.v1:${owner ?? "guest"}:${skill}`;
   const [local] = useState(() => readLocal(storageKey));
   const [materials, setMaterials] = useState(() => {
@@ -233,7 +243,7 @@ function Studio({
   const busyRef = useRef(false);
   const [message, setMessage] = useState("");
   const [saveStatus, setSaveStatus] = useState(
-    owner ? ui("进度自动保存在本机") : ui("练习记录保存在这个浏览器"),
+    owner ? "进度自动保存在本机" : "练习记录保存在这个浏览器",
   );
   const [languageFilter, setLanguageFilter] = useState("all");
   const [importOpen, setImportOpen] = useState(false);
@@ -250,6 +260,12 @@ function Studio({
   const localRef = useRef(local);
   const latest = useRef(progress);
   const material = materials.find((m) => m.id === progress.mid) ?? materials[0];
+  const builtInTopic =
+    material.topic === "我的材料" ||
+    (material.wordId && material.topic === "我的单词库") ||
+    practiceSamples.some(
+      (m) => m.id === material.id && m.topic === material.topic,
+    );
   const paragraph =
     material.paragraphs.find((p) => p.id === progress.pid) ??
     material.paragraphs[0];
@@ -320,23 +336,21 @@ function Studio({
     const timeout = setTimeout(() => {
       if (!owner) {
         setSaveStatus(
-          stored
-            ? ui("已保存在这个浏览器")
-            : ui("浏览器无法保存，请允许本地存储"),
+          stored ? "已保存在这个浏览器" : "浏览器无法保存，请允许本地存储",
         );
         return;
       }
       void saveRecord("progress", skill, progress)
         .then(() => {
           if (latest.current.at === progress.at)
-            setSaveStatus(ui("已保存在这个浏览器"));
+            setSaveStatus("已保存在这个浏览器");
         })
         .catch(() => {
           if (latest.current.at === progress.at)
             setSaveStatus(
               stored
-                ? ui("草稿已暂存，完整记录保存失败")
-                : ui("保存失败，请勿关闭页面"),
+                ? "草稿已暂存，完整记录保存失败"
+                : "保存失败，请勿关闭页面",
             );
         });
     }, 550);
@@ -358,8 +372,8 @@ function Studio({
     };
     const retry = () =>
       void saveRecord("progress", skill, latest.current)
-        .then(() => setSaveStatus(ui("已保存在这个浏览器")))
-        .catch(() => setSaveStatus(ui("草稿已暂存，完整记录保存失败")));
+        .then(() => setSaveStatus("已保存在这个浏览器"))
+        .catch(() => setSaveStatus("草稿已暂存，完整记录保存失败"));
     window.addEventListener("pagehide", flush);
     window.addEventListener("online", retry);
     return () => {
@@ -440,7 +454,7 @@ function Studio({
   async function submit(ai: boolean, submittedAt: number) {
     if (busyRef.current) return;
     if (!progress.answer.trim()) {
-      setMessage(ui("先写下你听到的重点，或记录刚才说出的回答。"));
+      setMessage("先写下你听到的重点，或记录刚才说出的回答。");
       return;
     }
     if (
@@ -448,7 +462,7 @@ function Studio({
       (source.length > 2000 || progress.answer.length > 2000)
     ) {
       setMessage(
-        ui("逐句听写最多支持 2,000 字符，请换成听懂大意，或导入更短的句子。"),
+        "逐句听写最多支持 2,000 字符，请换成听懂大意，或导入更短的句子。",
       );
       return;
     }
@@ -500,14 +514,14 @@ function Studio({
       }
       setMessage(
         owner
-          ? ui("本次练习已保存。词语是否掌握，仍由你自己确认。")
-          : ui("本次练习已保存在这个浏览器。"),
+          ? "本次练习已保存。词语是否掌握，仍由你自己确认。"
+          : "本次练习已保存在这个浏览器。",
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : ui("处理失败，答案已留在输入框中，可以重试。"),
+          : "处理失败，答案已留在输入框中，可以重试。",
       );
     } finally {
       busyRef.current = false;
@@ -531,14 +545,14 @@ function Studio({
         : feedback.grade?.method === "self"
           ? (feedback.grade.points[i]?.status ?? "missed")
           : "missed") as "met" | "missed" | "partial",
-      explanation: ui("自己对照原文确认"),
+      explanation: "自己对照原文确认",
     }));
     busyRef.current = true;
     setBusy(true);
     try {
       await persistHistory({ ...feedback, grade: { method: "self", points } });
     } catch {
-      setMessage(ui("自查结果保存失败，可以重试；原答案仍然保留。"));
+      setMessage("自查结果保存失败，可以重试；原答案仍然保留。");
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -562,7 +576,7 @@ function Studio({
   async function saveWord() {
     if (busyRef.current) return;
     if (!form.trim() || !meaning.trim()) {
-      setWordMessage(ui("填上原文中的表达和这个语境下的中文意思。"));
+      setWordMessage("填上原文中的表达和这个语境下的中文意思。");
       return;
     }
     busyRef.current = true;
@@ -597,9 +611,7 @@ function Studio({
         word = sampleVocabulary().find((w) => w.id === existing.id)!;
       } else {
         if (!owner)
-          throw new Error(
-            ui("登录个人空间后，就能把这里的表达存进共用单词库。"),
-          );
+          throw new Error("登录个人空间后，就能把这里的表达存进共用单词库。");
         word = await requestJson("/api/vocabulary", {
           skill,
           materialId: material.id,
@@ -620,7 +632,7 @@ function Studio({
       announceWords();
     } catch (error) {
       setWordMessage(
-        error instanceof Error ? error.message : ui("收藏失败，请重试。"),
+        error instanceof Error ? error.message : "收藏失败，请重试。",
       );
     } finally {
       busyRef.current = false;
@@ -660,7 +672,7 @@ function Studio({
             <button
               type="button"
               className="icon-button"
-              aria-label="导入练习材料"
+              aria-label={ui("导入练习材料", "Import practice material")}
               onClick={() => setImportOpen(true)}
             >
               <Plus size={19} />
@@ -693,11 +705,13 @@ function Studio({
                 aria-pressed={m.id === material.id}
                 onClick={() => choose(m)}
               >
-                <span>{m.title}</span>
+                <span>{practiceTitle(ui, m.id, m.title)}</span>
                 <small>
                   {m.lang === "de" ? `${ui("德语")} ${m.level}` : ui("英语")} ·{" "}
-                  {m.paragraphs.length}
-                  {ui("段")}
+                  {ui(
+                    `${m.paragraphs.length}段`,
+                    `${m.paragraphs.length} ${m.paragraphs.length === 1 ? "paragraph" : "paragraphs"}`,
+                  )}
                   {m.wordId ? ui(" · 单词库") : ""}
                 </small>
               </button>
@@ -718,14 +732,23 @@ function Studio({
               <NotebookPen size={17} />
               {ui("共用单词库")}
             </h2>
-            <Link href="/vocabulary" aria-label="打开单词库">
+            <Link
+              href="/vocabulary"
+              aria-label={ui("打开单词库", "Open vocabulary")}
+            >
               <ArrowRight size={17} />
             </Link>
           </div>
           <p>
             {skill === "listen"
-              ? "阅读里存过的，也能拿来听。 / Listen to expressions saved while reading."
-              : "阅读里存过的，也能拿来说。 / Practise saying expressions saved while reading."}
+              ? ui(
+                  "阅读里存过的，也能拿来听。",
+                  "Listen to expressions saved while reading.",
+                )
+              : ui(
+                  "阅读里存过的，也能拿来说。",
+                  "Practise saying expressions saved while reading.",
+                )}
           </p>
           {shelf.length ? (
             shelf.map((w) => (
@@ -736,7 +759,7 @@ function Studio({
                 </button>
                 <Link
                   href={`${practicePath(skill)}?word=${encodeURIComponent(w.id)}`}
-                  aria-label={`${skill === "listen" ? "听" : "说"} ${w.lemma} / ${skill === "listen" ? "Listen to" : "Say"} ${w.lemma}`}
+                  aria-label={`${skill === "listen" ? ui("听", "Listen to") : ui("说", "Say")} ${w.lemma}`}
                 >
                   <Icon size={16} />
                 </Link>
@@ -803,18 +826,19 @@ function Studio({
               aria-controls="listening-inbox-body"
               onClick={() => setToolsOpen(!toolsOpen)}
             >
-              导入与我的库 / Import & my library <ChevronDown size={16} />
+              {ui("导入与我的库", "Import & my library")}{" "}
+              <ChevronDown size={16} />
             </button>
             <div
               id="listening-inbox-body"
               className={`inbox-body study-panel${toolsOpen ? " is-open" : ""}`}
             >
               <div className="inbox-heading">
-                <h2>听力收件箱 / Listening inbox</h2>
-                <Link href="/library">我的库 / My library →</Link>
+                <h2>{ui("听力收件箱", "Listening inbox")}</h2>
+                <Link href="/library">{ui("我的库", "My library")} →</Link>
               </div>
               <Link className="daily-today-link" href="/listen">
-                今日听力 / Today’s listening →
+                {ui("今日听力", "Today’s listening")} →
               </Link>
               <ImportMaterial
                 key={importRound}
@@ -826,7 +850,7 @@ function Studio({
                 audioAllowed
               />
               <section className="listening-saved">
-                <h3>我的材料 / My materials</h3>
+                <h3>{ui("我的材料")}</h3>
                 {personalMaterials.length ? (
                   personalMaterials.map((m) => (
                     <button
@@ -835,13 +859,15 @@ function Studio({
                       aria-pressed={m.id === material.id}
                       onClick={() => choose(m, m.paragraphs[0].id, "listen")}
                     >
-                      {m.title}
+                      {practiceTitle(ui, m.id, m.title)}
                     </button>
                   ))
                 ) : (
                   <p>
-                    保存或导入的材料会出现在这里。 / Saved and imported
-                    materials appear here.
+                    {ui(
+                      "保存或导入的材料会出现在这里。",
+                      "Saved and imported materials appear here.",
+                    )}
                   </p>
                 )}
               </section>
@@ -877,7 +903,9 @@ function Studio({
                     title: material.title,
                   }}
                 />
-                <Link href="/listen">今日听力 / Today’s listening →</Link>
+                <Link href="/listen">
+                  {ui("今日听力", "Today’s listening")} →
+                </Link>
               </div>
             ) : null}
             <div className="practice-material-heading">
@@ -887,19 +915,26 @@ function Studio({
                     {material.lang === "en" ? ui("英语") : ui("德语")}
                     {material.level && ` · ${material.level}`}
                   </span>
-                  <span>{material.topic}</span>
+                  <span>
+                    {builtInTopic ? ui(material.topic) : material.topic}
+                  </span>
                 </div>
-                <h2>{material.title}</h2>
+                <h2>{practiceTitle(ui, material.id, material.title)}</h2>
               </div>
               <span className="paragraph-counter">
-                {paragraphIndex + 1} / {material.paragraphs.length}
-                {ui("段")}
+                {ui(
+                  `${paragraphIndex + 1} / ${material.paragraphs.length} 段`,
+                  `Paragraph ${paragraphIndex + 1} of ${material.paragraphs.length}`,
+                )}
               </span>
             </div>
             <div className="practice-task-line">
               <p className="practice-instruction">
                 {material.audio && progress.task === "dictation"
-                  ? "听录音，写下原话；提交后对照完整原文。 / Listen and write the words. Compare with the full transcript after submitting."
+                  ? ui(
+                      "听录音，写下原话。提交后对照完整原文。",
+                      "Listen and write the words. Compare with the full transcript after submitting.",
+                    )
                   : ui(practiceTasks[progress.task].prompt)}
               </p>
               <details className="practice-methods" ref={methodPanel}>
@@ -907,7 +942,10 @@ function Studio({
                   {ui("换个练法")}
                   <ChevronDown size={13} />
                 </summary>
-                <div className="practice-tabs" aria-label="练习方式">
+                <div
+                  className="practice-tabs"
+                  aria-label={ui("练习方式", "Exercise type")}
+                >
                   {tasksForSkill(skill).map((task) => (
                     <button
                       key={task}
@@ -920,7 +958,7 @@ function Studio({
                       onClick={() => choose(material, paragraph.id, task)}
                     >
                       {material.audio && task === "dictation"
-                        ? "听写对照 / Dictation"
+                        ? ui("听写对照", "Dictation")
                         : ui(practiceTasks[task].label)}
                     </button>
                   ))}
@@ -948,7 +986,7 @@ function Studio({
               <div className="speaking-cue">
                 <span>
                   {skill === "listen"
-                    ? "今天的一题 / Today’s question"
+                    ? ui("今天的一题", "Today’s question")
                     : ui("想象你在这个情景里")}
                 </span>
                 <p lang={material.lang}>{question}</p>
@@ -956,9 +994,10 @@ function Studio({
             )}
             {!source.trim() ? (
               <p className="practice-notice">
-                没有附上原文，可以先听、写下重点，再重听核对。不会自动判分。 /
-                No transcript: listen, write your notes and replay to check. No
-                automatic grading.
+                {ui(
+                  "没有附上原文，可以先听、写下重点，再重听核对。不会自动判分。",
+                  "There’s no transcript. Listen, take notes and replay to check your answer. No automatic grading.",
+                )}
               </p>
             ) : (
               <div className="practice-transcript">
@@ -995,10 +1034,12 @@ function Studio({
                   <div className="transcript-text">
                     <p lang={material.lang}>{source}</p>
                     {progress.bilingual && paragraph.zh && (
-                      <p className="transcript-translation">
+                      <p className="transcript-translation" lang="zh-CN">
                         {["shadow", "dictation"].includes(progress.task) &&
                           source !== paragraph.text && (
-                            <small>{ui("整段参考译文 ·")}</small>
+                            <small lang={language}>
+                              {ui("整段参考译文 ·")}{" "}
+                            </small>
                           )}
                         {paragraph.zh}
                       </p>
@@ -1025,7 +1066,7 @@ function Studio({
                   <button
                     type="button"
                     className="icon-button"
-                    aria-label="关闭收藏表单"
+                    aria-label={ui("关闭收藏表单", "Close save form")}
                     onClick={() => setWordOpen(false)}
                   >
                     <X size={17} />
@@ -1053,7 +1094,7 @@ function Studio({
                   <Heart size={15} />
                   {ui("收藏到共用单词库")}
                 </button>
-                {wordMessage && <p role="alert">{wordMessage}</p>}
+                {wordMessage && <p role="alert">{ui(wordMessage)}</p>}
               </form>
             )}
             {skill === "speak" && (
@@ -1102,7 +1143,7 @@ function Studio({
                   {busy
                     ? ui("正在处理…")
                     : !source.trim()
-                      ? "保存我的答案 / Save my notes"
+                      ? ui("保存我的答案", "Save my notes")
                       : progress.task === "dictation"
                         ? ui("保存并对照听写")
                         : ui("保存，自己对照")}
@@ -1132,7 +1173,7 @@ function Studio({
             </form>
             {message && (
               <p className="practice-notice" role="status">
-                {message}
+                {ui(message)}
               </p>
             )}
             {feedback && (
@@ -1153,7 +1194,7 @@ function Studio({
                 <ArrowLeft size={16} />
                 {ui("上一段")}
               </button>
-              <span role="status">{saveStatus}</span>
+              <span role="status">{ui(saveStatus)}</span>
               <button
                 type="button"
                 disabled={
@@ -1191,9 +1232,14 @@ function Studio({
                 <details key={h.id}>
                   <summary>
                     <span>
-                      {ui(practiceTasks[h.type].label)} · {h.title}
+                      {ui(practiceTasks[h.type].label)} ·{" "}
+                      {practiceTitle(ui, h.mid, h.title)}
                     </span>
-                    <time>{new Date(h.at).toLocaleDateString("zh-CN")}</time>
+                    <time>
+                      {new Date(h.at).toLocaleDateString(
+                        language === "zh" ? "zh-CN" : "en",
+                      )}
+                    </time>
                   </summary>
                   <p className="history-answer">{h.answer}</p>
                   {h.grade && <GradeResult grade={h.grade} />}
@@ -1239,32 +1285,44 @@ function Studio({
   );
 }
 
+// Translate fixed prompts only. Keep the original cues, learner text and AI feedback intact.
+function checkPrompt(ui: UI, label: string) {
+  switch (label) {
+    case "我回应了问题里的具体情境。":
+      return ui(label, "I addressed the specific situation in the question.");
+    case "我用自己的话给出了一个相关细节。":
+      return ui(label, "I added a relevant detail in my own words.");
+    case "我的回答直接回应了题目。":
+      return ui(label, "I answered the question directly.");
+    case "我能在原文中指出支持答案的细节。":
+      return ui(
+        label,
+        "I can point to details in the original that support my answer.",
+      );
+    default:
+      return label;
+  }
+}
+
 function GradeResult({ grade }: { grade: PracticeGrade }) {
+  const ui = useUI();
   if (grade.method === "dictation")
     return (
       <div className="dictation-result">
         <strong>
-          {ui("听写对照 ·")}
-          {grade.score}%
+          {ui("听写对照 ·")} {grade.score}%
         </strong>
         <p>
-          {ui("漏词")}
-          {grade.missing}
-          {ui("· 多写")}
-          {grade.extra}
-          {ui("· 替换")}
-          {grade.substitutions}
-          {ui("（忽略大小写和标点）")}
+          {ui("漏词")} {grade.missing} {ui("· 多写")} {grade.extra}{" "}
+          {ui("· 替换")} {grade.substitutions} {ui("（忽略大小写和标点）")}
         </p>
         {grade.differences.map((d, i) => (
           <div className="dictation-difference" key={i}>
             <span>
-              {ui("原句：")}
-              {d.expected || ui("（无）")}
+              {ui("原句：")} {d.expected || ui("（无）")}
             </span>
             <span>
-              {ui("我写：")}
-              {d.actual || ui("（漏写）")}
+              {ui("我写：")} {d.actual || ui("（漏写）")}
             </span>
           </div>
         ))}
@@ -1281,19 +1339,21 @@ function GradeResult({ grade }: { grade: PracticeGrade }) {
                 ? ui("部分覆盖")
                 : ui("再留意")}
           </span>
-          <strong>{p.label}</strong>
-          <p>{p.explanation}</p>
+          <strong>
+            {grade.method === "self" ? checkPrompt(ui, p.label) : p.label}
+          </strong>
+          <p>
+            {grade.method === "self" ? ui("自己对照原文确认") : p.explanation}
+          </p>
         </div>
       ))}
       {"correction" in grade && (
         <>
           <p>
-            <strong>{ui("可以调整：")}</strong>
-            {grade.correction}
+            <strong>{ui("可以调整：")}</strong> {grade.correction}
           </p>
           <p>
-            <strong>{ui("参考表达：")}</strong>
-            {grade.example}
+            <strong>{ui("参考表达：")}</strong> {grade.example}
           </p>
           {grade.review.map((r, i) => (
             <p key={i}>
@@ -1314,21 +1374,29 @@ function Feedback({
   disabled: boolean;
   onCheck: (index: number, checked: boolean) => void;
 }) {
+  const ui = useUI();
   if (!entry.reference.source.trim())
     return (
-      <section className="practice-feedback" aria-label="本次练习反馈">
-        <h3>答案已保存 / Notes saved</h3>
+      <section
+        className="practice-feedback"
+        aria-label={ui("本次练习反馈", "Exercise feedback")}
+      >
+        <h3>{ui("答案已保存", "Notes saved")}</h3>
         <p>{entry.answer}</p>
         <p>
-          没有提供原文，请重听音频自行核对。本次没有自动评分。 / No transcript
-          was provided. Replay the audio to check your notes. No automatic score
-          was assigned.
+          {ui(
+            "没有提供原文，请重听音频自行核对。本次没有自动评分。",
+            "No transcript was provided. Replay the audio to check your notes. No automatic score was assigned.",
+          )}
         </p>
       </section>
     );
   const self = !entry.grade || entry.grade.method === "self";
   return (
-    <section className="practice-feedback" aria-label="本次练习反馈">
+    <section
+      className="practice-feedback"
+      aria-label={ui("本次练习反馈", "Exercise feedback")}
+    >
       <h3>
         {self
           ? ui("回头对照一下")
@@ -1337,8 +1405,7 @@ function Feedback({
             : ui("本次文字回答的 AI 反馈")}
       </h3>
       <p className="feedback-answer">
-        {ui("我的回答：")}
-        {entry.answer}
+        {ui("我的回答：")} {entry.answer}
       </p>
       {self ? (
         <>
@@ -1359,7 +1426,7 @@ function Feedback({
                 }
                 onChange={(e) => onCheck(i, e.target.checked)}
               />
-              <span>{label}</span>
+              <span>{checkPrompt(ui, label)}</span>
             </label>
           ))}
         </>
@@ -1384,6 +1451,7 @@ function ImportMaterial({
   embedded?: boolean;
   audioAllowed?: boolean;
 }) {
+  const ui = useUI();
   const dialog = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -1408,7 +1476,7 @@ function ImportMaterial({
   async function submit() {
     if (lock.current) return;
     if (!owner) {
-      setError(ui("请先登录个人空间，再导入自己的材料。"));
+      setError("请先登录个人空间，再导入自己的材料。");
       return;
     }
     const paragraphs = audioFile
@@ -1421,13 +1489,13 @@ function ImportMaterial({
       setError(
         audioAllowed
           ? "请填写标题，并添加音频或原文。 / Add a title and audio or a transcript."
-          : ui("请填写标题和原文。"),
+          : "请填写标题和原文。",
       );
       return;
     }
     if (text.length > 16000 || paragraphs.length > 6) {
       setError(
-        ui("每份材料最多 16,000 字符、6 段。请分成几份导入，内容不会被截断。"),
+        "每份材料最多 16,000 字符、6 段。请分成几份导入，内容不会被截断。",
       );
       return;
     }
@@ -1441,7 +1509,7 @@ function ImportMaterial({
         title,
         lang,
         level: lang === "de" ? level : "",
-        topic: ui("我的材料"),
+        topic: "我的材料",
         at: Date.now(),
         ...(audioFile
           ? {
@@ -1483,7 +1551,7 @@ function ImportMaterial({
           result.paragraphs.some((p, i) => p.index !== i)
         )
           throw new Error(
-            ui("生成的段落对应关系有误，原文已保存。可以重试或直接开始练习。"),
+            "生成的段落对应关系有误，原文已保存。可以重试或直接开始练习。",
           );
         m = {
           ...m,
@@ -1496,7 +1564,7 @@ function ImportMaterial({
       }
       onSave(m);
     } catch (e) {
-      setError(e instanceof Error ? e.message : ui("导入失败，输入仍然保留。"));
+      setError(e instanceof Error ? e.message : "导入失败，输入仍然保留。");
     } finally {
       lock.current = false;
       setBusy(false);
@@ -1512,7 +1580,7 @@ function ImportMaterial({
       <div className="section-heading">
         <h2 id={embedded ? "inbox-import-title" : "import-title"}>
           {embedded
-            ? "导入听力材料 / Import listening"
+            ? ui("导入听力材料", "Import listening material")
             : ui("用自己的材料练习")}
         </h2>
         {!embedded && (
@@ -1520,7 +1588,7 @@ function ImportMaterial({
             type="button"
             className="icon-button"
             disabled={busy}
-            aria-label="关闭导入"
+            aria-label={ui("关闭导入", "Close import")}
             onClick={onClose}
           >
             <X size={20} />
@@ -1529,47 +1597,53 @@ function ImportMaterial({
       </div>
       <p>
         {audioAllowed
-          ? "音频留在本机；也可以只导入文字，用设备语音练习。 / Audio stays on this device. Or import text for system-voice playback."
+          ? ui(
+              "音频留在本机。也可以只导入文字，用设备语音练习。",
+              "Audio stays on this device. You can also import text for system voice playback.",
+            )
           : ui(
               "听力和口语共用这份材料。粘贴原文，或选择 TXT / Markdown 文件。",
             )}
       </p>
       <fieldset disabled={busy}>
         {audioAllowed && (
-          <label>
-            上传音频 / Import audio
-            <input
-              type="file"
-              accept=".mp3,.wav,.m4a,.ogg,.webm,.aac,.flac,audio/*"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                setError("");
-                try {
-                  validateAudio(file);
-                  setAudioFile(file);
-                  if (!title.trim())
-                    setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 100));
-                } catch (error) {
-                  setError(
-                    error instanceof Error
-                      ? error.message
-                      : "文件不可用 / Invalid file",
-                  );
+          <div>
+            <label className="practice-file-picker">
+              <Upload size={15} aria-hidden="true" />
+              {ui("上传音频", "Import audio")}
+              <input
+                type="file"
+                accept=".mp3,.wav,.m4a,.ogg,.webm,.aac,.flac,audio/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
                   e.target.value = "";
-                }
-              }}
-            />
+                  setError("");
+                  try {
+                    validateAudio(file);
+                    setAudioFile(file);
+                    if (!title.trim())
+                      setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 100));
+                  } catch (error) {
+                    setError(
+                      error instanceof Error
+                        ? error.message
+                        : "文件不可用 / Invalid file",
+                    );
+                  }
+                }}
+              />
+            </label>
             <small>MP3 / WAV / M4A / OGG / WebM / AAC / FLAC · ≤20 MB</small>
             {audioFile && (
               <span className="selected-audio">
                 {audioFile.name}{" "}
                 <button type="button" onClick={() => setAudioFile(null)}>
-                  移除 / Remove
+                  {ui("移除", "Remove")}
                 </button>
               </span>
             )}
-          </label>
+          </div>
         )}
 
         <label>
@@ -1605,7 +1679,8 @@ function ImportMaterial({
             </label>
           )}
         </div>
-        <label>
+        <label className="practice-file-picker">
+          <Upload size={15} aria-hidden="true" />
           {ui("选择文本文件")}
           <input
             type="file"
@@ -1613,8 +1688,9 @@ function ImportMaterial({
             onChange={async (e) => {
               const file = e.target.files?.[0];
               if (!file) return;
+              e.target.value = "";
               if (file.size > 65000) {
-                setError(ui("文件过大，请分成小段导入。"));
+                setError("文件过大，请分成小段导入。");
                 return;
               }
               try {
@@ -1626,16 +1702,14 @@ function ImportMaterial({
                   setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 100));
                 setError("");
               } catch {
-                setError(
-                  ui("无法读取文件，请使用 UTF-8 编码的 TXT 或 Markdown。"),
-                );
+                setError("无法读取文件，请使用 UTF-8 编码的 TXT 或 Markdown。");
               }
             }}
           />
         </label>
         <label>
           {audioAllowed
-            ? "原文（音频可不填） / Transcript (optional with audio)"
+            ? ui("原文（音频可不填）", "Transcript (optional with audio)")
             : ui("原文")}
           <textarea
             value={text}
@@ -1661,7 +1735,7 @@ function ImportMaterial({
       </fieldset>
       {error && (
         <p className="practice-notice error" role="alert">
-          {error}
+          {ui(error)}
         </p>
       )}
       <div className="practice-submit">
@@ -1688,7 +1762,10 @@ function ImportMaterial({
     </form>
   );
   return embedded ? (
-    <section className="practice-inline-import" aria-label="导入听力材料">
+    <section
+      className="practice-inline-import"
+      aria-label={ui("导入听力材料", "Import listening material")}
+    >
       {content}
     </section>
   ) : (

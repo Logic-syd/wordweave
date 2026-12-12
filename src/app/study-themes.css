@@ -61,9 +61,6 @@
   border-color: var(--theme-field-border);
   color: var(--study-ink);
 }
-.study-app[data-theme] input[type="file"]::file-selector-button {
-  color: var(--theme-ink);
-}
 .study-app[data-theme] :is(.primary, .skill-primary) {
   background: var(--theme-button);
   border-color: var(--theme-border);

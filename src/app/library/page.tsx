@@ -1,7 +1,9 @@
-import { ui } from "@/lib/ui";
+import { UiText } from "@/components/interface-language";
+import { pageTitle } from "@/lib/interface-request";
 import { LearningResources } from "@/components/learning-resources";
 import { SampleLibrary } from "@/components/sample-library";
 import { SavedLessons } from "@/components/saved-lessons";
+export const generateMetadata = pageTitle("/library");
 export default async function LibraryPage({
   searchParams,
 }: {
@@ -17,7 +19,9 @@ export default async function LibraryPage({
       />
       <section className="page library-resources">
         <details>
-          <summary>{ui("找一些新的阅读素材")}</summary>
+          <summary>
+            <UiText value="找一些新的阅读素材" />
+          </summary>
           <LearningResources />
         </details>
       </section>

@@ -1,1 +1,1 @@
-export { default, metadata } from "./read/page";
+export { default, generateMetadata } from "./read/page";

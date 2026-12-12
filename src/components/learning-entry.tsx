@@ -1,5 +1,5 @@
 "use client";
-import { ui } from "@/lib/ui";
+import { useUI } from "./interface-language";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ import { firstPublicationDate } from "@/lib/published-catalog";
 import { loadDailyEdition } from "@/lib/daily-feed";
 
 export function ResumeLearning() {
+  const ui = useUI();
   const router = useRouter();
   useEffect(() => {
     router.replace(`/${lastSkill()}`);
@@ -29,6 +30,7 @@ export function DirectReading({
   language?: "en" | "de";
   part?: 0 | 1;
 }) {
+  const ui = useUI();
   const [day] = useState(localDay);
   const hydrated = useHydrated();
   const firstPublished = firstPublicationDate();
@@ -54,7 +56,9 @@ export function DirectReading({
   if (!hydrated)
     return (
       <main className="page entry-loading" aria-busy="true">
-        <p role="status">正在打开今日阅读 / Opening today’s reading…</p>
+        <p role="status">
+          {ui("正在打开今日阅读…", "Opening today’s reading…")}
+        </p>
       </main>
     );
   const sample = getSample(

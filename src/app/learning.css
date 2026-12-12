@@ -113,8 +113,57 @@
 }
 .learning-shell .page {
   margin: auto;
-  max-width: 1250px;
-  padding: 42px 40px 64px;
+  max-width: var(--study-width);
+  padding: 32px var(--study-gutter) 48px;
+}
+.learning-shell .page.api-settings-page {
+  max-width: 706px;
+}
+.learning-shell .saved-lessons {
+  padding-bottom: 0;
+}
+.saved-lessons > h1 {
+  font-size: clamp(24px, 3vw, 30px);
+  line-height: 1.35;
+}
+.learning-shell .page-title-row h2 {
+  font-size: clamp(20px, 2.4vw, 24px);
+  line-height: 1.4;
+}
+.saved-lessons + .page .page-title-row {
+  margin: 0 0 20px;
+}
+.learning-shell .filter-tabs {
+  flex-wrap: wrap;
+  gap: 4px clamp(12px, 2vw, 22px);
+}
+.learning-shell .filter-tabs button,
+.learning-shell .page-subtitle,
+.learning-shell .saved-lessons > p,
+.learning-shell .saved-empty {
+  color: var(--study-muted);
+}
+.learning-shell .filter-tabs .selected {
+  color: var(--study-accent);
+}
+.learning-shell .filter-tabs .selected::after {
+  background: var(--study-accent);
+  bottom: 0;
+}
+.learning-shell .vocabulary-filters {
+  row-gap: 12px;
+}
+@media (max-width: 530px) {
+  .saved-lessons + .page .page-title-row {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .saved-lessons + .page .page-title-row .button {
+    margin-top: 0;
+  }
+  .learning-shell .filter-tabs {
+    padding-bottom: 0;
+  }
 }
 .skill-kicker {
   display: inline-flex;
