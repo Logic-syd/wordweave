@@ -6,10 +6,7 @@ import {
   type LearningPlanV2,
   type VerifiedCandidateV2,
 } from "../src/lib/daily-v2";
-import {
-  ContentRefusalError,
-  isParagraphRefusal,
-} from "../src/lib/model-refusal";
+import { assertCardTextV2 } from "../src/lib/daily-layout-v2";
 import { termSchema } from "../src/lib/schemas";
 import type { generateDailyBaseV2 } from "./daily-base";
 import { planLearningLevels, type CandidatePoolV2 } from "./daily-plan";
@@ -181,22 +178,13 @@ export function buildCardV2(
   const { candidate: c, sentence } = selected;
   const { occurrenceId, meaning, explanation, exampleTranslation } =
     cardReplyV2Schema.parse(input);
-  if (
-    occurrenceId !== c.id ||
-    !sentence.text.includes(c.surface) ||
-    /[⟦⟧]|https?:\/\/|<\/?[a-z]/i.test(
-      [meaning, explanation, exampleTranslation].join("\n"),
-    )
-  )
+  if (occurrenceId !== c.id || !sentence.text.includes(c.surface))
     throw Error("Invalid V2 card source or card text.");
-  for (const text of [meaning, explanation, exampleTranslation])
-    if (
-      isParagraphRefusal(
-        { id: c.paragraphId, segments: [{ type: "text", text }] },
-        sentence.text,
-      )
-    )
-      throw new ContentRefusalError();
+  assertCardTextV2(c.paragraphId, sentence.text, [
+    meaning,
+    explanation,
+    exampleTranslation,
+  ]);
   const term = termSchema.parse({
     id: c.conceptId,
     lemma: c.lemma,

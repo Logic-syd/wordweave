@@ -2,9 +2,7 @@ import { z } from "zod";
 import { isParagraphRefusal } from "../src/lib/model-refusal";
 import {
   addExcludedEntitiesV2,
-  englishTokensV2,
   locateQuoteV2,
-  overlapsV2,
   type LearningSourceV2,
 } from "../src/lib/daily-counting";
 import {
@@ -13,11 +11,16 @@ import {
   entityProposalV2Schema,
   type CandidateProposalV2,
   type EntityProposalV2,
-  type SourceRangeV2,
   type VerifiedCandidateV2,
 } from "../src/lib/daily-v2";
 import { buildCandidatePoolV2 } from "./daily-plan";
-import { validateBaseText } from "./daily-base-markdown";
+import {
+  assertOnlyVerifiedEntitiesV2,
+  plausibleEntity,
+  validateBaseText,
+} from "../src/lib/daily-layout-v2";
+
+export { assertOnlyVerifiedEntitiesV2 } from "../src/lib/daily-layout-v2";
 
 // DailyModel sends this schema to the provider. Validate each item separately
 // here so a malformed suggestion cannot discard other Chinese paragraphs.
@@ -64,42 +67,6 @@ function validateChinese(source: LearningSourceV2, paragraph: BaseParagraph) {
   const { paragraphId, chinese } = paragraph;
   validateBaseText(source, paragraphId, chinese);
   assertOnlyVerifiedEntitiesV2(source, paragraphId, chinese);
-}
-
-export function assertOnlyVerifiedEntitiesV2(
-  source: LearningSourceV2,
-  paragraphId: string,
-  maskedProse: string,
-  occupied: readonly SourceRangeV2[] = [],
-) {
-  // Only verified names/units may appear in ordinary prose. A source
-  // position already restored within an expression is no longer available.
-  let prose = maskedProse.replaceAll(/⟦PROTECTED_V2_[^⟧]*⟧/g, "\u0000");
-  const used = [...occupied];
-  const entities = source.entities
-    .filter((e) => e.paragraphId === paragraphId)
-    .sort((a, b) => b.surface.length - a.surface.length);
-  for (const entity of entities) {
-    if (used.some((r) => overlapsV2(r, entity))) continue;
-    const { surface } = entity;
-    const start = prose.indexOf(surface);
-    if (start < 0) continue;
-    prose = prose.slice(0, start) + " " + prose.slice(start + surface.length);
-    used.push(entity);
-  }
-  // Markdown readers decode numeric character references before display.
-  // Do not let them introduce uncounted Latin text into a Chinese paragraph.
-  prose = prose.replace(
-    /&#([0-9]{1,7}|[xX][a-fA-F0-9]{1,6});/g,
-    (raw, digits: string) => {
-      const code = Number(/^[xX]/.test(digits) ? "0" + digits : digits);
-      return code <= 0x10ffff ? String.fromCodePoint(code) : raw;
-    },
-  );
-  if (englishTokensV2(prose).length)
-    throw Error(
-      "Translate remaining English or declare the exact source name.",
-    );
 }
 
 function scopeOf(item: unknown) {
@@ -182,26 +149,6 @@ export async function checkSuggestions(
     else candidates.push(proposal);
   }
   return { candidates, rejected };
-}
-
-// Reject prose disguised as a name while allowing, for example, Bank of
-// America. The independent language review still needs to check semantics.
-function plausibleEntity({ quote, kind }: EntityProposalV2) {
-  if (/[⟦⟧]/.test(quote) || !/\p{Script=Latin}/u.test(quote)) return false;
-  if (kind === "unit")
-    return /^(?:[KMGTP]i?B|[KMGTP]?Hz|[mun]?s|min|h|[cmk]?m|kg|px|fps|Mbps|Gbps|%|°C)$/i.test(
-      quote,
-    );
-  if (kind === "identifier")
-    return !/\s/.test(quote) && /[A-Z0-9._-]/.test(quote);
-  const words = quote.split(/\s+/);
-  return words.every(
-    (word, i) =>
-      /[A-Z0-9]/.test(word) ||
-      (i > 0 &&
-        i < words.length - 1 &&
-        /^(of|and|the|for|&|van|de|von)$/.test(word)),
-  );
 }
 
 export async function checkBaseReply(

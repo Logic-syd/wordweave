@@ -21,7 +21,7 @@ export const publicationLevels = ["low", "medium", "high"] as const;
 export const dailySampleId = z
   .string()
   .regex(/^sample-daily-\d{4}-\d{2}-\d{2}-[12]$/);
-const receiptSchema = z.object({
+export const receiptSchema = z.object({
   provider: z.literal("deepseek"),
   model: z.string().min(1).max(120),
   completedAt: z.iso.datetime(),
@@ -177,9 +177,8 @@ export function validateDailyLearningVersion(
 }
 
 /** Validate the restored, public artifact again, both before publishing and after fetching. */
-export function validateDailyArticle(value: unknown): DailyArticle {
-  const article = dailyArticleSchema.parse(value);
-  const blocks = parseSource(article.sourceText);
+export function assertDailySourceLength(sourceText: string) {
+  const blocks = parseSource(sourceText);
   const words = englishProseWordCount(blocks);
   if (words < 1000 || words > 1800)
     throw new Error(
@@ -187,6 +186,11 @@ export function validateDailyArticle(value: unknown): DailyArticle {
     );
   if (blocks.length < 8 || blocks.length > 60)
     throw new Error("Daily article structure is incomplete.");
+}
+
+export function validateDailyArticle(value: unknown): DailyArticle {
+  const article = dailyArticleSchema.parse(value);
+  assertDailySourceLength(article.sourceText);
   const counts = publicationLevels.map((level) =>
     validateDailyLearningVersion(
       article.versions[level].content,
@@ -207,8 +211,10 @@ export function validateDailyArticle(value: unknown): DailyArticle {
   return article;
 }
 
-export function validateDailyEdition(value: unknown): DailyEdition {
-  const edition = dailyEditionSchema.parse(value);
+export function assertDailyIdentity(edition: {
+  date: string;
+  articles: Pick<DailyArticle, "id" | "sourceText">[];
+}) {
   const ids = new Set<string>();
   edition.articles.forEach((article) => {
     if (
@@ -219,24 +225,36 @@ export function validateDailyEdition(value: unknown): DailyEdition {
     )
       throw new Error("Daily article ID does not match its edition.");
     ids.add(article.id);
-    validateDailyArticle(article);
   });
   if (
     edition.articles.length === 2 &&
     edition.articles[0].sourceText === edition.articles[1].sourceText
   )
     throw new Error("The two daily articles must be different.");
+}
+
+export function validateDailyEdition(value: unknown): DailyEdition {
+  const edition = dailyEditionSchema.parse(value);
+  assertDailyIdentity(edition);
+  edition.articles.forEach(validateDailyArticle);
   return edition;
 }
 
+type ValidatedEdition = {
+  schemaVersion: 1 | 2;
+  date: string;
+  publishedAt: string;
+  articles: unknown[];
+};
+
 /** A partial day may gain its other article. Already published content and
  * its permanent IDs/timestamp must remain byte-for-byte identical as JSON. */
-export function validateDailyAppend(
-  previous: DailyEdition,
-  value: unknown,
-): DailyEdition {
-  const next = validateDailyEdition(value);
+export function assertDailyAppend(
+  previous: ValidatedEdition,
+  next: ValidatedEdition,
+) {
   if (
+    next.schemaVersion !== previous.schemaVersion ||
     next.date !== previous.date ||
     next.publishedAt !== previous.publishedAt ||
     next.articles.length < previous.articles.length ||
@@ -248,6 +266,14 @@ export function validateDailyAppend(
     throw new Error(
       "Published daily articles are immutable and cannot be silently replaced; only append a new approved article.",
     );
+}
+
+export function validateDailyAppend(
+  previous: DailyEdition,
+  value: unknown,
+): DailyEdition {
+  const next = validateDailyEdition(value);
+  assertDailyAppend(previous, next);
   return next;
 }
 

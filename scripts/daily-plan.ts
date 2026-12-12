@@ -12,7 +12,9 @@ import {
 import {
   countLearningEnglishV2,
   locateQuoteV2,
-  fingerprintV2,
+  conceptIdV2,
+  occurrenceIdV2,
+  normalizedV2,
   overlapsV2,
   type LearningSourceV2,
 } from "../src/lib/daily-counting";
@@ -22,8 +24,6 @@ export type CandidatePoolV2 = {
   candidates: VerifiedCandidateV2[];
   rejected: { index: number; reason: string }[];
 };
-const normalized = (s: string) =>
-  s.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
 
 /** Proposals cannot set IDs, costs or approval. Every accepted value is bound
  * to an exact local source range; bad proposals are reported individually. */
@@ -42,15 +42,15 @@ export async function buildCandidatePoolV2(
       if (
         p.syntax === "connector" ||
         (V2_POLICY.excludedSurfaces as readonly string[]).includes(
-          normalized(p.quote),
+          normalizedV2(p.quote),
         )
       )
         throw Error("Grammatical connector or excluded simple expression.");
       const sourceRange = locateQuoteV2(source, p);
-      const id = `e_${source.sourceHash.slice(0, 12)}_${sourceRange.paragraphId}_${sourceRange.start}_${sourceRange.end}`;
+      const id = occurrenceIdV2(source.sourceHash, sourceRange);
       if (occupied.has(id))
         throw Error("Duplicate source occurrence; no second budget credit.");
-      const conceptId = `c_${(await fingerprintV2([normalized(p.lemma), p.partOfSpeech, normalized(p.meaningZh)].join("\u001f"))).slice(0, 20)}`;
+      const conceptId = await conceptIdV2(p.lemma, p.partOfSpeech, p.meaningZh);
       const surface = source.blocks
         .find((b) => b.id === p.paragraphId)!
         .original.slice(sourceRange.start, sourceRange.end);
@@ -160,8 +160,7 @@ export function planLearningLevels(
       !sentence ||
       r.start < sentence.start ||
       r.end > sentence.end ||
-      c.id !==
-        `e_${pool.source.sourceHash.slice(0, 12)}_${r.paragraphId}_${r.start}_${r.end}`
+      c.id !== occurrenceIdV2(pool.source.sourceHash, r)
     )
       throw Error("Candidate provenance does not match the prepared source.");
     if (ids.has(c.id)) throw Error("Duplicate candidate ID.");

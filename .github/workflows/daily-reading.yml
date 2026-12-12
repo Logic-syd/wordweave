@@ -115,11 +115,19 @@ jobs:
           fi
           node --import tsx scripts/daily-delivery.ts --date "$PUBLICATION_DATE" --publish
           echo 'published=true' >> "$GITHUB_OUTPUT"
+      - name: Download and fully validate the published edition
+        id: verify
+        if: ${{ always() && steps.publish.outputs.published == 'true' }}
+        env:
+          PUBLICATION_DATE: ${{ steps.day.outputs.value }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node --import tsx scripts/daily-verify.ts
       - name: Report the actual publication date and usage
         if: always()
         env:
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
           PUBLISH_OUTCOME: ${{ steps.publish.outputs.published }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
           CHECK_ONLY: ${{ inputs.check_only }}
           ACCESS_OUTCOME: ${{ steps.access.outcome }}
           RECOVERY_ALLOWANCE: ${{ inputs.recovery_allowance }}
@@ -129,6 +137,7 @@ jobs:
           import { appendFileSync, existsSync, readFileSync } from 'node:fs';
           const date = process.env.PUBLICATION_DATE || 'unavailable';
           const published = process.env.PUBLISH_OUTCOME === 'true';
+          const verified = process.env.VERIFY_OUTCOME === 'success';
           const checkOnly = process.env.CHECK_ONLY === 'true';
           const editionPath = `.local/daily-feed/editions/${date}.json`;
           const articleCount = published && existsSync(editionPath)
@@ -137,6 +146,8 @@ jobs:
             `## 每日阅读 / Daily reading · ${date}`,
             checkOnly
               ? `仅检查凭据，未生成或发布文章。检查结果 / Credentials-only check; no articles generated or published. Result: ${process.env.ACCESS_OUTCOME}.`
+              : published && !verified
+              ? `${date} 已推送，公开文件下载或校验失败。 / Pushed ${date}, but verification of the public copy failed.`
               : published
               ? `已发布或复用 ${date} 的 ${articleCount}/2 篇成品${articleCount < 2 ? '；剩余文章单独等待修复，已发布内容可以正常阅读' : ''}。 / ${articleCount}/2 approved articles are available; an unfinished article does not block the rest.`
               : '本次未发布。网站保留最近一期；请查看失败步骤。 / Nothing published by this run. The site keeps the last successful edition. Inspect the failed step.',

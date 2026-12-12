@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   dailyIndexSchema,
+  MAX_EDITION_BYTES,
   publicationDate,
   validateDailyEdition,
   validateDailyAppend,
@@ -18,6 +19,8 @@ export function checkStagedDailyEdition(
 ) {
   const date = publicationDate.parse(requestedDate);
   const relative = `editions/${date}.json`;
+  if (statSync(join(directory, relative)).size > MAX_EDITION_BYTES)
+    throw new Error("Staged daily edition exceeds the reader's size limit.");
   const bytes = readFileSync(join(directory, relative));
   const edition = validateDailyEdition(JSON.parse(bytes.toString("utf8")));
   if (edition.date !== date)
@@ -40,6 +43,7 @@ export function checkStagedDailyEdition(
       JSON.parse(
         execFileSync("git", ["-C", directory, "show", `HEAD:${relative}`], {
           encoding: "utf8",
+          maxBuffer: MAX_EDITION_BYTES,
         }),
       ),
     );

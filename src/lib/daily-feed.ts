@@ -3,13 +3,13 @@ import {
   MAX_EDITION_BYTES,
   dailyIndexSchema,
   dayFromDailyId,
-  type DailyEdition,
   type DailyIndex,
 } from "./daily-publication";
+import type { PublicEdition } from "./daily-publication-v2";
 import {
   getPublishedSample,
   latestDailyEdition,
-  registerDailyEdition,
+  registerPublicEdition,
 } from "./published-catalog";
 
 const INDEX_KEY = "wordweave.daily-index.v1";
@@ -26,28 +26,30 @@ function openCache() {
     };
   }));
 }
-async function cachedEdition(day: string, expectedChecksum?: string) {
+type CachedRow = { day: string; value: unknown };
+async function readRow(
+  day: string,
+  mode: "exact" | "through" | "before" = "exact",
+) {
   try {
     const db = await openCache();
-    return await new Promise<DailyEdition | null>((resolve, reject) => {
+    return await new Promise<CachedRow | null>((resolve, reject) => {
+      // ISO date keys sort chronologically. Only read one edition at a time.
+      const range =
+        mode === "exact"
+          ? day
+          : IDBKeyRange.bound("", day, false, mode === "before");
       const request = db
         .transaction("editions")
         .objectStore("editions")
-        .get(day);
+        .openCursor(range, "prev");
       request.onsuccess = () => {
-        try {
-          const stored = request.result;
-          if (expectedChecksum && stored?.checksum !== expectedChecksum) {
-            resolve(null);
-            return;
-          }
-          const edition = stored?.edition ?? stored;
-          if (edition && edition.date !== day)
-            throw new Error("Cached daily edition date mismatch.");
-          resolve(edition ? registerDailyEdition(edition) : null);
-        } catch (error) {
-          reject(error);
-        }
+        const row = request.result;
+        resolve(
+          row && typeof row.key === "string"
+            ? { day: row.key, value: row.value }
+            : null,
+        );
       };
       request.onerror = () => reject(request.error);
     });
@@ -55,14 +57,67 @@ async function cachedEdition(day: string, expectedChecksum?: string) {
     return null;
   }
 }
-async function cacheEdition(edition: DailyEdition, checksum: string) {
+
+async function restoreRow(row: CachedRow | null) {
+  if (!row?.value || typeof row.value !== "object") return null;
+  const { day, value } = row;
+  const checksum =
+    "checksum" in value && typeof value.checksum === "string"
+      ? value.checksum
+      : undefined;
+  try {
+    if ("text" in value) {
+      if (typeof value.text !== "string" || !checksum) return null;
+      return {
+        edition: await checkedEdition(day, value.text, checksum),
+        checksum,
+      };
+    }
+    // Both historical V1 formats predate storage of the original JSON bytes.
+    const raw = "edition" in value ? value.edition : value;
+    if (
+      !raw ||
+      typeof raw !== "object" ||
+      !("schemaVersion" in raw) ||
+      raw.schemaVersion !== 1 ||
+      !("date" in raw) ||
+      raw.date !== day
+    )
+      return null;
+    return { edition: await registerPublicEdition(raw), checksum };
+  } catch {
+    return null;
+  }
+}
+
+async function cacheEdition(
+  edition: PublicEdition,
+  text: string,
+  checksum: string,
+  previous: CachedRow | null,
+) {
   try {
     const db = await openCache();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction("editions", "readwrite");
-      tx.objectStore("editions").put({ edition, checksum }, edition.date);
+      const store = tx.objectStore("editions");
+      const request = store.get(edition.date);
+      request.onsuccess = () => {
+        // A slower request in another tab must not roll back an appended issue.
+        if (JSON.stringify(request.result) !== JSON.stringify(previous?.value))
+          return;
+        // Keep V1 readable by older clients. Preserve the exact V2 payload so
+        // its SHA and expression provenance can be checked again offline.
+        store.put(
+          edition.schemaVersion === 1
+            ? { edition, checksum }
+            : { text, checksum },
+          edition.date,
+        );
+      };
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
   } catch {
     /* Reading still works if the public download cannot be cached. */
@@ -104,7 +159,10 @@ async function fetchText(url: string, maximum: number) {
     bytes.set(chunk, offset);
     offset += chunk.length;
   }
-  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  // Do not silently drop bytes before hashing the public payload.
+  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+    bytes,
+  );
 }
 function readIndex(): DailyIndex | null {
   try {
@@ -126,32 +184,36 @@ async function freshIndex() {
   }
   return index;
 }
+async function checkedEdition(day: string, text: string, checksum: string) {
+  const bytes = new TextEncoder().encode(text);
+  if (bytes.length > MAX_EDITION_BYTES)
+    throw new Error("Daily edition is too large.");
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const hash = [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  if (hash !== checksum)
+    throw new Error("Daily edition integrity check failed.");
+  const value = JSON.parse(text);
+  if (value?.date !== day) throw new Error("Daily edition date mismatch.");
+  return registerPublicEdition(value);
+}
 async function downloadEdition(entry: DailyIndex["editions"][number]) {
-  const cached = await cachedEdition(entry.date, entry.sha256);
-  if (cached) return cached;
+  // Even with a new hash, restore the immutable prefix before registration.
+  const previous = await readRow(entry.date);
+  const cached = await restoreRow(previous);
+  if (cached?.checksum === entry.sha256) return cached.edition;
   const text = await fetchText(
     `${DAILY_FEED}/editions/${entry.date}.json`,
     MAX_EDITION_BYTES,
   );
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(text),
-  );
-  const hash = [...new Uint8Array(digest)]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-  if (hash !== entry.sha256)
-    throw new Error("Daily edition integrity check failed.");
-  const value = JSON.parse(text);
-  if (value?.date !== entry.date)
-    throw new Error("Daily edition date mismatch.");
-  const edition = registerDailyEdition(value);
-  await cacheEdition(edition, entry.sha256);
+  const edition = await checkedEdition(entry.date, text, entry.sha256);
+  await cacheEdition(edition, text, entry.sha256, previous);
   return edition;
 }
 export async function loadDailyEdition(
   day: string,
-): Promise<DailyEdition | null> {
+): Promise<PublicEdition | null> {
   // Check the manifest before trusting a date-only cache: a partial day may
   // gain a second article while its first article stays immutable.
   let index = readIndex();
@@ -165,13 +227,29 @@ export async function loadDailyEdition(
     .sort((a, b) => b.date.localeCompare(a.date))[0];
   if (entry) {
     try {
-      return await downloadEdition(entry);
+      const edition = await downloadEdition(entry);
+      if (edition.date === day) return edition;
     } catch {
-      const fallback = await cachedEdition(entry.date);
-      if (fallback) return fallback;
+      /* Keep the last valid edition, including a partial day. */
     }
   }
-  return latestDailyEdition(day);
+  // A stale or missing localStorage manifest must not hide a newer valid
+  // IndexedDB edition. Never show a future date or relabel yesterday's issue.
+  const latest = latestDailyEdition(day);
+  if (
+    latest?.date === day &&
+    (entry?.date === day || latest.articles.length === 2)
+  )
+    return latest;
+  let row = await readRow(day, "through");
+  while (row && (!latest || row.day >= latest.date)) {
+    // downloadEdition already checked this row, including its old prefix.
+    if (row.day === entry?.date && latest?.date === row.day) return latest;
+    const cached = await restoreRow(row);
+    if (cached) return cached.edition;
+    row = await readRow(row.day, "before");
+  }
+  return latest;
 }
 export async function loadPublishedSample(id: string) {
   const builtIn = getPublishedSample(id);
@@ -179,7 +257,7 @@ export async function loadPublishedSample(id: string) {
   const date = dayFromDailyId(id);
   if (!date)
     throw new Error("这不是每日文章链接。 / Invalid daily article link.");
-  if (await cachedEdition(date)) {
+  if (await restoreRow(await readRow(date))) {
     const cached = getPublishedSample(id);
     if (cached) return cached;
   }

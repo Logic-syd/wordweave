@@ -117,6 +117,8 @@ npm run test:byok:browser
 
 每日嵌词 V2 可用 `npm run daily:v2:embed` 离线查看[同一篇文章的三档混排和词卡示例](docs/examples/daily-v2-embed.md)，用 `npm run daily:v2:base` 查看[中文底稿和候选表达](docs/examples/daily-v2-base.md)。`npm run daily:v2:demo` 演示另一篇旧文的三档预算，`npm run test:daily:v2` 运行固定测试。这四条命令均不调用真实模型或发布内容。[实现范围与运行说明](docs/daily-embedding-v2-plan.md#19-阶段-c-三档嵌入与审校)。
 
+网页支持 V1 和 V2 每日期次，保留旧收藏与阅读进度。V2 英文表达可直接随正文阅读，只有带词卡的表达可点开收藏。正式生成仍使用 V1。[浏览器兼容测试和切换范围](docs/daily-embedding-v2-plan.md#20-阶段-d-读者兼容与灰度验证)。
+
 ## English
 
 A language-learning tool for Chinese speakers. **The website is public, with no registration. Everyone supplies their own API key; articles, vocabulary and practice records stay in their browser.** Personal model requests go directly to the chosen provider. Free daily English editions are prepared in advance with the owner’s DeepSeek account; readers need no key.

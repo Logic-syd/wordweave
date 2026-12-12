@@ -1,17 +1,17 @@
 import seed from "../content/daily-seed.json";
 import {
   validateDailyEdition,
-  validateDailyAppend,
+  assertDailyAppend,
   publicationLevels,
   retentionSettings,
-  type DailyEdition,
 } from "./daily-publication";
+import type { DailyArticleV2, PublicEdition } from "./daily-publication-v2";
 import { parseSource } from "./markdown";
 import { normalizeLemma } from "./review";
-import type { Settings } from "./schemas";
+import type { Generation, Settings } from "./schemas";
 import type { ArticleDetail, OccurrenceView } from "./types";
 
-const editions = new Map<string, DailyEdition>();
+const editions = new Map<string, PublicEdition>();
 const versions = new Map<string, ArticleDetail>();
 function senseId(lemma: string, partOfSpeech: string, meaning: string) {
   let hash = 14695981039346656037n;
@@ -22,17 +22,72 @@ function senseId(lemma: string, partOfSpeech: string, meaning: string) {
     );
   return `sample-daily-word-${hash.toString(16)}`;
 }
+function readerContent(
+  version: DailyArticleV2["versions"]["medium"],
+  blocks: ReturnType<typeof parseSource>,
+): Pick<Generation, "paragraphs" | "terms"> {
+  const cards = new Map(version.cards.map((c) => [c.occurrenceId, c]));
+  return {
+    terms: version.cards.map(({ occurrenceId, sourceSentenceId, ...term }) => {
+      void occurrenceId;
+      void sourceSentenceId;
+      return term;
+    }),
+    paragraphs: version.paragraphs.map((p, i) => ({
+      id: p.paragraphId,
+      original: blocks[i].original,
+      segments: p.segments.map((s) => {
+        // Only actual cards should get a gloss, click target or vocabulary ID.
+        if (s.type !== "term") return { type: "text" as const, text: s.text };
+        const c = cards.get(s.occurrenceId)!;
+        return {
+          type: "term" as const,
+          text: s.text,
+          termId: c.id,
+          meaning: c.meaning,
+          sentence: c.example,
+        };
+      }),
+    })),
+  };
+}
+
 export function registerDailyEdition(value: unknown) {
-  const edition = validateDailyEdition(value);
+  return install(validateDailyEdition(value));
+}
+
+export async function registerPublicEdition(
+  value: unknown,
+): Promise<PublicEdition> {
+  if (
+    value &&
+    typeof value === "object" &&
+    "schemaVersion" in value &&
+    value.schemaVersion === 2
+  ) {
+    const { validateDailyEditionV2 } = await import("./daily-publication-v2");
+    return install(await validateDailyEditionV2(value));
+  }
+  return registerDailyEdition(value);
+}
+
+function install<T extends PublicEdition>(edition: T): T {
   const previous = editions.get(edition.date);
   if (previous) {
-    validateDailyAppend(previous, edition);
-    if (previous.articles.length === edition.articles.length) return previous;
+    assertDailyAppend(previous, edition);
+    if (previous.articles.length === edition.articles.length) return edition;
   }
-  editions.set(edition.date, edition);
-  for (const article of edition.articles.slice(previous?.articles.length ?? 0))
+  const additions = new Map<string, ArticleDetail>();
+  for (const article of edition.articles.slice(
+    previous?.articles.length ?? 0,
+  )) {
+    const sourceBlocks = parseSource(article.sourceText);
     for (const retention of publicationLevels) {
-      const generation = article.versions[retention].content;
+      const version = article.versions[retention];
+      const generation =
+        "content" in version
+          ? version.content
+          : readerContent(version, sourceBlocks);
       const occurrences: OccurrenceView[] = [];
       const paragraphs = generation.paragraphs.map((p, position) => ({
         id: `${article.id}-${p.id}`,
@@ -62,7 +117,7 @@ export function registerDailyEdition(value: unknown) {
         }),
       }));
       const newWords = [...new Set(occurrences.map((o) => o.word.lemma))];
-      versions.set(`${article.id}:${retention}`, {
+      additions.set(`${article.id}:${retention}`, {
         id: article.id,
         title: article.title,
         mode: "tech",
@@ -70,7 +125,7 @@ export function registerDailyEdition(value: unknown) {
         origin: "daily-deepseek",
         sourceUrl: null,
         sourceText: article.sourceText,
-        sourceBlocks: parseSource(article.sourceText),
+        sourceBlocks,
         createdAt: edition.publishedAt,
         generationStartedAt: null,
         generationError: null,
@@ -99,6 +154,9 @@ export function registerDailyEdition(value: unknown) {
         },
       });
     }
+  }
+  editions.set(edition.date, edition);
+  for (const [key, value] of additions) versions.set(key, value);
   return edition;
 }
 for (const edition of seed) registerDailyEdition(edition);

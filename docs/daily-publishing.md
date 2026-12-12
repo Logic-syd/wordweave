@@ -126,6 +126,8 @@ After `npm ci`, configure the server-side `DAILY_DEEPSEEK_*` variables, or use t
 
 本机命令默认只暂存文件，不推送。可用 `--articles 1` 限制本次只准备一篇；显式使用 `--publish-ready` 前，输出目录须为配置好写权限的 `daily-content` Git 工作目录。单篇仍须通过全部质量检查，不能用未审通过的稿件凑数。
 
+阶段 D 的网页可读取 V1 和 V2，定时生成及推送前检查仍限 V1。公开期次上限与网页一致，为 3 MiB。独立检查器验证期次版本、日期、实际篇数和清单 SHA-256。发布作业推送后另用 `scripts/daily-verify.ts` 从 GitHub 重新下载，核对本地与公开文件的 SHA-256，并执行完整期次校验。文件暂时不可用或仍为旧版本时最多读取三轮，不重复生成或推送。如果摘要显示“已推送，公开文件下载或校验失败”，请先核对公开分支的文件和清单。已有本地发布工作目录时可仅复查下载，运行 `PUBLICATION_DATE=YYYY-MM-DD node --import tsx scripts/daily-verify.ts`。
+
 The default job still prepares two articles, but publishes each approved article immediately through `--publish-ready`. A later failure leaves it readable and the job reports the actual count and remaining failure. Retries append only the missing permanent ID; published articles, their order and the original timestamp remain unchanged. The reader checks manifest hashes so its date cache can receive the second article. Local generation only stages files unless delivery is explicitly enabled against a configured content Git worktree. `--articles 1` limits preparation to one article without weakening its checks.
 
 ## 发布约束 / Publication checks

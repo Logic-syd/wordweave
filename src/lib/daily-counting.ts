@@ -246,13 +246,12 @@ export async function createLearningSourceV2(
   return { sourceHash: await fingerprintV2(text), blocks, entities };
 }
 
-export function locateQuoteV2(
+export function quotePositionsV2(
   source: LearningSourceV2,
   location: {
     paragraphId: string;
     sourceSentenceId: string;
     quote: string;
-    occurrenceIndex: number;
   },
   { allowHeading = false }: { allowHeading?: boolean } = {},
 ) {
@@ -279,19 +278,51 @@ export function locateQuoteV2(
     }
     matches.push(start);
   }
-  const start = matches[location.occurrenceIndex];
   if (!matches.length && protectedMatch)
     throw Error("Quote intersects code, link or literal marker protection.");
+  return matches;
+}
+
+export function locateQuoteV2(
+  source: LearningSourceV2,
+  location: Parameters<typeof quotePositionsV2>[1] & {
+    occurrenceIndex: number;
+  },
+  options?: { allowHeading?: boolean },
+) {
+  const start = quotePositionsV2(source, location, options)[
+    location.occurrenceIndex
+  ];
   if (start === undefined)
     throw Error(
       "Quote occurrence does not match an exact whole-word source span.",
     );
   const range = {
-    paragraphId: b.id,
+    paragraphId: location.paragraphId,
     start,
     end: start + location.quote.length,
   };
   return range;
+}
+
+export const normalizedV2 = (s: string) =>
+  s.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+
+export function occurrenceIdV2(sourceHash: string, r: SourceRangeV2) {
+  return `e_${sourceHash.slice(0, 12)}_${r.paragraphId}_${r.start}_${r.end}`;
+}
+
+export async function conceptIdV2(
+  lemma: string,
+  partOfSpeech: string,
+  meaningZh: string,
+) {
+  const value = [
+    normalizedV2(lemma),
+    partOfSpeech,
+    normalizedV2(meaningZh),
+  ].join("\u001f");
+  return "c_" + (await fingerprintV2(value)).slice(0, 20);
 }
 
 export function addExcludedEntitiesV2(
