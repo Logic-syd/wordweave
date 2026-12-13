@@ -1,0 +1,3393 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-13",
+  "publishedAt": "2026-12-13T09:23:45.616Z",
+  "articles": [
+    {
+      "id": "sample-daily-2026-12-13-2",
+      "title": "超时能告诉你什么，不能告诉你什么",
+      "topic": "Understanding what a timeout can and cannot tell you",
+      "sourceText": "# What a Timeout Can and Cannot Tell You\n\nA timeout is one of the simplest tools in a developer's toolbox, and one of the most misunderstood. When a request takes too long, we cancel it and move on. That feels decisive. But a timeout only tells you that time passed. It does not tell you why, and it does not tell you what happened on the other side. This article walks through a small fictional incident to show where that gap matters.\n\n## The incident at Northwind Logistics\n\nNorthwind Logistics runs a small internal system that tracks shipments. A web frontend calls a shipment service, which in turn calls a carrier API to fetch tracking events. One Monday morning, the frontend team adds a five-second timeout to every call to the shipment service. The goal is reasonable: users should not stare at a spinner forever.\n\nBy Wednesday, support tickets appear. Some users report that tracking pages show \"no events found\" even though the shipment clearly moved. Others see an error banner. The shipment service logs show a few slow carrier calls, but nothing dramatic. The frontend logs show many timeouts. Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky. The timeout fired, but it explained nothing.\n\n## A timeout is a local observation\n\nA timeout is measured by the caller. It records that the caller waited longer than some limit. That is all. It says nothing about whether the server received the request, started working on it, finished it, or failed. The request may still be running on the server after the caller gives up. The server may have completed the work and sent a response that arrived just after the deadline. Or the request may never have left the caller's machine.\n\nThis is why a timeout is not a status code. A 404 means the resource was not found. A 500 means the server hit an error. A timeout means the caller stopped waiting. Those are different kinds of statements, and mixing them up leads to wrong conclusions. In the Northwind case, the frontend treated every timeout as \"the shipment has no events,\" which was a guess dressed up as a fact.\n\nThere is also a subtlety about what gets cancelled. In many HTTP clients, a timeout aborts the client-side wait, but the server may keep processing. If the operation changes state, such as creating a shipment or charging a card, a timeout does not mean the operation did not happen. It means you do not know yet. That uncertainty has to be handled explicitly, usually with an idempotency key or a follow-up query.\n\n## Causes hide behind the same symptom\n\nWhen a timeout fires, several very different situations can produce it. The remote service may be slow because of load. The network may be dropping packets, causing retransmissions. A DNS lookup may be hanging. A connection pool may be exhausted, so the request waits in a queue before it even starts. The caller's own event loop may be blocked, so the timer fires late and the request looks slower than it was.\n\nEach cause suggests a different fix. If the connection pool is exhausted, raising the timeout makes things worse by holding connections longer. If the carrier API is genuinely slow, a longer timeout plus a clear loading state may be fine. If the network is flaky, retries with backoff may help, but only for safe operations. A single timeout number cannot distinguish these cases, so it cannot choose the right response.\n\nThis is the core trade-off. Short timeouts protect users from long waits and free up resources quickly, but they increase false failures and make state-changing operations riskier. Long timeouts reduce false failures but let slow dependencies tie up connections and threads, which can spread the problem to healthy parts of the system. There is no universally correct value. The right value depends on what the call does, how often it fails, and what the caller does after a failure.\n\n## Investigating instead of guessing\n\nThe Northwind team decided to stop tuning the timeout and start measuring. They added three pieces of information to each log line: the time spent waiting for a connection from the pool, the time spent on the network round trip, and whether the request was cancelled by the caller. They also recorded the carrier's own response time when a response did arrive.\n\nWithin a day, a pattern appeared. Most frontend timeouts happened while waiting for a connection from the pool, not during the carrier call. The shipment service had a small pool, and a few slow carrier requests held connections for a long time. Healthy requests queued behind them and hit the frontend's five-second limit. The carrier was slow sometimes, but the real amplifier was the shared pool.\n\nThe team made two changes. First, they separated the carrier calls into their own pool with a stricter limit, so a slow carrier could not starve other work. Second, they made the tracking page show a distinct \"still loading\" state instead of treating a timeout as an empty result. They did not simply raise the timeout, because that would have hidden the pool problem rather than fixed it.\n\nA small amount of instrumentation made the difference. The code below shows the idea in a generic way: measure phases separately rather than wrapping everything in one timer.\n\n```js\nasync function fetchWithPhases(url, signal) {\n  const started = Date.now();\n  let connectedAt = null;\n  const res = await fetch(url, { signal });\n  connectedAt = Date.now();\n  const body = await res.text();\n  return {\n    connectMs: connectedAt - started,\n    totalMs: Date.now() - started,\n    status: res.status,\n    body,\n  };\n}\n```\n\nThis example is deliberately simple. The point is not the exact API but the habit: record where time goes, and keep the timeout as a signal to investigate, not as a diagnosis.\n\n## What a timeout can and cannot support\n\nA timeout can support a few useful decisions. It can protect a user interface from waiting indefinitely. It can free a caller's resources when a dependency is unresponsive. It can act as a circuit-breaker input when failures cluster. It can trigger a fallback, such as showing cached data with a clear label.\n\nA timeout cannot tell you that the server did not process the request. It cannot tell you that the data is missing. It cannot tell you which component is slow. It cannot tell you whether a retry is safe. And it cannot tell you whether the user's action succeeded. Those questions need other evidence: server logs, request IDs, idempotency keys, phase-level metrics, or a follow-up read.\n\nThere is also a limitation on the investigation itself. Instrumentation adds overhead and complexity, and in small systems it may not be worth the cost. Sometimes a rough timeout plus a clear user message is the honest choice. The key is to be explicit about what you do not know, rather than letting a timeout quietly become a false statement about the world.\n\n## Takeaways\n\nTreat a timeout as a local observation, not a remote fact. It tells you the caller stopped waiting, nothing more. When the outcome matters, especially for state-changing operations, design for uncertainty with idempotency or a follow-up check. When timeouts cluster, measure phases before changing the number, because the same symptom can come from the network, a queue, a pool, or the caller itself. Choose timeout values per call based on what the caller does next, and accept that shorter values trade false failures for faster recovery. Finally, make the user interface honest: \"still loading\" and \"we could not confirm\" are different from \"no data,\" and users deserve to see the difference.\n\nFurther reading: the MDN page on `AbortSignal.timeout()` is a useful reference for the browser API side of cancellation.\n\nFurther reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static).",
+      "references": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static"
+      ],
+      "sourceProcessing": {
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "completedAt": "2026-12-13T09:22:35.031Z",
+        "completionIds": [
+          "6cf723b1-f89f-4349-9085-626b480c26b0"
+        ],
+        "inputTokens": 352,
+        "outputTokens": 1674
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "超时与不确定性：把超时当作本地观察",
+            "terms": [
+              {
+                "id": "c0_t008",
+                "lemma": "overloaded",
+                "partOfSpeech": "adjective",
+                "meaning": "负载过高的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指服务承受的请求量超出其处理能力。",
+                "example": "Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky.",
+                "exampleTranslation": "没人能说清是承运商慢、货运服务负载过高，还是两者之间的网络不稳定。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t009",
+                "lemma": "flaky",
+                "partOfSpeech": "adjective",
+                "meaning": "不稳定的、时好时坏的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常形容网络或服务间歇性出问题。",
+                "example": "Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky.",
+                "exampleTranslation": "没人能说清是承运商慢、货运服务负载过高，还是两者之间的网络不稳定。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t011",
+                "lemma": "status code",
+                "partOfSpeech": "noun",
+                "meaning": "状态码",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "服务器返回的表示请求处理结果的数字代码。",
+                "example": "This is why a timeout is not a status code.",
+                "exampleTranslation": "这就是为什么超时不是状态码。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "network round trip",
+                "partOfSpeech": "noun",
+                "meaning": "网络往返",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "请求发出到收到响应之间在网络上的往返耗时。",
+                "example": "They recorded the time spent on the network round trip.",
+                "exampleTranslation": "他们记录了花在网络往返上的时间。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "starve other work",
+                "partOfSpeech": "verb",
+                "meaning": "使其他工作得不到资源",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某类请求占满资源，导致其他任务无法获得处理。",
+                "example": "A slow carrier could not starve other work.",
+                "exampleTranslation": "慢的承运商调用无法让其他工作得不到资源。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t10",
+                "lemma": "instrumentation",
+                "partOfSpeech": "noun",
+                "meaning": "埋点监测；测量手段",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在系统中加入记录和度量，以便观察运行情况。",
+                "example": "A small amount of instrumentation made the difference.",
+                "exampleTranslation": "少量的埋点监测带来了改变。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t11",
+                "lemma": "measure phases separately",
+                "partOfSpeech": "phrase",
+                "meaning": "分阶段分别测量",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "把整体耗时拆成各阶段单独计时，便于定位瓶颈。",
+                "example": "Measure phases separately rather than wrapping everything in one timer.",
+                "exampleTranslation": "分阶段分别测量，而不是把所有东西包在一个计时器里。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t14",
+                "lemma": "idempotency keys",
+                "partOfSpeech": "noun",
+                "meaning": "幂等键",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于确保同一请求重复提交只生效一次的标识。",
+                "example": "Those questions need other evidence: server logs, request IDs, idempotency keys, phase-level metrics, or a follow-up read.",
+                "exampleTranslation": "这些问题需要其他证据：服务器日志、请求 ID、幂等键、阶段级指标，或后续读取。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t15",
+                "lemma": "phase-level metrics",
+                "partOfSpeech": "noun",
+                "meaning": "阶段级指标",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "按请求各阶段分别采集的度量数据。",
+                "example": "Those questions need other evidence: phase-level metrics, or a follow-up read.",
+                "exampleTranslation": "这些问题需要其他证据：阶段级指标，或后续读取。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_useful_reference",
+                "lemma": "a useful reference",
+                "partOfSpeech": "noun",
+                "meaning": "有用的参考资料",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于推荐可查阅的资料。",
+                "example": "The MDN page is a useful reference for the browser API side of cancellation.",
+                "exampleTranslation": "MDN 页面是了解浏览器 API 取消机制的有用参考资料。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "# 超时能告诉你什么，不能告诉你什么"
+                  }
+                ],
+                "original": "# What a Timeout Can and Cannot Tell You"
+              },
+              {
+                "id": "p0002",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时是开发者工具箱里最简单的工具之一，也是最容易被误解的工具之一。当请求耗时过长时，我们会取消它，然后继续处理别的事情。这让人感觉很果断。但超时只告诉你时间过去了，它不会告诉你原因，也不会告诉你另一端发生了什么。本文通过一个虚构的小事件来梳理这个信息缺口在哪些地方要紧。"
+                  }
+                ],
+                "original": "A timeout is one of the simplest tools in a developer's toolbox, and one of the most misunderstood. When a request takes too long, we cancel it and move on. That feels decisive. But a timeout only tells you that time passed. It does not tell you why, and it does not tell you what happened on the other side. This article walks through a small fictional incident to show where that gap matters."
+              },
+              {
+                "id": "p0003",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## Northwind 物流公司的那次事件"
+                  }
+                ],
+                "original": "## The incident at Northwind Logistics"
+              },
+              {
+                "id": "p0004",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Northwind 物流公司运行着一套追踪货运的小型内部系统。一个网页前端调用货运服务，货运服务进而调用承运商 API 来获取物流跟踪事件。某个周一早上，前端团队给每次对货运服务的调用都加上了五秒超时。这个目标很合理：用户不该一直盯着加载转圈图标干等。"
+                  }
+                ],
+                "original": "Northwind Logistics runs a small internal system that tracks shipments. A web frontend calls a shipment service, which in turn calls a carrier API to fetch tracking events. One Monday morning, the frontend team adds a five-second timeout to every call to the shipment service. The goal is reasonable: users should not stare at a spinner forever."
+              },
+              {
+                "id": "p0005",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "到了周三，客服工单开始出现。一些用户反映，货运明明已经移动了，跟踪页面却显示“未找到事件”。另一些用户则看到错误提示横幅。货运服务的日志显示有几次承运商调用较慢，但没什么异常。前端日志显示大量超时。没人能说清是承运商慢、货运服务"
+                  },
+                  {
+                    "type": "term",
+                    "text": "overloaded",
+                    "termId": "c0_t008",
+                    "meaning": "负载过高的",
+                    "sentence": "Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，还是两者之间的网络"
+                  },
+                  {
+                    "type": "term",
+                    "text": "flaky",
+                    "termId": "c0_t009",
+                    "meaning": "不稳定的、时好时坏的",
+                    "sentence": "Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。超时确实触发了，但它什么也没解释清楚。"
+                  }
+                ],
+                "original": "By Wednesday, support tickets appear. Some users report that tracking pages show \"no events found\" even though the shipment clearly moved. Others see an error banner. The shipment service logs show a few slow carrier calls, but nothing dramatic. The frontend logs show many timeouts. Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky. The timeout fired, but it explained nothing."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 超时是一种本地观测"
+                  }
+                ],
+                "original": "## A timeout is a local observation"
+              },
+              {
+                "id": "p0007",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时是由调用方测量的。它记录的只是调用方等待的时间超过了某个上限，仅此而已。它完全不能说明服务器是否收到了请求、是否开始处理、是否完成或是否失败。调用方放弃之后，请求可能仍在服务器上运行。服务器可能已经完成了工作并发出响应，只是响应在截止时间之后才到达。又或者，请求可能从未离开调用方的机器。"
+                  }
+                ],
+                "original": "A timeout is measured by the caller. It records that the caller waited longer than some limit. That is all. It says nothing about whether the server received the request, started working on it, finished it, or failed. The request may still be running on the server after the caller gives up. The server may have completed the work and sent a response that arrived just after the deadline. Or the request may never have left the caller's machine."
+              },
+              {
+                "id": "p0008",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这就是为什么超时不是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "status code",
+                    "termId": "c0_t011",
+                    "meaning": "状态码",
+                    "sentence": "This is why a timeout is not a status code."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。404 表示资源未找到，500 表示服务器遇到错误，而超时表示调用方停止了等待。这些是不同性质的陈述，把它们混为一谈会导致错误结论。在 Northwind 的案例里，前端把每次超时都当成“该货运没有事件”，这其实是把猜测包装成了事实。"
+                  }
+                ],
+                "original": "This is why a timeout is not a status code. A 404 means the resource was not found. A 500 means the server hit an error. A timeout means the caller stopped waiting. Those are different kinds of statements, and mixing them up leads to wrong conclusions. In the Northwind case, the frontend treated every timeout as \"the shipment has no events,\" which was a guess dressed up as a fact."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "关于到底什么被取消了，还有一个微妙之处。在许多 HTTP 客户端中，超时只会中止客户端一侧的等待，但服务器可能仍在继续处理。如果操作会改变状态，比如创建货运单或扣款，那么超时并不意味着操作没有发生，而是意味着你还不确定。这种不确定性必须被显式处理，通常借助幂等键或后续查询。"
+                  }
+                ],
+                "original": "There is also a subtlety about what gets cancelled. In many HTTP clients, a timeout aborts the client-side wait, but the server may keep processing. If the operation changes state, such as creating a shipment or charging a card, a timeout does not mean the operation did not happen. It means you do not know yet. That uncertainty has to be handled explicitly, usually with an idempotency key or a follow-up query."
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 不同原因藏在同一症状背后"
+                  }
+                ],
+                "original": "## Causes hide behind the same symptom"
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时触发时，好几种截然不同的情况都可能造成它。远端服务可能因负载而变慢。网络可能在丢包，从而引发重传。DNS 查询可能卡住了。连接池可能已被耗尽，于是请求还没开始就只能在队列里等待。调用方自己的事件循环可能被阻塞，于是定时器触发得晚，请求看起来比实际更慢。"
+                  }
+                ],
+                "original": "When a timeout fires, several very different situations can produce it. The remote service may be slow because of load. The network may be dropping packets, causing retransmissions. A DNS lookup may be hanging. A connection pool may be exhausted, so the request waits in a queue before it even starts. The caller's own event loop may be blocked, so the timer fires late and the request looks slower than it was."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "每种原因对应不同的修复方式。如果连接池被耗尽，提高超时时间反而更糟，因为连接会被占得更久。如果承运商 API 确实很慢，更长的超时加上清晰的加载状态也许没问题。如果网络不稳定，带退避的重试可能有帮助，但只适用于安全操作。单个超时数值无法区分这些情况，因此它无法选择正确的应对方式。"
+                  }
+                ],
+                "original": "Each cause suggests a different fix. If the connection pool is exhausted, raising the timeout makes things worse by holding connections longer. If the carrier API is genuinely slow, a longer timeout plus a clear loading state may be fine. If the network is flaky, retries with backoff may help, but only for safe operations. A single timeout number cannot distinguish these cases, so it cannot choose the right response."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这就是核心的权衡。短超时能让用户免于长时间等待，并快速释放资源，但会增加误判失败，也让改变状态的操作风险更高。长超时能减少误判失败，却会让慢依赖占用连接和线程，从而把问题扩散到系统健康的部分。并不存在普遍正确的取值。合适的取值取决于这次调用做什么、失败频率多高，以及调用方在失败后如何处理。"
+                  }
+                ],
+                "original": "This is the core trade-off. Short timeouts protect users from long waits and free up resources quickly, but they increase false failures and make state-changing operations riskier. Long timeouts reduce false failures but let slow dependencies tie up connections and threads, which can spread the problem to healthy parts of the system. There is no universally correct value. The right value depends on what the call does, how often it fails, and what the caller does after a failure."
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查而不是猜测"
+                  }
+                ],
+                "original": "## Investigating instead of guessing"
+              },
+              {
+                "id": "p0015",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Northwind 团队决定不再调超时参数，转而开始测量。他们在每条日志里增加了三项信息：等待从连接池获取连接的时间、花在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "network round trip",
+                    "termId": "c1_t7",
+                    "meaning": "网络往返",
+                    "sentence": "They added three pieces of information to each log line: the time spent waiting for a connection from the pool, the time spent on the network round trip, and whether the request was cancelled by the caller."
+                  },
+                  {
+                    "type": "text",
+                    "text": "上的时间，以及请求是否被调用方取消。当响应真的到达时，他们还记录了承运商自身的响应时间。"
+                  }
+                ],
+                "original": "The Northwind team decided to stop tuning the timeout and start measuring. They added three pieces of information to each log line: the time spent waiting for a connection from the pool, the time spent on the network round trip, and whether the request was cancelled by the caller. They also recorded the carrier's own response time when a response did arrive."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "不到一天，规律就显现了。大多数前端超时发生在等待连接池连接时，而不是在承运商调用期间。货运服务的连接池很小，少数慢的承运商请求长时间占着连接。健康的请求排在它们后面，触及了前端的五秒上限。承运商有时确实慢，但真正的放大因素是共享连接池。"
+                  }
+                ],
+                "original": "Within a day, a pattern appeared. Most frontend timeouts happened while waiting for a connection from the pool, not during the carrier call. The shipment service had a small pool, and a few slow carrier requests held connections for a long time. Healthy requests queued behind them and hit the frontend's five-second limit. The carrier was slow sometimes, but the real amplifier was the shared pool."
+              },
+              {
+                "id": "p0017",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队做了两处改动。第一，他们把承运商调用分离到独立的连接池，并设置更严格的限制，这样慢的承运商就无法"
+                  },
+                  {
+                    "type": "term",
+                    "text": "starve other work",
+                    "termId": "c1_t9",
+                    "meaning": "使其他工作得不到资源",
+                    "sentence": "First, they separated the carrier calls into their own pool with a stricter limit, so a slow carrier could not starve other work."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。第二，他们让跟踪页面显示明确的“仍在加载”状态，而不是把超时当作空结果。他们没有简单地提高超时，因为那只会掩盖连接池问题，而不是修复它。"
+                  }
+                ],
+                "original": "The team made two changes. First, they separated the carrier calls into their own pool with a stricter limit, so a slow carrier could not starve other work. Second, they made the tracking page show a distinct \"still loading\" state instead of treating a timeout as an empty result. They did not simply raise the timeout, because that would have hidden the pool problem rather than fixed it."
+              },
+              {
+                "id": "p0018",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "少量的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "instrumentation",
+                    "termId": "c1_t10",
+                    "meaning": "埋点监测；测量手段",
+                    "sentence": "A small amount of instrumentation made the difference."
+                  },
+                  {
+                    "type": "text",
+                    "text": "带来了改变。下面的代码以通用方式展示这一思路："
+                  },
+                  {
+                    "type": "term",
+                    "text": "measure phases separately",
+                    "termId": "c1_t11",
+                    "meaning": "分阶段分别测量",
+                    "sentence": "The code below shows the idea in a generic way: measure phases separately rather than wrapping everything in one timer."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而不是把所有东西包在一个计时器里。"
+                  }
+                ],
+                "original": "A small amount of instrumentation made the difference. The code below shows the idea in a generic way: measure phases separately rather than wrapping everything in one timer."
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```js\nasync function fetchWithPhases(url, signal) {\n  const started = Date.now();\n  let connectedAt = null;\n  const res = await fetch(url, { signal });\n  connectedAt = Date.now();\n  const body = await res.text();\n  return {\n    connectMs: connectedAt - started,\n    totalMs: Date.now() - started,\n    status: res.status,\n    body,\n  };\n}\n```"
+                  }
+                ],
+                "original": "```js\nasync function fetchWithPhases(url, signal) {\n  const started = Date.now();\n  let connectedAt = null;\n  const res = await fetch(url, { signal });\n  connectedAt = Date.now();\n  const body = await res.text();\n  return {\n    connectMs: connectedAt - started,\n    totalMs: Date.now() - started,\n    status: res.status,\n    body,\n  };\n}\n```"
+              },
+              {
+                "id": "p0020",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这个例子刻意保持简单。重点不在于确切的 API，而在于习惯：记录时间花在哪里，并把超时当作调查的信号，而不是诊断结论。"
+                  }
+                ],
+                "original": "This example is deliberately simple. The point is not the exact API but the habit: record where time goes, and keep the timeout as a signal to investigate, not as a diagnosis."
+              },
+              {
+                "id": "p0021",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 超时能支持什么、不能支持什么"
+                  }
+                ],
+                "original": "## What a timeout can and cannot support"
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时能支持一些有用的决策。它能保护用户界面免于无限等待。当依赖无响应时，它能释放调用方的资源。当失败聚集时，它可以作为熔断器的输入信号。它能触发降级方案，比如展示带明确标注的缓存数据。"
+                  }
+                ],
+                "original": "A timeout can support a few useful decisions. It can protect a user interface from waiting indefinitely. It can free a caller's resources when a dependency is unresponsive. It can act as a circuit-breaker input when failures cluster. It can trigger a fallback, such as showing cached data with a clear label."
+              },
+              {
+                "id": "p0023",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时无法告诉你服务器没有处理该请求。它无法告诉你数据缺失。它无法告诉你哪个组件慢。它无法告诉你重试是否安全。它也无法告诉你用户的操作是否成功。这些问题需要其他证据：服务器日志、请求 ID、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency keys",
+                    "termId": "c1_t14",
+                    "meaning": "幂等键",
+                    "sentence": "Those questions need other evidence: server logs, request IDs, idempotency keys, phase-level metrics, or a follow-up read."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "phase-level metrics",
+                    "termId": "c1_t15",
+                    "meaning": "阶段级指标",
+                    "sentence": "Those questions need other evidence: server logs, request IDs, idempotency keys, phase-level metrics, or a follow-up read."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，或后续读取。"
+                  }
+                ],
+                "original": "A timeout cannot tell you that the server did not process the request. It cannot tell you that the data is missing. It cannot tell you which component is slow. It cannot tell you whether a retry is safe. And it cannot tell you whether the user's action succeeded. Those questions need other evidence: server logs, request IDs, idempotency keys, phase-level metrics, or a follow-up read."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "调查本身也有局限。插桩会增加开销和复杂度，在小型系统里，它可能不值得付出这个代价。有时，一个粗略的超时加上一条清晰的用户提示，才是诚实的选择。关键在于明确说明你不知道什么，而不是让一次超时悄悄变成对现实情况的错误陈述。"
+                  }
+                ],
+                "original": "There is also a limitation on the investigation itself. Instrumentation adds overhead and complexity, and in small systems it may not be worth the cost. Sometimes a rough timeout plus a clear user message is the honest choice. The key is to be explicit about what you do not know, rather than letting a timeout quietly become a false statement about the world."
+              },
+              {
+                "id": "p0025",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点总结"
+                  }
+                ],
+                "original": "## Takeaways"
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "把超时当作本地观察，而非远端事实。它只告诉你调用方停止了等待，仅此而已。当结果很重要时，尤其对改变状态的操作，要用幂等性或后续核查来为不确定性做设计。当超时集中出现时，先测量各阶段耗时再改数值，因为同样的症状可能来自网络、队列、连接池，也可能来自调用方本身。要根据调用方接下来做什么，为每次调用选择超时值，并接受更短的值会以更多误判失败换取更快恢复。最后，要让界面如实呈现状态：“仍在加载”和“我们无法确认”不同于“没有数据”，用户理应看到其中的区别。"
+                  }
+                ],
+                "original": "Treat a timeout as a local observation, not a remote fact. It tells you the caller stopped waiting, nothing more. When the outcome matters, especially for state-changing operations, design for uncertainty with idempotency or a follow-up check. When timeouts cluster, measure phases before changing the number, because the same symptom can come from the network, a queue, a pool, or the caller itself. Choose timeout values per call based on what the caller does next, and accept that shorter values trade false failures for faster recovery. Finally, make the user interface honest: \"still loading\" and \"we could not confirm\" are different from \"no data,\" and users deserve to see the difference."
+              },
+              {
+                "id": "p0027",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：MDN 上关于 `AbortSignal.timeout()` 的页面，是了解取消机制中浏览器 API 一侧的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a useful reference",
+                    "termId": "c2_t_useful_reference",
+                    "meaning": "有用的参考资料",
+                    "sentence": "Further reading: the MDN page on `AbortSignal.timeout()` is a useful reference for the browser API side of cancellation.",
+                    "currentForm": "a useful reference"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Further reading: the MDN page on `AbortSignal.timeout()` is a useful reference for the browser API side of cancellation."
+              },
+              {
+                "id": "p0028",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-12-13T09:23:41.818Z",
+            "completionIds": [
+              "f4f663c6-aabb-421d-902a-200c6e716c94",
+              "4ceb7383-1447-4300-851f-8a92f1b371bf",
+              "0bae53c9-bcc0-4614-ab3f-b700b9c18468"
+            ],
+            "inputTokens": 25533,
+            "outputTokens": 4712
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "超时与不确定性：把超时当作本地观察",
+            "terms": [
+              {
+                "id": "c0_t008",
+                "lemma": "overloaded",
+                "partOfSpeech": "adjective",
+                "meaning": "负载过高的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指服务承受的请求量超出其处理能力。",
+                "example": "Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky.",
+                "exampleTranslation": "没人能说清是承运商慢、货运服务负载过高，还是两者之间的网络不稳定。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t009",
+                "lemma": "flaky",
+                "partOfSpeech": "adjective",
+                "meaning": "不稳定的、时好时坏的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常形容网络或服务间歇性出问题。",
+                "example": "Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky.",
+                "exampleTranslation": "没人能说清是承运商慢、货运服务负载过高，还是两者之间的网络不稳定。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t011",
+                "lemma": "status code",
+                "partOfSpeech": "noun",
+                "meaning": "状态码",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "服务器返回的表示请求处理结果的数字代码。",
+                "example": "This is why a timeout is not a status code.",
+                "exampleTranslation": "这就是为什么超时不是状态码。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t014",
+                "lemma": "keep processing",
+                "partOfSpeech": "phrase",
+                "meaning": "继续处理",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指调用方放弃等待后，服务端仍可能继续执行。",
+                "example": "In many HTTP clients, a timeout aborts the client-side wait, but the server may keep processing.",
+                "exampleTranslation": "在许多 HTTP 客户端中，超时只会中止客户端一侧的等待，但服务器可能仍在继续处理。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t015",
+                "lemma": "changes state",
+                "partOfSpeech": "phrase",
+                "meaning": "改变状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指操作会修改数据，如创建记录或扣款。",
+                "example": "If the operation changes state, such as creating a shipment or charging a card, a timeout does not mean the operation did not happen.",
+                "exampleTranslation": "如果操作会改变状态，比如创建货运单或扣款，那么超时并不意味着操作没有发生。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t016",
+                "lemma": "idempotency key",
+                "partOfSpeech": "noun",
+                "meaning": "幂等键",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于让重复请求只生效一次的标识，避免重复执行。",
+                "example": "That uncertainty has to be handled explicitly, usually with an idempotency key or a follow-up query.",
+                "exampleTranslation": "这种不确定性必须被显式处理，通常借助幂等键或后续查询。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t017",
+                "lemma": "follow-up query",
+                "partOfSpeech": "noun",
+                "meaning": "后续查询",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在结果不明时再次发起的确认性查询。",
+                "example": "That uncertainty has to be handled explicitly, usually with an idempotency key or a follow-up query.",
+                "exampleTranslation": "这种不确定性必须被显式处理，通常借助幂等键或后续查询。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t018",
+                "lemma": "dropping packets",
+                "partOfSpeech": "phrase",
+                "meaning": "丢包",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指网络传输中数据包丢失，引发重传。",
+                "example": "The network may be dropping packets, causing retransmissions.",
+                "exampleTranslation": "网络可能在丢包，从而引发重传。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t019",
+                "lemma": "connection pool",
+                "partOfSpeech": "noun",
+                "meaning": "连接池",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "复用数据库或网络连接的资源集合。",
+                "example": "A connection pool may be exhausted, so the request waits in a queue before it even starts.",
+                "exampleTranslation": "连接池可能已被耗尽，于是请求还没开始就只能在队列里等待。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t020",
+                "lemma": "event loop",
+                "partOfSpeech": "noun",
+                "meaning": "事件循环",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "异步运行时负责调度任务的核心机制。",
+                "example": "The caller's own event loop may be blocked, so the timer fires late and the request looks slower than it was.",
+                "exampleTranslation": "调用方自己的事件循环可能被阻塞，于是定时器触发得晚，请求看起来比实际更慢。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "connection pool",
+                "partOfSpeech": "noun",
+                "meaning": "连接池",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "管理并复用数据库或服务连接的资源池。",
+                "example": "If the connection pool is exhausted, raising the timeout makes things worse.",
+                "exampleTranslation": "如果连接池被耗尽，提高超时时间反而会让情况更糟。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "retries with backoff",
+                "partOfSpeech": "phrase",
+                "meaning": "带退避的重试",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "失败后按逐渐拉长的间隔重试，避免加重依赖负担。",
+                "example": "If the network is flaky, retries with backoff may help, but only for safe operations.",
+                "exampleTranslation": "如果网络不稳定，带退避的重试可能有帮助，但只适用于安全操作。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "false failures",
+                "partOfSpeech": "noun",
+                "meaning": "误判失败",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "实际可能成功却因超时等原因被当作失败。",
+                "example": "Short timeouts increase false failures and make state-changing operations riskier.",
+                "exampleTranslation": "短超时会增加误判失败，并让改变状态的操作风险更高。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "state-changing operations",
+                "partOfSpeech": "noun",
+                "meaning": "改变状态的操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "会修改数据或系统状态、重试需谨慎的操作。",
+                "example": "Short timeouts make state-changing operations riskier.",
+                "exampleTranslation": "短超时会让改变状态的操作风险更高。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "tie up connections and threads",
+                "partOfSpeech": "phrase",
+                "meaning": "占用连接和线程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指慢依赖长期占住资源，使其他请求无法使用。",
+                "example": "Long timeouts let slow dependencies tie up connections and threads.",
+                "exampleTranslation": "长超时会让慢依赖占住连接和线程。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "network round trip",
+                "partOfSpeech": "noun",
+                "meaning": "网络往返",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "请求发出到收到响应之间在网络上的往返耗时。",
+                "example": "They recorded the time spent on the network round trip.",
+                "exampleTranslation": "他们记录了花在网络往返上的时间。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "hit the frontend's five-second limit",
+                "partOfSpeech": "phrase",
+                "meaning": "触及前端的五秒上限",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指请求等待时间达到前端设定的超时阈值。",
+                "example": "Healthy requests queued behind them and hit the frontend's five-second limit.",
+                "exampleTranslation": "健康的请求排在它们后面，触及了前端的五秒上限。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "starve other work",
+                "partOfSpeech": "verb",
+                "meaning": "使其他工作得不到资源",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某类请求占满资源，导致其他任务无法获得处理。",
+                "example": "A slow carrier could not starve other work.",
+                "exampleTranslation": "慢的承运商调用无法让其他工作得不到资源。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t10",
+                "lemma": "instrumentation",
+                "partOfSpeech": "noun",
+                "meaning": "埋点监测；测量手段",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在系统中加入记录和度量，以便观察运行情况。",
+                "example": "A small amount of instrumentation made the difference.",
+                "exampleTranslation": "少量的埋点监测带来了改变。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t11",
+                "lemma": "measure phases separately",
+                "partOfSpeech": "phrase",
+                "meaning": "分阶段分别测量",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "把整体耗时拆成各阶段单独计时，便于定位瓶颈。",
+                "example": "Measure phases separately rather than wrapping everything in one timer.",
+                "exampleTranslation": "分阶段分别测量，而不是把所有东西包在一个计时器里。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t12",
+                "lemma": "circuit-breaker input",
+                "partOfSpeech": "noun",
+                "meaning": "熔断器的输入信号",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "作为触发熔断机制判断依据的信号，如失败聚集。",
+                "example": "It can act as a circuit-breaker input when failures cluster.",
+                "exampleTranslation": "当失败聚集时，它可以作为熔断器的输入信号。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t13",
+                "lemma": "trigger a fallback",
+                "partOfSpeech": "phrase",
+                "meaning": "触发降级方案",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在主要路径失败时启用备用方案，如展示缓存数据。",
+                "example": "It can trigger a fallback, such as showing cached data with a clear label.",
+                "exampleTranslation": "它可以触发降级方案，比如展示带明确标注的缓存数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t14",
+                "lemma": "idempotency keys",
+                "partOfSpeech": "noun",
+                "meaning": "幂等键",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于确保同一请求重复提交只生效一次的标识。",
+                "example": "Those questions need other evidence: server logs, request IDs, idempotency keys, phase-level metrics, or a follow-up read.",
+                "exampleTranslation": "这些问题需要其他证据：服务器日志、请求 ID、幂等键、阶段级指标，或后续读取。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t15",
+                "lemma": "phase-level metrics",
+                "partOfSpeech": "noun",
+                "meaning": "阶段级指标",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "按请求各阶段分别采集的度量数据。",
+                "example": "Those questions need other evidence: phase-level metrics, or a follow-up read.",
+                "exampleTranslation": "这些问题需要其他证据：阶段级指标，或后续读取。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_instrumentation",
+                "lemma": "instrumentation",
+                "partOfSpeech": "noun",
+                "meaning": "插桩、监测埋点",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指为观测系统行为而加入的度量与日志代码。",
+                "example": "Instrumentation adds overhead and complexity.",
+                "exampleTranslation": "插桩会增加开销和复杂度。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_local_observation",
+                "lemma": "a local observation, not a remote fact",
+                "partOfSpeech": "phrase",
+                "meaning": "本地观察，而非远端事实",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调超时只反映调用方视角，不代表对方真实状态。",
+                "example": "Treat a timeout as a local observation, not a remote fact.",
+                "exampleTranslation": "把超时当作本地观察，而不是远端事实。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_state_changing_operations",
+                "lemma": "state-changing operations",
+                "partOfSpeech": "noun",
+                "meaning": "改变状态的操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指会修改数据的写操作，如创建、更新、删除。",
+                "example": "Especially for state-changing operations, design for uncertainty with idempotency or a follow-up check.",
+                "exampleTranslation": "尤其对改变状态的操作，要用幂等或后续核查来应对不确定性。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_idempotency",
+                "lemma": "idempotency",
+                "partOfSpeech": "noun",
+                "meaning": "幂等性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指同一操作重复执行结果不变，便于安全重试。",
+                "example": "Design for uncertainty with idempotency or a follow-up check.",
+                "exampleTranslation": "用幂等性或后续核查来应对不确定性。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_timeouts_cluster",
+                "lemma": "timeouts cluster",
+                "partOfSpeech": "phrase",
+                "meaning": "超时集中出现",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述超时在时间上成群发生，提示系统性问题。",
+                "example": "When timeouts cluster, measure phases before changing the number.",
+                "exampleTranslation": "当超时集中出现时，先测量各阶段再改数值。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_measure_phases",
+                "lemma": "measure phases",
+                "partOfSpeech": "phrase",
+                "meaning": "测量各阶段耗时",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指分段计时定位瓶颈，而非直接调参数。",
+                "example": "Measure phases before changing the number.",
+                "exampleTranslation": "在改数值之前先测量各阶段耗时。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_trade_false_failures_for_faster_recovery",
+                "lemma": "trade false failures for faster recovery",
+                "partOfSpeech": "phrase",
+                "meaning": "以更多误判失败换取更快恢复",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "说明缩短超时的取舍：误报增多但恢复更快。",
+                "example": "Shorter values trade false failures for faster recovery.",
+                "exampleTranslation": "更短的值以更多误判失败换取更快恢复。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "core trade-off",
+                "partOfSpeech": "noun",
+                "meaning": "核心权衡",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指取舍双方各有代价、无法两全的关键选择。",
+                "example": "This is the core trade-off.",
+                "exampleTranslation": "这就是核心的权衡。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t_not_worth_the_cost",
+                "lemma": "not be worth the cost",
+                "partOfSpeech": "phrase",
+                "meaning": "不值得付出这个代价",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于说明某做法成本高于收益，注意否定含义。",
+                "example": "In small systems it may not be worth the cost.",
+                "exampleTranslation": "在小型系统里，它可能不值得付出这个代价。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t_be_explicit_about",
+                "lemma": "be explicit about",
+                "partOfSpeech": "phrase",
+                "meaning": "明确说明、对……不含糊",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调把信息讲清楚，而不是含糊带过。",
+                "example": "The key is to be explicit about what you do not know.",
+                "exampleTranslation": "关键在于明确说明你不知道什么。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t_false_statement",
+                "lemma": "a false statement about the world",
+                "partOfSpeech": "phrase",
+                "meaning": "对现实情况的错误陈述",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统输出让人误以为事实如此的不实结论。",
+                "example": "Rather than letting a timeout quietly become a false statement about the world.",
+                "exampleTranslation": "而不是让一次超时悄悄变成对现实情况的错误陈述。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t_make_the_user_interface_honest",
+                "lemma": "make the user interface honest",
+                "partOfSpeech": "phrase",
+                "meaning": "让界面如实呈现状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指界面不掩盖不确定性，如实区分不同状态。",
+                "example": "Finally, make the user interface honest.",
+                "exampleTranslation": "最后，让界面如实呈现状态。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t_useful_reference",
+                "lemma": "a useful reference",
+                "partOfSpeech": "noun",
+                "meaning": "有用的参考资料",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于推荐可查阅的资料。",
+                "example": "The MDN page is a useful reference for the browser API side of cancellation.",
+                "exampleTranslation": "MDN 页面是了解浏览器 API 取消机制的有用参考资料。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "# 超时能告诉你什么，不能告诉你什么"
+                  }
+                ],
+                "original": "# What a Timeout Can and Cannot Tell You"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时是开发者工具箱里最简单的工具之一，也是最容易被误解的工具之一。当请求耗时过长时，我们取消它，然后继续处理别的事情。这让人感觉很果断。但超时只告诉你时间过去了，它不会告诉你原因，也不会告诉你另一端发生了什么。本文通过一个虚构的小事件来梳理这个信息缺口在哪些地方要紧。"
+                  }
+                ],
+                "original": "A timeout is one of the simplest tools in a developer's toolbox, and one of the most misunderstood. When a request takes too long, we cancel it and move on. That feels decisive. But a timeout only tells you that time passed. It does not tell you why, and it does not tell you what happened on the other side. This article walks through a small fictional incident to show where that gap matters."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## Northwind 物流公司的那次事件"
+                  }
+                ],
+                "original": "## The incident at Northwind Logistics"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Northwind 物流公司运行着一套追踪货运的小型内部系统。一个网页前端调用货运服务，货运服务进而调用承运商 API 来获取物流跟踪事件。某个周一早上，前端团队给每次对货运服务的调用都加上了五秒超时。这个目标很合理：用户不该一直盯着加载转圈图标干等。"
+                  }
+                ],
+                "original": "Northwind Logistics runs a small internal system that tracks shipments. A web frontend calls a shipment service, which in turn calls a carrier API to fetch tracking events. One Monday morning, the frontend team adds a five-second timeout to every call to the shipment service. The goal is reasonable: users should not stare at a spinner forever."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "到了周三，客服工单开始出现。一些用户反映，货运明明已经移动了，跟踪页面却显示“未找到事件”。另一些用户则看到错误提示横幅。货运服务的日志显示有几次承运商调用较慢，但没什么异常。前端日志显示大量超时。没人能说清是承运商慢、货运服务"
+                  },
+                  {
+                    "type": "term",
+                    "text": "overloaded",
+                    "termId": "c0_t008",
+                    "meaning": "负载过高的",
+                    "sentence": "Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，还是两者之间的网络"
+                  },
+                  {
+                    "type": "term",
+                    "text": "flaky",
+                    "termId": "c0_t009",
+                    "meaning": "不稳定的、时好时坏的",
+                    "sentence": "Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。超时确实触发了，但它什么也没解释清楚。"
+                  }
+                ],
+                "original": "By Wednesday, support tickets appear. Some users report that tracking pages show \"no events found\" even though the shipment clearly moved. Others see an error banner. The shipment service logs show a few slow carrier calls, but nothing dramatic. The frontend logs show many timeouts. Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky. The timeout fired, but it explained nothing."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 超时是一种本地观测"
+                  }
+                ],
+                "original": "## A timeout is a local observation"
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时是由调用方测量的。它记录的只是调用方等待的时间超过了某个上限，仅此而已。它完全不能说明服务器是否收到了请求、是否开始处理、是否完成或是否失败。调用方放弃之后，请求可能仍在服务器上运行。服务器可能已经完成了工作并发出响应，只是响应在截止时间之后才到达。又或者，请求可能从未离开调用方的机器。"
+                  }
+                ],
+                "original": "A timeout is measured by the caller. It records that the caller waited longer than some limit. That is all. It says nothing about whether the server received the request, started working on it, finished it, or failed. The request may still be running on the server after the caller gives up. The server may have completed the work and sent a response that arrived just after the deadline. Or the request may never have left the caller's machine."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这就是为什么超时不是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "status code",
+                    "termId": "c0_t011",
+                    "meaning": "状态码",
+                    "sentence": "This is why a timeout is not a status code."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。404 表示资源未找到，500 表示服务器遇到错误，而超时表示调用方停止了等待。这些是不同性质的陈述，把它们混为一谈会导致错误结论。在 Northwind 的案例里，前端把每次超时都当成“该货运没有事件”，这其实是把猜测包装成了事实。"
+                  }
+                ],
+                "original": "This is why a timeout is not a status code. A 404 means the resource was not found. A 500 means the server hit an error. A timeout means the caller stopped waiting. Those are different kinds of statements, and mixing them up leads to wrong conclusions. In the Northwind case, the frontend treated every timeout as \"the shipment has no events,\" which was a guess dressed up as a fact."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "关于到底什么被取消了，还有一个微妙之处。在许多 HTTP 客户端中，超时只会中止客户端一侧的等待，但服务器可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "keep processing",
+                    "termId": "c0_t014",
+                    "meaning": "继续处理",
+                    "sentence": "In many HTTP clients, a timeout aborts the client-side wait, but the server may keep processing."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果操作会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "changes state",
+                    "termId": "c0_t015",
+                    "meaning": "改变状态",
+                    "sentence": "If the operation changes state, such as creating a shipment or charging a card, a timeout does not mean the operation did not happen."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如创建货运单或扣款，那么超时并不意味着操作没有发生，而是意味着你还不确定。这种不确定性必须被显式处理，通常借助"
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency key",
+                    "termId": "c0_t016",
+                    "meaning": "幂等键",
+                    "sentence": "That uncertainty has to be handled explicitly, usually with an idempotency key or a follow-up query."
+                  },
+                  {
+                    "type": "text",
+                    "text": "或"
+                  },
+                  {
+                    "type": "term",
+                    "text": "follow-up query",
+                    "termId": "c0_t017",
+                    "meaning": "后续查询",
+                    "sentence": "That uncertainty has to be handled explicitly, usually with an idempotency key or a follow-up query."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "There is also a subtlety about what gets cancelled. In many HTTP clients, a timeout aborts the client-side wait, but the server may keep processing. If the operation changes state, such as creating a shipment or charging a card, a timeout does not mean the operation did not happen. It means you do not know yet. That uncertainty has to be handled explicitly, usually with an idempotency key or a follow-up query."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 不同原因藏在同一症状背后"
+                  }
+                ],
+                "original": "## Causes hide behind the same symptom"
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时触发时，好几种截然不同的情况都可能造成它。远端服务可能因负载而变慢。网络可能在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "dropping packets",
+                    "termId": "c0_t018",
+                    "meaning": "丢包",
+                    "sentence": "The network may be dropping packets, causing retransmissions."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，从而引发重传。DNS 查询可能卡住了。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "connection pool",
+                    "termId": "c0_t019",
+                    "meaning": "连接池",
+                    "sentence": "A connection pool may be exhausted, so the request waits in a queue before it even starts."
+                  },
+                  {
+                    "type": "text",
+                    "text": "可能已被耗尽，于是请求还没开始就只能在队列里等待。调用方自己的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "event loop",
+                    "termId": "c0_t020",
+                    "meaning": "事件循环",
+                    "sentence": "The caller's own event loop may be blocked, so the timer fires late and the request looks slower than it was."
+                  },
+                  {
+                    "type": "text",
+                    "text": "可能被阻塞，于是定时器触发得晚，请求看起来比实际更慢。"
+                  }
+                ],
+                "original": "When a timeout fires, several very different situations can produce it. The remote service may be slow because of load. The network may be dropping packets, causing retransmissions. A DNS lookup may be hanging. A connection pool may be exhausted, so the request waits in a queue before it even starts. The caller's own event loop may be blocked, so the timer fires late and the request looks slower than it was."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "每种原因对应不同的修复方式。如果"
+                  },
+                  {
+                    "type": "term",
+                    "text": "connection pool",
+                    "termId": "c1_t1",
+                    "meaning": "连接池",
+                    "sentence": "If the connection pool is exhausted, raising the timeout makes things worse by holding connections longer."
+                  },
+                  {
+                    "type": "text",
+                    "text": "被耗尽，提高超时时间反而更糟，因为连接会被占得更久。如果承运商 API 确实很慢，更长的超时加上清晰的加载状态也许没问题。如果网络不稳定，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "retries with backoff",
+                    "termId": "c1_t2",
+                    "meaning": "带退避的重试",
+                    "sentence": "If the network is flaky, retries with backoff may help, but only for safe operations."
+                  },
+                  {
+                    "type": "text",
+                    "text": "可能有帮助，但只适用于安全操作。单个超时数值无法区分这些情况，因此它无法选择正确的应对方式。"
+                  }
+                ],
+                "original": "Each cause suggests a different fix. If the connection pool is exhausted, raising the timeout makes things worse by holding connections longer. If the carrier API is genuinely slow, a longer timeout plus a clear loading state may be fine. If the network is flaky, retries with backoff may help, but only for safe operations. A single timeout number cannot distinguish these cases, so it cannot choose the right response."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这就是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "core trade-off",
+                    "termId": "c1_t3",
+                    "meaning": "核心权衡",
+                    "sentence": "This is the core trade-off."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。短超时能让用户免于长时间等待，并快速释放资源，但会增加"
+                  },
+                  {
+                    "type": "term",
+                    "text": "false failures",
+                    "termId": "c1_t4",
+                    "meaning": "误判失败",
+                    "sentence": "Short timeouts protect users from long waits and free up resources quickly, but they increase false failures and make state-changing operations riskier."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，也让"
+                  },
+                  {
+                    "type": "term",
+                    "text": "state-changing operations",
+                    "termId": "c1_t5",
+                    "meaning": "改变状态的操作",
+                    "sentence": "Short timeouts protect users from long waits and free up resources quickly, but they increase false failures and make state-changing operations riskier."
+                  },
+                  {
+                    "type": "text",
+                    "text": "风险更高。长超时能减少误判失败，却会让慢依赖"
+                  },
+                  {
+                    "type": "term",
+                    "text": "tie up connections and threads",
+                    "termId": "c1_t6",
+                    "meaning": "占用连接和线程",
+                    "sentence": "Long timeouts reduce false failures but let slow dependencies tie up connections and threads, which can spread the problem to healthy parts of the system."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，从而把问题扩散到系统健康的部分。并不存在普遍正确的取值。合适的取值取决于这次调用做什么、失败频率多高，以及调用方在失败后如何处理。"
+                  }
+                ],
+                "original": "This is the core trade-off. Short timeouts protect users from long waits and free up resources quickly, but they increase false failures and make state-changing operations riskier. Long timeouts reduce false failures but let slow dependencies tie up connections and threads, which can spread the problem to healthy parts of the system. There is no universally correct value. The right value depends on what the call does, how often it fails, and what the caller does after a failure."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查而不是猜测"
+                  }
+                ],
+                "original": "## Investigating instead of guessing"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Northwind 团队决定不再调超时参数，转而开始测量。他们在每条日志里增加了三项信息：等待从连接池获取连接的时间、花在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "network round trip",
+                    "termId": "c1_t7",
+                    "meaning": "网络往返",
+                    "sentence": "They added three pieces of information to each log line: the time spent waiting for a connection from the pool, the time spent on the network round trip, and whether the request was cancelled by the caller."
+                  },
+                  {
+                    "type": "text",
+                    "text": "上的时间，以及请求是否被调用方取消。当响应真的到达时，他们还记录了承运商自身的响应时间。"
+                  }
+                ],
+                "original": "The Northwind team decided to stop tuning the timeout and start measuring. They added three pieces of information to each log line: the time spent waiting for a connection from the pool, the time spent on the network round trip, and whether the request was cancelled by the caller. They also recorded the carrier's own response time when a response did arrive."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "不到一天，规律就显现了。大多数前端超时发生在等待连接池连接时，而不是在承运商调用期间。货运服务的连接池很小，少数慢的承运商请求长时间占着连接。健康的请求排在它们后面，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "hit the frontend's five-second limit",
+                    "termId": "c1_t8",
+                    "meaning": "触及前端的五秒上限",
+                    "sentence": "Healthy requests queued behind them and hit the frontend's five-second limit."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。承运商有时确实慢，但真正的放大因素是共享连接池。"
+                  }
+                ],
+                "original": "Within a day, a pattern appeared. Most frontend timeouts happened while waiting for a connection from the pool, not during the carrier call. The shipment service had a small pool, and a few slow carrier requests held connections for a long time. Healthy requests queued behind them and hit the frontend's five-second limit. The carrier was slow sometimes, but the real amplifier was the shared pool."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队做了两处改动。第一，他们把承运商调用分离到独立的连接池，并设置更严格的限制，这样慢的承运商就无法"
+                  },
+                  {
+                    "type": "term",
+                    "text": "starve other work",
+                    "termId": "c1_t9",
+                    "meaning": "使其他工作得不到资源",
+                    "sentence": "First, they separated the carrier calls into their own pool with a stricter limit, so a slow carrier could not starve other work."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。第二，他们让跟踪页面显示明确的“仍在加载”状态，而不是把超时当作空结果。他们没有简单地提高超时，因为那只会掩盖连接池问题，而不是修复它。"
+                  }
+                ],
+                "original": "The team made two changes. First, they separated the carrier calls into their own pool with a stricter limit, so a slow carrier could not starve other work. Second, they made the tracking page show a distinct \"still loading\" state instead of treating a timeout as an empty result. They did not simply raise the timeout, because that would have hidden the pool problem rather than fixed it."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "少量的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "instrumentation",
+                    "termId": "c1_t10",
+                    "meaning": "埋点监测；测量手段",
+                    "sentence": "A small amount of instrumentation made the difference."
+                  },
+                  {
+                    "type": "text",
+                    "text": "带来了改变。下面的代码以通用方式展示这一思路："
+                  },
+                  {
+                    "type": "term",
+                    "text": "measure phases separately",
+                    "termId": "c1_t11",
+                    "meaning": "分阶段分别测量",
+                    "sentence": "The code below shows the idea in a generic way: measure phases separately rather than wrapping everything in one timer."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而不是把所有东西包在一个计时器里。"
+                  }
+                ],
+                "original": "A small amount of instrumentation made the difference. The code below shows the idea in a generic way: measure phases separately rather than wrapping everything in one timer."
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```js\nasync function fetchWithPhases(url, signal) {\n  const started = Date.now();\n  let connectedAt = null;\n  const res = await fetch(url, { signal });\n  connectedAt = Date.now();\n  const body = await res.text();\n  return {\n    connectMs: connectedAt - started,\n    totalMs: Date.now() - started,\n    status: res.status,\n    body,\n  };\n}\n```"
+                  }
+                ],
+                "original": "```js\nasync function fetchWithPhases(url, signal) {\n  const started = Date.now();\n  let connectedAt = null;\n  const res = await fetch(url, { signal });\n  connectedAt = Date.now();\n  const body = await res.text();\n  return {\n    connectMs: connectedAt - started,\n    totalMs: Date.now() - started,\n    status: res.status,\n    body,\n  };\n}\n```"
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这个例子刻意保持简单。重点不在于确切的 API，而在于习惯：记录时间花在哪里，并把超时当作调查的信号，而不是诊断结论。"
+                  }
+                ],
+                "original": "This example is deliberately simple. The point is not the exact API but the habit: record where time goes, and keep the timeout as a signal to investigate, not as a diagnosis."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 超时能支持什么、不能支持什么"
+                  }
+                ],
+                "original": "## What a timeout can and cannot support"
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时能支持一些有用的决策。它能保护用户界面免于无限等待。当依赖无响应时，它能释放调用方的资源。当失败聚集时，它可以作为"
+                  },
+                  {
+                    "type": "term",
+                    "text": "circuit-breaker input",
+                    "termId": "c1_t12",
+                    "meaning": "熔断器的输入信号",
+                    "sentence": "It can act as a circuit-breaker input when failures cluster."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。它能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trigger a fallback",
+                    "termId": "c1_t13",
+                    "meaning": "触发降级方案",
+                    "sentence": "It can trigger a fallback, such as showing cached data with a clear label."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如展示带明确标注的缓存数据。"
+                  }
+                ],
+                "original": "A timeout can support a few useful decisions. It can protect a user interface from waiting indefinitely. It can free a caller's resources when a dependency is unresponsive. It can act as a circuit-breaker input when failures cluster. It can trigger a fallback, such as showing cached data with a clear label."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时无法告诉你服务器没有处理该请求。它无法告诉你数据缺失。它无法告诉你哪个组件慢。它无法告诉你重试是否安全。它也无法告诉你用户的操作是否成功。这些问题需要其他证据：服务器日志、请求 ID、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency keys",
+                    "termId": "c1_t14",
+                    "meaning": "幂等键",
+                    "sentence": "Those questions need other evidence: server logs, request IDs, idempotency keys, phase-level metrics, or a follow-up read."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "phase-level metrics",
+                    "termId": "c1_t15",
+                    "meaning": "阶段级指标",
+                    "sentence": "Those questions need other evidence: server logs, request IDs, idempotency keys, phase-level metrics, or a follow-up read."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，或后续读取。"
+                  }
+                ],
+                "original": "A timeout cannot tell you that the server did not process the request. It cannot tell you that the data is missing. It cannot tell you which component is slow. It cannot tell you whether a retry is safe. And it cannot tell you whether the user's action succeeded. Those questions need other evidence: server logs, request IDs, idempotency keys, phase-level metrics, or a follow-up read."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "调查本身也有局限。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Instrumentation adds overhead and complexity",
+                    "termId": "c2_t_instrumentation",
+                    "meaning": "插桩会增加开销和复杂度",
+                    "sentence": "Instrumentation adds overhead and complexity, and in small systems it may not be worth the cost.",
+                    "currentForm": "Instrumentation adds overhead and complexity"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，在小型系统里，它可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "not be worth the cost",
+                    "termId": "c2_t_not_worth_the_cost",
+                    "meaning": "不值得付出这个代价",
+                    "sentence": "Instrumentation adds overhead and complexity, and in small systems it may not be worth the cost.",
+                    "currentForm": "not be worth the cost"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。有时，一个粗略的超时加上一条清晰的用户提示，才是诚实的选择。关键在于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "be explicit about what you do not know",
+                    "termId": "c2_t_be_explicit_about",
+                    "meaning": "明确说明你不知道什么",
+                    "sentence": "The key is to be explicit about what you do not know, rather than letting a timeout quietly become a false statement about the world.",
+                    "currentForm": "be explicit about what you do not know"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而不是让一次超时悄悄变成"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a false statement about the world",
+                    "termId": "c2_t_false_statement",
+                    "meaning": "对现实情况的错误陈述",
+                    "sentence": "The key is to be explicit about what you do not know, rather than letting a timeout quietly become a false statement about the world.",
+                    "currentForm": "a false statement about the world"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "There is also a limitation on the investigation itself. Instrumentation adds overhead and complexity, and in small systems it may not be worth the cost. Sometimes a rough timeout plus a clear user message is the honest choice. The key is to be explicit about what you do not know, rather than letting a timeout quietly become a false statement about the world."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点总结"
+                  }
+                ],
+                "original": "## Takeaways"
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "把超时当作"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a local observation, not a remote fact",
+                    "termId": "c2_t_local_observation",
+                    "meaning": "本地观察，而非远端事实",
+                    "sentence": "Treat a timeout as a local observation, not a remote fact.",
+                    "currentForm": "a local observation, not a remote fact"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。它只告诉你调用方停止了等待，仅此而已。当结果很重要时，尤其对"
+                  },
+                  {
+                    "type": "term",
+                    "text": "state-changing operations",
+                    "termId": "c2_t_state_changing_operations",
+                    "meaning": "改变状态的操作",
+                    "sentence": "When the outcome matters, especially for state-changing operations, design for uncertainty with idempotency or a follow-up check.",
+                    "currentForm": "state-changing operations"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，要用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency or a follow-up check",
+                    "termId": "c2_t_idempotency",
+                    "meaning": "幂等性或后续核查",
+                    "sentence": "When the outcome matters, especially for state-changing operations, design for uncertainty with idempotency or a follow-up check.",
+                    "currentForm": "idempotency or a follow-up check"
+                  },
+                  {
+                    "type": "text",
+                    "text": "来为不确定性做设计。当"
+                  },
+                  {
+                    "type": "term",
+                    "text": "timeouts cluster",
+                    "termId": "c2_t_timeouts_cluster",
+                    "meaning": "超时集中出现",
+                    "sentence": "When timeouts cluster, measure phases before changing the number, because the same symptom can come from the network, a queue, a pool, or the caller itself.",
+                    "currentForm": "timeouts cluster"
+                  },
+                  {
+                    "type": "text",
+                    "text": "时，先"
+                  },
+                  {
+                    "type": "term",
+                    "text": "measure phases",
+                    "termId": "c2_t_measure_phases",
+                    "meaning": "测量各阶段耗时",
+                    "sentence": "When timeouts cluster, measure phases before changing the number, because the same symptom can come from the network, a queue, a pool, or the caller itself.",
+                    "currentForm": "measure phases"
+                  },
+                  {
+                    "type": "text",
+                    "text": "再改数值，因为同样的症状可能来自网络、队列、连接池，也可能来自调用方本身。要根据调用方接下来做什么，为每次调用选择超时值，并接受更短的值会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade false failures for faster recovery",
+                    "termId": "c2_t_trade_false_failures_for_faster_recovery",
+                    "meaning": "以更多误判失败换取更快恢复",
+                    "sentence": "Choose timeout values per call based on what the caller does next, and accept that shorter values trade false failures for faster recovery.",
+                    "currentForm": "trade false failures for faster recovery"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。最后，要"
+                  },
+                  {
+                    "type": "term",
+                    "text": "make the user interface honest",
+                    "termId": "c2_t_make_the_user_interface_honest",
+                    "meaning": "让界面如实呈现状态",
+                    "sentence": "Finally, make the user interface honest: \"still loading\" and \"we could not confirm\" are different from \"no data,\" and users deserve to see the difference.",
+                    "currentForm": "make the user interface honest"
+                  },
+                  {
+                    "type": "text",
+                    "text": "：“仍在加载”和“我们无法确认”不同于“没有数据”，用户理应看到其中的区别。"
+                  }
+                ],
+                "original": "Treat a timeout as a local observation, not a remote fact. It tells you the caller stopped waiting, nothing more. When the outcome matters, especially for state-changing operations, design for uncertainty with idempotency or a follow-up check. When timeouts cluster, measure phases before changing the number, because the same symptom can come from the network, a queue, a pool, or the caller itself. Choose timeout values per call based on what the caller does next, and accept that shorter values trade false failures for faster recovery. Finally, make the user interface honest: \"still loading\" and \"we could not confirm\" are different from \"no data,\" and users deserve to see the difference."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：MDN 上关于 `AbortSignal.timeout()` 的页面，是了解取消机制中浏览器 API 一侧的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a useful reference",
+                    "termId": "c2_t_useful_reference",
+                    "meaning": "有用的参考资料",
+                    "sentence": "Further reading: the MDN page on `AbortSignal.timeout()` is a useful reference for the browser API side of cancellation.",
+                    "currentForm": "a useful reference"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Further reading: the MDN page on `AbortSignal.timeout()` is a useful reference for the browser API side of cancellation."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-12-13T09:23:43.093Z",
+            "completionIds": [
+              "8f77f6c1-3891-4053-8e2f-0f2c2f4f2f24",
+              "5b42f29b-c2c2-4c35-9fa2-08b558854461",
+              "18edd4eb-ce08-4cae-b3a9-677789b247c0",
+              "d8f04e6f-a36c-431b-aa37-2f3f57f46e6e",
+              "a8125821-d482-418c-85a3-101df70cae18"
+            ],
+            "inputTokens": 26215,
+            "outputTokens": 13761
+          }
+        },
+        "high": {
+          "content": {
+            "title": "超时与不确定性：把超时当作本地观察",
+            "terms": [
+              {
+                "id": "c0_t008",
+                "lemma": "overloaded",
+                "partOfSpeech": "adjective",
+                "meaning": "负载过高的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指服务承受的请求量超出其处理能力。",
+                "example": "Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky.",
+                "exampleTranslation": "没人能说清是承运商慢、货运服务负载过高，还是两者之间的网络不稳定。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t009",
+                "lemma": "flaky",
+                "partOfSpeech": "adjective",
+                "meaning": "不稳定的、时好时坏的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常形容网络或服务间歇性出问题。",
+                "example": "Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky.",
+                "exampleTranslation": "没人能说清是承运商慢、货运服务负载过高，还是两者之间的网络不稳定。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t011",
+                "lemma": "status code",
+                "partOfSpeech": "noun",
+                "meaning": "状态码",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "服务器返回的表示请求处理结果的数字代码。",
+                "example": "This is why a timeout is not a status code.",
+                "exampleTranslation": "这就是为什么超时不是状态码。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t014",
+                "lemma": "keep processing",
+                "partOfSpeech": "phrase",
+                "meaning": "继续处理",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指调用方放弃等待后，服务端仍可能继续执行。",
+                "example": "In many HTTP clients, a timeout aborts the client-side wait, but the server may keep processing.",
+                "exampleTranslation": "在许多 HTTP 客户端中，超时只会中止客户端一侧的等待，但服务器可能仍在继续处理。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t015",
+                "lemma": "changes state",
+                "partOfSpeech": "phrase",
+                "meaning": "改变状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指操作会修改数据，如创建记录或扣款。",
+                "example": "If the operation changes state, such as creating a shipment or charging a card, a timeout does not mean the operation did not happen.",
+                "exampleTranslation": "如果操作会改变状态，比如创建货运单或扣款，那么超时并不意味着操作没有发生。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t016",
+                "lemma": "idempotency key",
+                "partOfSpeech": "noun",
+                "meaning": "幂等键",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于让重复请求只生效一次的标识，避免重复执行。",
+                "example": "That uncertainty has to be handled explicitly, usually with an idempotency key or a follow-up query.",
+                "exampleTranslation": "这种不确定性必须被显式处理，通常借助幂等键或后续查询。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t017",
+                "lemma": "follow-up query",
+                "partOfSpeech": "noun",
+                "meaning": "后续查询",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在结果不明时再次发起的确认性查询。",
+                "example": "That uncertainty has to be handled explicitly, usually with an idempotency key or a follow-up query.",
+                "exampleTranslation": "这种不确定性必须被显式处理，通常借助幂等键或后续查询。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t018",
+                "lemma": "dropping packets",
+                "partOfSpeech": "phrase",
+                "meaning": "丢包",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指网络传输中数据包丢失，引发重传。",
+                "example": "The network may be dropping packets, causing retransmissions.",
+                "exampleTranslation": "网络可能在丢包，从而引发重传。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t019",
+                "lemma": "connection pool",
+                "partOfSpeech": "noun",
+                "meaning": "连接池",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "复用数据库或网络连接的资源集合。",
+                "example": "A connection pool may be exhausted, so the request waits in a queue before it even starts.",
+                "exampleTranslation": "连接池可能已被耗尽，于是请求还没开始就只能在队列里等待。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t020",
+                "lemma": "event loop",
+                "partOfSpeech": "noun",
+                "meaning": "事件循环",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "异步运行时负责调度任务的核心机制。",
+                "example": "The caller's own event loop may be blocked, so the timer fires late and the request looks slower than it was.",
+                "exampleTranslation": "调用方自己的事件循环可能被阻塞，于是定时器触发得晚，请求看起来比实际更慢。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "connection pool",
+                "partOfSpeech": "noun",
+                "meaning": "连接池",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "管理并复用数据库或服务连接的资源池。",
+                "example": "If the connection pool is exhausted, raising the timeout makes things worse.",
+                "exampleTranslation": "如果连接池被耗尽，提高超时时间反而会让情况更糟。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "retries with backoff",
+                "partOfSpeech": "phrase",
+                "meaning": "带退避的重试",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "失败后按逐渐拉长的间隔重试，避免加重依赖负担。",
+                "example": "If the network is flaky, retries with backoff may help, but only for safe operations.",
+                "exampleTranslation": "如果网络不稳定，带退避的重试可能有帮助，但只适用于安全操作。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "false failures",
+                "partOfSpeech": "noun",
+                "meaning": "误判失败",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "实际可能成功却因超时等原因被当作失败。",
+                "example": "Short timeouts increase false failures and make state-changing operations riskier.",
+                "exampleTranslation": "短超时会增加误判失败，并让改变状态的操作风险更高。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "state-changing operations",
+                "partOfSpeech": "noun",
+                "meaning": "改变状态的操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "会修改数据或系统状态、重试需谨慎的操作。",
+                "example": "Short timeouts make state-changing operations riskier.",
+                "exampleTranslation": "短超时会让改变状态的操作风险更高。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "tie up connections and threads",
+                "partOfSpeech": "phrase",
+                "meaning": "占用连接和线程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指慢依赖长期占住资源，使其他请求无法使用。",
+                "example": "Long timeouts let slow dependencies tie up connections and threads.",
+                "exampleTranslation": "长超时会让慢依赖占住连接和线程。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "network round trip",
+                "partOfSpeech": "noun",
+                "meaning": "网络往返",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "请求发出到收到响应之间在网络上的往返耗时。",
+                "example": "They recorded the time spent on the network round trip.",
+                "exampleTranslation": "他们记录了花在网络往返上的时间。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "hit the frontend's five-second limit",
+                "partOfSpeech": "phrase",
+                "meaning": "触及前端的五秒上限",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指请求等待时间达到前端设定的超时阈值。",
+                "example": "Healthy requests queued behind them and hit the frontend's five-second limit.",
+                "exampleTranslation": "健康的请求排在它们后面，触及了前端的五秒上限。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "starve other work",
+                "partOfSpeech": "verb",
+                "meaning": "使其他工作得不到资源",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某类请求占满资源，导致其他任务无法获得处理。",
+                "example": "A slow carrier could not starve other work.",
+                "exampleTranslation": "慢的承运商调用无法让其他工作得不到资源。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t10",
+                "lemma": "instrumentation",
+                "partOfSpeech": "noun",
+                "meaning": "埋点监测；测量手段",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在系统中加入记录和度量，以便观察运行情况。",
+                "example": "A small amount of instrumentation made the difference.",
+                "exampleTranslation": "少量的埋点监测带来了改变。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t11",
+                "lemma": "measure phases separately",
+                "partOfSpeech": "phrase",
+                "meaning": "分阶段分别测量",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "把整体耗时拆成各阶段单独计时，便于定位瓶颈。",
+                "example": "Measure phases separately rather than wrapping everything in one timer.",
+                "exampleTranslation": "分阶段分别测量，而不是把所有东西包在一个计时器里。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t12",
+                "lemma": "circuit-breaker input",
+                "partOfSpeech": "noun",
+                "meaning": "熔断器的输入信号",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "作为触发熔断机制判断依据的信号，如失败聚集。",
+                "example": "It can act as a circuit-breaker input when failures cluster.",
+                "exampleTranslation": "当失败聚集时，它可以作为熔断器的输入信号。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t13",
+                "lemma": "trigger a fallback",
+                "partOfSpeech": "phrase",
+                "meaning": "触发降级方案",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在主要路径失败时启用备用方案，如展示缓存数据。",
+                "example": "It can trigger a fallback, such as showing cached data with a clear label.",
+                "exampleTranslation": "它可以触发降级方案，比如展示带明确标注的缓存数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t14",
+                "lemma": "idempotency keys",
+                "partOfSpeech": "noun",
+                "meaning": "幂等键",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于确保同一请求重复提交只生效一次的标识。",
+                "example": "Those questions need other evidence: server logs, request IDs, idempotency keys, phase-level metrics, or a follow-up read.",
+                "exampleTranslation": "这些问题需要其他证据：服务器日志、请求 ID、幂等键、阶段级指标，或后续读取。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t15",
+                "lemma": "phase-level metrics",
+                "partOfSpeech": "noun",
+                "meaning": "阶段级指标",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "按请求各阶段分别采集的度量数据。",
+                "example": "Those questions need other evidence: phase-level metrics, or a follow-up read.",
+                "exampleTranslation": "这些问题需要其他证据：阶段级指标，或后续读取。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_instrumentation",
+                "lemma": "instrumentation",
+                "partOfSpeech": "noun",
+                "meaning": "插桩、监测埋点",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指为观测系统行为而加入的度量与日志代码。",
+                "example": "Instrumentation adds overhead and complexity.",
+                "exampleTranslation": "插桩会增加开销和复杂度。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_local_observation",
+                "lemma": "a local observation, not a remote fact",
+                "partOfSpeech": "phrase",
+                "meaning": "本地观察，而非远端事实",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调超时只反映调用方视角，不代表对方真实状态。",
+                "example": "Treat a timeout as a local observation, not a remote fact.",
+                "exampleTranslation": "把超时当作本地观察，而不是远端事实。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_state_changing_operations",
+                "lemma": "state-changing operations",
+                "partOfSpeech": "noun",
+                "meaning": "改变状态的操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指会修改数据的写操作，如创建、更新、删除。",
+                "example": "Especially for state-changing operations, design for uncertainty with idempotency or a follow-up check.",
+                "exampleTranslation": "尤其对改变状态的操作，要用幂等或后续核查来应对不确定性。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_idempotency",
+                "lemma": "idempotency",
+                "partOfSpeech": "noun",
+                "meaning": "幂等性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指同一操作重复执行结果不变，便于安全重试。",
+                "example": "Design for uncertainty with idempotency or a follow-up check.",
+                "exampleTranslation": "用幂等性或后续核查来应对不确定性。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_timeouts_cluster",
+                "lemma": "timeouts cluster",
+                "partOfSpeech": "phrase",
+                "meaning": "超时集中出现",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述超时在时间上成群发生，提示系统性问题。",
+                "example": "When timeouts cluster, measure phases before changing the number.",
+                "exampleTranslation": "当超时集中出现时，先测量各阶段再改数值。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_measure_phases",
+                "lemma": "measure phases",
+                "partOfSpeech": "phrase",
+                "meaning": "测量各阶段耗时",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指分段计时定位瓶颈，而非直接调参数。",
+                "example": "Measure phases before changing the number.",
+                "exampleTranslation": "在改数值之前先测量各阶段耗时。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t_trade_false_failures_for_faster_recovery",
+                "lemma": "trade false failures for faster recovery",
+                "partOfSpeech": "phrase",
+                "meaning": "以更多误判失败换取更快恢复",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "说明缩短超时的取舍：误报增多但恢复更快。",
+                "example": "Shorter values trade false failures for faster recovery.",
+                "exampleTranslation": "更短的值以更多误判失败换取更快恢复。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "core trade-off",
+                "partOfSpeech": "noun",
+                "meaning": "核心权衡",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指取舍双方各有代价、无法两全的关键选择。",
+                "example": "This is the core trade-off.",
+                "exampleTranslation": "这就是核心的权衡。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t_not_worth_the_cost",
+                "lemma": "not be worth the cost",
+                "partOfSpeech": "phrase",
+                "meaning": "不值得付出这个代价",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于说明某做法成本高于收益，注意否定含义。",
+                "example": "In small systems it may not be worth the cost.",
+                "exampleTranslation": "在小型系统里，它可能不值得付出这个代价。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t_be_explicit_about",
+                "lemma": "be explicit about",
+                "partOfSpeech": "phrase",
+                "meaning": "明确说明、对……不含糊",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调把信息讲清楚，而不是含糊带过。",
+                "example": "The key is to be explicit about what you do not know.",
+                "exampleTranslation": "关键在于明确说明你不知道什么。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t_false_statement",
+                "lemma": "a false statement about the world",
+                "partOfSpeech": "phrase",
+                "meaning": "对现实情况的错误陈述",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统输出让人误以为事实如此的不实结论。",
+                "example": "Rather than letting a timeout quietly become a false statement about the world.",
+                "exampleTranslation": "而不是让一次超时悄悄变成对现实情况的错误陈述。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t_make_the_user_interface_honest",
+                "lemma": "make the user interface honest",
+                "partOfSpeech": "phrase",
+                "meaning": "让界面如实呈现状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指界面不掩盖不确定性，如实区分不同状态。",
+                "example": "Finally, make the user interface honest.",
+                "exampleTranslation": "最后，让界面如实呈现状态。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t_useful_reference",
+                "lemma": "a useful reference",
+                "partOfSpeech": "noun",
+                "meaning": "有用的参考资料",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于推荐可查阅的资料。",
+                "example": "The MDN page is a useful reference for the browser API side of cancellation.",
+                "exampleTranslation": "MDN 页面是了解浏览器 API 取消机制的有用参考资料。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "# 超时能告诉你什么，不能告诉你什么"
+                  }
+                ],
+                "original": "# What a Timeout Can and Cannot Tell You"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时是开发者工具箱里最简单的工具之一，也是最容易被误解的工具之一。当请求耗时过长时，我们会取消它，然后继续做别的事，这让人感觉很果断。但超时只告诉你时间已经过去，它不会告诉你原因，也不会告诉你另一端发生了什么。本文通过一个虚构的小事件，说明这个信息缺口在哪些地方要紧。"
+                  }
+                ],
+                "original": "A timeout is one of the simplest tools in a developer's toolbox, and one of the most misunderstood. When a request takes too long, we cancel it and move on. That feels decisive. But a timeout only tells you that time passed. It does not tell you why, and it does not tell you what happened on the other side. This article walks through a small fictional incident to show where that gap matters."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## Northwind 物流公司的那次事件"
+                  }
+                ],
+                "original": "## The incident at Northwind Logistics"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Northwind Logistics 运行着一套追踪货运的小型内部系统。一个 web frontend 调用 shipment service，货运服务进而调用 carrier API 来获取 tracking events。某个周一早上，前端团队给每次对货运服务的调用都加上了五秒超时。这个目标很合理：用户不该一直盯着 spinner 干等。"
+                  }
+                ],
+                "original": "Northwind Logistics runs a small internal system that tracks shipments. A web frontend calls a shipment service, which in turn calls a carrier API to fetch tracking events. One Monday morning, the frontend team adds a five-second timeout to every call to the shipment service. The goal is reasonable: users should not stare at a spinner forever."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "到了周三，support tickets 开始出现。一些用户反映，货运明明已经移动了，tracking pages 却显示“no events found”。另一些用户则看到 error banner。货运服务的日志显示有几次 slow carrier calls，但没什么异常。前端日志显示大量超时。没人能说清是承运商慢、货运服务"
+                  },
+                  {
+                    "type": "term",
+                    "text": "overloaded",
+                    "termId": "c0_t008",
+                    "meaning": "负载过高的",
+                    "sentence": "Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，还是两者之间的网络"
+                  },
+                  {
+                    "type": "term",
+                    "text": "flaky",
+                    "termId": "c0_t009",
+                    "meaning": "不稳定的、时好时坏的",
+                    "sentence": "Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。超时确实触发了，但它什么也没解释清楚。"
+                  }
+                ],
+                "original": "By Wednesday, support tickets appear. Some users report that tracking pages show \"no events found\" even though the shipment clearly moved. Others see an error banner. The shipment service logs show a few slow carrier calls, but nothing dramatic. The frontend logs show many timeouts. Nobody can say whether the carrier was slow, the shipment service was overloaded, or the network between them was flaky. The timeout fired, but it explained nothing."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 超时是一种本地观测"
+                  }
+                ],
+                "original": "## A timeout is a local observation"
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时是由 caller 测量的。它记录的只是调用方等待的时间超过了某个上限，仅此而已。它完全不能说明服务器是否收到了请求、是否开始处理、是否完成或是否失败。调用方放弃之后，请求可能仍在服务器上运行。服务器可能已经完成了工作并发出响应，只是响应在 deadline 之后才到达。又或者，请求可能从未离开调用方的机器。"
+                  }
+                ],
+                "original": "A timeout is measured by the caller. It records that the caller waited longer than some limit. That is all. It says nothing about whether the server received the request, started working on it, finished it, or failed. The request may still be running on the server after the caller gives up. The server may have completed the work and sent a response that arrived just after the deadline. Or the request may never have left the caller's machine."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这就是为什么超时不是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "status code",
+                    "termId": "c0_t011",
+                    "meaning": "状态码",
+                    "sentence": "This is why a timeout is not a status code."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。404 表示 resource was not found，500 表示 server hit an error，而超时表示 caller stopped waiting。这些是不同性质的陈述，把它们混为一谈会导致错误结论。在 Northwind 的案例里，前端把每次超时都当成“该货运没有事件”，这其实是把猜测包装成了事实。"
+                  }
+                ],
+                "original": "This is why a timeout is not a status code. A 404 means the resource was not found. A 500 means the server hit an error. A timeout means the caller stopped waiting. Those are different kinds of statements, and mixing them up leads to wrong conclusions. In the Northwind case, the frontend treated every timeout as \"the shipment has no events,\" which was a guess dressed up as a fact."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "关于到底什么被取消了，还有一个微妙之处。在许多 HTTP 客户端中，超时只会中止客户端一侧的等待，但服务器可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "keep processing",
+                    "termId": "c0_t014",
+                    "meaning": "继续处理",
+                    "sentence": "In many HTTP clients, a timeout aborts the client-side wait, but the server may keep processing."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果操作会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "changes state",
+                    "termId": "c0_t015",
+                    "meaning": "改变状态",
+                    "sentence": "If the operation changes state, such as creating a shipment or charging a card, a timeout does not mean the operation did not happen."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如创建货运单或扣款，那么超时并不意味着操作没有发生，而是意味着你还不确定。这种不确定性必须被显式处理，通常借助"
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency key",
+                    "termId": "c0_t016",
+                    "meaning": "幂等键",
+                    "sentence": "That uncertainty has to be handled explicitly, usually with an idempotency key or a follow-up query."
+                  },
+                  {
+                    "type": "text",
+                    "text": "或"
+                  },
+                  {
+                    "type": "term",
+                    "text": "follow-up query",
+                    "termId": "c0_t017",
+                    "meaning": "后续查询",
+                    "sentence": "That uncertainty has to be handled explicitly, usually with an idempotency key or a follow-up query."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "There is also a subtlety about what gets cancelled. In many HTTP clients, a timeout aborts the client-side wait, but the server may keep processing. If the operation changes state, such as creating a shipment or charging a card, a timeout does not mean the operation did not happen. It means you do not know yet. That uncertainty has to be handled explicitly, usually with an idempotency key or a follow-up query."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 不同原因藏在同一症状背后"
+                  }
+                ],
+                "original": "## Causes hide behind the same symptom"
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时触发时，好几种截然不同的情况都可能造成它。远端服务可能因负载而变慢。网络可能在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "dropping packets",
+                    "termId": "c0_t018",
+                    "meaning": "丢包",
+                    "sentence": "The network may be dropping packets, causing retransmissions."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，从而引发重传。DNS 查询可能卡住了。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "connection pool",
+                    "termId": "c0_t019",
+                    "meaning": "连接池",
+                    "sentence": "A connection pool may be exhausted, so the request waits in a queue before it even starts."
+                  },
+                  {
+                    "type": "text",
+                    "text": "可能已被耗尽，于是请求还没开始就只能在队列里等待。调用方自己的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "event loop",
+                    "termId": "c0_t020",
+                    "meaning": "事件循环",
+                    "sentence": "The caller's own event loop may be blocked, so the timer fires late and the request looks slower than it was."
+                  },
+                  {
+                    "type": "text",
+                    "text": "可能被阻塞，于是定时器触发得晚，请求看起来比实际更慢。"
+                  }
+                ],
+                "original": "When a timeout fires, several very different situations can produce it. The remote service may be slow because of load. The network may be dropping packets, causing retransmissions. A DNS lookup may be hanging. A connection pool may be exhausted, so the request waits in a queue before it even starts. The caller's own event loop may be blocked, so the timer fires late and the request looks slower than it was."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "每种原因对应不同的修复方式。如果"
+                  },
+                  {
+                    "type": "term",
+                    "text": "connection pool",
+                    "termId": "c1_t1",
+                    "meaning": "连接池",
+                    "sentence": "If the connection pool is exhausted, raising the timeout makes things worse by holding connections longer."
+                  },
+                  {
+                    "type": "text",
+                    "text": "被耗尽，提高超时时间反而更糟，因为连接会被占得更久。如果承运商 API 确实很慢，更长的超时加上清晰的加载状态也许没问题。如果网络不稳定，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "retries with backoff",
+                    "termId": "c1_t2",
+                    "meaning": "带退避的重试",
+                    "sentence": "If the network is flaky, retries with backoff may help, but only for safe operations."
+                  },
+                  {
+                    "type": "text",
+                    "text": "可能有帮助，但只适用于安全操作。单个超时数值无法区分这些情况，因此它无法选择正确的应对方式。"
+                  }
+                ],
+                "original": "Each cause suggests a different fix. If the connection pool is exhausted, raising the timeout makes things worse by holding connections longer. If the carrier API is genuinely slow, a longer timeout plus a clear loading state may be fine. If the network is flaky, retries with backoff may help, but only for safe operations. A single timeout number cannot distinguish these cases, so it cannot choose the right response."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这就是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "core trade-off",
+                    "termId": "c1_t3",
+                    "meaning": "核心权衡",
+                    "sentence": "This is the core trade-off."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。短超时能让用户免于长时间等待，并快速释放资源，但会增加"
+                  },
+                  {
+                    "type": "term",
+                    "text": "false failures",
+                    "termId": "c1_t4",
+                    "meaning": "误判失败",
+                    "sentence": "Short timeouts protect users from long waits and free up resources quickly, but they increase false failures and make state-changing operations riskier."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，也让"
+                  },
+                  {
+                    "type": "term",
+                    "text": "state-changing operations",
+                    "termId": "c1_t5",
+                    "meaning": "改变状态的操作",
+                    "sentence": "Short timeouts protect users from long waits and free up resources quickly, but they increase false failures and make state-changing operations riskier."
+                  },
+                  {
+                    "type": "text",
+                    "text": "风险更高。长超时能减少误判失败，却会让慢依赖"
+                  },
+                  {
+                    "type": "term",
+                    "text": "tie up connections and threads",
+                    "termId": "c1_t6",
+                    "meaning": "占用连接和线程",
+                    "sentence": "Long timeouts reduce false failures but let slow dependencies tie up connections and threads, which can spread the problem to healthy parts of the system."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，从而把问题扩散到系统健康的部分。并不存在普遍正确的取值。合适的取值取决于这次调用做什么、失败频率多高，以及调用方在失败后如何处理。"
+                  }
+                ],
+                "original": "This is the core trade-off. Short timeouts protect users from long waits and free up resources quickly, but they increase false failures and make state-changing operations riskier. Long timeouts reduce false failures but let slow dependencies tie up connections and threads, which can spread the problem to healthy parts of the system. There is no universally correct value. The right value depends on what the call does, how often it fails, and what the caller does after a failure."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查而不是猜测"
+                  }
+                ],
+                "original": "## Investigating instead of guessing"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Northwind 团队决定不再调超时参数，转而开始测量。他们给每条日志增加了三项信息：等待从连接池获取连接的时间、花在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "network round trip",
+                    "termId": "c1_t7",
+                    "meaning": "网络往返",
+                    "sentence": "They added three pieces of information to each log line: the time spent waiting for a connection from the pool, the time spent on the network round trip, and whether the request was cancelled by the caller."
+                  },
+                  {
+                    "type": "text",
+                    "text": "上的时间，以及请求是否被调用方取消。当响应真的到达时，他们还记录了承运商自身的响应时间。"
+                  }
+                ],
+                "original": "The Northwind team decided to stop tuning the timeout and start measuring. They added three pieces of information to each log line: the time spent waiting for a connection from the pool, the time spent on the network round trip, and whether the request was cancelled by the caller. They also recorded the carrier's own response time when a response did arrive."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "不到一天，规律就显现了。大多数前端超时发生在 waiting for a connection from the pool 时，而不是在承运商调用期间。货运服务的连接池很小，少数慢的承运商请求长时间占着连接。健康的请求排在它们后面，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "hit the frontend's five-second limit",
+                    "termId": "c1_t8",
+                    "meaning": "触及前端的五秒上限",
+                    "sentence": "Healthy requests queued behind them and hit the frontend's five-second limit.",
+                    "currentForm": "hit the frontend's five-second limit",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "text",
+                    "text": "。承运商有时确实慢，但真正的放大因素是 shared pool。"
+                  }
+                ],
+                "original": "Within a day, a pattern appeared. Most frontend timeouts happened while waiting for a connection from the pool, not during the carrier call. The shipment service had a small pool, and a few slow carrier requests held connections for a long time. Healthy requests queued behind them and hit the frontend's five-second limit. The carrier was slow sometimes, but the real amplifier was the shared pool."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队做了两处改动。第一，他们把承运商调用分离到独立的连接池，并设置更严格的限制，这样慢的承运商就无法"
+                  },
+                  {
+                    "type": "term",
+                    "text": "starve other work",
+                    "termId": "c1_t9",
+                    "meaning": "使其他工作得不到资源",
+                    "sentence": "First, they separated the carrier calls into their own pool with a stricter limit, so a slow carrier could not starve other work."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。第二，他们让跟踪页面显示明确的“still loading”状态，而不是把超时当作空结果。他们没有简单地提高超时，因为那只会掩盖连接池问题，而不是修复它。"
+                  }
+                ],
+                "original": "The team made two changes. First, they separated the carrier calls into their own pool with a stricter limit, so a slow carrier could not starve other work. Second, they made the tracking page show a distinct \"still loading\" state instead of treating a timeout as an empty result. They did not simply raise the timeout, because that would have hidden the pool problem rather than fixed it."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "少量的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "instrumentation",
+                    "termId": "c1_t10",
+                    "meaning": "埋点监测；测量手段",
+                    "sentence": "A small amount of instrumentation made the difference."
+                  },
+                  {
+                    "type": "text",
+                    "text": "带来了改变。下面的代码以通用方式展示这一思路："
+                  },
+                  {
+                    "type": "term",
+                    "text": "measure phases separately",
+                    "termId": "c1_t11",
+                    "meaning": "分阶段分别测量",
+                    "sentence": "The code below shows the idea in a generic way: measure phases separately rather than wrapping everything in one timer."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而不是把所有东西包在一个计时器里。"
+                  }
+                ],
+                "original": "A small amount of instrumentation made the difference. The code below shows the idea in a generic way: measure phases separately rather than wrapping everything in one timer."
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```js\nasync function fetchWithPhases(url, signal) {\n  const started = Date.now();\n  let connectedAt = null;\n  const res = await fetch(url, { signal });\n  connectedAt = Date.now();\n  const body = await res.text();\n  return {\n    connectMs: connectedAt - started,\n    totalMs: Date.now() - started,\n    status: res.status,\n    body,\n  };\n}\n```"
+                  }
+                ],
+                "original": "```js\nasync function fetchWithPhases(url, signal) {\n  const started = Date.now();\n  let connectedAt = null;\n  const res = await fetch(url, { signal });\n  connectedAt = Date.now();\n  const body = await res.text();\n  return {\n    connectMs: connectedAt - started,\n    totalMs: Date.now() - started,\n    status: res.status,\n    body,\n  };\n}\n```"
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这个例子刻意保持简单。重点不在于确切的 API，而在于习惯：记录时间花在哪里，并把超时当作调查的信号，而不是诊断结论。"
+                  }
+                ],
+                "original": "This example is deliberately simple. The point is not the exact API but the habit: record where time goes, and keep the timeout as a signal to investigate, not as a diagnosis."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 超时能支持什么、不能支持什么"
+                  }
+                ],
+                "original": "## What a timeout can and cannot support"
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时能支持一些有用的决策。它能保护用户界面免于无限等待。当依赖无响应时，它能释放调用方的资源。当失败聚集时，它可以作为"
+                  },
+                  {
+                    "type": "term",
+                    "text": "circuit-breaker input",
+                    "termId": "c1_t12",
+                    "meaning": "熔断器的输入信号",
+                    "sentence": "It can act as a circuit-breaker input when failures cluster."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。它能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trigger a fallback",
+                    "termId": "c1_t13",
+                    "meaning": "触发降级方案",
+                    "sentence": "It can trigger a fallback, such as showing cached data with a clear label."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如展示带明确标注的缓存数据。"
+                  }
+                ],
+                "original": "A timeout can support a few useful decisions. It can protect a user interface from waiting indefinitely. It can free a caller's resources when a dependency is unresponsive. It can act as a circuit-breaker input when failures cluster. It can trigger a fallback, such as showing cached data with a clear label."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时无法告诉你服务器没有处理该请求。它无法告诉你数据缺失。它无法告诉你哪个组件慢。它无法告诉你重试是否安全。它也无法告诉你用户的操作是否成功。这些问题需要其他证据：服务器日志、请求 ID、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency keys",
+                    "termId": "c1_t14",
+                    "meaning": "幂等键",
+                    "sentence": "Those questions need other evidence: server logs, request IDs, idempotency keys, phase-level metrics, or a follow-up read."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "phase-level metrics",
+                    "termId": "c1_t15",
+                    "meaning": "阶段级指标",
+                    "sentence": "Those questions need other evidence: server logs, request IDs, idempotency keys, phase-level metrics, or a follow-up read."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，或后续读取。"
+                  }
+                ],
+                "original": "A timeout cannot tell you that the server did not process the request. It cannot tell you that the data is missing. It cannot tell you which component is slow. It cannot tell you whether a retry is safe. And it cannot tell you whether the user's action succeeded. Those questions need other evidence: server logs, request IDs, idempotency keys, phase-level metrics, or a follow-up read."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "调查本身也有局限。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Instrumentation adds overhead and complexity",
+                    "termId": "c2_t_instrumentation",
+                    "meaning": "插桩会增加开销和复杂度",
+                    "sentence": "Instrumentation adds overhead and complexity, and in small systems it may not be worth the cost.",
+                    "currentForm": "Instrumentation adds overhead and complexity"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，在小型系统里，它可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "not be worth the cost",
+                    "termId": "c2_t_not_worth_the_cost",
+                    "meaning": "不值得付出这个代价",
+                    "sentence": "Instrumentation adds overhead and complexity, and in small systems it may not be worth the cost.",
+                    "currentForm": "not be worth the cost"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。有时，一个粗略的超时加上一条清晰的用户提示，才是诚实的选择。关键在于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "be explicit about what you do not know",
+                    "termId": "c2_t_be_explicit_about",
+                    "meaning": "明确说明你不知道什么",
+                    "sentence": "The key is to be explicit about what you do not know, rather than letting a timeout quietly become a false statement about the world.",
+                    "currentForm": "be explicit about what you do not know"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而不是让一次超时悄悄变成"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a false statement about the world",
+                    "termId": "c2_t_false_statement",
+                    "meaning": "对现实情况的错误陈述",
+                    "sentence": "The key is to be explicit about what you do not know, rather than letting a timeout quietly become a false statement about the world.",
+                    "currentForm": "a false statement about the world"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "There is also a limitation on the investigation itself. Instrumentation adds overhead and complexity, and in small systems it may not be worth the cost. Sometimes a rough timeout plus a clear user message is the honest choice. The key is to be explicit about what you do not know, rather than letting a timeout quietly become a false statement about the world."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点总结"
+                  }
+                ],
+                "original": "## Takeaways"
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "把超时当作"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a local observation, not a remote fact",
+                    "termId": "c2_t_local_observation",
+                    "meaning": "本地观察，而非远端事实",
+                    "sentence": "Treat a timeout as a local observation, not a remote fact.",
+                    "currentForm": "a local observation, not a remote fact"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。它只告诉你调用方停止了等待，仅此而已。当结果很重要时，尤其对"
+                  },
+                  {
+                    "type": "term",
+                    "text": "state-changing operations",
+                    "termId": "c2_t_state_changing_operations",
+                    "meaning": "改变状态的操作",
+                    "sentence": "When the outcome matters, especially for state-changing operations, design for uncertainty with idempotency or a follow-up check.",
+                    "currentForm": "state-changing operations"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，要用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency or a follow-up check",
+                    "termId": "c2_t_idempotency",
+                    "meaning": "幂等性或后续核查",
+                    "sentence": "When the outcome matters, especially for state-changing operations, design for uncertainty with idempotency or a follow-up check.",
+                    "currentForm": "idempotency or a follow-up check"
+                  },
+                  {
+                    "type": "text",
+                    "text": "来为不确定性做设计。当"
+                  },
+                  {
+                    "type": "term",
+                    "text": "timeouts cluster",
+                    "termId": "c2_t_timeouts_cluster",
+                    "meaning": "超时集中出现",
+                    "sentence": "When timeouts cluster, measure phases before changing the number, because the same symptom can come from the network, a queue, a pool, or the caller itself.",
+                    "currentForm": "timeouts cluster"
+                  },
+                  {
+                    "type": "text",
+                    "text": "时，先"
+                  },
+                  {
+                    "type": "term",
+                    "text": "measure phases",
+                    "termId": "c2_t_measure_phases",
+                    "meaning": "测量各阶段耗时",
+                    "sentence": "When timeouts cluster, measure phases before changing the number, because the same symptom can come from the network, a queue, a pool, or the caller itself.",
+                    "currentForm": "measure phases"
+                  },
+                  {
+                    "type": "text",
+                    "text": "再改数值，因为同样的症状可能来自网络、队列、连接池，也可能来自调用方本身。要根据调用方接下来做什么，为每次调用选择超时值，并接受更短的值会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade false failures for faster recovery",
+                    "termId": "c2_t_trade_false_failures_for_faster_recovery",
+                    "meaning": "以更多误判失败换取更快恢复",
+                    "sentence": "Choose timeout values per call based on what the caller does next, and accept that shorter values trade false failures for faster recovery.",
+                    "currentForm": "trade false failures for faster recovery"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。最后，要"
+                  },
+                  {
+                    "type": "term",
+                    "text": "make the user interface honest",
+                    "termId": "c2_t_make_the_user_interface_honest",
+                    "meaning": "让界面如实呈现状态",
+                    "sentence": "Finally, make the user interface honest: \"still loading\" and \"we could not confirm\" are different from \"no data,\" and users deserve to see the difference.",
+                    "currentForm": "make the user interface honest"
+                  },
+                  {
+                    "type": "text",
+                    "text": "：“仍在加载”和“我们无法确认”不同于“没有数据”，用户理应看到其中的区别。"
+                  }
+                ],
+                "original": "Treat a timeout as a local observation, not a remote fact. It tells you the caller stopped waiting, nothing more. When the outcome matters, especially for state-changing operations, design for uncertainty with idempotency or a follow-up check. When timeouts cluster, measure phases before changing the number, because the same symptom can come from the network, a queue, a pool, or the caller itself. Choose timeout values per call based on what the caller does next, and accept that shorter values trade false failures for faster recovery. Finally, make the user interface honest: \"still loading\" and \"we could not confirm\" are different from \"no data,\" and users deserve to see the difference."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：MDN 上关于 `AbortSignal.timeout()` 的页面，是了解取消机制中浏览器 API 一侧的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a useful reference",
+                    "termId": "c2_t_useful_reference",
+                    "meaning": "有用的参考资料",
+                    "sentence": "Further reading: the MDN page on `AbortSignal.timeout()` is a useful reference for the browser API side of cancellation.",
+                    "currentForm": "a useful reference"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Further reading: the MDN page on `AbortSignal.timeout()` is a useful reference for the browser API side of cancellation."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-12-13T09:23:44.470Z",
+            "completionIds": [
+              "e4470b87-fa53-44a9-bc35-acba047302b8",
+              "7da53914-529a-4c96-9e75-d8314bb8fe35",
+              "08acb795-9b9d-4723-afce-a0f2132c392a"
+            ],
+            "inputTokens": 22006,
+            "outputTokens": 7653
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 4,
+          "learningValue": 4,
+          "issues": []
+        },
+        "processing": {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "completedAt": "2026-12-13T09:23:45.522Z",
+          "completionIds": [
+            "d3cfd429-1e27-49c0-924d-863c5d2ae0c1"
+          ],
+          "inputTokens": 6327,
+          "outputTokens": 24
+        }
+      }
+    }
+  ]
+}
