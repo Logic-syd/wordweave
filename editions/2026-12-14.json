@@ -1,0 +1,3734 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-14",
+  "publishedAt": "2026-12-14T09:49:15.752Z",
+  "articles": [
+    {
+      "id": "sample-daily-2026-12-14-2",
+      "title": "为慢速连接设计有用的加载状态",
+      "topic": "Designing a useful loading state for a slow connection",
+      "sourceText": "## The slow connection is not a rare edge case\n\nAt Northwind Learning, a fictional company that runs short training courses for warehouse staff, the mobile team shipped a new lesson list in March. On the office Wi-Fi it felt instant. In the field, where supervisors often used older phones on weak cellular signals, the same screen could take eight or ten seconds to show anything. The team had added a spinner, so nobody thought the screen was broken. Yet support tickets kept arriving: people tapped the spinner, closed the app, or assumed their account had lost the course list. The spinner was technically correct and practically useless.\n\nThis is a common trap. A loading state is often treated as a decoration added at the end of a feature, when it is really part of the interface's conversation with the user. On a fast connection, that conversation is short and almost invisible. On a slow connection, it becomes the main thing the user experiences. If the loading state says nothing about what is happening, how long it may take, or what the user can do meanwhile, people fill the silence with worry and repeated taps.\n\nThe first step is to stop thinking of \"slow\" as one condition. A request can be slow because the network is weak, because the server is busy, or because the response itself is large. Each cause suggests a different design response. A weak network may recover in a few seconds; a busy server may need a retry; a large response may be worth splitting into smaller pieces. A single spinner treats all three the same.\n\n## What the user is actually asking\n\nWhen a screen is loading, users tend to ask three silent questions. Is something happening, or is the app frozen? How long will this take, roughly? And what can I do in the meantime, or if it fails? A useful loading state answers at least the first two, and ideally the third.\n\n\"Something is happening\" is the easiest to answer, but even this is often done poorly. A small spinner in a corner may be missed on a large screen. A full-screen overlay may block controls the user could still use. The better pattern is usually to keep the existing layout visible and mark only the region that is waiting. If the course list is loading, the header, search box, and navigation can remain usable. This preserves context and reduces the feeling that the whole app has stopped.\n\nThe second question, about duration, is harder because we often do not know the answer. Showing a fake progress bar that jumps to ninety percent and waits is worse than showing nothing, because it teaches users to distrust the interface. Honest options include a short delay before showing any indicator, a message that changes after a few seconds, and a rough estimate only when the system has real data to base it on. For example, after three seconds the message might change from \"Loading your courses\" to \"Still loading. Your connection seems slow.\" This is not a precise estimate, but it tells the user that the app is aware of the delay.\n\nThe third question is about agency. On a slow connection, users often want to cancel, retry, or continue with something already loaded. If the design offers none of these, the only available action is to wait or leave. A cancel button that actually stops the request, and a retry button that appears after a clear failure, give users a sense of control. Even a simple \"Show saved courses\" option can turn a dead wait into a useful moment.\n\n## Choosing between skeletons, spinners, and text\n\nThere is no single correct loading indicator. The choice depends on what is loading and how much the user already knows about the layout. Skeleton screens, which show grey placeholders in the shape of the coming content, work well when the layout is stable and the content is predictable. They give a sense of structure and reduce the jump when real content arrives. But they can be misleading if the final content has a different shape, and they can feel like a broken page if they last too long without any text.\n\nSpinners are compact and familiar, but they carry little information. They are best for short waits inside a small region, such as a button that submits a form. For a whole page or a major list, a spinner alone is usually too weak. Text messages are the most informative option, especially when they change over time. A message like \"Loading your courses\" followed by \"This is taking longer than usual\" gives the user a narrative to follow.\n\nA practical approach is to combine them. Show a skeleton or a local spinner immediately for short waits, then add a text message after a threshold, and finally offer a retry or cancel option after a longer threshold. The thresholds should be based on observation, not guesswork. In the Northwind case, the team watched recordings of field users and found that most taps on the spinner happened between four and six seconds. They set the first message at three seconds and the retry option at eight. These numbers are not universal, but the method is: watch real users on real connections and place the changes where confusion begins.\n\nIt also helps to distinguish between initial loading and refreshing. When a user pulls to refresh a list they can already see, the old content should usually stay visible with a small indicator. Replacing the whole list with a skeleton throws away useful information and makes the wait feel longer. When the screen is empty and loading for the first time, a skeleton or message is appropriate because there is nothing else to show.\n\n## Designing for failure and partial success\n\nSlow connections rarely fail cleanly. A request may time out after thirty seconds, or it may return a partial list, or it may succeed after the user has already given up. The loading state should prepare for these cases rather than assuming a simple success or failure.\n\nTimeouts deserve a clear message and a clear next step. \"We could not load your courses. Check your connection and try again\" is more useful than a generic error code. If the app can retry automatically, it should say so, and it should stop after a reasonable number of attempts. Silent infinite retries drain the battery and leave the user staring at a spinner that will never end.\n\nPartial success is often overlooked. Suppose the course list loads but the progress badges do not. Showing the list with a small note like \"Progress is still loading\" is better than blocking the whole screen. Users can start reading while the rest arrives. This requires the data layer to expose which parts are ready, which is extra work, but it turns a slow connection from a blocker into a minor inconvenience.\n\nCaching is another powerful tool, though it has trade-offs. Showing previously loaded content immediately makes the app feel fast, but it can also show stale information. The design should make the freshness visible, for example with a timestamp or a subtle \"Updating\" label. Users can then decide whether to trust what they see. Hiding the refresh entirely is risky on a connection that may be offline for hours.\n\nAccessibility matters here as well. Status messages should be announced to screen readers without moving focus, and loading indicators should not rely on color alone. A spinner that is only a visual animation gives no information to someone who cannot see it. A short text status in a live region solves this for many users and often improves clarity for everyone.\n\n## A small decision framework\n\nWhen the Northwind team redesigned the lesson list, they did not start with a component library. They started with a question: what does the user need to know at each moment? They wrote down three states: waiting for the first response, waiting longer than expected, and failed. For each state they listed the user's likely question and the smallest useful answer.\n\nFor the first state, they kept the header and search visible and showed three skeleton rows with the text \"Loading your courses.\" For the second, after three seconds, the text changed to \"Still loading. Your connection seems slow.\" and a cancel button appeared. For the third, after a timeout or a network error, the skeleton was replaced by a short message, a retry button, and a link to saved courses if any existed. They also added a small \"Updated just now\" label when cached content was shown.\n\nThe code change was modest. A small state machine tracked the request phase and the elapsed time, and the view rendered different messages based on that state. The important part was not the code but the decision to treat time as part of the interface. Here is a simplified version of the timing logic they used:\n\n```js\nconst SLOW_AFTER_MS = 3000;\nconst FAIL_AFTER_MS = 15000;\n\nfunction beginLoad(onStateChange) {\n  const started = Date.now();\n  const slowTimer = setTimeout(() => onStateChange('slow'), SLOW_AFTER_MS);\n  const failTimer = setTimeout(() => onStateChange('timeout'), FAIL_AFTER_MS);\n  return {\n    finish() { clearTimeout(slowTimer); clearTimeout(failTimer); },\n    elapsed() { return Date.now() - started; }\n  };\n}\n```\n\nThis is not a complete solution. It does not handle retries, cancellation, or partial data, and the thresholds are specific to one product. But it shows the core idea: loading is a sequence of states, not a single boolean.\n\n## What to take away\n\nA useful loading state on a slow connection is less about animation and more about communication. Keep the rest of the interface usable so users do not feel trapped. Answer the questions of whether something is happening and how long it may take, using honest messages rather than fake progress. Offer a way out through cancel, retry, or cached content when the wait becomes long. Design for partial success and clear failure, because slow connections rarely behave cleanly. And test on real devices and real networks, watching where users actually become confused rather than guessing from a fast office connection.\n\nThe suggested further reading on status messages is a good next step for teams who want to make these states accessible as well as clear. The main lesson from Northwind is simple: on a slow connection, the loading state is the product. Treat it with the same care as the content it is waiting for.\n\nFurther reading: [Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html).",
+      "references": [
+        "https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html"
+      ],
+      "sourceProcessing": {
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "completedAt": "2026-12-14T09:47:36.963Z",
+        "completionIds": [
+          "df32c0ae-494e-4626-8770-1580c821096d"
+        ],
+        "inputTokens": 354,
+        "outputTokens": 2165
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "慢速连接下的加载状态设计",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "weak cellular signals",
+                "partOfSpeech": "noun",
+                "meaning": "微弱的蜂窝网络信号",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指移动设备在偏远或室内区域接收到的蜂窝信号强度不足，常导致加载缓慢。",
+                "example": "Supervisors often used older phones on weak cellular signals.",
+                "exampleTranslation": "主管们经常在微弱的蜂窝信号下使用旧手机。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "design response",
+                "partOfSpeech": "noun",
+                "meaning": "设计应对方案",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "针对特定问题或原因所采取的设计层面的解决方式。",
+                "example": "Each cause suggests a different design response.",
+                "exampleTranslation": "每种原因都提示了不同的设计应对方案。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "splitting into smaller pieces",
+                "partOfSpeech": "phrase",
+                "meaning": "拆分成更小的部分",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "将大块数据或响应分解为多个小请求，以改善加载体验。",
+                "example": "A large response may be worth splitting into smaller pieces.",
+                "exampleTranslation": "较大的响应可能值得拆分成更小的部分。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "full-screen overlay",
+                "partOfSpeech": "noun",
+                "meaning": "全屏遮罩层",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "覆盖整个屏幕的界面层，可能阻挡用户本可继续使用的控件。",
+                "example": "A full-screen overlay may block controls the user could still use.",
+                "exampleTranslation": "全屏遮罩层可能会挡住用户仍可使用的控件。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "preserves context",
+                "partOfSpeech": "verb",
+                "meaning": "保留上下文",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在加载时保持页面原有布局和可用元素，让用户不丢失当前操作环境。",
+                "example": "This preserves context and reduces the feeling that the whole app has stopped.",
+                "exampleTranslation": "这保留了上下文，并减少了整个应用已停止的感觉。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_loading_indicator",
+                "lemma": "loading indicator",
+                "partOfSpeech": "noun",
+                "meaning": "加载指示器",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指界面中表示内容正在加载的视觉元素，如骨架屏、旋转指示器或文字提示。",
+                "example": "There is no single correct loading indicator.",
+                "exampleTranslation": "并不存在唯一正确的加载指示器。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_skeleton_screens",
+                "lemma": "skeleton screens",
+                "partOfSpeech": "noun",
+                "meaning": "骨架屏",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用灰色占位块模拟即将出现的内容布局，适合布局稳定、内容可预测的场景。",
+                "example": "Skeleton screens work well when the layout is stable and the content is predictable.",
+                "exampleTranslation": "当布局稳定且内容可预测时，骨架屏效果很好。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_grey_placeholders",
+                "lemma": "grey placeholders",
+                "partOfSpeech": "noun",
+                "meaning": "灰色占位符",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指骨架屏中用来表示内容位置的灰色块，帮助用户预判页面结构。",
+                "example": "Skeleton screens show grey placeholders in the shape of the coming content.",
+                "exampleTranslation": "骨架屏会以即将出现的内容形状显示灰色占位符。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_reduce_the_jump",
+                "lemma": "reduce the jump",
+                "partOfSpeech": "phrase",
+                "meaning": "减少内容出现时的跳动感",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过占位布局让真实内容到达时页面变化更平缓，避免突兀跳动。",
+                "example": "They give a sense of structure and reduce the jump when real content arrives.",
+                "exampleTranslation": "它们提供结构感，并减少真实内容到达时的跳动。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_fail_cleanly",
+                "lemma": "fail cleanly",
+                "partOfSpeech": "phrase",
+                "meaning": "干净利落地失败",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指请求以明确的成功或失败结束；慢连接下往往不会如此简单。",
+                "example": "Slow connections rarely fail cleanly.",
+                "exampleTranslation": "慢连接很少会干净利落地失败。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_time_out",
+                "lemma": "time out",
+                "partOfSpeech": "verb",
+                "meaning": "超时",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指请求在等待过久后未完成而终止，通常需要明确的提示和下一步操作。",
+                "example": "A request may time out after thirty seconds, or it may return a partial list.",
+                "exampleTranslation": "请求可能在三十秒后超时，也可能返回部分列表。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_partial_list",
+                "lemma": "return a partial list",
+                "partOfSpeech": "phrase",
+                "meaning": "返回部分列表",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指加载结果不完整，属于慢连接下常见的部分成功情况。",
+                "example": "A request may return a partial list, or it may succeed after the user has already given up.",
+                "exampleTranslation": "请求可能返回部分列表，也可能在用户已经放弃后才成功。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_status_messages",
+                "lemma": "status messages",
+                "partOfSpeech": "noun",
+                "meaning": "状态消息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指界面用来告知用户当前进展或结果的消息。",
+                "example": "Status messages should be clear and accessible to everyone.",
+                "exampleTranslation": "状态消息应当清晰，并且对所有人都易于理解。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_further_reading",
+                "lemma": "further reading",
+                "partOfSpeech": "noun",
+                "meaning": "延伸阅读",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指为想深入了解某主题的读者推荐的补充材料。",
+                "example": "The article ends with further reading for teams that want more detail.",
+                "exampleTranslation": "文章末尾为想了解更多细节的团队提供了延伸阅读。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 慢连接并非罕见的边缘情况"
+                  }
+                ],
+                "original": "## The slow connection is not a rare edge case"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 Northwind Learning——一家为仓库员工提供短期培训课程的虚构公司——移动团队于三月发布了一份新的课程列表。在办公室 Wi-Fi 下，它感觉是瞬间加载的。但在现场，主管们经常在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "weak cellular signals",
+                    "termId": "c0_t1",
+                    "meaning": "微弱的蜂窝网络信号",
+                    "sentence": "In the field, where supervisors often used older phones on weak cellular signals, the same screen could take eight or ten seconds to show anything."
+                  },
+                  {
+                    "type": "text",
+                    "text": "下使用旧手机，同一个屏幕可能需要八到十秒才能显示任何内容。团队添加了一个加载指示器，所以没人认为屏幕坏了。然而支持工单不断到来：人们点击加载指示器、关闭应用，或者以为自己的账户丢失了课程列表。这个加载指示器在技术上正确，但在实际使用中毫无用处。"
+                  }
+                ],
+                "original": "At Northwind Learning, a fictional company that runs short training courses for warehouse staff, the mobile team shipped a new lesson list in March. On the office Wi-Fi it felt instant. In the field, where supervisors often used older phones on weak cellular signals, the same screen could take eight or ten seconds to show anything. The team had added a spinner, so nobody thought the screen was broken. Yet support tickets kept arriving: people tapped the spinner, closed the app, or assumed their account had lost the course list. The spinner was technically correct and practically useless."
+              },
+              {
+                "id": "p0003",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这是一个常见的陷阱。加载状态常被当作功能末尾添加的装饰，而它实际上是界面与用户对话的一部分。在快速连接下，这段对话很短，几乎不可见。在慢速连接下，它成为用户的主要体验。如果加载状态没有说明正在发生什么、可能需要多久，或者用户在此期间可以做什么，人们就会用担忧和反复点击来填补这段沉默。"
+                  }
+                ],
+                "original": "This is a common trap. A loading state is often treated as a decoration added at the end of a feature, when it is really part of the interface's conversation with the user. On a fast connection, that conversation is short and almost invisible. On a slow connection, it becomes the main thing the user experiences. If the loading state says nothing about what is happening, how long it may take, or what the user can do meanwhile, people fill the silence with worry and repeated taps."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第一步是停止把“慢”当作一种单一情况。一个请求可能因为网络弱、服务器繁忙，或者响应本身很大而变慢。每种原因都提示了不同的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "design response",
+                    "termId": "c0_t4",
+                    "meaning": "设计应对方案",
+                    "sentence": "Each cause suggests a different design response."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。弱网络可能在几秒内恢复；繁忙的服务器可能需要重试；较大的响应可能值得"
+                  },
+                  {
+                    "type": "term",
+                    "text": "splitting into smaller pieces",
+                    "termId": "c0_t5",
+                    "meaning": "拆分成更小的部分",
+                    "sentence": "A weak network may recover in a few seconds; a busy server may need a retry; a large response may be worth splitting into smaller pieces."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。单一的加载指示器把三种情况一视同仁。"
+                  }
+                ],
+                "original": "The first step is to stop thinking of \"slow\" as one condition. A request can be slow because the network is weak, because the server is busy, or because the response itself is large. Each cause suggests a different design response. A weak network may recover in a few seconds; a busy server may need a retry; a large response may be worth splitting into smaller pieces. A single spinner treats all three the same."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 用户真正在问什么"
+                  }
+                ],
+                "original": "## What the user is actually asking"
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当屏幕正在加载时，用户往往会默默问三个问题。是有事情在发生，还是应用卡住了？这大概需要多久？以及在此期间，或者如果失败了，我能做什么？一个有用的加载状态至少回答前两个问题，理想情况下也回答第三个。"
+                  }
+                ],
+                "original": "When a screen is loading, users tend to ask three silent questions. Is something happening, or is the app frozen? How long will this take, roughly? And what can I do in the meantime, or if it fails? A useful loading state answers at least the first two, and ideally the third."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "“有事情在发生”是最容易回答的，但即便是这一点也常常做得不好。角落里的小加载指示器在大屏幕上可能被忽略。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "full-screen overlay",
+                    "termId": "c0_t6",
+                    "meaning": "全屏遮罩层",
+                    "sentence": "A full-screen overlay may block controls the user could still use."
+                  },
+                  {
+                    "type": "text",
+                    "text": "可能会挡住用户仍可使用的控件。更好的模式通常是保持现有布局可见，只标记正在等待的区域。如果课程列表正在加载，页眉、搜索框和导航可以保持可用。这"
+                  },
+                  {
+                    "type": "term",
+                    "text": "preserves context",
+                    "termId": "c0_t7",
+                    "meaning": "保留上下文",
+                    "sentence": "This preserves context and reduces the feeling that the whole app has stopped."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并减少了整个应用已停止的感觉。"
+                  }
+                ],
+                "original": "\"Something is happening\" is the easiest to answer, but even this is often done poorly. A small spinner in a corner may be missed on a large screen. A full-screen overlay may block controls the user could still use. The better pattern is usually to keep the existing layout visible and mark only the region that is waiting. If the course list is loading, the header, search box, and navigation can remain usable. This preserves context and reduces the feeling that the whole app has stopped."
+              },
+              {
+                "id": "p0008",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第二个问题，关于持续时间，更难回答，因为我们常常不知道答案。显示一个跳到百分之九十然后等待的虚假进度条，比什么都不显示更糟，因为它会让用户学会不信任界面。诚实的选项包括：在显示任何指示器之前短暂延迟、几秒后改变提示消息，以及仅在系统有真实数据作为依据时才给出粗略估计。例如，三秒后消息可能从“正在加载你的课程”变为“仍在加载。你的连接似乎很慢。”这不是精确估计，但它告诉用户应用已经意识到延迟。"
+                  }
+                ],
+                "original": "The second question, about duration, is harder because we often do not know the answer. Showing a fake progress bar that jumps to ninety percent and waits is worse than showing nothing, because it teaches users to distrust the interface. Honest options include a short delay before showing any indicator, a message that changes after a few seconds, and a rough estimate only when the system has real data to base it on. For example, after three seconds the message might change from \"Loading your courses\" to \"Still loading. Your connection seems slow.\" This is not a precise estimate, but it tells the user that the app is aware of the delay."
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三个问题关乎用户的掌控感。在慢连接下，用户常常想取消、重试，或继续使用已经加载好的内容。如果设计没有提供这些选项，用户唯一能做的就是等待或离开。一个真正能停止请求的取消按钮，以及一个在明确失败后出现的重试按钮，会给用户一种掌控感。即使只是一个简单的“显示已保存课程”选项，也能把无意义的等待变成有用的时刻。"
+                  }
+                ],
+                "original": "The third question is about agency. On a slow connection, users often want to cancel, retry, or continue with something already loaded. If the design offers none of these, the only available action is to wait or leave. A cancel button that actually stops the request, and a retry button that appears after a clear failure, give users a sense of control. Even a simple \"Show saved courses\" option can turn a dead wait into a useful moment."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 在骨架屏、旋转指示器和文字提示之间做选择"
+                  }
+                ],
+                "original": "## Choosing between skeletons, spinners, and text"
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "并不存在唯一正确的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "loading indicator",
+                    "termId": "c1_t_loading_indicator",
+                    "meaning": "加载指示器",
+                    "sentence": "There is no single correct loading indicator."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。选择取决于正在加载什么，以及用户对布局已经了解多少。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Skeleton screens",
+                    "termId": "c1_t_skeleton_screens",
+                    "meaning": "骨架屏",
+                    "sentence": "Skeleton screens, which show grey placeholders in the shape of the coming content, work well when the layout is stable and the content is predictable."
+                  },
+                  {
+                    "type": "text",
+                    "text": "会以即将出现的内容形状显示"
+                  },
+                  {
+                    "type": "term",
+                    "text": "grey placeholders",
+                    "termId": "c1_t_grey_placeholders",
+                    "meaning": "灰色占位符",
+                    "sentence": "Skeleton screens, which show grey placeholders in the shape of the coming content, work well when the layout is stable and the content is predictable."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，当布局稳定且内容可预测时效果很好。它们提供结构感，并"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reduce the jump",
+                    "termId": "c1_t_reduce_the_jump",
+                    "meaning": "减少内容出现时的跳动感",
+                    "sentence": "They give a sense of structure and reduce the jump when real content arrives."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但如果最终内容的形状不同，它们可能产生误导；如果持续太久且没有任何文字，它们会让人觉得页面坏了。"
+                  }
+                ],
+                "original": "There is no single correct loading indicator. The choice depends on what is loading and how much the user already knows about the layout. Skeleton screens, which show grey placeholders in the shape of the coming content, work well when the layout is stable and the content is predictable. They give a sense of structure and reduce the jump when real content arrives. But they can be misleading if the final content has a different shape, and they can feel like a broken page if they last too long without any text."
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "旋转加载指示器紧凑且熟悉，但携带的信息很少。它们最适合小区域内的短暂等待，例如提交表单的按钮。对于整个页面或主要列表，单独使用旋转指示器通常太弱。文字提示信息是信息量最大的选项，尤其是当它们随时间变化时。像“正在加载你的课程”之后接“这比平时耗时更长”这样的提示，能给用户一条可跟随的叙述线索。"
+                  }
+                ],
+                "original": "Spinners are compact and familiar, but they carry little information. They are best for short waits inside a small region, such as a button that submits a form. For a whole page or a major list, a spinner alone is usually too weak. Text messages are the most informative option, especially when they change over time. A message like \"Loading your courses\" followed by \"This is taking longer than usual\" gives the user a narrative to follow."
+              },
+              {
+                "id": "p0013",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一种实用的方法是将它们组合使用。短暂等待时立即显示骨架屏或局部旋转指示器，超过某个阈值后添加文字提示，最后在更长的阈值后提供重试或取消选项。这些阈值应当基于观察而非猜测。在 Northwind 案例中，团队观看了现场用户的录像，发现大多数点击旋转指示器的操作发生在四到六秒之间。他们把第一条提示设在三秒，把重试选项设在八秒。这些数字并非普遍适用，但方法是：观察真实用户在真实连接下的行为，并在困惑开始出现的地方设置变化。"
+                  }
+                ],
+                "original": "A practical approach is to combine them. Show a skeleton or a local spinner immediately for short waits, then add a text message after a threshold, and finally offer a retry or cancel option after a longer threshold. The thresholds should be based on observation, not guesswork. In the Northwind case, the team watched recordings of field users and found that most taps on the spinner happened between four and six seconds. They set the first message at three seconds and the retry option at eight. These numbers are not universal, but the method is: watch real users on real connections and place the changes where confusion begins."
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "区分首次加载与刷新也很有帮助。当用户下拉刷新一个已经能看到的列表时，旧内容通常应保持可见，并配一个小指示器。用骨架屏替换整个列表会丢弃有用信息，并让等待感觉更久。当屏幕为空且是首次加载时，骨架屏或文字提示是合适的，因为没有其他内容可显示。"
+                  }
+                ],
+                "original": "It also helps to distinguish between initial loading and refreshing. When a user pulls to refresh a list they can already see, the old content should usually stay visible with a small indicator. Replacing the whole list with a skeleton throws away useful information and makes the wait feel longer. When the screen is empty and loading for the first time, a skeleton or message is appropriate because there is nothing else to show."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 为失败和部分成功而设计"
+                  }
+                ],
+                "original": "## Designing for failure and partial success"
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "慢连接很少会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "fail cleanly",
+                    "termId": "c1_t_fail_cleanly",
+                    "meaning": "干净利落地失败",
+                    "sentence": "Slow connections rarely fail cleanly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。请求可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "time out",
+                    "termId": "c1_t_time_out",
+                    "meaning": "超时",
+                    "sentence": "A request may time out after thirty seconds, or it may return a partial list, or it may succeed after the user has already given up."
+                  },
+                  {
+                    "type": "text",
+                    "text": "在三十秒后，也可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "return a partial list",
+                    "termId": "c1_t_partial_list",
+                    "meaning": "返回部分列表",
+                    "sentence": "A request may time out after thirty seconds, or it may return a partial list, or it may succeed after the user has already given up."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，还可能在用户已经放弃后才成功。加载状态应当为这些情况做好准备，而不是假设只有简单的成功或失败。"
+                  }
+                ],
+                "original": "Slow connections rarely fail cleanly. A request may time out after thirty seconds, or it may return a partial list, or it may succeed after the user has already given up. The loading state should prepare for these cases rather than assuming a simple success or failure."
+              },
+              {
+                "id": "p0017",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时应当有明确的提示和明确的下一步操作。“我们无法加载你的课程。请检查连接并重试”比笼统的错误代码更有用。如果应用能自动重试，就应当告知用户，并在合理次数的尝试后停止。静默的无限重试会耗尽电量，并让用户盯着一个永远不会结束的旋转指示器。"
+                  }
+                ],
+                "original": "Timeouts deserve a clear message and a clear next step. \"We could not load your courses. Check your connection and try again\" is more useful than a generic error code. If the app can retry automatically, it should say so, and it should stop after a reasonable number of attempts. Silent infinite retries drain the battery and leave the user staring at a spinner that will never end."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "部分成功常常被忽视。假设课程列表已经加载，但进度徽章还没有。显示列表并附上一条小提示，比如“进度仍在加载”，要比阻塞整个屏幕更好。用户可以一边开始阅读，一边等待其余内容到达。这要求数据层暴露哪些部分已经就绪，虽然这是额外工作，但它能把慢连接从阻碍变成轻微不便。"
+                  }
+                ],
+                "original": "Partial success is often overlooked. Suppose the course list loads but the progress badges do not. Showing the list with a small note like \"Progress is still loading\" is better than blocking the whole screen. Users can start reading while the rest arrives. This requires the data layer to expose which parts are ready, which is extra work, but it turns a slow connection from a blocker into a minor inconvenience."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "缓存是另一个强大的工具，不过它也有权衡。立即显示之前加载过的内容会让应用感觉很快，但也可能显示过时信息。设计应让数据新鲜度可见，例如通过时间戳或一个不显眼的“正在更新”标签。这样用户就能判断是否信任眼前的内容。在可能离线数小时的连接上，完全隐藏刷新状态是有风险的。"
+                  }
+                ],
+                "original": "Caching is another powerful tool, though it has trade-offs. Showing previously loaded content immediately makes the app feel fast, but it can also show stale information. The design should make the freshness visible, for example with a timestamp or a subtle \"Updating\" label. Users can then decide whether to trust what they see. Hiding the refresh entirely is risky on a connection that may be offline for hours."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "无障碍在这里同样重要。状态消息应向屏幕阅读器播报，且不移动焦点；加载指示器也不应仅依赖颜色。一个只有视觉动画的旋转指示器，对看不见它的人不提供任何信息。在实时区域中放置简短的文字状态，可以解决许多用户的问题，而且往往能提升所有人的清晰度。"
+                  }
+                ],
+                "original": "Accessibility matters here as well. Status messages should be announced to screen readers without moving focus, and loading indicators should not rely on color alone. A spinner that is only a visual animation gives no information to someone who cannot see it. A short text status in a live region solves this for many users and often improves clarity for everyone."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 一个小型决策框架"
+                  }
+                ],
+                "original": "## A small decision framework"
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当 Northwind 团队重新设计课程列表时，他们并没有从组件库开始。他们从一个问题开始：用户在每个时刻需要知道什么？他们写下了三种状态：等待首次响应、等待时间超过预期，以及失败。针对每种状态，他们列出了用户可能提出的问题，以及最小但有用的回答。"
+                  }
+                ],
+                "original": "When the Northwind team redesigned the lesson list, they did not start with a component library. They started with a question: what does the user need to know at each moment? They wrote down three states: waiting for the first response, waiting longer than expected, and failed. For each state they listed the user's likely question and the smallest useful answer."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于第一种状态，他们保持页眉和搜索可见，并显示三行骨架占位，文字为“正在加载你的课程”。对于第二种状态，三秒后文字变为“仍在加载。你的连接似乎较慢。”，并出现一个取消按钮。对于第三种状态，在超时或网络错误后，骨架占位被一条简短消息、一个重试按钮，以及一个指向已保存课程的链接（如果有）取代。当显示缓存内容时，他们还添加了一个小小的“刚刚更新”标签。"
+                  }
+                ],
+                "original": "For the first state, they kept the header and search visible and showed three skeleton rows with the text \"Loading your courses.\" For the second, after three seconds, the text changed to \"Still loading. Your connection seems slow.\" and a cancel button appeared. For the third, after a timeout or a network error, the skeleton was replaced by a short message, a retry button, and a link to saved courses if any existed. They also added a small \"Updated just now\" label when cached content was shown."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "代码改动并不大。一个小型状态机跟踪请求阶段和经过时间，视图根据该状态渲染不同消息。重要的不是代码，而是把时间视为界面一部分的决定。下面是他们所用计时逻辑的简化版本："
+                  }
+                ],
+                "original": "The code change was modest. A small state machine tracked the request phase and the elapsed time, and the view rendered different messages based on that state. The important part was not the code but the decision to treat time as part of the interface. Here is a simplified version of the timing logic they used:"
+              },
+              {
+                "id": "p0025",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```js\nconst SLOW_AFTER_MS = 3000;\nconst FAIL_AFTER_MS = 15000;\n\nfunction beginLoad(onStateChange) {\n  const started = Date.now();\n  const slowTimer = setTimeout(() => onStateChange('slow'), SLOW_AFTER_MS);\n  const failTimer = setTimeout(() => onStateChange('timeout'), FAIL_AFTER_MS);\n  return {\n    finish() { clearTimeout(slowTimer); clearTimeout(failTimer); },\n    elapsed() { return Date.now() - started; }\n  };\n}\n```"
+                  }
+                ],
+                "original": "```js\nconst SLOW_AFTER_MS = 3000;\nconst FAIL_AFTER_MS = 15000;\n\nfunction beginLoad(onStateChange) {\n  const started = Date.now();\n  const slowTimer = setTimeout(() => onStateChange('slow'), SLOW_AFTER_MS);\n  const failTimer = setTimeout(() => onStateChange('timeout'), FAIL_AFTER_MS);\n  return {\n    finish() { clearTimeout(slowTimer); clearTimeout(failTimer); },\n    elapsed() { return Date.now() - started; }\n  };\n}\n```"
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这并不是一个完整的解决方案。它不处理重试、取消或部分数据，而且这些阈值只适用于某一个产品。但它展示了核心思想：加载是一系列状态，而不是一个布尔值。"
+                  }
+                ],
+                "original": "This is not a complete solution. It does not handle retries, cancellation, or partial data, and the thresholds are specific to one product. But it shows the core idea: loading is a sequence of states, not a single boolean."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点总结"
+                  }
+                ],
+                "original": "## What to take away"
+              },
+              {
+                "id": "p0028",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在慢速连接下，一个有用的加载状态与其说关乎动画，不如说更关乎沟通。要让界面的其余部分保持可用，这样用户才不会感到被困住。要用诚实的消息而不是虚假的进度提示，回答“是否正在发生什么”以及“可能需要多久”这两个问题。当等待变长时，通过取消、重试或缓存内容提供一条出路。要针对部分成功和明确的失败进行设计，因为慢速连接很少表现得干净利落。还要在真实设备和真实网络环境上进行测试，观察用户实际在哪里感到困惑，而不是凭办公室里的快速连接去猜测。"
+                  }
+                ],
+                "original": "A useful loading state on a slow connection is less about animation and more about communication. Keep the rest of the interface usable so users do not feel trapped. Answer the questions of whether something is happening and how long it may take, using honest messages rather than fake progress. Offer a way out through cancel, retry, or cached content when the wait becomes long. Design for partial success and clear failure, because slow connections rarely behave cleanly. And test on real devices and real networks, watching where users actually become confused rather than guessing from a fast office connection."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "关于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "status messages",
+                    "termId": "c3_status_messages",
+                    "meaning": "状态消息",
+                    "sentence": "The suggested further reading on status messages is a good next step for teams who want to make these states accessible as well as clear."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的推荐"
+                  },
+                  {
+                    "type": "term",
+                    "text": "further reading",
+                    "termId": "c3_further_reading",
+                    "meaning": "延伸阅读",
+                    "sentence": "The suggested further reading on status messages is a good next step for teams who want to make these states accessible as well as clear."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，对于希望让这些状态既清晰又易于访问的团队来说，是很好的下一步。Northwind 的主要经验很简单：在慢速连接下，加载状态就是产品本身。要像对待它所等待的内容一样用心对待它。"
+                  }
+                ],
+                "original": "The suggested further reading on status messages is a good next step for teams who want to make these states accessible as well as clear. The main lesson from Northwind is simple: on a slow connection, the loading state is the product. Treat it with the same care as the content it is waiting for."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-12-14T09:49:07.483Z",
+            "completionIds": [
+              "bcc67ce4-f43e-4493-b8e1-9b40cdf02ee0",
+              "a15a7e76-c168-4524-ae4e-8e3644c2a62f",
+              "c39343e5-71b0-4167-9468-0fdbe8ab795e"
+            ],
+            "inputTokens": 36142,
+            "outputTokens": 8234
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "慢速连接下的加载状态设计",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "weak cellular signals",
+                "partOfSpeech": "noun",
+                "meaning": "微弱的蜂窝网络信号",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指移动设备在偏远或室内区域接收到的蜂窝信号强度不足，常导致加载缓慢。",
+                "example": "Supervisors often used older phones on weak cellular signals.",
+                "exampleTranslation": "主管们经常在微弱的蜂窝信号下使用旧手机。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "loading state",
+                "partOfSpeech": "noun",
+                "meaning": "加载状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "界面在等待数据时向用户展示的状态，包括指示器、提示文案等。",
+                "example": "A loading state is often treated as a decoration added at the end of a feature.",
+                "exampleTranslation": "加载状态常被当作功能末尾添加的装饰。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "design response",
+                "partOfSpeech": "noun",
+                "meaning": "设计应对方案",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "针对特定问题或原因所采取的设计层面的解决方式。",
+                "example": "Each cause suggests a different design response.",
+                "exampleTranslation": "每种原因都提示了不同的设计应对方案。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "splitting into smaller pieces",
+                "partOfSpeech": "phrase",
+                "meaning": "拆分成更小的部分",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "将大块数据或响应分解为多个小请求，以改善加载体验。",
+                "example": "A large response may be worth splitting into smaller pieces.",
+                "exampleTranslation": "较大的响应可能值得拆分成更小的部分。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "full-screen overlay",
+                "partOfSpeech": "noun",
+                "meaning": "全屏遮罩层",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "覆盖整个屏幕的界面层，可能阻挡用户本可继续使用的控件。",
+                "example": "A full-screen overlay may block controls the user could still use.",
+                "exampleTranslation": "全屏遮罩层可能会挡住用户仍可使用的控件。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "preserves context",
+                "partOfSpeech": "verb",
+                "meaning": "保留上下文",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在加载时保持页面原有布局和可用元素，让用户不丢失当前操作环境。",
+                "example": "This preserves context and reduces the feeling that the whole app has stopped.",
+                "exampleTranslation": "这保留了上下文，并减少了整个应用已停止的感觉。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "fake progress bar",
+                "partOfSpeech": "noun",
+                "meaning": "虚假进度条",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "不反映真实加载进度的进度条，会使用户不信任界面。",
+                "example": "Showing a fake progress bar that jumps to ninety percent and waits is worse than showing nothing.",
+                "exampleTranslation": "显示一个跳到百分之九十然后等待的虚假进度条，比什么都不显示更糟。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_loading_indicator",
+                "lemma": "loading indicator",
+                "partOfSpeech": "noun",
+                "meaning": "加载指示器",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指界面中表示内容正在加载的视觉元素，如骨架屏、旋转指示器或文字提示。",
+                "example": "There is no single correct loading indicator.",
+                "exampleTranslation": "并不存在唯一正确的加载指示器。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_skeleton_screens",
+                "lemma": "skeleton screens",
+                "partOfSpeech": "noun",
+                "meaning": "骨架屏",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用灰色占位块模拟即将出现的内容布局，适合布局稳定、内容可预测的场景。",
+                "example": "Skeleton screens work well when the layout is stable and the content is predictable.",
+                "exampleTranslation": "当布局稳定且内容可预测时，骨架屏效果很好。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_grey_placeholders",
+                "lemma": "grey placeholders",
+                "partOfSpeech": "noun",
+                "meaning": "灰色占位符",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指骨架屏中用来表示内容位置的灰色块，帮助用户预判页面结构。",
+                "example": "Skeleton screens show grey placeholders in the shape of the coming content.",
+                "exampleTranslation": "骨架屏会以即将出现的内容形状显示灰色占位符。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_reduce_the_jump",
+                "lemma": "reduce the jump",
+                "partOfSpeech": "phrase",
+                "meaning": "减少内容出现时的跳动感",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过占位布局让真实内容到达时页面变化更平缓，避免突兀跳动。",
+                "example": "They give a sense of structure and reduce the jump when real content arrives.",
+                "exampleTranslation": "它们提供结构感，并减少真实内容到达时的跳动。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_spinners",
+                "lemma": "spinners",
+                "partOfSpeech": "noun",
+                "meaning": "旋转加载指示器",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指常见的圆形旋转图标，紧凑且熟悉，但携带的信息量较少。",
+                "example": "Spinners are compact and familiar, but they carry little information.",
+                "exampleTranslation": "旋转指示器紧凑且熟悉，但携带的信息很少。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_short_waits",
+                "lemma": "short waits inside a small region",
+                "partOfSpeech": "phrase",
+                "meaning": "小区域内的短暂等待",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指按钮或局部组件内的短时间加载，适合使用紧凑的旋转指示器。",
+                "example": "Spinners are best for short waits inside a small region, such as a button that submits a form.",
+                "exampleTranslation": "旋转指示器最适合小区域内的短暂等待，例如提交表单的按钮。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_text_messages",
+                "lemma": "text messages",
+                "partOfSpeech": "noun",
+                "meaning": "文字提示信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用文字说明加载状态，信息量最大，尤其适合随时间变化的提示。",
+                "example": "Text messages are the most informative option, especially when they change over time.",
+                "exampleTranslation": "文字提示是最具信息量的选项，尤其是当它们随时间变化时。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_threshold",
+                "lemma": "after a threshold",
+                "partOfSpeech": "phrase",
+                "meaning": "超过某个阈值后",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指等待时间达到设定界限后再改变界面反馈，避免过早打扰用户。",
+                "example": "Add a text message after a threshold, and finally offer a retry or cancel option after a longer threshold.",
+                "exampleTranslation": "超过一个阈值后添加文字提示，最后在更长的阈值后提供重试或取消选项。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_initial_loading",
+                "lemma": "initial loading and refreshing",
+                "partOfSpeech": "phrase",
+                "meaning": "首次加载与刷新",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "区分屏幕为空时的首次加载和已有内容时的刷新，两者应使用不同的反馈方式。",
+                "example": "It also helps to distinguish between initial loading and refreshing.",
+                "exampleTranslation": "区分首次加载和刷新也很有帮助。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_pulls_to_refresh",
+                "lemma": "pulls to refresh",
+                "partOfSpeech": "phrase",
+                "meaning": "下拉刷新",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户通过下拉手势刷新已有列表，此时旧内容通常应保持可见。",
+                "example": "When a user pulls to refresh a list they can already see, the old content should usually stay visible with a small indicator.",
+                "exampleTranslation": "当用户下拉刷新一个已经能看到的列表时，旧内容通常应保持可见，并配一个小指示器。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_fail_cleanly",
+                "lemma": "fail cleanly",
+                "partOfSpeech": "phrase",
+                "meaning": "干净利落地失败",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指请求以明确的成功或失败结束；慢连接下往往不会如此简单。",
+                "example": "Slow connections rarely fail cleanly.",
+                "exampleTranslation": "慢连接很少会干净利落地失败。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_time_out",
+                "lemma": "time out",
+                "partOfSpeech": "verb",
+                "meaning": "超时",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指请求在等待过久后未完成而终止，通常需要明确的提示和下一步操作。",
+                "example": "A request may time out after thirty seconds, or it may return a partial list.",
+                "exampleTranslation": "请求可能在三十秒后超时，也可能返回部分列表。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_partial_list",
+                "lemma": "return a partial list",
+                "partOfSpeech": "phrase",
+                "meaning": "返回部分列表",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指加载结果不完整，属于慢连接下常见的部分成功情况。",
+                "example": "A request may return a partial list, or it may succeed after the user has already given up.",
+                "exampleTranslation": "请求可能返回部分列表，也可能在用户已经放弃后才成功。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_silent_infinite_retries",
+                "lemma": "silent infinite retries",
+                "partOfSpeech": "noun",
+                "meaning": "静默的无限重试",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用在后台不断重试却不告知用户，会耗电并让用户面对永不结束的加载状态。",
+                "example": "Silent infinite retries drain the battery and leave the user staring at a spinner that will never end.",
+                "exampleTranslation": "静默的无限重试会耗尽电量，并让用户盯着一个永远不会结束的旋转指示器。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_loading_state",
+                "lemma": "loading state",
+                "partOfSpeech": "noun",
+                "meaning": "加载状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指界面在等待内容或数据时呈现的状态，是产品体验的一部分。",
+                "example": "A clear loading state helps users understand that the app is still working.",
+                "exampleTranslation": "清晰的加载状态能帮助用户理解应用仍在工作。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_fake_progress",
+                "lemma": "fake progress",
+                "partOfSpeech": "noun",
+                "meaning": "虚假的进度提示",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指并不反映真实进展的进度条或进度信息，容易误导用户。",
+                "example": "Fake progress can damage trust when the wait keeps growing.",
+                "exampleTranslation": "当等待时间不断延长时，虚假的进度提示会损害信任。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_cached_content",
+                "lemma": "cached content",
+                "partOfSpeech": "noun",
+                "meaning": "缓存内容",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指此前已保存、可在网络缓慢时先展示的内容。",
+                "example": "Showing cached content gives users something useful while they wait.",
+                "exampleTranslation": "展示缓存内容能让用户在等待时看到有用的信息。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_partial_success",
+                "lemma": "partial success",
+                "partOfSpeech": "noun",
+                "meaning": "部分成功",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指操作只有一部分完成、另一部分失败的情况，需要界面明确呈现。",
+                "example": "Design for partial success so users know which items were saved.",
+                "exampleTranslation": "要为部分成功做好设计，让用户知道哪些项目已保存。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_real_networks",
+                "lemma": "real networks",
+                "partOfSpeech": "noun",
+                "meaning": "真实网络环境",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户实际使用的网络条件，而非办公室里的快速连接。",
+                "example": "Test on real networks to catch problems that fast connections hide.",
+                "exampleTranslation": "在真实网络环境中测试，才能发现快速连接掩盖的问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_status_messages",
+                "lemma": "status messages",
+                "partOfSpeech": "noun",
+                "meaning": "状态消息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指界面用来告知用户当前进展或结果的消息。",
+                "example": "Status messages should be clear and accessible to everyone.",
+                "exampleTranslation": "状态消息应当清晰，并且对所有人都易于理解。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "fill the silence with worry and repeated taps",
+                "partOfSpeech": "phrase",
+                "meaning": "用担忧和反复点击填补沉默",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "形容加载状态缺乏信息时，用户因不确定而焦虑并反复操作。",
+                "example": "People fill the silence with worry and repeated taps.",
+                "exampleTranslation": "人们用担忧和反复点击来填补这段沉默。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "teaches users to distrust the interface",
+                "partOfSpeech": "phrase",
+                "meaning": "让用户学会不信任界面",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指不诚实的界面反馈会逐渐破坏用户对产品的信任。",
+                "example": "It teaches users to distrust the interface.",
+                "exampleTranslation": "它会让用户学会不信任界面。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "rough estimate",
+                "partOfSpeech": "noun",
+                "meaning": "粗略估计",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "不精确但能提供大致时间范围的估算，仅在系统有真实数据时使用。",
+                "example": "A rough estimate only when the system has real data to base it on.",
+                "exampleTranslation": "仅在系统有真实数据作为依据时才给出粗略估计。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_cancel_retry",
+                "lemma": "cancel, retry, or continue",
+                "partOfSpeech": "phrase",
+                "meaning": "取消、重试或继续",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "列举用户在慢连接下常见的三种主动选择，用于说明设计应提供哪些操作。",
+                "example": "On a slow connection, users often want to cancel, retry, or continue with something already loaded.",
+                "exampleTranslation": "在慢连接下，用户常常想取消、重试，或继续使用已经加载好的内容。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_sense_of_control",
+                "lemma": "a sense of control",
+                "partOfSpeech": "phrase",
+                "meaning": "掌控感",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户感到自己能够影响界面行为，而不是只能等待或离开。",
+                "example": "A cancel button that actually stops the request gives users a sense of control.",
+                "exampleTranslation": "真正能停止请求的取消按钮会给用户一种掌控感。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_dead_wait",
+                "lemma": "turn a dead wait into a useful moment",
+                "partOfSpeech": "phrase",
+                "meaning": "把无意义的等待变成有用的时刻",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述在等待期间提供有价值的内容或操作，避免用户干等。",
+                "example": "Even a simple option can turn a dead wait into a useful moment.",
+                "exampleTranslation": "即使是一个简单的选项，也能把无意义的等待变成有用的时刻。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_narrative_to_follow",
+                "lemma": "a narrative to follow",
+                "partOfSpeech": "phrase",
+                "meaning": "可跟随的叙述线索",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过连续变化的文字提示让用户理解加载进展，而不是面对静止的等待。",
+                "example": "A message like \"Loading your courses\" followed by \"This is taking longer than usual\" gives the user a narrative to follow.",
+                "exampleTranslation": "像“正在加载你的课程”之后接“这比平时耗时更长”这样的提示，能给用户一条可跟随的叙述线索。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_combine_them",
+                "lemma": "combine them",
+                "partOfSpeech": "phrase",
+                "meaning": "将它们组合使用",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指把骨架屏、旋转指示器和文字提示结合，按等待时长逐步升级反馈。",
+                "example": "A practical approach is to combine them.",
+                "exampleTranslation": "一种实用的方法是把它们组合起来。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_based_on_observation",
+                "lemma": "based on observation, not guesswork",
+                "partOfSpeech": "phrase",
+                "meaning": "基于观察而非猜测",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调阈值应来自对真实用户行为的观察，而不是凭感觉设定。",
+                "example": "The thresholds should be based on observation, not guesswork.",
+                "exampleTranslation": "这些阈值应当基于观察，而不是猜测。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_throws_away",
+                "lemma": "throws away useful information",
+                "partOfSpeech": "phrase",
+                "meaning": "丢弃有用信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用骨架屏替换整个列表会让用户失去已有内容，从而感觉等待更久。",
+                "example": "Replacing the whole list with a skeleton throws away useful information and makes the wait feel longer.",
+                "exampleTranslation": "用骨架屏替换整个列表会丢弃有用信息，并让等待感觉更久。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_clear_next_step",
+                "lemma": "a clear next step",
+                "partOfSpeech": "phrase",
+                "meaning": "明确的下一步操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指错误提示不仅要说明问题，还要告诉用户可以做什么，例如检查连接并重试。",
+                "example": "Timeouts deserve a clear message and a clear next step.",
+                "exampleTranslation": "超时应当有明确的提示和明确的下一步操作。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_generic_error_code",
+                "lemma": "a generic error code",
+                "partOfSpeech": "phrase",
+                "meaning": "笼统的错误代码",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指只给出编号而不说明原因或解决办法的错误提示，对用户帮助有限。",
+                "example": "Check your connection and try again is more useful than a generic error code.",
+                "exampleTranslation": "“检查你的连接并重试”比笼统的错误代码更有用。",
+                "category": "general"
+              },
+              {
+                "id": "c3_feel_trapped",
+                "lemma": "feel trapped",
+                "partOfSpeech": "phrase",
+                "meaning": "感到被困住、无路可走",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "形容用户因界面无法操作或没有退出方式而产生受困感。",
+                "example": "If the whole screen is blocked, users may feel trapped.",
+                "exampleTranslation": "如果整个屏幕都被挡住，用户可能会感到被困住。",
+                "category": "general"
+              },
+              {
+                "id": "c3_further_reading",
+                "lemma": "further reading",
+                "partOfSpeech": "noun",
+                "meaning": "延伸阅读",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指为想深入了解某主题的读者推荐的补充材料。",
+                "example": "The article ends with further reading for teams that want more detail.",
+                "exampleTranslation": "文章末尾为想了解更多细节的团队提供了延伸阅读。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 慢连接并非罕见的边缘情况"
+                  }
+                ],
+                "original": "## The slow connection is not a rare edge case"
+              },
+              {
+                "id": "p0002",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 Northwind Learning——一家为仓库员工提供短期培训课程的虚构公司——移动团队于三月发布了一份新的课程列表。在办公室 Wi-Fi 下，它感觉是瞬间加载的。但在现场，主管们经常在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "weak cellular signals",
+                    "termId": "c0_t1",
+                    "meaning": "微弱的蜂窝网络信号",
+                    "sentence": "In the field, where supervisors often used older phones on weak cellular signals, the same screen could take eight or ten seconds to show anything."
+                  },
+                  {
+                    "type": "text",
+                    "text": "下使用旧手机，同一个屏幕可能需要八到十秒才能显示任何内容。团队添加了一个加载指示器，所以没人认为屏幕坏了。然而支持工单不断到来：人们点击加载指示器、关闭应用，或者以为自己的账户丢失了课程列表。这个加载指示器在技术上正确，但在实际使用中毫无用处。"
+                  }
+                ],
+                "original": "At Northwind Learning, a fictional company that runs short training courses for warehouse staff, the mobile team shipped a new lesson list in March. On the office Wi-Fi it felt instant. In the field, where supervisors often used older phones on weak cellular signals, the same screen could take eight or ten seconds to show anything. The team had added a spinner, so nobody thought the screen was broken. Yet support tickets kept arriving: people tapped the spinner, closed the app, or assumed their account had lost the course list. The spinner was technically correct and practically useless."
+              },
+              {
+                "id": "p0003",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这是一个常见的陷阱。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "loading state",
+                    "termId": "c0_t2",
+                    "meaning": "加载状态",
+                    "sentence": "A loading state is often treated as a decoration added at the end of a feature, when it is really part of the interface's conversation with the user."
+                  },
+                  {
+                    "type": "text",
+                    "text": "常被当作功能末尾添加的装饰，而它实际上是界面与用户对话的一部分。在快速连接下，这段对话很短，几乎不可见。在慢速连接下，它成为用户的主要体验。如果加载状态没有说明正在发生什么、可能需要多久，或者用户在此期间可以做什么，人们就会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "fill the silence with worry and repeated taps",
+                    "termId": "c0_t3",
+                    "meaning": "用担忧和反复点击填补沉默",
+                    "sentence": "If the loading state says nothing about what is happening, how long it may take, or what the user can do meanwhile, people fill the silence with worry and repeated taps."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "This is a common trap. A loading state is often treated as a decoration added at the end of a feature, when it is really part of the interface's conversation with the user. On a fast connection, that conversation is short and almost invisible. On a slow connection, it becomes the main thing the user experiences. If the loading state says nothing about what is happening, how long it may take, or what the user can do meanwhile, people fill the silence with worry and repeated taps."
+              },
+              {
+                "id": "p0004",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第一步是停止把“慢”当作一种单一情况。一个请求可能因为网络弱、服务器繁忙，或者响应本身很大而变慢。每种原因都提示了不同的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "design response",
+                    "termId": "c0_t4",
+                    "meaning": "设计应对方案",
+                    "sentence": "Each cause suggests a different design response."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。弱网络可能在几秒内恢复；繁忙的服务器可能需要重试；较大的响应可能值得"
+                  },
+                  {
+                    "type": "term",
+                    "text": "splitting into smaller pieces",
+                    "termId": "c0_t5",
+                    "meaning": "拆分成更小的部分",
+                    "sentence": "A weak network may recover in a few seconds; a busy server may need a retry; a large response may be worth splitting into smaller pieces."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。单一的加载指示器把三种情况一视同仁。"
+                  }
+                ],
+                "original": "The first step is to stop thinking of \"slow\" as one condition. A request can be slow because the network is weak, because the server is busy, or because the response itself is large. Each cause suggests a different design response. A weak network may recover in a few seconds; a busy server may need a retry; a large response may be worth splitting into smaller pieces. A single spinner treats all three the same."
+              },
+              {
+                "id": "p0005",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 用户真正在问什么"
+                  }
+                ],
+                "original": "## What the user is actually asking"
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当屏幕正在加载时，用户往往会默默问三个问题。是有事情在发生，还是应用卡住了？这大概需要多久？以及在此期间，或者如果失败了，我能做什么？一个有用的加载状态至少回答前两个问题，理想情况下也回答第三个。"
+                  }
+                ],
+                "original": "When a screen is loading, users tend to ask three silent questions. Is something happening, or is the app frozen? How long will this take, roughly? And what can I do in the meantime, or if it fails? A useful loading state answers at least the first two, and ideally the third."
+              },
+              {
+                "id": "p0007",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "“有事情在发生”是最容易回答的，但即便是这一点也常常做得不好。角落里的小加载指示器在大屏幕上可能被忽略。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "full-screen overlay",
+                    "termId": "c0_t6",
+                    "meaning": "全屏遮罩层",
+                    "sentence": "A full-screen overlay may block controls the user could still use."
+                  },
+                  {
+                    "type": "text",
+                    "text": "可能会挡住用户仍可使用的控件。更好的模式通常是保持现有布局可见，只标记正在等待的区域。如果课程列表正在加载，页眉、搜索框和导航可以保持可用。这"
+                  },
+                  {
+                    "type": "term",
+                    "text": "preserves context",
+                    "termId": "c0_t7",
+                    "meaning": "保留上下文",
+                    "sentence": "This preserves context and reduces the feeling that the whole app has stopped."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并减少了整个应用已停止的感觉。"
+                  }
+                ],
+                "original": "\"Something is happening\" is the easiest to answer, but even this is often done poorly. A small spinner in a corner may be missed on a large screen. A full-screen overlay may block controls the user could still use. The better pattern is usually to keep the existing layout visible and mark only the region that is waiting. If the course list is loading, the header, search box, and navigation can remain usable. This preserves context and reduces the feeling that the whole app has stopped."
+              },
+              {
+                "id": "p0008",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第二个问题，关于持续时间，更难回答，因为我们常常不知道答案。显示一个跳到百分之九十然后等待的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "fake progress bar",
+                    "termId": "c0_t8",
+                    "meaning": "虚假进度条",
+                    "sentence": "Showing a fake progress bar that jumps to ninety percent and waits is worse than showing nothing, because it teaches users to distrust the interface."
+                  },
+                  {
+                    "type": "text",
+                    "text": "比什么都不显示更糟，因为它"
+                  },
+                  {
+                    "type": "term",
+                    "text": "teaches users to distrust the interface",
+                    "termId": "c0_t9",
+                    "meaning": "让用户学会不信任界面",
+                    "sentence": "Showing a fake progress bar that jumps to ninety percent and waits is worse than showing nothing, because it teaches users to distrust the interface."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。诚实的选项包括：在显示任何指示器之前短暂延迟、几秒后改变提示消息，以及仅在系统有真实数据作为依据时才给出"
+                  },
+                  {
+                    "type": "term",
+                    "text": "rough estimate",
+                    "termId": "c0_t10",
+                    "meaning": "粗略估计",
+                    "sentence": "Honest options include a short delay before showing any indicator, a message that changes after a few seconds, and a rough estimate only when the system has real data to base it on."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。例如，三秒后消息可能从“正在加载你的课程”变为“仍在加载。你的连接似乎很慢。”这不是精确估计，但它告诉用户应用已经意识到延迟。"
+                  }
+                ],
+                "original": "The second question, about duration, is harder because we often do not know the answer. Showing a fake progress bar that jumps to ninety percent and waits is worse than showing nothing, because it teaches users to distrust the interface. Honest options include a short delay before showing any indicator, a message that changes after a few seconds, and a rough estimate only when the system has real data to base it on. For example, after three seconds the message might change from \"Loading your courses\" to \"Still loading. Your connection seems slow.\" This is not a precise estimate, but it tells the user that the app is aware of the delay."
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三个问题关乎用户的掌控感。在慢连接下，用户常常想"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cancel, retry, or continue",
+                    "termId": "c1_t_cancel_retry",
+                    "meaning": "取消、重试或继续",
+                    "sentence": "On a slow connection, users often want to cancel, retry, or continue with something already loaded."
+                  },
+                  {
+                    "type": "text",
+                    "text": "使用已经加载好的内容。如果设计没有提供这些选项，用户唯一能做的就是等待或离开。一个真正能停止请求的取消按钮，以及一个在明确失败后出现的重试按钮，会给用户"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a sense of control",
+                    "termId": "c1_t_sense_of_control",
+                    "meaning": "掌控感",
+                    "sentence": "A cancel button that actually stops the request, and a retry button that appears after a clear failure, give users a sense of control."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。即使只是一个简单的“显示已保存课程”选项，也能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "turn a dead wait into a useful moment",
+                    "termId": "c1_t_dead_wait",
+                    "meaning": "把无意义的等待变成有用的时刻",
+                    "sentence": "Even a simple \"Show saved courses\" option can turn a dead wait into a useful moment."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The third question is about agency. On a slow connection, users often want to cancel, retry, or continue with something already loaded. If the design offers none of these, the only available action is to wait or leave. A cancel button that actually stops the request, and a retry button that appears after a clear failure, give users a sense of control. Even a simple \"Show saved courses\" option can turn a dead wait into a useful moment."
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 在骨架屏、旋转指示器和文字提示之间做选择"
+                  }
+                ],
+                "original": "## Choosing between skeletons, spinners, and text"
+              },
+              {
+                "id": "p0011",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "并不存在唯一正确的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "loading indicator",
+                    "termId": "c1_t_loading_indicator",
+                    "meaning": "加载指示器",
+                    "sentence": "There is no single correct loading indicator."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。选择取决于正在加载什么，以及用户对布局已经了解多少。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Skeleton screens",
+                    "termId": "c1_t_skeleton_screens",
+                    "meaning": "骨架屏",
+                    "sentence": "Skeleton screens, which show grey placeholders in the shape of the coming content, work well when the layout is stable and the content is predictable."
+                  },
+                  {
+                    "type": "text",
+                    "text": "会以即将出现的内容形状显示"
+                  },
+                  {
+                    "type": "term",
+                    "text": "grey placeholders",
+                    "termId": "c1_t_grey_placeholders",
+                    "meaning": "灰色占位符",
+                    "sentence": "Skeleton screens, which show grey placeholders in the shape of the coming content, work well when the layout is stable and the content is predictable."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，当布局稳定且内容可预测时效果很好。它们提供结构感，并"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reduce the jump",
+                    "termId": "c1_t_reduce_the_jump",
+                    "meaning": "减少内容出现时的跳动感",
+                    "sentence": "They give a sense of structure and reduce the jump when real content arrives."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但如果最终内容的形状不同，它们可能产生误导；如果持续太久且没有任何文字，它们会让人觉得页面坏了。"
+                  }
+                ],
+                "original": "There is no single correct loading indicator. The choice depends on what is loading and how much the user already knows about the layout. Skeleton screens, which show grey placeholders in the shape of the coming content, work well when the layout is stable and the content is predictable. They give a sense of structure and reduce the jump when real content arrives. But they can be misleading if the final content has a different shape, and they can feel like a broken page if they last too long without any text."
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "Spinners",
+                    "termId": "c1_t_spinners",
+                    "meaning": "旋转加载指示器",
+                    "sentence": "Spinners are compact and familiar, but they carry little information."
+                  },
+                  {
+                    "type": "text",
+                    "text": "紧凑且熟悉，但携带的信息很少。它们最适合"
+                  },
+                  {
+                    "type": "term",
+                    "text": "short waits inside a small region",
+                    "termId": "c1_t_short_waits",
+                    "meaning": "小区域内的短暂等待",
+                    "sentence": "They are best for short waits inside a small region, such as a button that submits a form."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，例如提交表单的按钮。对于整个页面或主要列表，单独使用旋转指示器通常太弱。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Text messages",
+                    "termId": "c1_t_text_messages",
+                    "meaning": "文字提示信息",
+                    "sentence": "Text messages are the most informative option, especially when they change over time."
+                  },
+                  {
+                    "type": "text",
+                    "text": "是信息量最大的选项，尤其是当它们随时间变化时。像“正在加载你的课程”之后接“这比平时耗时更长”这样的提示，能给用户"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a narrative to follow",
+                    "termId": "c1_t_narrative_to_follow",
+                    "meaning": "可跟随的叙述线索",
+                    "sentence": "A message like \"Loading your courses\" followed by \"This is taking longer than usual\" gives the user a narrative to follow."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Spinners are compact and familiar, but they carry little information. They are best for short waits inside a small region, such as a button that submits a form. For a whole page or a major list, a spinner alone is usually too weak. Text messages are the most informative option, especially when they change over time. A message like \"Loading your courses\" followed by \"This is taking longer than usual\" gives the user a narrative to follow."
+              },
+              {
+                "id": "p0013",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一种实用的方法是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "combine them",
+                    "termId": "c1_t_combine_them",
+                    "meaning": "将它们组合使用",
+                    "sentence": "A practical approach is to combine them."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。短暂等待时立即显示骨架屏或局部旋转指示器，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "after a threshold",
+                    "termId": "c1_t_threshold",
+                    "meaning": "超过某个阈值后",
+                    "sentence": "Show a skeleton or a local spinner immediately for short waits, then add a text message after a threshold, and finally offer a retry or cancel option after a longer threshold."
+                  },
+                  {
+                    "type": "text",
+                    "text": "添加文字提示，最后在更长的阈值后提供重试或取消选项。这些阈值应当"
+                  },
+                  {
+                    "type": "term",
+                    "text": "based on observation, not guesswork",
+                    "termId": "c1_t_based_on_observation",
+                    "meaning": "基于观察而非猜测",
+                    "sentence": "The thresholds should be based on observation, not guesswork."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。在 Northwind 案例中，团队观看了现场用户的录像，发现大多数点击旋转指示器的操作发生在四到六秒之间。他们把第一条提示设在三秒，把重试选项设在八秒。这些数字并非普遍适用，但方法是：观察真实用户在真实连接下的行为，并在困惑开始出现的地方设置变化。"
+                  }
+                ],
+                "original": "A practical approach is to combine them. Show a skeleton or a local spinner immediately for short waits, then add a text message after a threshold, and finally offer a retry or cancel option after a longer threshold. The thresholds should be based on observation, not guesswork. In the Northwind case, the team watched recordings of field users and found that most taps on the spinner happened between four and six seconds. They set the first message at three seconds and the retry option at eight. These numbers are not universal, but the method is: watch real users on real connections and place the changes where confusion begins."
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "区分"
+                  },
+                  {
+                    "type": "term",
+                    "text": "initial loading and refreshing",
+                    "termId": "c1_t_initial_loading",
+                    "meaning": "首次加载与刷新",
+                    "sentence": "It also helps to distinguish between initial loading and refreshing."
+                  },
+                  {
+                    "type": "text",
+                    "text": "也很有帮助。当用户"
+                  },
+                  {
+                    "type": "term",
+                    "text": "pulls to refresh",
+                    "termId": "c1_t_pulls_to_refresh",
+                    "meaning": "下拉刷新",
+                    "sentence": "When a user pulls to refresh a list they can already see, the old content should usually stay visible with a small indicator."
+                  },
+                  {
+                    "type": "text",
+                    "text": "一个已经能看到的列表时，旧内容通常应保持可见，并配一个小指示器。用骨架屏替换整个列表会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "throws away useful information",
+                    "termId": "c1_t_throws_away",
+                    "meaning": "丢弃有用信息",
+                    "sentence": "Replacing the whole list with a skeleton throws away useful information and makes the wait feel longer."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并让等待感觉更久。当屏幕为空且是首次加载时，骨架屏或文字提示是合适的，因为没有其他内容可显示。"
+                  }
+                ],
+                "original": "It also helps to distinguish between initial loading and refreshing. When a user pulls to refresh a list they can already see, the old content should usually stay visible with a small indicator. Replacing the whole list with a skeleton throws away useful information and makes the wait feel longer. When the screen is empty and loading for the first time, a skeleton or message is appropriate because there is nothing else to show."
+              },
+              {
+                "id": "p0015",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 为失败和部分成功而设计"
+                  }
+                ],
+                "original": "## Designing for failure and partial success"
+              },
+              {
+                "id": "p0016",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "慢连接很少会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "fail cleanly",
+                    "termId": "c1_t_fail_cleanly",
+                    "meaning": "干净利落地失败",
+                    "sentence": "Slow connections rarely fail cleanly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。请求可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "time out",
+                    "termId": "c1_t_time_out",
+                    "meaning": "超时",
+                    "sentence": "A request may time out after thirty seconds, or it may return a partial list, or it may succeed after the user has already given up."
+                  },
+                  {
+                    "type": "text",
+                    "text": "在三十秒后，也可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "return a partial list",
+                    "termId": "c1_t_partial_list",
+                    "meaning": "返回部分列表",
+                    "sentence": "A request may time out after thirty seconds, or it may return a partial list, or it may succeed after the user has already given up."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，还可能在用户已经放弃后才成功。加载状态应当为这些情况做好准备，而不是假设只有简单的成功或失败。"
+                  }
+                ],
+                "original": "Slow connections rarely fail cleanly. A request may time out after thirty seconds, or it may return a partial list, or it may succeed after the user has already given up. The loading state should prepare for these cases rather than assuming a simple success or failure."
+              },
+              {
+                "id": "p0017",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时应当有明确的提示和"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a clear next step",
+                    "termId": "c1_t_clear_next_step",
+                    "meaning": "明确的下一步操作",
+                    "sentence": "Timeouts deserve a clear message and a clear next step."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。“我们无法加载你的课程。请检查连接并重试”比"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a generic error code",
+                    "termId": "c1_t_generic_error_code",
+                    "meaning": "笼统的错误代码",
+                    "sentence": "Check your connection and try again\" is more useful than a generic error code."
+                  },
+                  {
+                    "type": "text",
+                    "text": "更有用。如果应用能自动重试，就应当告知用户，并在合理次数的尝试后停止。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Silent infinite retries",
+                    "termId": "c1_t_silent_infinite_retries",
+                    "meaning": "静默的无限重试",
+                    "sentence": "Silent infinite retries drain the battery and leave the user staring at a spinner that will never end."
+                  },
+                  {
+                    "type": "text",
+                    "text": "会耗尽电量，并让用户盯着一个永远不会结束的旋转指示器。"
+                  }
+                ],
+                "original": "Timeouts deserve a clear message and a clear next step. \"We could not load your courses. Check your connection and try again\" is more useful than a generic error code. If the app can retry automatically, it should say so, and it should stop after a reasonable number of attempts. Silent infinite retries drain the battery and leave the user staring at a spinner that will never end."
+              },
+              {
+                "id": "p0018",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "部分成功常常被忽视。假设课程列表已经加载，但进度徽章还没有。显示列表并附上一条小提示，比如“进度仍在加载”，要比阻塞整个屏幕更好。用户可以一边开始阅读，一边等待其余内容到达。这要求数据层暴露哪些部分已经就绪，虽然这是额外工作，但它能把慢连接从阻碍变成轻微不便。"
+                  }
+                ],
+                "original": "Partial success is often overlooked. Suppose the course list loads but the progress badges do not. Showing the list with a small note like \"Progress is still loading\" is better than blocking the whole screen. Users can start reading while the rest arrives. This requires the data layer to expose which parts are ready, which is extra work, but it turns a slow connection from a blocker into a minor inconvenience."
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "缓存是另一个强大的工具，不过它也有权衡。立即显示之前加载过的内容会让应用感觉很快，但也可能显示过时信息。设计应让数据新鲜度可见，例如通过时间戳或一个不显眼的“正在更新”标签。这样用户就能判断是否信任眼前的内容。在可能离线数小时的连接上，完全隐藏刷新状态是有风险的。"
+                  }
+                ],
+                "original": "Caching is another powerful tool, though it has trade-offs. Showing previously loaded content immediately makes the app feel fast, but it can also show stale information. The design should make the freshness visible, for example with a timestamp or a subtle \"Updating\" label. Users can then decide whether to trust what they see. Hiding the refresh entirely is risky on a connection that may be offline for hours."
+              },
+              {
+                "id": "p0020",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "无障碍在这里同样重要。状态消息应向屏幕阅读器播报，且不移动焦点；加载指示器也不应仅依赖颜色。一个只有视觉动画的旋转指示器，对看不见它的人不提供任何信息。在实时区域中放置简短的文字状态，可以解决许多用户的问题，而且往往能提升所有人的清晰度。"
+                  }
+                ],
+                "original": "Accessibility matters here as well. Status messages should be announced to screen readers without moving focus, and loading indicators should not rely on color alone. A spinner that is only a visual animation gives no information to someone who cannot see it. A short text status in a live region solves this for many users and often improves clarity for everyone."
+              },
+              {
+                "id": "p0021",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 一个小型决策框架"
+                  }
+                ],
+                "original": "## A small decision framework"
+              },
+              {
+                "id": "p0022",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当 Northwind 团队重新设计课程列表时，他们并没有从组件库开始。他们从一个问题开始：用户在每个时刻需要知道什么？他们写下了三种状态：等待首次响应、等待时间超过预期，以及失败。针对每种状态，他们列出了用户可能提出的问题，以及最小但有用的回答。"
+                  }
+                ],
+                "original": "When the Northwind team redesigned the lesson list, they did not start with a component library. They started with a question: what does the user need to know at each moment? They wrote down three states: waiting for the first response, waiting longer than expected, and failed. For each state they listed the user's likely question and the smallest useful answer."
+              },
+              {
+                "id": "p0023",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于第一种状态，他们保持页眉和搜索可见，并显示三行骨架占位，文字为“正在加载你的课程”。对于第二种状态，三秒后文字变为“仍在加载。你的连接似乎较慢。”，并出现一个取消按钮。对于第三种状态，在超时或网络错误后，骨架占位被一条简短消息、一个重试按钮，以及一个指向已保存课程的链接（如果有）取代。当显示缓存内容时，他们还添加了一个小小的“刚刚更新”标签。"
+                  }
+                ],
+                "original": "For the first state, they kept the header and search visible and showed three skeleton rows with the text \"Loading your courses.\" For the second, after three seconds, the text changed to \"Still loading. Your connection seems slow.\" and a cancel button appeared. For the third, after a timeout or a network error, the skeleton was replaced by a short message, a retry button, and a link to saved courses if any existed. They also added a small \"Updated just now\" label when cached content was shown."
+              },
+              {
+                "id": "p0024",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "代码改动并不大。一个小型状态机跟踪请求阶段和经过时间，视图根据该状态渲染不同消息。重要的不是代码，而是把时间视为界面一部分的决定。下面是他们所用计时逻辑的简化版本："
+                  }
+                ],
+                "original": "The code change was modest. A small state machine tracked the request phase and the elapsed time, and the view rendered different messages based on that state. The important part was not the code but the decision to treat time as part of the interface. Here is a simplified version of the timing logic they used:"
+              },
+              {
+                "id": "p0025",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```js\nconst SLOW_AFTER_MS = 3000;\nconst FAIL_AFTER_MS = 15000;\n\nfunction beginLoad(onStateChange) {\n  const started = Date.now();\n  const slowTimer = setTimeout(() => onStateChange('slow'), SLOW_AFTER_MS);\n  const failTimer = setTimeout(() => onStateChange('timeout'), FAIL_AFTER_MS);\n  return {\n    finish() { clearTimeout(slowTimer); clearTimeout(failTimer); },\n    elapsed() { return Date.now() - started; }\n  };\n}\n```"
+                  }
+                ],
+                "original": "```js\nconst SLOW_AFTER_MS = 3000;\nconst FAIL_AFTER_MS = 15000;\n\nfunction beginLoad(onStateChange) {\n  const started = Date.now();\n  const slowTimer = setTimeout(() => onStateChange('slow'), SLOW_AFTER_MS);\n  const failTimer = setTimeout(() => onStateChange('timeout'), FAIL_AFTER_MS);\n  return {\n    finish() { clearTimeout(slowTimer); clearTimeout(failTimer); },\n    elapsed() { return Date.now() - started; }\n  };\n}\n```"
+              },
+              {
+                "id": "p0026",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这并不是一个完整的解决方案。它不处理重试、取消或部分数据，而且这些阈值只适用于某一个产品。但它展示了核心思想：加载是一系列状态，而不是一个布尔值。"
+                  }
+                ],
+                "original": "This is not a complete solution. It does not handle retries, cancellation, or partial data, and the thresholds are specific to one product. But it shows the core idea: loading is a sequence of states, not a single boolean."
+              },
+              {
+                "id": "p0027",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点总结"
+                  }
+                ],
+                "original": "## What to take away"
+              },
+              {
+                "id": "p0028",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在慢速连接下，一个有用的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "loading state",
+                    "termId": "c3_loading_state",
+                    "meaning": "加载状态",
+                    "sentence": "A useful loading state on a slow connection is less about animation and more about communication."
+                  },
+                  {
+                    "type": "text",
+                    "text": "与其说关乎动画，不如说更关乎沟通。要让界面的其余部分保持可用，这样用户才不会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "feel trapped",
+                    "termId": "c3_feel_trapped",
+                    "meaning": "感到被困住、无路可走",
+                    "sentence": "Keep the rest of the interface usable so users do not feel trapped."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。要用诚实的消息而不是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "fake progress",
+                    "termId": "c3_fake_progress",
+                    "meaning": "虚假的进度提示",
+                    "sentence": "Answer the questions of whether something is happening and how long it may take, using honest messages rather than fake progress."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，回答“是否正在发生什么”以及“可能需要多久”这两个问题。当等待变长时，通过取消、重试或"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cached content",
+                    "termId": "c3_cached_content",
+                    "meaning": "缓存内容",
+                    "sentence": "Offer a way out through cancel, retry, or cached content when the wait becomes long."
+                  },
+                  {
+                    "type": "text",
+                    "text": "提供一条出路。要针对"
+                  },
+                  {
+                    "type": "term",
+                    "text": "partial success",
+                    "termId": "c3_partial_success",
+                    "meaning": "部分成功",
+                    "sentence": "Design for partial success and clear failure, because slow connections rarely behave cleanly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "和明确的失败进行设计，因为慢速连接很少表现得干净利落。还要在真实设备和"
+                  },
+                  {
+                    "type": "term",
+                    "text": "real networks",
+                    "termId": "c3_real_networks",
+                    "meaning": "真实网络环境",
+                    "sentence": "And test on real devices and real networks, watching where users actually become confused rather than guessing from a fast office connection."
+                  },
+                  {
+                    "type": "text",
+                    "text": "上进行测试，观察用户实际在哪里感到困惑，而不是凭办公室里的快速连接去猜测。"
+                  }
+                ],
+                "original": "A useful loading state on a slow connection is less about animation and more about communication. Keep the rest of the interface usable so users do not feel trapped. Answer the questions of whether something is happening and how long it may take, using honest messages rather than fake progress. Offer a way out through cancel, retry, or cached content when the wait becomes long. Design for partial success and clear failure, because slow connections rarely behave cleanly. And test on real devices and real networks, watching where users actually become confused rather than guessing from a fast office connection."
+              },
+              {
+                "id": "p0029",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "关于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "status messages",
+                    "termId": "c3_status_messages",
+                    "meaning": "状态消息",
+                    "sentence": "The suggested further reading on status messages is a good next step for teams who want to make these states accessible as well as clear."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的推荐"
+                  },
+                  {
+                    "type": "term",
+                    "text": "further reading",
+                    "termId": "c3_further_reading",
+                    "meaning": "延伸阅读",
+                    "sentence": "The suggested further reading on status messages is a good next step for teams who want to make these states accessible as well as clear."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，对于希望让这些状态既清晰又易于访问的团队来说，是很好的下一步。Northwind 的主要经验很简单：在慢速连接下，加载状态就是产品本身。要像对待它所等待的内容一样用心对待它。"
+                  }
+                ],
+                "original": "The suggested further reading on status messages is a good next step for teams who want to make these states accessible as well as clear. The main lesson from Northwind is simple: on a slow connection, the loading state is the product. Treat it with the same care as the content it is waiting for."
+              },
+              {
+                "id": "p0030",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-12-14T09:48:30.526Z",
+            "completionIds": [
+              "4de1222d-572b-45cc-b67a-551c62f032f6",
+              "8d5ad0f6-e8a1-408f-91be-2ccdd62f9d19",
+              "5196eb14-480f-48de-82d6-614db237f3b9",
+              "49cca27f-b26a-43ac-a75a-e8f6b9ff61e1",
+              "3c641641-d17f-42a4-8a50-0de92f9955f8"
+            ],
+            "inputTokens": 31052,
+            "outputTokens": 18155
+          }
+        },
+        "high": {
+          "content": {
+            "title": "慢速连接下的加载状态设计",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "weak cellular signals",
+                "partOfSpeech": "noun",
+                "meaning": "微弱的蜂窝网络信号",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指移动设备在偏远或室内区域接收到的蜂窝信号强度不足，常导致加载缓慢。",
+                "example": "Supervisors often used older phones on weak cellular signals.",
+                "exampleTranslation": "主管们经常在微弱的蜂窝信号下使用旧手机。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "loading state",
+                "partOfSpeech": "noun",
+                "meaning": "加载状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "界面在等待数据时向用户展示的状态，包括指示器、提示文案等。",
+                "example": "A loading state is often treated as a decoration added at the end of a feature.",
+                "exampleTranslation": "加载状态常被当作功能末尾添加的装饰。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "design response",
+                "partOfSpeech": "noun",
+                "meaning": "设计应对方案",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "针对特定问题或原因所采取的设计层面的解决方式。",
+                "example": "Each cause suggests a different design response.",
+                "exampleTranslation": "每种原因都提示了不同的设计应对方案。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "splitting into smaller pieces",
+                "partOfSpeech": "phrase",
+                "meaning": "拆分成更小的部分",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "将大块数据或响应分解为多个小请求，以改善加载体验。",
+                "example": "A large response may be worth splitting into smaller pieces.",
+                "exampleTranslation": "较大的响应可能值得拆分成更小的部分。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "full-screen overlay",
+                "partOfSpeech": "noun",
+                "meaning": "全屏遮罩层",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "覆盖整个屏幕的界面层，可能阻挡用户本可继续使用的控件。",
+                "example": "A full-screen overlay may block controls the user could still use.",
+                "exampleTranslation": "全屏遮罩层可能会挡住用户仍可使用的控件。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "preserves context",
+                "partOfSpeech": "verb",
+                "meaning": "保留上下文",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在加载时保持页面原有布局和可用元素，让用户不丢失当前操作环境。",
+                "example": "This preserves context and reduces the feeling that the whole app has stopped.",
+                "exampleTranslation": "这保留了上下文，并减少了整个应用已停止的感觉。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "fake progress bar",
+                "partOfSpeech": "noun",
+                "meaning": "虚假进度条",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "不反映真实加载进度的进度条，会使用户不信任界面。",
+                "example": "Showing a fake progress bar that jumps to ninety percent and waits is worse than showing nothing.",
+                "exampleTranslation": "显示一个跳到百分之九十然后等待的虚假进度条，比什么都不显示更糟。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_loading_indicator",
+                "lemma": "loading indicator",
+                "partOfSpeech": "noun",
+                "meaning": "加载指示器",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指界面中表示内容正在加载的视觉元素，如骨架屏、旋转指示器或文字提示。",
+                "example": "There is no single correct loading indicator.",
+                "exampleTranslation": "并不存在唯一正确的加载指示器。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_skeleton_screens",
+                "lemma": "skeleton screens",
+                "partOfSpeech": "noun",
+                "meaning": "骨架屏",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用灰色占位块模拟即将出现的内容布局，适合布局稳定、内容可预测的场景。",
+                "example": "Skeleton screens work well when the layout is stable and the content is predictable.",
+                "exampleTranslation": "当布局稳定且内容可预测时，骨架屏效果很好。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_grey_placeholders",
+                "lemma": "grey placeholders",
+                "partOfSpeech": "noun",
+                "meaning": "灰色占位符",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指骨架屏中用来表示内容位置的灰色块，帮助用户预判页面结构。",
+                "example": "Skeleton screens show grey placeholders in the shape of the coming content.",
+                "exampleTranslation": "骨架屏会以即将出现的内容形状显示灰色占位符。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_reduce_the_jump",
+                "lemma": "reduce the jump",
+                "partOfSpeech": "phrase",
+                "meaning": "减少内容出现时的跳动感",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过占位布局让真实内容到达时页面变化更平缓，避免突兀跳动。",
+                "example": "They give a sense of structure and reduce the jump when real content arrives.",
+                "exampleTranslation": "它们提供结构感，并减少真实内容到达时的跳动。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_spinners",
+                "lemma": "spinners",
+                "partOfSpeech": "noun",
+                "meaning": "旋转加载指示器",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指常见的圆形旋转图标，紧凑且熟悉，但携带的信息量较少。",
+                "example": "Spinners are compact and familiar, but they carry little information.",
+                "exampleTranslation": "旋转指示器紧凑且熟悉，但携带的信息很少。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_short_waits",
+                "lemma": "short waits inside a small region",
+                "partOfSpeech": "phrase",
+                "meaning": "小区域内的短暂等待",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指按钮或局部组件内的短时间加载，适合使用紧凑的旋转指示器。",
+                "example": "Spinners are best for short waits inside a small region, such as a button that submits a form.",
+                "exampleTranslation": "旋转指示器最适合小区域内的短暂等待，例如提交表单的按钮。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_text_messages",
+                "lemma": "text messages",
+                "partOfSpeech": "noun",
+                "meaning": "文字提示信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用文字说明加载状态，信息量最大，尤其适合随时间变化的提示。",
+                "example": "Text messages are the most informative option, especially when they change over time.",
+                "exampleTranslation": "文字提示是最具信息量的选项，尤其是当它们随时间变化时。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_threshold",
+                "lemma": "after a threshold",
+                "partOfSpeech": "phrase",
+                "meaning": "超过某个阈值后",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指等待时间达到设定界限后再改变界面反馈，避免过早打扰用户。",
+                "example": "Add a text message after a threshold, and finally offer a retry or cancel option after a longer threshold.",
+                "exampleTranslation": "超过一个阈值后添加文字提示，最后在更长的阈值后提供重试或取消选项。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_initial_loading",
+                "lemma": "initial loading and refreshing",
+                "partOfSpeech": "phrase",
+                "meaning": "首次加载与刷新",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "区分屏幕为空时的首次加载和已有内容时的刷新，两者应使用不同的反馈方式。",
+                "example": "It also helps to distinguish between initial loading and refreshing.",
+                "exampleTranslation": "区分首次加载和刷新也很有帮助。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_pulls_to_refresh",
+                "lemma": "pulls to refresh",
+                "partOfSpeech": "phrase",
+                "meaning": "下拉刷新",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户通过下拉手势刷新已有列表，此时旧内容通常应保持可见。",
+                "example": "When a user pulls to refresh a list they can already see, the old content should usually stay visible with a small indicator.",
+                "exampleTranslation": "当用户下拉刷新一个已经能看到的列表时，旧内容通常应保持可见，并配一个小指示器。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_fail_cleanly",
+                "lemma": "fail cleanly",
+                "partOfSpeech": "phrase",
+                "meaning": "干净利落地失败",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指请求以明确的成功或失败结束；慢连接下往往不会如此简单。",
+                "example": "Slow connections rarely fail cleanly.",
+                "exampleTranslation": "慢连接很少会干净利落地失败。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_time_out",
+                "lemma": "time out",
+                "partOfSpeech": "verb",
+                "meaning": "超时",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指请求在等待过久后未完成而终止，通常需要明确的提示和下一步操作。",
+                "example": "A request may time out after thirty seconds, or it may return a partial list.",
+                "exampleTranslation": "请求可能在三十秒后超时，也可能返回部分列表。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_partial_list",
+                "lemma": "return a partial list",
+                "partOfSpeech": "phrase",
+                "meaning": "返回部分列表",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指加载结果不完整，属于慢连接下常见的部分成功情况。",
+                "example": "A request may return a partial list, or it may succeed after the user has already given up.",
+                "exampleTranslation": "请求可能返回部分列表，也可能在用户已经放弃后才成功。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t_silent_infinite_retries",
+                "lemma": "silent infinite retries",
+                "partOfSpeech": "noun",
+                "meaning": "静默的无限重试",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用在后台不断重试却不告知用户，会耗电并让用户面对永不结束的加载状态。",
+                "example": "Silent infinite retries drain the battery and leave the user staring at a spinner that will never end.",
+                "exampleTranslation": "静默的无限重试会耗尽电量，并让用户盯着一个永远不会结束的旋转指示器。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_loading_state",
+                "lemma": "loading state",
+                "partOfSpeech": "noun",
+                "meaning": "加载状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指界面在等待内容或数据时呈现的状态，是产品体验的一部分。",
+                "example": "A clear loading state helps users understand that the app is still working.",
+                "exampleTranslation": "清晰的加载状态能帮助用户理解应用仍在工作。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_fake_progress",
+                "lemma": "fake progress",
+                "partOfSpeech": "noun",
+                "meaning": "虚假的进度提示",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指并不反映真实进展的进度条或进度信息，容易误导用户。",
+                "example": "Fake progress can damage trust when the wait keeps growing.",
+                "exampleTranslation": "当等待时间不断延长时，虚假的进度提示会损害信任。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_cached_content",
+                "lemma": "cached content",
+                "partOfSpeech": "noun",
+                "meaning": "缓存内容",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指此前已保存、可在网络缓慢时先展示的内容。",
+                "example": "Showing cached content gives users something useful while they wait.",
+                "exampleTranslation": "展示缓存内容能让用户在等待时看到有用的信息。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_partial_success",
+                "lemma": "partial success",
+                "partOfSpeech": "noun",
+                "meaning": "部分成功",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指操作只有一部分完成、另一部分失败的情况，需要界面明确呈现。",
+                "example": "Design for partial success so users know which items were saved.",
+                "exampleTranslation": "要为部分成功做好设计，让用户知道哪些项目已保存。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_real_networks",
+                "lemma": "real networks",
+                "partOfSpeech": "noun",
+                "meaning": "真实网络环境",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户实际使用的网络条件，而非办公室里的快速连接。",
+                "example": "Test on real networks to catch problems that fast connections hide.",
+                "exampleTranslation": "在真实网络环境中测试，才能发现快速连接掩盖的问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c3_status_messages",
+                "lemma": "status messages",
+                "partOfSpeech": "noun",
+                "meaning": "状态消息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指界面用来告知用户当前进展或结果的消息。",
+                "example": "Status messages should be clear and accessible to everyone.",
+                "exampleTranslation": "状态消息应当清晰，并且对所有人都易于理解。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "fill the silence with worry and repeated taps",
+                "partOfSpeech": "phrase",
+                "meaning": "用担忧和反复点击填补沉默",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "形容加载状态缺乏信息时，用户因不确定而焦虑并反复操作。",
+                "example": "People fill the silence with worry and repeated taps.",
+                "exampleTranslation": "人们用担忧和反复点击来填补这段沉默。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "teaches users to distrust the interface",
+                "partOfSpeech": "phrase",
+                "meaning": "让用户学会不信任界面",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指不诚实的界面反馈会逐渐破坏用户对产品的信任。",
+                "example": "It teaches users to distrust the interface.",
+                "exampleTranslation": "它会让用户学会不信任界面。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "rough estimate",
+                "partOfSpeech": "noun",
+                "meaning": "粗略估计",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "不精确但能提供大致时间范围的估算，仅在系统有真实数据时使用。",
+                "example": "A rough estimate only when the system has real data to base it on.",
+                "exampleTranslation": "仅在系统有真实数据作为依据时才给出粗略估计。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_cancel_retry",
+                "lemma": "cancel, retry, or continue",
+                "partOfSpeech": "phrase",
+                "meaning": "取消、重试或继续",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "列举用户在慢连接下常见的三种主动选择，用于说明设计应提供哪些操作。",
+                "example": "On a slow connection, users often want to cancel, retry, or continue with something already loaded.",
+                "exampleTranslation": "在慢连接下，用户常常想取消、重试，或继续使用已经加载好的内容。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_sense_of_control",
+                "lemma": "a sense of control",
+                "partOfSpeech": "phrase",
+                "meaning": "掌控感",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户感到自己能够影响界面行为，而不是只能等待或离开。",
+                "example": "A cancel button that actually stops the request gives users a sense of control.",
+                "exampleTranslation": "真正能停止请求的取消按钮会给用户一种掌控感。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_dead_wait",
+                "lemma": "turn a dead wait into a useful moment",
+                "partOfSpeech": "phrase",
+                "meaning": "把无意义的等待变成有用的时刻",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述在等待期间提供有价值的内容或操作，避免用户干等。",
+                "example": "Even a simple option can turn a dead wait into a useful moment.",
+                "exampleTranslation": "即使是一个简单的选项，也能把无意义的等待变成有用的时刻。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_narrative_to_follow",
+                "lemma": "a narrative to follow",
+                "partOfSpeech": "phrase",
+                "meaning": "可跟随的叙述线索",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过连续变化的文字提示让用户理解加载进展，而不是面对静止的等待。",
+                "example": "A message like \"Loading your courses\" followed by \"This is taking longer than usual\" gives the user a narrative to follow.",
+                "exampleTranslation": "像“正在加载你的课程”之后接“这比平时耗时更长”这样的提示，能给用户一条可跟随的叙述线索。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_combine_them",
+                "lemma": "combine them",
+                "partOfSpeech": "phrase",
+                "meaning": "将它们组合使用",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指把骨架屏、旋转指示器和文字提示结合，按等待时长逐步升级反馈。",
+                "example": "A practical approach is to combine them.",
+                "exampleTranslation": "一种实用的方法是把它们组合起来。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_based_on_observation",
+                "lemma": "based on observation, not guesswork",
+                "partOfSpeech": "phrase",
+                "meaning": "基于观察而非猜测",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调阈值应来自对真实用户行为的观察，而不是凭感觉设定。",
+                "example": "The thresholds should be based on observation, not guesswork.",
+                "exampleTranslation": "这些阈值应当基于观察，而不是猜测。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_throws_away",
+                "lemma": "throws away useful information",
+                "partOfSpeech": "phrase",
+                "meaning": "丢弃有用信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用骨架屏替换整个列表会让用户失去已有内容，从而感觉等待更久。",
+                "example": "Replacing the whole list with a skeleton throws away useful information and makes the wait feel longer.",
+                "exampleTranslation": "用骨架屏替换整个列表会丢弃有用信息，并让等待感觉更久。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_clear_next_step",
+                "lemma": "a clear next step",
+                "partOfSpeech": "phrase",
+                "meaning": "明确的下一步操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指错误提示不仅要说明问题，还要告诉用户可以做什么，例如检查连接并重试。",
+                "example": "Timeouts deserve a clear message and a clear next step.",
+                "exampleTranslation": "超时应当有明确的提示和明确的下一步操作。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t_generic_error_code",
+                "lemma": "a generic error code",
+                "partOfSpeech": "phrase",
+                "meaning": "笼统的错误代码",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指只给出编号而不说明原因或解决办法的错误提示，对用户帮助有限。",
+                "example": "Check your connection and try again is more useful than a generic error code.",
+                "exampleTranslation": "“检查你的连接并重试”比笼统的错误代码更有用。",
+                "category": "general"
+              },
+              {
+                "id": "c3_feel_trapped",
+                "lemma": "feel trapped",
+                "partOfSpeech": "phrase",
+                "meaning": "感到被困住、无路可走",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "形容用户因界面无法操作或没有退出方式而产生受困感。",
+                "example": "If the whole screen is blocked, users may feel trapped.",
+                "exampleTranslation": "如果整个屏幕都被挡住，用户可能会感到被困住。",
+                "category": "general"
+              },
+              {
+                "id": "c3_further_reading",
+                "lemma": "further reading",
+                "partOfSpeech": "noun",
+                "meaning": "延伸阅读",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指为想深入了解某主题的读者推荐的补充材料。",
+                "example": "The article ends with further reading for teams that want more detail.",
+                "exampleTranslation": "文章末尾为想了解更多细节的团队提供了延伸阅读。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 慢连接并非罕见的边缘情况"
+                  }
+                ],
+                "original": "## The slow connection is not a rare edge case"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 Northwind Learning——一家为仓库员工提供短期培训课程的虚构公司——移动团队于三月发布了一份新的课程列表。在办公室 Wi-Fi 下，它感觉是瞬间加载的。但在现场，主管们经常在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "weak cellular signals",
+                    "termId": "c0_t1",
+                    "meaning": "微弱的蜂窝网络信号",
+                    "sentence": "In the field, where supervisors often used older phones on weak cellular signals, the same screen could take eight or ten seconds to show anything."
+                  },
+                  {
+                    "type": "text",
+                    "text": "下使用旧手机，同一个屏幕可能需要八到十秒才能显示任何内容。团队添加了一个加载指示器，所以没人认为屏幕坏了。然而支持工单不断到来：人们点击加载指示器、关闭应用，或者以为自己的账户丢失了课程列表。这个加载指示器在技术上正确，但在实际使用中毫无用处。"
+                  }
+                ],
+                "original": "At Northwind Learning, a fictional company that runs short training courses for warehouse staff, the mobile team shipped a new lesson list in March. On the office Wi-Fi it felt instant. In the field, where supervisors often used older phones on weak cellular signals, the same screen could take eight or ten seconds to show anything. The team had added a spinner, so nobody thought the screen was broken. Yet support tickets kept arriving: people tapped the spinner, closed the app, or assumed their account had lost the course list. The spinner was technically correct and practically useless."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这是一个常见的陷阱。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "loading state",
+                    "termId": "c0_t2",
+                    "meaning": "加载状态",
+                    "sentence": "A loading state is often treated as a decoration added at the end of a feature, when it is really part of the interface's conversation with the user."
+                  },
+                  {
+                    "type": "text",
+                    "text": "常被当作功能末尾添加的装饰，而它实际上是界面与用户对话的一部分。在快速连接下，这段对话很短，几乎不可见。在慢速连接下，它成为用户的主要体验。如果加载状态没有说明正在发生什么、可能需要多久，或者用户在此期间可以做什么，人们就会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "fill the silence with worry and repeated taps",
+                    "termId": "c0_t3",
+                    "meaning": "用担忧和反复点击填补沉默",
+                    "sentence": "If the loading state says nothing about what is happening, how long it may take, or what the user can do meanwhile, people fill the silence with worry and repeated taps."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "This is a common trap. A loading state is often treated as a decoration added at the end of a feature, when it is really part of the interface's conversation with the user. On a fast connection, that conversation is short and almost invisible. On a slow connection, it becomes the main thing the user experiences. If the loading state says nothing about what is happening, how long it may take, or what the user can do meanwhile, people fill the silence with worry and repeated taps."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第一步是停止把“慢”当作一种单一情况。一个请求可能因为网络弱、服务器繁忙，或者响应本身很大而变慢。每种原因都提示了不同的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "design response",
+                    "termId": "c0_t4",
+                    "meaning": "设计应对方案",
+                    "sentence": "Each cause suggests a different design response."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。弱网络可能在几秒内恢复；繁忙的服务器可能需要重试；较大的响应可能值得"
+                  },
+                  {
+                    "type": "term",
+                    "text": "splitting into smaller pieces",
+                    "termId": "c0_t5",
+                    "meaning": "拆分成更小的部分",
+                    "sentence": "A weak network may recover in a few seconds; a busy server may need a retry; a large response may be worth splitting into smaller pieces."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。单一的加载指示器把三种情况一视同仁。"
+                  }
+                ],
+                "original": "The first step is to stop thinking of \"slow\" as one condition. A request can be slow because the network is weak, because the server is busy, or because the response itself is large. Each cause suggests a different design response. A weak network may recover in a few seconds; a busy server may need a retry; a large response may be worth splitting into smaller pieces. A single spinner treats all three the same."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 用户真正在问什么"
+                  }
+                ],
+                "original": "## What the user is actually asking"
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当屏幕正在加载时，用户往往会默默问三个问题。Is something happening, or is the app frozen? 这大概需要多久？And what can I do in the meantime, or if it fails? 一个有用的加载状态至少回答前两个问题，理想情况下也回答第三个。"
+                  }
+                ],
+                "original": "When a screen is loading, users tend to ask three silent questions. Is something happening, or is the app frozen? How long will this take, roughly? And what can I do in the meantime, or if it fails? A useful loading state answers at least the first two, and ideally the third."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "“有事情在发生”是最容易回答的，但即便是这一点也常常做得不好。角落里的小加载指示器在大屏幕上可能被忽略。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "full-screen overlay",
+                    "termId": "c0_t6",
+                    "meaning": "全屏遮罩层",
+                    "sentence": "A full-screen overlay may block controls the user could still use."
+                  },
+                  {
+                    "type": "text",
+                    "text": "可能会挡住用户仍可使用的控件。更好的模式通常是保持现有布局可见，只标记正在等待的区域。如果课程列表正在加载，页眉、搜索框和导航可以保持可用。这"
+                  },
+                  {
+                    "type": "term",
+                    "text": "preserves context",
+                    "termId": "c0_t7",
+                    "meaning": "保留上下文",
+                    "sentence": "This preserves context and reduces the feeling that the whole app has stopped."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并减少了整个应用已停止的感觉。"
+                  }
+                ],
+                "original": "\"Something is happening\" is the easiest to answer, but even this is often done poorly. A small spinner in a corner may be missed on a large screen. A full-screen overlay may block controls the user could still use. The better pattern is usually to keep the existing layout visible and mark only the region that is waiting. If the course list is loading, the header, search box, and navigation can remain usable. This preserves context and reduces the feeling that the whole app has stopped."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第二个问题，关于持续时间，更难回答，因为我们常常不知道答案。显示一个跳到百分之九十然后等待的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "fake progress bar",
+                    "termId": "c0_t8",
+                    "meaning": "虚假进度条",
+                    "sentence": "Showing a fake progress bar that jumps to ninety percent and waits is worse than showing nothing, because it teaches users to distrust the interface."
+                  },
+                  {
+                    "type": "text",
+                    "text": "比什么都不显示更糟，因为它"
+                  },
+                  {
+                    "type": "term",
+                    "text": "teaches users to distrust the interface",
+                    "termId": "c0_t9",
+                    "meaning": "让用户学会不信任界面",
+                    "sentence": "Showing a fake progress bar that jumps to ninety percent and waits is worse than showing nothing, because it teaches users to distrust the interface."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。诚实的选项包括：在显示任何指示器之前短暂延迟、几秒后改变提示消息，以及仅在系统有真实数据作为依据时才给出"
+                  },
+                  {
+                    "type": "term",
+                    "text": "rough estimate",
+                    "termId": "c0_t10",
+                    "meaning": "粗略估计",
+                    "sentence": "Honest options include a short delay before showing any indicator, a message that changes after a few seconds, and a rough estimate only when the system has real data to base it on."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。例如，三秒后消息可能从“正在加载你的课程”变为“仍在加载。你的连接似乎很慢。”这不是精确估计，但它告诉用户应用已经意识到延迟。"
+                  }
+                ],
+                "original": "The second question, about duration, is harder because we often do not know the answer. Showing a fake progress bar that jumps to ninety percent and waits is worse than showing nothing, because it teaches users to distrust the interface. Honest options include a short delay before showing any indicator, a message that changes after a few seconds, and a rough estimate only when the system has real data to base it on. For example, after three seconds the message might change from \"Loading your courses\" to \"Still loading. Your connection seems slow.\" This is not a precise estimate, but it tells the user that the app is aware of the delay."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三个问题关乎用户的掌控感。在慢连接下，用户常常想"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cancel, retry, or continue",
+                    "termId": "c1_t_cancel_retry",
+                    "meaning": "取消、重试或继续",
+                    "sentence": "On a slow connection, users often want to cancel, retry, or continue with something already loaded."
+                  },
+                  {
+                    "type": "text",
+                    "text": "使用已经加载好的内容。如果设计没有提供这些选项，用户唯一能做的就是等待或离开。一个真正能停止请求的取消按钮，以及一个在明确失败后出现的重试按钮，会给用户"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a sense of control",
+                    "termId": "c1_t_sense_of_control",
+                    "meaning": "掌控感",
+                    "sentence": "A cancel button that actually stops the request, and a retry button that appears after a clear failure, give users a sense of control."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。即使只是一个简单的“显示已保存课程”选项，也能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "turn a dead wait into a useful moment",
+                    "termId": "c1_t_dead_wait",
+                    "meaning": "把无意义的等待变成有用的时刻",
+                    "sentence": "Even a simple \"Show saved courses\" option can turn a dead wait into a useful moment."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The third question is about agency. On a slow connection, users often want to cancel, retry, or continue with something already loaded. If the design offers none of these, the only available action is to wait or leave. A cancel button that actually stops the request, and a retry button that appears after a clear failure, give users a sense of control. Even a simple \"Show saved courses\" option can turn a dead wait into a useful moment."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 在骨架屏、旋转指示器和文字提示之间做选择"
+                  }
+                ],
+                "original": "## Choosing between skeletons, spinners, and text"
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "并不存在唯一正确的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "loading indicator",
+                    "termId": "c1_t_loading_indicator",
+                    "meaning": "加载指示器",
+                    "sentence": "There is no single correct loading indicator."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。选择取决于正在加载什么，以及用户对布局已经了解多少。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Skeleton screens",
+                    "termId": "c1_t_skeleton_screens",
+                    "meaning": "骨架屏",
+                    "sentence": "Skeleton screens, which show grey placeholders in the shape of the coming content, work well when the layout is stable and the content is predictable."
+                  },
+                  {
+                    "type": "text",
+                    "text": "会以即将出现的内容形状显示"
+                  },
+                  {
+                    "type": "term",
+                    "text": "grey placeholders",
+                    "termId": "c1_t_grey_placeholders",
+                    "meaning": "灰色占位符",
+                    "sentence": "Skeleton screens, which show grey placeholders in the shape of the coming content, work well when the layout is stable and the content is predictable."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，当布局稳定且内容可预测时效果很好。它们提供结构感，并"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reduce the jump",
+                    "termId": "c1_t_reduce_the_jump",
+                    "meaning": "减少内容出现时的跳动感",
+                    "sentence": "They give a sense of structure and reduce the jump when real content arrives."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但如果最终内容的形状不同，它们可能产生误导；如果持续太久且没有任何文字，它们会让人觉得页面坏了。"
+                  }
+                ],
+                "original": "There is no single correct loading indicator. The choice depends on what is loading and how much the user already knows about the layout. Skeleton screens, which show grey placeholders in the shape of the coming content, work well when the layout is stable and the content is predictable. They give a sense of structure and reduce the jump when real content arrives. But they can be misleading if the final content has a different shape, and they can feel like a broken page if they last too long without any text."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "Spinners",
+                    "termId": "c1_t_spinners",
+                    "meaning": "旋转加载指示器",
+                    "sentence": "Spinners are compact and familiar, but they carry little information."
+                  },
+                  {
+                    "type": "text",
+                    "text": "紧凑且熟悉，但携带的信息很少。它们最适合"
+                  },
+                  {
+                    "type": "term",
+                    "text": "short waits inside a small region",
+                    "termId": "c1_t_short_waits",
+                    "meaning": "小区域内的短暂等待",
+                    "sentence": "They are best for short waits inside a small region, such as a button that submits a form."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，例如提交表单的按钮。对于整个页面或主要列表，单独使用旋转指示器通常太弱。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Text messages",
+                    "termId": "c1_t_text_messages",
+                    "meaning": "文字提示信息",
+                    "sentence": "Text messages are the most informative option, especially when they change over time."
+                  },
+                  {
+                    "type": "text",
+                    "text": "是信息量最大的选项，尤其是当它们随时间变化时。像“正在加载你的课程”之后接“这比平时耗时更长”这样的提示，能给用户"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a narrative to follow",
+                    "termId": "c1_t_narrative_to_follow",
+                    "meaning": "可跟随的叙述线索",
+                    "sentence": "A message like \"Loading your courses\" followed by \"This is taking longer than usual\" gives the user a narrative to follow."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Spinners are compact and familiar, but they carry little information. They are best for short waits inside a small region, such as a button that submits a form. For a whole page or a major list, a spinner alone is usually too weak. Text messages are the most informative option, especially when they change over time. A message like \"Loading your courses\" followed by \"This is taking longer than usual\" gives the user a narrative to follow."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一种实用的方法是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "combine them",
+                    "termId": "c1_t_combine_them",
+                    "meaning": "将它们组合使用",
+                    "sentence": "A practical approach is to combine them."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。短暂等待时立即显示骨架屏或局部旋转指示器，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "after a threshold",
+                    "termId": "c1_t_threshold",
+                    "meaning": "超过某个阈值后",
+                    "sentence": "Show a skeleton or a local spinner immediately for short waits, then add a text message after a threshold, and finally offer a retry or cancel option after a longer threshold."
+                  },
+                  {
+                    "type": "text",
+                    "text": "添加文字提示，最后在更长的阈值后提供重试或取消选项。这些阈值应当"
+                  },
+                  {
+                    "type": "term",
+                    "text": "based on observation, not guesswork",
+                    "termId": "c1_t_based_on_observation",
+                    "meaning": "基于观察而非猜测",
+                    "sentence": "The thresholds should be based on observation, not guesswork."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。在 Northwind 案例中，团队观看了现场用户的录像，发现大多数点击旋转指示器的操作发生在四到六秒之间。他们把第一条提示设在三秒，把重试选项设在八秒。这些数字并非普遍适用，但方法是：观察真实用户在真实连接下的行为，并在困惑开始出现的地方设置变化。"
+                  }
+                ],
+                "original": "A practical approach is to combine them. Show a skeleton or a local spinner immediately for short waits, then add a text message after a threshold, and finally offer a retry or cancel option after a longer threshold. The thresholds should be based on observation, not guesswork. In the Northwind case, the team watched recordings of field users and found that most taps on the spinner happened between four and six seconds. They set the first message at three seconds and the retry option at eight. These numbers are not universal, but the method is: watch real users on real connections and place the changes where confusion begins."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "区分"
+                  },
+                  {
+                    "type": "term",
+                    "text": "initial loading and refreshing",
+                    "termId": "c1_t_initial_loading",
+                    "meaning": "首次加载与刷新",
+                    "sentence": "It also helps to distinguish between initial loading and refreshing."
+                  },
+                  {
+                    "type": "text",
+                    "text": "也很有帮助。当用户"
+                  },
+                  {
+                    "type": "term",
+                    "text": "pulls to refresh",
+                    "termId": "c1_t_pulls_to_refresh",
+                    "meaning": "下拉刷新",
+                    "sentence": "When a user pulls to refresh a list they can already see, the old content should usually stay visible with a small indicator."
+                  },
+                  {
+                    "type": "text",
+                    "text": "一个已经能看到的列表时，旧内容通常应保持可见，并配一个小指示器。用骨架屏替换整个列表会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "throws away useful information",
+                    "termId": "c1_t_throws_away",
+                    "meaning": "丢弃有用信息",
+                    "sentence": "Replacing the whole list with a skeleton throws away useful information and makes the wait feel longer."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并让等待感觉更久。当屏幕为空且是首次加载时，骨架屏或文字提示是合适的，因为没有其他内容可显示。"
+                  }
+                ],
+                "original": "It also helps to distinguish between initial loading and refreshing. When a user pulls to refresh a list they can already see, the old content should usually stay visible with a small indicator. Replacing the whole list with a skeleton throws away useful information and makes the wait feel longer. When the screen is empty and loading for the first time, a skeleton or message is appropriate because there is nothing else to show."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 为失败和部分成功而设计"
+                  }
+                ],
+                "original": "## Designing for failure and partial success"
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "慢连接很少会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "fail cleanly",
+                    "termId": "c1_t_fail_cleanly",
+                    "meaning": "干净利落地失败",
+                    "sentence": "Slow connections rarely fail cleanly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。请求可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "time out",
+                    "termId": "c1_t_time_out",
+                    "meaning": "超时",
+                    "sentence": "A request may time out after thirty seconds, or it may return a partial list, or it may succeed after the user has already given up."
+                  },
+                  {
+                    "type": "text",
+                    "text": "在三十秒后，也可能"
+                  },
+                  {
+                    "type": "term",
+                    "text": "return a partial list",
+                    "termId": "c1_t_partial_list",
+                    "meaning": "返回部分列表",
+                    "sentence": "A request may time out after thirty seconds, or it may return a partial list, or it may succeed after the user has already given up."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，还可能在用户已经放弃后才成功。加载状态应当为这些情况做好准备，而不是假设只有简单的成功或失败。"
+                  }
+                ],
+                "original": "Slow connections rarely fail cleanly. A request may time out after thirty seconds, or it may return a partial list, or it may succeed after the user has already given up. The loading state should prepare for these cases rather than assuming a simple success or failure."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "超时应当有明确的提示和"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a clear next step",
+                    "termId": "c1_t_clear_next_step",
+                    "meaning": "明确的下一步操作",
+                    "sentence": "Timeouts deserve a clear message and a clear next step."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。“我们无法加载你的课程。请检查连接并重试”比"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a generic error code",
+                    "termId": "c1_t_generic_error_code",
+                    "meaning": "笼统的错误代码",
+                    "sentence": "Check your connection and try again\" is more useful than a generic error code."
+                  },
+                  {
+                    "type": "text",
+                    "text": "更有用。如果应用能自动重试，就应当告知用户，并在合理次数的尝试后停止。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Silent infinite retries",
+                    "termId": "c1_t_silent_infinite_retries",
+                    "meaning": "静默的无限重试",
+                    "sentence": "Silent infinite retries drain the battery and leave the user staring at a spinner that will never end."
+                  },
+                  {
+                    "type": "text",
+                    "text": "会耗尽电量，并让用户盯着一个永远不会结束的旋转指示器。"
+                  }
+                ],
+                "original": "Timeouts deserve a clear message and a clear next step. \"We could not load your courses. Check your connection and try again\" is more useful than a generic error code. If the app can retry automatically, it should say so, and it should stop after a reasonable number of attempts. Silent infinite retries drain the battery and leave the user staring at a spinner that will never end."
+              },
+              {
+                "id": "p0018",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Partial success is often overlooked. 假设课程列表已经加载，但进度徽章还没有。显示列表并附上一条小提示，比如“进度仍在加载”，要比阻塞整个屏幕更好。用户可以一边开始阅读，一边等待其余内容到达。这要求数据层暴露哪些部分已经就绪，虽然这是额外工作，但它能把慢连接从阻碍变成轻微不便。"
+                  }
+                ],
+                "original": "Partial success is often overlooked. Suppose the course list loads but the progress badges do not. Showing the list with a small note like \"Progress is still loading\" is better than blocking the whole screen. Users can start reading while the rest arrives. This requires the data layer to expose which parts are ready, which is extra work, but it turns a slow connection from a blocker into a minor inconvenience."
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "缓存是另一个强大的工具，不过它也有权衡。立即显示之前加载过的内容会让应用感觉很快，但也可能显示过时信息。设计应让数据新鲜度可见，例如通过时间戳或一个不显眼的“正在更新”标签。Users can then decide whether to trust what they see. 在可能离线数小时的连接上，完全隐藏刷新状态是有风险的。"
+                  }
+                ],
+                "original": "Caching is another powerful tool, though it has trade-offs. Showing previously loaded content immediately makes the app feel fast, but it can also show stale information. The design should make the freshness visible, for example with a timestamp or a subtle \"Updating\" label. Users can then decide whether to trust what they see. Hiding the refresh entirely is risky on a connection that may be offline for hours."
+              },
+              {
+                "id": "p0020",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "无障碍在这里同样重要。状态消息应向屏幕阅读器播报，且不移动焦点；加载指示器也不应仅依赖颜色。一个只有视觉动画的旋转指示器，对看不见它的人不提供任何信息。A short text status in a live region solves this for many users and often improves clarity for everyone."
+                  }
+                ],
+                "original": "Accessibility matters here as well. Status messages should be announced to screen readers without moving focus, and loading indicators should not rely on color alone. A spinner that is only a visual animation gives no information to someone who cannot see it. A short text status in a live region solves this for many users and often improves clarity for everyone."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 一个小型决策框架"
+                  }
+                ],
+                "original": "## A small decision framework"
+              },
+              {
+                "id": "p0022",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当 Northwind 团队重新设计课程列表时，they did not start with a component library. 他们从一个问题开始：what does the user need to know at each moment? 他们写下了三种状态：waiting for the first response, waiting longer than expected, and failed. 针对每种状态，他们列出了用户可能提出的问题，以及最小但有用的回答。"
+                  }
+                ],
+                "original": "When the Northwind team redesigned the lesson list, they did not start with a component library. They started with a question: what does the user need to know at each moment? They wrote down three states: waiting for the first response, waiting longer than expected, and failed. For each state they listed the user's likely question and the smallest useful answer."
+              },
+              {
+                "id": "p0023",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于第一种状态，他们保持页眉和搜索可见，并显示三行骨架占位，文字为“Loading your courses.” 对于第二种状态，三秒后文字变为“Still loading. Your connection seems slow.”，并出现一个取消按钮。对于第三种状态，在超时或网络错误后，骨架占位被一条简短消息、一个重试按钮，以及一个指向已保存课程的链接（如果有）取代。They also added a small \"Updated just now\" label when cached content was shown."
+                  }
+                ],
+                "original": "For the first state, they kept the header and search visible and showed three skeleton rows with the text \"Loading your courses.\" For the second, after three seconds, the text changed to \"Still loading. Your connection seems slow.\" and a cancel button appeared. For the third, after a timeout or a network error, the skeleton was replaced by a short message, a retry button, and a link to saved courses if any existed. They also added a small \"Updated just now\" label when cached content was shown."
+              },
+              {
+                "id": "p0024",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The code change was modest. 一个小型状态机跟踪请求阶段和经过时间，视图根据该状态渲染不同消息。重要的不是代码，而是把时间视为界面一部分的决定。下面是他们所用计时逻辑的简化版本："
+                  }
+                ],
+                "original": "The code change was modest. A small state machine tracked the request phase and the elapsed time, and the view rendered different messages based on that state. The important part was not the code but the decision to treat time as part of the interface. Here is a simplified version of the timing logic they used:"
+              },
+              {
+                "id": "p0025",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "```js\nconst SLOW_AFTER_MS = 3000;\nconst FAIL_AFTER_MS = 15000;\n\nfunction beginLoad(onStateChange) {\n  const started = Date.now();\n  const slowTimer = setTimeout(() => onStateChange('slow'), SLOW_AFTER_MS);\n  const failTimer = setTimeout(() => onStateChange('timeout'), FAIL_AFTER_MS);\n  return {\n    finish() { clearTimeout(slowTimer); clearTimeout(failTimer); },\n    elapsed() { return Date.now() - started; }\n  };\n}\n```"
+                  }
+                ],
+                "original": "```js\nconst SLOW_AFTER_MS = 3000;\nconst FAIL_AFTER_MS = 15000;\n\nfunction beginLoad(onStateChange) {\n  const started = Date.now();\n  const slowTimer = setTimeout(() => onStateChange('slow'), SLOW_AFTER_MS);\n  const failTimer = setTimeout(() => onStateChange('timeout'), FAIL_AFTER_MS);\n  return {\n    finish() { clearTimeout(slowTimer); clearTimeout(failTimer); },\n    elapsed() { return Date.now() - started; }\n  };\n}\n```"
+              },
+              {
+                "id": "p0026",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "This is not a complete solution. 它不处理重试、取消或部分数据，而且这些阈值只适用于某一个产品。但它展示了核心思想：loading is a sequence of states, not a single boolean."
+                  }
+                ],
+                "original": "This is not a complete solution. It does not handle retries, cancellation, or partial data, and the thresholds are specific to one product. But it shows the core idea: loading is a sequence of states, not a single boolean."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 要点总结"
+                  }
+                ],
+                "original": "## What to take away"
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在慢速连接下，一个有用的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "loading state",
+                    "termId": "c3_loading_state",
+                    "meaning": "加载状态",
+                    "sentence": "A useful loading state on a slow connection is less about animation and more about communication."
+                  },
+                  {
+                    "type": "text",
+                    "text": "与其说关乎动画，不如说更关乎沟通。要让界面的其余部分保持可用，这样用户才不会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "feel trapped",
+                    "termId": "c3_feel_trapped",
+                    "meaning": "感到被困住、无路可走",
+                    "sentence": "Keep the rest of the interface usable so users do not feel trapped."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。要用诚实的消息而不是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "fake progress",
+                    "termId": "c3_fake_progress",
+                    "meaning": "虚假的进度提示",
+                    "sentence": "Answer the questions of whether something is happening and how long it may take, using honest messages rather than fake progress."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，回答“是否正在发生什么”以及“可能需要多久”这两个问题。当等待变长时，通过取消、重试或"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cached content",
+                    "termId": "c3_cached_content",
+                    "meaning": "缓存内容",
+                    "sentence": "Offer a way out through cancel, retry, or cached content when the wait becomes long."
+                  },
+                  {
+                    "type": "text",
+                    "text": "提供一条出路。要针对"
+                  },
+                  {
+                    "type": "term",
+                    "text": "partial success",
+                    "termId": "c3_partial_success",
+                    "meaning": "部分成功",
+                    "sentence": "Design for partial success and clear failure, because slow connections rarely behave cleanly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "和明确的失败进行设计，因为慢速连接很少表现得干净利落。还要在真实设备和"
+                  },
+                  {
+                    "type": "term",
+                    "text": "real networks",
+                    "termId": "c3_real_networks",
+                    "meaning": "真实网络环境",
+                    "sentence": "And test on real devices and real networks, watching where users actually become confused rather than guessing from a fast office connection."
+                  },
+                  {
+                    "type": "text",
+                    "text": "上进行测试，观察用户实际在哪里感到困惑，而不是凭办公室里的快速连接去猜测。"
+                  }
+                ],
+                "original": "A useful loading state on a slow connection is less about animation and more about communication. Keep the rest of the interface usable so users do not feel trapped. Answer the questions of whether something is happening and how long it may take, using honest messages rather than fake progress. Offer a way out through cancel, retry, or cached content when the wait becomes long. Design for partial success and clear failure, because slow connections rarely behave cleanly. And test on real devices and real networks, watching where users actually become confused rather than guessing from a fast office connection."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "关于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "status messages",
+                    "termId": "c3_status_messages",
+                    "meaning": "状态消息",
+                    "sentence": "The suggested further reading on status messages is a good next step for teams who want to make these states accessible as well as clear."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的推荐"
+                  },
+                  {
+                    "type": "term",
+                    "text": "further reading",
+                    "termId": "c3_further_reading",
+                    "meaning": "延伸阅读",
+                    "sentence": "The suggested further reading on status messages is a good next step for teams who want to make these states accessible as well as clear."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，对于希望让这些状态既清晰又易于访问的团队来说，是很好的下一步。Northwind 的主要经验很简单：在慢速连接下，加载状态就是产品本身。要像对待它所等待的内容一样用心对待它。"
+                  }
+                ],
+                "original": "The suggested further reading on status messages is a good next step for teams who want to make these states accessible as well as clear. The main lesson from Northwind is simple: on a slow connection, the loading state is the product. Treat it with the same care as the content it is waiting for."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
+            "completedAt": "2026-12-14T09:49:15.061Z",
+            "completionIds": [
+              "dba00db3-22e6-468b-99ff-245782378a4c",
+              "5e0d75d6-f8b0-4b17-8e22-a9f800b7d6c3",
+              "d8d0da33-db6e-4836-9a82-d617a67aead4"
+            ],
+            "inputTokens": 25442,
+            "outputTokens": 7147
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 4,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "completedAt": "2026-12-14T09:49:15.621Z",
+          "completionIds": [
+            "db464ec4-2e76-4dac-9b61-8b2305884b92"
+          ],
+          "inputTokens": 7179,
+          "outputTokens": 24
+        }
+      }
+    }
+  ]
+}
