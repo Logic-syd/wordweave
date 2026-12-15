@@ -316,6 +316,6 @@ for (const width of [1440, 390]) {
     await page.reload();
     await expect(title).toHaveText(edition.articles[0].title);
     expect(await page.evaluate(() => scrollY)).toBe(0);
-    expect(requests).toBe(4);
+    expect(requests).toBe(1);
   });
 }

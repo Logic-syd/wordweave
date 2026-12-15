@@ -152,9 +152,14 @@ async function downloadEdition(entry: DailyIndex["editions"][number]) {
 export async function loadDailyEdition(
   day: string,
 ): Promise<DailyEdition | null> {
-  // Check the manifest before trusting a date-only cache: a partial day may
-  // gain a second article while its first article stays immutable.
+  // Published articles are immutable and a full day cannot gain a third
+  // article. Only a complete, same-day cache can skip the network on reload.
   let index = readIndex();
+  const checksum = index?.editions.find((entry) => entry.date === day)?.sha256;
+  if (checksum) {
+    const cached = await cachedEdition(day, checksum);
+    if (cached?.articles.length === 2) return cached;
+  }
   try {
     index = await freshIndex();
   } catch {
