@@ -479,5 +479,76 @@
         "after": "被悄悄复制了一份"
       }
     ]
+  },
+  {
+    "date": "2026-12-15",
+    "slot": 1,
+    "expectedFingerprint": "9ca1943077381f0136ee",
+    "reason": "Restore subjects and negation in the debugging article and translate long clauses for the low-retention version. Recheck all three levels and independently review the edited text.",
+    "edits": [
+      {
+        "level": "low",
+        "paragraphId": "p0022",
+        "segmentIndex": 0,
+        "before": "analyze the slow queries",
+        "after": "他们决定分析这些慢查询"
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0022",
+        "segmentIndex": 2,
+        "before": "enabling query logging",
+        "after": "启用查询日志"
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0022",
+        "segmentIndex": 4,
+        "before": "locks the same table",
+        "after": "锁住了同一张表"
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0022",
+        "segmentIndex": 6,
+        "before": "scheduled by another team",
+        "after": "另一个团队安排执行"
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0027",
+        "segmentIndex": 0,
+        "before": "Each solution has trade-offs",
+        "after": "每种方案都需要权衡"
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0027",
+        "segmentIndex": 2,
+        "before": "the least disruptive",
+        "after": "的影响最小"
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0031",
+        "segmentIndex": 0,
+        "before": "intermittent bugs can be tricky",
+        "after": "不过，Priya 提醒团队，间歇性故障可能很棘手"
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0031",
+        "segmentIndex": 2,
+        "before": "does not mean it is gone forever",
+        "after": "并不意味着它已彻底消失"
+      },
+      {
+        "level": "low",
+        "paragraphId": "p0031",
+        "segmentIndex": 4,
+        "before": "keep detailed logs",
+        "after": "保留详细日志"
+      }
+    ]
   }
 ]
