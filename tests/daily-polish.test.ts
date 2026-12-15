@@ -13,9 +13,9 @@ import { maskDailyProtectedText } from "../scripts/daily-protected";
 let directory: string;
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), "daily-polish-test-"));
-  vi.stubEnv("DAILY_DEEPSEEK_API_KEY", "fixture-polish-key");
-  vi.stubEnv("DAILY_DEEPSEEK_MODEL", "fixture-model");
-  vi.stubEnv("DAILY_DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1");
+  vi.stubEnv("OPENAI_API_KEY", "fixture-polish-key");
+  vi.stubEnv("DAILY_OPENAI_MODEL", "fixture-model");
+  vi.stubEnv("DAILY_OPENAI_BASE_URL", "https://api.openai.com/v1");
 });
 afterEach(() => {
   vi.unstubAllGlobals();

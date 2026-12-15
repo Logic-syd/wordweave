@@ -36,3 +36,26 @@ it("does not recover an earlier draft with a missing source paragraph or damaged
     usedBase: false,
   });
 });
+
+it("restores an untranslated plain block only from the same aligned draft before review", () => {
+  const article = seed[0].articles[0];
+  const base = generationSchema.parse(article.versions.low.content);
+  const polished = structuredClone(base);
+  const paragraph = polished.paragraphs.find(
+    (p) =>
+      p.original &&
+      /^[a-z]/i.test(p.original) &&
+      p.segments.every((s) => s.type === "text") &&
+      p.segments.some((s) => /\p{Script=Han}/u.test(s.text)),
+  )!;
+  paragraph.segments = [{ type: "text", text: paragraph.original! }];
+  const result = chooseDailyDraft(article.sourceText, "low", polished, base);
+  expect(result.content.paragraphs).toEqual(base.paragraphs);
+  expect(result.usedBase).toBe(false);
+  const other = structuredClone(base);
+  other.paragraphs.find((p) => p.id === paragraph.id)!.original =
+    "different source";
+  expect(() =>
+    chooseDailyDraft(article.sourceText, "low", polished, other),
+  ).toThrow(/real Chinese/);
+});

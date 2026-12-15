@@ -67,7 +67,7 @@ export function registerDailyEdition(value: unknown) {
         title: article.title,
         mode: "tech",
         language: "en",
-        origin: "daily-deepseek",
+        origin: `daily-${article.versions[retention].processing.provider}`,
         sourceUrl: null,
         sourceText: article.sourceText,
         sourceBlocks: parseSource(article.sourceText),
@@ -79,7 +79,10 @@ export function registerDailyEdition(value: unknown) {
         progress: null,
         publication: {
           date: edition.date,
-          provider: "DeepSeek",
+          provider:
+            article.versions[retention].processing.provider === "openai"
+              ? "OpenAI"
+              : "DeepSeek",
           model: article.versions[retention].processing.model,
           processedAt: article.versions[retention].processing.completedAt,
         },

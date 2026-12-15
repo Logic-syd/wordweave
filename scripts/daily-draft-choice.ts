@@ -10,6 +10,25 @@ export function chooseDailyDraft(
   polished: Generation,
   base: Generation,
 ) {
+  // Polishing can copy a whole list back from the source. Restore only
+  // identical, card-free blocks so dictionary references cannot change.
+  polished = {
+    ...polished,
+    paragraphs: polished.paragraphs.map((paragraph, index) => {
+      const earlier = base.paragraphs[index];
+      if (
+        earlier?.id === paragraph.id &&
+        earlier.original === paragraph.original &&
+        paragraph.translationStatus !== "refused" &&
+        paragraph.segments.every((s) => s.type === "text") &&
+        paragraph.segments.map((s) => s.text).join("") === paragraph.original &&
+        earlier.segments.every((s) => s.type === "text") &&
+        earlier.segments.some((s) => /\p{Script=Han}/u.test(s.text))
+      )
+        return earlier;
+      return paragraph;
+    }),
+  };
   const band = dailyRetentionPolicy.levels[retention];
   const currentWords = validateDailyLearningVersion(polished, sourceText);
   if (currentWords >= band.minimum && currentWords <= band.maximum)

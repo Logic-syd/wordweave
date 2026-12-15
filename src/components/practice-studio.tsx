@@ -1237,7 +1237,7 @@ function Studio({
                     </span>
                     <time>
                       {new Date(h.at).toLocaleDateString(
-                        language === "zh" ? "zh-CN" : "en",
+                        language === "zh" ? "zh-CN" : language,
                       )}
                     </time>
                   </summary>

@@ -1,8 +1,10 @@
 # 免费每日阅读 / Free daily reading
 
-英语每日两篇原创长文，每篇至少 1,000 个英文正文词。站主的 DeepSeek 在发布前生成英文原稿和基础译文，再据此编辑三档语境学习版、逐段润色并独立审校；不为每档重复分块翻译原稿。读者免费阅读，无需 Key；个人文章生成仍使用读者自己的 Key。
+当前配置使用 OpenAI Chat Completions，默认 gpt-4.1。柏林时间 23:00 和 23:30 准备次日内容，05:17 补查当天并续跑未完成的任务。GitHub 定时事件可能延迟。历史文章保留原始服务商和调用凭据记录（不含密钥）。
 
-Two original English long reads per day, each with at least 1,000 prose words. The owner's DeepSeek account prepares the source and one base translation, then edits the three learning levels and performs a separate editorial review. It does not retranslate every source chunk for each level. Reading is free and needs no key. Personal article generation remains BYOK.
+英语每日两篇原创长文，每篇至少 1,000 个英文正文词。站主的 OpenAI 在发布前生成英文原稿和基础译文，再据此编辑三档语境学习版、逐段润色并独立审校；不为每档重复分块翻译原稿。读者免费阅读，无需 Key；个人文章生成仍使用读者自己的 Key。
+
+Two original English long reads per day, each with at least 1,000 prose words. The owner's OpenAI account prepares the source and one base translation, then edits the three learning levels and performs a separate editorial review. It does not retranslate every source chunk for each level. Reading is free and needs no key. Personal article generation remains BYOK.
 
 ## 启用自动发布 / Enable scheduled publishing
 
@@ -12,18 +14,18 @@ Two original English long reads per day, each with at least 1,000 prose words. T
 
 | 位置 / Location     | 名称 / Name              | 内容 / Value                                                                                |
 | ------------------- | ------------------------ | ------------------------------------------------------------------------------------------- |
-| Repository secret   | `DAILY_DEEPSEEK_API_KEY` | 你自己的真实 DeepSeek API Key / Your real DeepSeek API key                                  |
-| Repository variable | `DAILY_DEEPSEEK_MODEL`   | 你账户可用、支持 JSON 输出的模型标识 / An available model identifier supporting JSON output |
+| Repository secret   | `OPENAI_API_KEY` | 你自己的真实 OpenAI API Key / Your real OpenAI API key                                  |
+| Repository variable | `DAILY_OPENAI_MODEL`   | 你账户可用、支持 JSON 输出的模型标识 / An available model identifier supporting JSON output |
 
-不要把 Key 写进代码、公开变量或 Netlify 的浏览器环境变量。云开发环境中的域名绑定占位密钥不能复制到 Actions；请从 DeepSeek 控制台取得真实 Key。模型名不硬编码，升级或换模型改上述变量即可。
+不要把 Key 写进代码、公开变量或 Netlify 的浏览器环境变量。云开发环境中的域名绑定占位密钥不能复制到 Actions；请从 OpenAI 控制台取得真实 Key。默认使用 gpt-4.1，升级或换模型改上述变量即可。
 
-Use a **secret** for the key, not a plain repository variable or a browser/Netlify variable. Domain-bound credential placeholders from a managed development environment cannot be copied to Actions. Obtain the actual key from DeepSeek. Model identifiers are configurable rather than hard-coded.
+Use a **secret** for the key, not a plain repository variable or a browser/Netlify variable. Domain-bound credential placeholders from a managed development environment cannot be copied to Actions. Obtain the actual key from OpenAI. The default model is gpt-4.1.
 
 随后打开 Actions → **Prepare daily reading** → **Run workflow**。日期留空使用柏林当天；填写过去日期只检查或补那一天，不代表今天已生成。任务标题和运行摘要会显示目标日期及累计用量。第一次应确认当天两篇文章出现在公开清单中，而不只是看到绿色的运行状态。
 
-任务名称区分 **Check DeepSeek access**（只检查）与 **Publish daily reading**（正式发布）。检查任务绿色成功不代表文章已生成；正式发布仍要核对当天公开清单。
+任务名称区分 **Check OpenAI access**（只检查）与 **Publish daily reading**（正式发布）。检查任务绿色成功不代表文章已生成；正式发布仍要核对当天公开清单。
 
-更新 Key 后可先勾选 **Only check DeepSeek credentials and model** 运行，只验证鉴权和模型可用性，不生成或发布文章。
+更新 Key 后可先勾选 **Only check OpenAI credentials and model** 运行，只验证鉴权和模型可用性，不生成或发布文章。
 
 按站主 2026 年 12 月 4 日的要求，改为每天柏林时间 23:00 提前准备次日两篇，23:30 保留一次补跑。两条 cron 都使用 GitHub 原生 `timezone: Europe/Berlin`，冬夏令时都保持当地 23:00／23:30，无需切换 UTC 配置。例如 12 月 4 日晚间准备 12 月 5 日的期次；延迟或排队跨过午夜时仍准备这个即将到来的早晨，不跳到后一天。手动运行留空日期仍处理柏林当天，明确填写日期则按填写值处理。
 
@@ -31,7 +33,7 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 晚间排程提交 `3d0821d` 已进入 `main`，34 项日期、缺更检查、修订与成品测试以及 TypeScript、lint 通过，覆盖冬夏令时、月底／年末、午夜延迟及手动历史日期。已从 GitHub 读取两份正式 workflow，确认柏林时区排程且状态均为 active；新代码的只读复核 [47312394531](https://github.com/Logic-syd/wordweave/actions/runs/47312394531) 成功。本次只核对 12 月 4 日的已发布成品，没有发起 DeepSeek 生成；这不代表尚未发生的首轮 23:00 定时运行已验证。
 
-每次作业先通过官方模型列表接口检查 Key 和配置的模型，不发送文章、不发起生成请求；即使旧文章已经存在，也会检查当前凭据。鉴权失败请更新 Actions 中的 `DAILY_DEEPSEEK_API_KEY`，模型不可用请核对 `DAILY_DEEPSEEK_MODEL`。云环境能调用 DeepSeek 不代表 GitHub Actions 的独立密钥也有效。
+每次作业先通过官方模型列表接口检查 Key 和配置的模型，不发送文章、不发起生成请求；即使旧文章已经存在，也会检查当前凭据。鉴权失败请更新 Actions 中的 `OPENAI_API_KEY`，模型不可用请核对 `DAILY_OPENAI_MODEL`。云环境能调用 OpenAI 不代表 GitHub Actions 的独立密钥也有效。
 
 2026-12-03 排查确认：12 月 2 日有自动任务，但在基础译文的词卡原句校验处失败；截至 12 月 3 日柏林下午，尚无当天自动触发记录。成功的手动补跑不代表定时流程已稳定。定时配置已拆为七个独立条目；GitHub 自身仍可能延迟或丢失调度，不能把这个改动当作已验证的准时保证。
 
@@ -73,7 +75,7 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 已从公开下载地址取回 12 月 4 日清单与文章文件，SHA-256 为 `d19d955895c47b5b6931faa06ca18544b040540428a24a43f468d8bb36a0379a`，与清单一致，并重新通过完整成品校验。发布后自动复核 [47310176927](https://github.com/Logic-syd/wordweave/actions/runs/47310176927) 成功。本日累计 38 次生成请求尝试、389,647 记录 tokens、1,135,912 输入字符，均包含失败及中间自动补跑，未提高预算；这不是服务商最终账单。本次恢复为手动触发，不代表已经验证了次日 cron 的准时性。
 
-`Check daily reading publication` 在柏林时间 23:20、23:55 检查正在准备的次日期次，07:00 再复核当天期次，均自动适配冬夏令时；也会在生成任务报告成功后复核其实际日期的公开成品。晚间检查不能因当天旧期次已经存在就误报次日已发布；同一期次正在生成且未超过 30 分钟时明确显示等待。旧日期、仅检查 Key 成功、清单有条目但文件不一致都不能算目标期次发布成功。检查不调用 DeepSeek，不自动增加预算或生成文章。
+`Check daily reading publication` 在柏林时间 23:20、23:55 检查正在准备的次日期次，07:00 再复核当天期次，均自动适配冬夏令时；也会在生成任务报告成功后复核其实际日期的公开成品。晚间检查不能因当天旧期次已经存在就误报次日已发布；同一期次正在生成且未超过 30 分钟时明确显示等待。旧日期、仅检查 Key 成功、清单有条目但文件不一致都不能算目标期次发布成功。检查不调用 OpenAI，不自动增加预算或生成文章。
 
 生成任务失败会产生 Actions 失败通知；缺更检查发现当天成品缺失也会明确失败。开发者需在 GitHub → Settings → Notifications → Actions 开启 Email，可选只通知失败的任务。邮件发往 GitHub 配置的通知邮箱，而非自动使用 Chrome 商店联系邮箱；如需工作邮箱，先在 GitHub 账号中添加并验证后设置为通知邮箱。代码不包含 SMTP 密码，不从当前聊天后台发信。邮件发送与送达受 GitHub 通知设置及邮件服务影响，需实际收到一次确认。
 
@@ -81,7 +83,7 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 该检查与发布任务是不同 workflow，但仍使用 GitHub 定时调度；如果 GitHub 两者都未触发，它也无法准时告警。需要独立的准时承诺时应接入外部监控服务，不能把同平台的检查描述为完全独立的监控。
 
-触及输入量上限后，默认停止。站主明确同意额外用量时，才在一次手动运行中勾选 **Explicit one-run recovery allowance**：该次最多再调用 3 次，当日输入上限默认从 1,200,000 增至 1,300,000 字符，50 次请求总上限不变；检查点和累计计数保留。定时任务不自动获得此额度。此开关不是价格上限，费用仍以 DeepSeek 账单为准。
+触及输入量上限后，默认停止。站主明确同意额外用量时，才在一次手动运行中勾选 **Explicit one-run recovery allowance**：该次最多再调用 3 次，当日输入上限默认从 1,200,000 增至 1,300,000 字符，50 次请求总上限不变；检查点和累计计数保留。定时任务不自动获得此额度。此开关不是价格上限，费用仍以 OpenAI 账单为准。
 
 After the input budget is exhausted, stop by default. Only with the owner's explicit approval, select **Explicit one-run recovery allowance** for a manual run: at most three additional calls, a fixed daily input cap of 1,300,000 characters, and the unchanged 50-call daily cap. Existing checkpoints and counters remain intact. Scheduled runs do not inherit this allowance; it is not a monetary spending cap.
 
@@ -91,13 +93,13 @@ When resuming the same approved recovery, `recovery_requests` can reduce the run
 
 For a manual run, start **Prepare daily reading** from Actions and leave the date blank for today in Berlin. A past date checks or prepares only that edition, not today's. Scheduled nightly runs prepare the coming morning's edition instead. The run title and summary show the target date and cumulative usage. Verify that the target edition's two articles appear in the public index, rather than relying only on a green workflow status.
 
-Run names distinguish **Check DeepSeek access** from **Publish daily reading**. A successful check-only run does not mean an article was generated; verify the dated public index after a publishing run.
+Run names distinguish **Check OpenAI access** from **Publish daily reading**. A successful check-only run does not mean an article was generated; verify the dated public index after a publishing run.
 
-After updating the key, select **Only check DeepSeek credentials and model** to verify access without generating or publishing content.
+After updating the key, select **Only check OpenAI credentials and model** to verify access without generating or publishing content.
 
 The primary cron prepares the next morning's edition at 23:00 Berlin time, with one recovery run at 23:30. Both use GitHub's native `Europe/Berlin` timezone, keeping the local times stable through DST. A delayed or queued run crossing midnight keeps the coming morning's date instead of skipping another day. Health checks at 23:20 and 23:55 verify that upcoming edition; 07:00 verifies the current day. Completion checks retain the publisher's date. Runs are serialized. Published dates reuse their editions without generating again; unfinished stages reuse the edition's cached checkpoints and unchanged budget. GitHub may delay schedules or disable them after repository inactivity; these times are not guaranteed publication deadlines.
 
-Every job first checks the key and configured model against the official model-list endpoint, without sending articles or making generation requests. This check also runs when an older edition already exists. Update the Actions secret `DAILY_DEEPSEEK_API_KEY` for authentication failures, or check `DAILY_DEEPSEEK_MODEL` if the model is unavailable. Working credentials in the cloud development environment do not establish that GitHub Actions' separate secret is valid.
+Every job first checks the key and configured model against the official model-list endpoint, without sending articles or making generation requests. This check also runs when an older edition already exists. Update the Actions secret `OPENAI_API_KEY` for authentication failures, or check `DAILY_OPENAI_MODEL` if the model is unavailable. Working credentials in the cloud development environment do not establish that GitHub Actions' separate secret is valid.
 
 代码在 `main`，公开内容在独立 `daily-content` 分支（首次内容分支需先存在）：
 
@@ -112,15 +114,15 @@ The site fetches public JSON and caches it locally. Daily content updates do not
 
 ## 本机运行 / Local run
 
-`npm ci` 后，设置服务端环境变量 `DAILY_DEEPSEEK_API_KEY`、`DAILY_DEEPSEEK_MODEL`。本机也可复用已有 `LLM_API_KEY`、`LLM_MODEL`、`LLM_BASE_URL`；只允许官方 `api.deepseek.com` 地址。受管云环境中 Node 直连需使用已有代理：
+`npm ci` 后，设置服务端环境变量 `OPENAI_API_KEY`、`DAILY_OPENAI_MODEL`。只允许官方 `api.openai.com` 地址。受管云环境中 Node 直连需使用已有代理：
 
 ```bash
 NODE_USE_ENV_PROXY=1 npm run daily:generate -- --date 2026-11-25
 ```
 
-输出默认在 `.local/daily-feed/`，检查通过后才把该目录的清单和文章提交到 `daily-content`。私有 `.local/daily-publisher/<日期>/journal.json` 保存预算、成功分块与检查点；不要提交它。进程被强制终止时可能留锁，确认进程已停止后才移除对应 `publisher.lock`。不要删除 journal 来绕过当天预算。
+输出默认在 `.local/daily-feed/`，检查通过后才把该目录的清单和文章提交到 `daily-content`。私有 `.local/daily-publisher-openai/<日期>/journal.json` 保存预算、成功分块与检查点；不要提交它。进程被强制终止时可能留锁，确认进程已停止后才移除对应 `publisher.lock`。不要删除 journal 来绕过当天预算。
 
-After `npm ci`, configure the server-side `DAILY_DEEPSEEK_*` variables, or use the existing `LLM_*` configuration locally. Only the official DeepSeek host is allowed. The command above uses the managed environment's existing Node proxy. Output is staged in `.local/daily-feed/`; publish only its manifest and edition files to `daily-content`. Keep the private journal for resumable work and the day's budget. Remove a stale lock only after confirming the process stopped; never delete the journal to bypass limits.
+After `npm ci`, configure `OPENAI_API_KEY` and optionally `DAILY_OPENAI_MODEL`. Only the official OpenAI host is allowed. The command above uses the managed environment's existing Node proxy. Output is staged in `.local/daily-feed/`; publish only its manifest and edition files to `daily-content`. Keep the private journal for resumable work and the day's budget. Remove a stale lock only after confirming the process stopped; never delete the journal to bypass limits.
 
 默认仍准备两篇，但以文章为单位发布：一篇通过全部检查就先上线，另一篇失败不影响已发布文章。定时作业显式传入 `--publish-ready`，生成过程中逐篇提交并推送到 `daily-content`；作业结束时再检查一次，覆盖后续阶段失败及推送失败后的恢复。剩余篇目失败时作业仍报错并显示实际篇数，不把一篇宣称为两篇完成。重跑只补未发布的永久 ID；已有文章及首次发布时间不可改写或重排。网站按实际篇数显示切换入口，并按新清单校验和刷新缓存，使后来补上的第二篇可见。
 
@@ -139,7 +141,7 @@ The default job still prepares two articles, but publishes each approved article
 - 审校输入使用已还原的真实原文、三档全文及行内／词卡释义，不用占位符原文与真实译文比较。完全相同的段落通过 `sameAs` 复用，减少重复输入；不截断段落。人工修订记录在 `src/content/daily-editorial-revisions.json`，绑定日期、篇次、原稿指纹和精确文字；修订后仍校验三档结构与英文密度，并重新取得针对修订稿的模型审校结果。
 - 润色只缓存校验合格的完整版本；结构或保护标记不合格的草稿不缓存为可复用结果，避免后续任务反复读取同一份坏草稿而无法恢复。
 - 每日期 journal 上限 **50 次模型请求、1,200,000 输入字符**，每次输入最多 160,000 字符、输出最多 12,000 tokens / 2 MiB。整次作业 24 分钟、单请求 120 秒，普通失败有限重试，遇到鉴权、余额、拒绝或不可重试错误停止。这些是保护上限，不是每日预估用量或精确账单；供应商可能对失败调用收费。
-- Actions 缓存只保存该日期的 journal，重跑复用成功阶段；缓存被删除、失效或换日期会失去该日期预算记录，不能代替供应商账户的消费限制。定期查看 DeepSeek 余额与实际用量。
+- Actions 缓存只保存该日期的 journal，重跑复用成功阶段；缓存被删除、失效或换日期会失去该日期预算记录，不能代替供应商账户的消费限制。定期查看 OpenAI 余额与实际用量。
 
 Drafts target 1,200–1,500 English prose words, with an accepted range of 1,000–1,700. A valid thousand-word draft is not discarded merely for falling below 1,100. Each article requires at least 1,000 words, exact protected content and paragraph alignment, real word-card occurrences, increasing English retention, and a passing separate editorial review. Approved articles publish independently; existing articles are immutable and a partial edition may only append its other approved article. Shared credential, budget or deadline failures stop further generation. Review is model-based and does not establish perfect linguistic or factual accuracy.
 

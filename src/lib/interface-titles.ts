@@ -1,4 +1,4 @@
-import type { InterfaceLanguage } from "./ui";
+import { translateUI, type InterfaceLanguage } from "./ui";
 
 const titles: Record<string, [string, string]> = {
   "/read": ["语境阅读", "Reading"],
@@ -17,7 +17,7 @@ const titles: Record<string, [string, string]> = {
 export function interfaceTitle(path: string, language: InterfaceLanguage) {
   const route = path === "/" || path.startsWith("/read/") ? "/read" : path;
   const brand = language === "zh" ? "语境" : "WordWeave";
-  const label = titles[route]?.[language === "zh" ? 0 : 1];
+  const label = titles[route] && translateUI(language, ...titles[route]);
   return !label || label.startsWith(brand)
     ? label || brand
     : label + " · " + brand;

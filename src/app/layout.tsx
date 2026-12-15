@@ -11,6 +11,11 @@ import "./api-connection.css";
 import "./study-themes.css";
 export async function generateMetadata() {
   const { language } = await requestLanguage();
+  if (language === "de")
+    return {
+      title: "WordWeave · Hören, Sprechen, Lesen",
+      description: "Übe Englisch und Deutsch mit einem gemeinsamen Wortschatz.",
+    };
   return language === "zh"
     ? {
         title: "语境 · 听说读",
@@ -29,7 +34,7 @@ export default async function RootLayout({
 }) {
   const { preference, language } = await requestLanguage();
   return (
-    <html lang={language === "zh" ? "zh-CN" : "en"}>
+    <html lang={language === "zh" ? "zh-CN" : language}>
       <body>
         <InterfaceLanguageProvider initial={language} preference={preference}>
           <Shell>{children}</Shell>

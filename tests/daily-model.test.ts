@@ -10,9 +10,9 @@ const key = "fixture-private-daily-key-never-published";
 const schema = z.object({ text: z.string() });
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), "wordweave-daily-test-"));
-  vi.stubEnv("DAILY_DEEPSEEK_API_KEY", key);
-  vi.stubEnv("DAILY_DEEPSEEK_MODEL", "fixture-model");
-  vi.stubEnv("DAILY_DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1");
+  vi.stubEnv("OPENAI_API_KEY", key);
+  vi.stubEnv("DAILY_OPENAI_MODEL", "fixture-model");
+  vi.stubEnv("DAILY_OPENAI_BASE_URL", "https://api.openai.com/v1");
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -41,7 +41,7 @@ describe("private daily publisher", () => {
     await model.checkAccess();
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(fetcher).toHaveBeenCalledWith(
-      "https://api.deepseek.com/v1/models",
+      "https://api.openai.com/v1/models",
       expect.objectContaining({
         method: "GET",
         redirect: "error",
@@ -62,7 +62,7 @@ describe("private daily publisher", () => {
     const model = new DailyModel(directory);
     const failure = await model.checkAccess().catch((error: unknown) => error);
     expect(failure).toMatchObject({ kind: "authentication", retryable: false });
-    expect((failure as Error).message).toContain("DAILY_DEEPSEEK_API_KEY");
+    expect((failure as Error).message).toContain("OPENAI_API_KEY");
     expect((failure as Error).message).not.toContain(key);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(model.statistics().requests).toBe(0);
@@ -93,6 +93,15 @@ describe("private daily publisher", () => {
       text: "public article",
     });
     expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(model.receipt("1.source").provider).toBe("openai");
+    const [url, options] = fetcher.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe("https://api.openai.com/v1/chat/completions");
+    const payload = JSON.parse(String(options.body));
+    expect(payload.max_completion_tokens).toBe(12000);
+    expect(payload).not.toHaveProperty("thinking");
     expect(model.receipt("1.source").completionIds).toEqual([
       "fixture-completion",
     ]);
@@ -185,12 +194,13 @@ describe("private daily publisher", () => {
   it("rejects arbitrary API destinations before sending the owner's key", () => {
     for (const url of [
       "https://example.com/v1",
-      "http://api.deepseek.com/v1",
-      "https://api.deepseek.com/v1?key=bad",
-      "https://user@api.deepseek.com/v1",
+      "https://api.deepseek.com/v1",
+      "http://api.openai.com/v1",
+      "https://api.openai.com/v1?key=bad",
+      "https://user@api.openai.com/v1",
     ]) {
-      vi.stubEnv("DAILY_DEEPSEEK_BASE_URL", url);
-      expect(() => new DailyModel(directory)).toThrow("official DeepSeek");
+      vi.stubEnv("DAILY_OPENAI_BASE_URL", url);
+      expect(() => new DailyModel(directory)).toThrow("official OpenAI");
     }
   });
   it("keeps recovery opt-in, preserves usage, and stops after three additional calls", async () => {

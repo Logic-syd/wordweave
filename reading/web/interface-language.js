@@ -35,9 +35,11 @@ export const setLabel = (node, zh, en) => bind(node, "aria-label", zh, en);
 
 function refresh() {
   const preference = languagePreference();
-  selector.value = preference;
+
   const next = resolveLanguage(preference);
-  document.documentElement.lang = next === "zh" ? "zh-CN" : "en";
+  document.documentElement.lang = next === "zh" ? "zh-CN" : next;
+  for (const button of selector.querySelectorAll("button"))
+    button.setAttribute("aria-pressed", String(button.lang === next));
   if (next === language) return;
   language = next;
   for (const node of document.querySelectorAll("[data-localized]"))
@@ -64,9 +66,7 @@ for (const node of document.querySelectorAll("[data-ui-placeholder]"))
     node.dataset.uiPlaceholder || undefined,
   );
 
-bind(selector.closest("label"), "title", "界面语言", "Interface language");
 refresh();
-selector.addEventListener("change", () =>
-  saveLanguagePreference(selector.value),
-);
+for (const button of selector.querySelectorAll("button"))
+  button.addEventListener("click", () => saveLanguagePreference(button.lang));
 subscribeLanguageChange(refresh);

@@ -152,7 +152,7 @@ async function main() {
     if (process.env.GITHUB_STEP_SUMMARY)
       appendFileSync(
         process.env.GITHUB_STEP_SUMMARY,
-        `## Daily publication check · ${date}\n\n${text}\n\nNo DeepSeek calls or automatic spending recovery.\n`,
+        `## Daily publication check · ${date}\n\n${text}\n\nNo OpenAI calls or automatic spending recovery.\n`,
       );
     if (!result.published && !result.pending) {
       if (workflow)

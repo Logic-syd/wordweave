@@ -50,6 +50,18 @@ function delay(
   });
 }
 function validationMessage(error: unknown) {
+  // Give the retry the exact structural constraint, never arbitrary provider text.
+  if (
+    error instanceof Error &&
+    [
+      "段落数量、顺序或对应 ID 不一致",
+      "Markdown 标题、列表或段落结构被改变",
+      "出现未声明的词条",
+      "词条 ID 重复",
+    ].includes(error.message)
+  )
+    return error.message;
+
   if (
     error instanceof Error &&
     [
@@ -205,7 +217,7 @@ export async function generateTranslated(
   );
   const instructions =
     mode === "tech"
-      ? "把英文解释性正文翻译成以中文为主体的自然正文，再嵌入少量有学习价值的英文搭配、工作表达或完整分句。每个正文段落的普通 text 片段必须提供有实质内容的中文译文，词卡释义里的中文不算正文翻译。绝不能只把原文拆成多个 term 或仅删掉部分英文就当作学习版。一个短句只选择 1–2 个连续完整表达（high 最多3个），不要拆成许多单词卡；例如 avoid unnecessary re-renders 应作为一个整体，不能分别标注 avoid、unnecessary、re-renders。不要把 React 等产品名和零散功能词当学习目标。先完整表达原文主谓宾、动作和因果，再嵌入表达；不得省略谓语或改写关键事实。英文保留量按数据中的 settings.retention（low 约 10%，medium 约 25%，high 约 40%），选择表达数量要克制，避免把全部英文词变成词卡。严格保留否定、条件、限制、推测程度、数字和关键事实。term.sentence 必须逐字引用所在原文的完整英文句子。category 标记 technical 或 general。"
+      ? "把英文解释性正文翻译成以中文为主体的自然正文，再嵌入少量有学习价值的英文搭配、工作表达或完整分句。每个正文段落的普通 text 片段必须提供有实质内容的中文译文，词卡释义里的中文不算正文翻译。绝不能只把原文拆成多个 term 或仅删掉部分英文就当作学习版。一个短句只选择 1–2 个连续完整表达（high 最多3个），不要拆成许多单词卡；例如 avoid unnecessary re-renders 应作为一个整体，不能分别标注 avoid、unnecessary、re-renders。不要把 React 等产品名和零散功能词当学习目标。先完整表达原文主谓宾、动作和因果，再嵌入表达；不得省略谓语或改写关键事实。英文保留量按数据中的 settings.retention（low 约 10%，medium 约 25%，high 约 40%），选择表达数量要克制，避免把全部英文词变成词卡。严格保留否定、条件、限制、推测程度、数字和关键事实。term.sentence 使用所在段落提供的句子 id；未提供 id 时逐字引用该段完整英文原句。category 标记 technical 或 general。"
       : "把德语原文改造成中文为主嵌入德语词/短语的学习版，同一内容和段落对应不变。难度与学习目标按数据中的 settings。必须恰好使用设置的新词数（只复习则 0）和给定复习目标，已有词汇不算新词。reviewVocabularyId 仅在复习目标词上填写对应 id。term.sentence 必须引用对应完整德语原文句子。";
   const chunks =
     mode === "german" ? [blocks] : chunkBlocks(blocks, options.chunkCharacters);

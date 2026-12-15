@@ -1,13 +1,14 @@
+import german from "./ui-de.json";
 import copy from "./ui-copy.json";
 
-export type InterfaceLanguage = "zh" | "en";
+export type InterfaceLanguage = "zh" | "en" | "de";
 export type LanguagePreference = "system" | InterfaceLanguage;
 export type UI = (zh: string, english?: string) => string;
 
 export const languageKey = "wordweave.ui-language";
 const languageEvent = "wordweave:ui-language";
 export function parsePreference(value?: string | null): LanguagePreference {
-  return value === "zh" || value === "en" ? value : "system";
+  return value === "zh" || value === "en" || value === "de" ? value : "system";
 }
 
 export function resolveLanguage(
@@ -21,7 +22,7 @@ export function resolveLanguage(
   if (preference !== "system") return preference;
   for (const tag of languages) {
     const base = tag?.split(/[-_]/, 1)[0].toLowerCase();
-    if (base === "zh" || base === "en") return base;
+    if (base === "zh" || base === "en" || base === "de") return base;
   }
   return "en";
 }
@@ -105,6 +106,18 @@ export function translateUI(
   value: string,
   english?: string,
 ): string {
+  if (language === "de") {
+    const key = value.trim().replace(/\s+/g, " ");
+    if (Object.hasOwn(german, key))
+      return value.replace(
+        /\S[\s\S]*?(?=\s*$)/,
+        () => german[key as keyof typeof german],
+      );
+    const status = key.match(/^模型服务返回 (\d{3})，/);
+    if (status)
+      return `Der Modelldienst meldet HTTP ${status[1]}. Prüfe deine Einstellungen oder kontaktiere den Anbieter.`;
+    language = "en";
+  }
   if (english !== undefined) return language === "zh" ? value : english;
   const key = value.trim().replace(/\s+/g, " ");
   if (!key) return value;

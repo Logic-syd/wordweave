@@ -236,7 +236,7 @@ export function Reader({
   const hydrated = useHydrated();
   const ui = useUI();
   const { language } = useLanguage();
-  const locale = language === "zh" ? "zh-CN" : "en";
+  const locale = language === "zh" ? "zh-CN" : language;
   const browserLocal = initial.id.startsWith("local-article-");
   useEffect(() => {
     rememberReading(initial.id);
@@ -959,7 +959,7 @@ export function Reader({
                   : article.origin.startsWith("demo")
                     ? ui("结构化演示 · ")
                     : ""}
-                {article.origin === "daily-deepseek"
+                {article.origin.startsWith("daily-")
                   ? ui("免费原创长文", "Free original article")
                   : article.origin === "demo-authored-long"
                     ? ui(
@@ -983,7 +983,7 @@ export function Reader({
                   className="daily-processing"
                   title={`${article.publication.model} · ${article.publication.processedAt}`}
                 >
-                  DeepSeek · {article.publication.date}
+                  {article.publication.provider} · {article.publication.date}
                 </span>
               )}
               {article.version && (

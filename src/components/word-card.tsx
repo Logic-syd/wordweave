@@ -251,7 +251,7 @@ export function WordCard({
                   {" "}
                   {ui("下次：")}{" "}
                   {new Date(word.user.dueAt).toLocaleDateString(
-                    language === "zh" ? "zh-CN" : "en",
+                    language === "zh" ? "zh-CN" : language,
                   )}
                 </>
               )}

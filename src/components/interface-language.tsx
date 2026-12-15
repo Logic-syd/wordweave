@@ -7,9 +7,10 @@ import {
   useMemo,
   useSyncExternalStore,
 } from "react";
-import { Globe2 } from "lucide-react";
+
 import {
   languagePreference,
+  parsePreference,
   resolveLanguage,
   saveLanguagePreference,
   subscribeLanguageChange,
@@ -57,14 +58,16 @@ export function InterfaceLanguageProvider({
   const state = useSyncExternalStore(subscribeLanguageChange, snapshot, () =>
     preference === "system" ? "system-" + initial : preference,
   );
-  const language = state.endsWith("zh") ? "zh" : "en";
+  const language = resolveLanguage(
+    parsePreference(state.replace(/^system-/, "")),
+  );
   const value = useMemo(
     () =>
       contextFor(language, state.startsWith("system-") ? "system" : language),
     [state, language],
   );
   useEffect(() => {
-    document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
+    document.documentElement.lang = language === "zh" ? "zh-CN" : language;
   }, [language]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -81,29 +84,25 @@ export function UiText({ value, en }: { value: string; en?: string }) {
 }
 
 export function LanguageSelect() {
-  const { ui, language, preference, setPreference } = useLanguage();
+  const { ui, language, setPreference } = useLanguage();
   return (
-    <label
+    <div
+      role="group"
       className="interface-language"
-      title={ui("界面语言", "Interface language")}
+      aria-label={ui("界面语言", "Interface language")}
     >
-      <Globe2 size={16} aria-hidden="true" />
-      <span aria-hidden="true">{language === "zh" ? "中" : "EN"}</span>
-      <select
-        aria-label={ui("界面语言", "Interface language")}
-        value={preference}
-        onChange={(event) =>
-          setPreference(event.currentTarget.value as LanguagePreference)
-        }
-      >
-        <option value="system">{ui("跟随系统", "System default")}</option>
-        <option value="zh" lang="zh-CN">
-          简体中文
-        </option>
-        <option value="en" lang="en">
-          English
-        </option>
-      </select>
-    </label>
+      {(["zh", "en", "de"] as const).map((code) => (
+        <button
+          key={code}
+          type="button"
+          lang={code}
+          aria-pressed={language === code}
+          aria-label={{ zh: "简体中文", en: "English", de: "Deutsch" }[code]}
+          onClick={() => setPreference(code)}
+        >
+          {code.toUpperCase()}
+        </button>
+      ))}
+    </div>
   );
 }

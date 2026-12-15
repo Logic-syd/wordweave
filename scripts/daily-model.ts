@@ -48,22 +48,16 @@ export class DailyModel {
       recoveryInputLimit?: number;
     } = {},
   ) {
-    this.key =
-      process.env.DAILY_DEEPSEEK_API_KEY || process.env.LLM_API_KEY || "";
-    this.model =
-      process.env.DAILY_DEEPSEEK_MODEL || process.env.LLM_MODEL || "";
+    this.key = process.env.OPENAI_API_KEY || "";
+    this.model = process.env.DAILY_OPENAI_MODEL || "gpt-4.1";
     const base = new URL(
-      process.env.DAILY_DEEPSEEK_BASE_URL ||
-        process.env.LLM_BASE_URL ||
-        "https://api.deepseek.com/v1",
+      process.env.DAILY_OPENAI_BASE_URL || "https://api.openai.com/v1",
     );
     if (!this.key.trim() || !this.model.trim())
-      throw new Error(
-        "Configure DAILY_DEEPSEEK_API_KEY and DAILY_DEEPSEEK_MODEL (or the existing LLM_* variables).",
-      );
+      throw new Error("Configure OPENAI_API_KEY.");
     if (
       base.protocol !== "https:" ||
-      base.hostname !== "api.deepseek.com" ||
+      base.hostname !== "api.openai.com" ||
       base.port ||
       base.username ||
       base.password ||
@@ -72,7 +66,7 @@ export class DailyModel {
       !["/", "/v1", "/v1/"].includes(base.pathname)
     )
       throw new Error(
-        "The daily publisher sends its key only to the official DeepSeek API.",
+        "The daily publisher sends its key only to the official OpenAI API.",
       );
     this.endpoint = base.href.replace(/\/$/, "") + "/chat/completions";
     mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -145,7 +139,7 @@ export class DailyModel {
         "A daily version cannot be published without a real API receipt.",
       );
     return {
-      provider: "deepseek" as const,
+      provider: "openai" as const,
       model: [...new Set(calls.map((c) => c.model))].join(", "),
       completedAt: calls.at(-1)!.completedAt,
       completionIds: calls.map((c) => c.id),
@@ -180,7 +174,7 @@ export class DailyModel {
       );
     } catch {
       throw new ModelRequestError(
-        "无法检查 DeepSeek 访问权限；尚未发起文章生成请求。",
+        "无法检查 OpenAI 访问权限；尚未发起文章生成请求。",
         "network",
         false,
       );
@@ -190,7 +184,7 @@ export class DailyModel {
       const error = providerRequestError(response, body);
       if (error.kind === "authentication")
         throw new ModelRequestError(
-          "DeepSeek 拒绝了每日阅读的凭据。请更新 GitHub Actions 的 DAILY_DEEPSEEK_API_KEY Secret；Actions 不会继承云环境中的密钥。尚未发起文章生成请求。",
+          "OpenAI 拒绝了每日阅读的凭据。请更新 GitHub Actions 的 OPENAI_API_KEY Secret；Actions 不会继承云环境中的密钥。尚未发起文章生成请求。",
           "authentication",
           false,
         );
@@ -204,7 +198,7 @@ export class DailyModel {
       !models.data.data.some((entry) => entry.id === this.model)
     )
       throw new ModelRequestError(
-        "DeepSeek 模型列表中没有配置的模型。请核对 DAILY_DEEPSEEK_MODEL；尚未发起文章生成请求。",
+        "OpenAI 模型列表中没有配置的模型。请核对 DAILY_OPENAI_MODEL；尚未发起文章生成请求。",
         "configuration",
         false,
       );
@@ -260,8 +254,7 @@ export class DailyModel {
           messages,
           response_format: { type: "json_object" },
           temperature: 0.35,
-          max_tokens: 12000,
-          thinking: { type: "disabled" },
+          max_completion_tokens: 12000,
         }),
       });
     } catch (error) {

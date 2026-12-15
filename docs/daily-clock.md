@@ -1,6 +1,6 @@
 # 独立的每日触发时钟
 
-目标是降低 GitHub 原生 `schedule` 延迟造成的缺更。沿用现有 Netlify 网站来触发 GitHub 的 `workflow_dispatch`，文章生成、审校、缓存、预算和发布继续由原作业处理。不增加模型入口、数据库或队列，也不把 DeepSeek Key 放进 Netlify。
+目标是降低 GitHub 原生 `schedule` 延迟造成的缺更。沿用现有 Netlify 网站来触发 GitHub 的 `workflow_dispatch`，文章生成、审校、缓存、预算和发布继续由原作业处理。不增加模型入口、数据库或队列，也不把 OpenAI Key 放进 Netlify。
 
 ## 当前状态
 

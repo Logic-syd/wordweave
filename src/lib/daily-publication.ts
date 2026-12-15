@@ -22,7 +22,7 @@ export const dailySampleId = z
   .string()
   .regex(/^sample-daily-\d{4}-\d{2}-\d{2}-[12]$/);
 const receiptSchema = z.object({
-  provider: z.literal("deepseek"),
+  provider: z.enum(["deepseek", "openai"]),
   model: z.string().min(1).max(120),
   completedAt: z.iso.datetime(),
   completionIds: z.array(z.string().min(1).max(200)).min(1).max(50),

@@ -4,7 +4,7 @@
 
 ## 简体中文
 
-给中文母语者的语言学习工具。**网站公开使用，无需注册；每个人填写自己的 API，文章、词卡和练习记录保存在自己的浏览器。** 个人 AI 请求由浏览器直连供应商；免费每日英语范文由站主的 DeepSeek 在发布前统一处理，读者不需要 Key。
+给中文母语者的语言学习工具。**网站公开使用，无需注册；每个人填写自己的 API，文章、词卡和练习记录保存在自己的浏览器。** 个人 AI 请求由浏览器直连供应商；免费每日英语范文由站主的 OpenAI 在发布前统一处理，读者不需要 Key。
 
 | 入口 | 做什么 | 特点 |
 | --- | --- | --- |
@@ -17,21 +17,21 @@
 
 线上地址：<https://weavie.netlify.app/>（用户于 2026-11-20 确认改名）。首页和 `/read` 直接打开今日语境阅读。`/speak` 使用从 `reading` 分支恢复的原版「文章收件箱＋逐句跟读」，默认打开今日短文；已保存的文章链接恢复当前句。复述、情景表达、录音保留在 `/speak/practice`，从口语页右上角更多菜单进入。`/listen` 是独立听力练习，三个入口互相切换。跟读选词免费查义，可选的全文中文参考使用自己的 Key。[跟读说明](reading/README.md)。
 
-三个学习页面可以互相跳转，在**同一浏览器、同一网站地址**下共用单词库。附带 12 篇结构化阅读范文（含 4 篇千词英语长文）与 15 份英德听说材料；范文、浏览器朗读、听写对照、收藏和进度保存无需 Key。旧范文保留演示标识；每日新英语长文另标明 DeepSeek 处理日期，不冒充读者现场生成。
+三个学习页面可以互相跳转，在**同一浏览器、同一网站地址**下共用单词库。附带 12 篇结构化阅读范文（含 4 篇千词英语长文）与 15 份英德听说材料；范文、浏览器朗读、听写对照、收藏和进度保存无需 Key。旧范文保留演示标识；每日新英语长文另标明 OpenAI 处理日期，不冒充读者现场生成。
 
 听力与阅读均采用左侧导入、右侧学习的布局，与口语收件箱保持一致。阅读页导入、学习版／原文切换和释义设置集中在左栏，手机默认收起左栏。桌面学习区最大宽度为 1160 像素，阅读正文最多 740 像素。
 
-右上角的地球图标可以切换「跟随系统」「简体中文」和「English」。默认按浏览器偏好顺序匹配中文或英文，都不匹配时显示英文。界面一次只显示一种语言。手动选择保存在当前浏览器的本地存储和本站 Cookie 中，跟读页也会沿用。切换界面语言不会改变学习语种、文章、译文、代码或练习内容。
+右上角横排 ZH、EN、DE 可切换中文、英文和德文。默认按浏览器偏好顺序匹配这三种语言，都不匹配时显示英文。界面一次只显示一种语言。手动选择保存在当前浏览器的本地存储和本站 Cookie 中，跟读页也会沿用。切换界面语言不会改变学习语种、文章、译文、代码或练习内容。
 
-阅读设置直接显示 **英文保留量：少／中／多**，独立于释义显示方式。八篇旧英语范文内置三档内容；新的每日英语长文三档均预先通过 DeepSeek 处理。少／中／多对应：少档中文更多，中档保留重点表达，多档保留更多完整英文句子；立即切换，不调用 API，并按文章在浏览器保存选择和阅读进度。自己导入的文章先选择程度，再明确点击重新生成，才使用自己的 Key；失败保留已有成功版本。
+阅读设置直接显示 **英文保留量：少／中／多**，独立于释义显示方式。八篇旧英语范文内置三档内容；新的每日英语长文三档均预先通过 OpenAI 处理。少／中／多对应：少档中文更多，中档保留重点表达，多档保留更多完整英文句子；立即切换，不调用 API，并按文章在浏览器保存选择和阅读进度。自己导入的文章先选择程度，再明确点击重新生成，才使用自己的 Key；失败保留已有成功版本。
 
 **后端仍在仓库中**：Prisma schema、PostgreSQL 迁移和服务端 API 均保留。本次只调整界面，不把公开版学习记录改为数据库存储；公开版接入数据库另行实现。
 
 ### 每日内容与听力导入
 
-- 英语每日准备 **2 篇原创长文，每篇英文正文 1,000 词以上**。英文原稿、少／中／多三档学习版均实际调用站主的 DeepSeek，再由独立模型调用审校。每篇通过代码保护、段落对齐、词卡原句、三档保留量和审校检查后立即发布；另一篇失败不阻塞已合格文章，重跑只补缺篇，不改写已发布内容。读者打开或切换不触发模型，不需要自己的 Key。
-- 每日作业在柏林时间 23:00 提前准备次日两篇，23:30 保留一次补跑；使用 `Europe/Berlin` 自动适配冬夏令时，GitHub 实际启动可能延迟。成功内容存于独立 `daily-content` 分支，网站读取公开 JSON，不需要每天重新构建 Netlify。没有当天成功内容时，显示最近一期及其真实日期；不把旧文改日期当新文。**自动更新需要配置 Actions 密钥和模型变量**，见 [每日发布说明](docs/daily-publishing.md)。
-- 阅读默认英语，上方可切换第一篇、第二篇（`/read?part=2`），进度分开保存。点「保存到我的库」才收藏，每日永久 ID 可打开往期文章；词卡明确收藏后独立保存。德语仍按 4 篇内置短文轮换（`/read?lang=de`）；听力和口语仍轮换内置材料，未改成每日 DeepSeek 发布。
+- 英语每日准备 **2 篇原创长文，每篇英文正文 1,000 词以上**。英文原稿、少／中／多三档学习版均实际调用站主的 OpenAI，再由独立模型调用审校。每篇通过代码保护、段落对齐、词卡原句、三档保留量和审校检查后立即发布；另一篇失败不阻塞已合格文章，重跑只补缺篇，不改写已发布内容。读者打开或切换不触发模型，不需要自己的 Key。
+- 每日作业在柏林时间 23:00 提前准备次日两篇，23:30 续跑，05:17 补查当天；使用 `Europe/Berlin` 自动适配冬夏令时，GitHub 实际启动可能延迟。成功内容存于独立 `daily-content` 分支，网站读取公开 JSON，不需要每天重新构建 Netlify。没有当天成功内容时，显示最近一期及其真实日期；不把旧文改日期当新文。**自动更新需要配置 Actions 密钥和模型变量**，见 [每日发布说明](docs/daily-publishing.md)。
+- 阅读默认英语，上方可切换第一篇、第二篇（`/read?part=2`），进度分开保存。点「保存到我的库」才收藏，每日永久 ID 可打开往期文章；词卡明确收藏后独立保存。德语仍按 4 篇内置短文轮换（`/read?lang=de`）；听力和口语仍轮换内置材料，未改成每日 OpenAI 发布。
 - 原有 12 篇范文、15 份听力材料和 7 篇口语短文保留，旧 ID 与收藏不变。原始内容是 AI 辅助原创练习，不是转载新闻或实时报道；参考链接是延伸阅读，不代表已经联网核实。模型审校不能保证所有语言和事实都正确。
 - 听力左栏支持 MP3、WAV、M4A、OGG、WebM、AAC、FLAC，单文件最多 **20 MB**，是否可播放取决于浏览器解码能力。文件留在 IndexedDB，刷新可继续使用，不上传服务器或 AI。
 - 播放 → 写重点 → 提交 → 重听／看原文核对。支持暂停、拖动进度、前后跳 5 秒和调速。有原文可做听写对照；整段录音使用完整原文，没有时间戳就不假装逐句定位。听写最多 2,000 字符；长原文可练大意。没有原文只能保存笔记，不自动转写、不自动评分；有原文时可主动使用自己的 API 评价文字回答。
@@ -119,7 +119,7 @@ npm run test:byok:browser
 
 ## English
 
-A language-learning tool for Chinese speakers. **The website is public, with no registration. Everyone supplies their own API key; articles, vocabulary and practice records stay in their browser.** Personal model requests go directly to the chosen provider. Free daily English editions are prepared in advance with the owner’s DeepSeek account; readers need no key.
+A language-learning tool for Chinese speakers. **The website is public, with no registration. Everyone supplies their own API key; articles, vocabulary and practice records stay in their browser.** Personal model requests go directly to the chosen provider. Free daily English editions are prepared in advance with the owner’s OpenAI account; readers need no key.
 
 | Entry | Purpose | Visual identity |
 | --- | --- | --- |
@@ -136,7 +136,7 @@ All three pages link to one another and share words within the **same browser an
 
 Listening and reading use a left import inbox and a right learning workspace, consistent with the speaking page. Import, learning/original views and gloss settings live in the sidebar, collapsed initially on phones. The desktop workspace is capped at 1160px and reading text at 740px.
 
-Use the globe in the top navigation to select System default, 简体中文 or English. By default the site uses the first Chinese or English entry in your browser’s language list, falling back to English. It displays one interface language at a time. Manual choices are stored in local storage and a first-party cookie in this browser and apply to Read Along as well. Switching the interface leaves your study language, articles, translations, code and exercises unchanged.
+Use ZH, EN or DE in the top navigation. By default the site uses the first Chinese, English or German entry in your browser’s language list, falling back to English. It displays one interface language at a time. Manual choices are stored in local storage and a first-party cookie in this browser and apply to Read Along as well. Switching the interface leaves your study language, articles, translations, code and exercises unchanged.
 
 Reading settings expose **English retention: Low / Medium / High**, separately from gloss visibility. All eight legacy English samples include three versions: more Chinese at Low, key expressions at Medium, and more complete English sentences at High. Switching is instant and makes no API requests; the level and reading progress are saved per article in the browser. Imported articles use the learner's key only after an explicit regeneration click. Failed generation preserves the last successful version.
 
@@ -144,9 +144,9 @@ Reading settings expose **English retention: Low / Medium / High**, separately f
 
 ### Daily content and listening imports
 
-- English reading prepares **two original articles per day, each over 1,000 English prose words**. The English draft and all three retention levels are generated with the owner's DeepSeek account, followed by a separate model editorial review. Each article publishes as soon as its structure, code protection, sentence alignment, level ordering and editorial checks pass. A failure in the other article does not block approved content; retries append the missing article without rewriting published content. Readers need no key and make no model calls when opening or switching versions.
-- GitHub Actions prepares the next morning's two articles at 23:00 Berlin time, with one recovery run at 23:30. The native `Europe/Berlin` timezone follows winter/summer time; execution may be delayed. Validated JSON is published to the separate `daily-content` branch, without a daily Netlify build. If the new edition is missing, the site shows the latest successful edition with its real date. **Actions secrets and a model variable must be configured**; see [Daily publishing](docs/daily-publishing.md).
-- Reading defaults to English. Switch Article 1 / Article 2 (`/read?part=2`), with separate progress and optional library bookmarks. Permanent IDs reopen older editions; explicitly saved word cards remain available locally. German (`/read?lang=de`), listening and speaking still rotate their bundled materials; they are not part of this new DeepSeek publishing job.
+- English reading prepares **two original articles per day, each over 1,000 English prose words**. The English draft and all three retention levels are generated with the owner's OpenAI account, followed by a separate model editorial review. Each article publishes as soon as its structure, code protection, sentence alignment, level ordering and editorial checks pass. A failure in the other article does not block approved content; retries append the missing article without rewriting published content. Readers need no key and make no model calls when opening or switching versions.
+- GitHub Actions prepares the next morning's two articles at 23:00 Berlin time, with retries at 23:30 and 05:17. The native `Europe/Berlin` timezone follows winter/summer time; execution may be delayed. Validated JSON is published to the separate `daily-content` branch, without a daily Netlify build. If the new edition is missing, the site shows the latest successful edition with its real date. **Actions secrets and a model variable must be configured**; see [Daily publishing](docs/daily-publishing.md).
+- Reading defaults to English. Switch Article 1 / Article 2 (`/read?part=2`), with separate progress and optional library bookmarks. Permanent IDs reopen older editions; explicitly saved word cards remain available locally. German (`/read?lang=de`), listening and speaking still rotate their bundled materials; they are not part of this new OpenAI publishing job.
 - The original 12 reading samples, 15 listening materials and seven speaking passages remain available with unchanged IDs. Articles are original AI-assisted practice texts, not republished news. Suggested documentation links are further reading, not evidence of live fact-checking. Model editorial review cannot guarantee language or factual accuracy.
 - The listening inbox accepts MP3, WAV, M4A, OGG, WebM, AAC and FLAC files up to **20 MB**; decoding support varies by browser. Audio stays in IndexedDB and survives reloads. It is not uploaded to the website or an AI provider.
 - Play → write notes → submit → replay or compare with the transcript. Controls include pause, seeking, ±5 seconds and speed. Audio dictation compares the entire supplied transcript, with a 2,000-character limit; longer transcripts support summary practice. Without a transcript, answers are saved without automatic scoring. There is no transcription or invented sentence timing. Optional AI evaluates written answers using the supplied transcript and your own key.

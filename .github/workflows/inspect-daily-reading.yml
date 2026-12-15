@@ -30,9 +30,9 @@ jobs:
           PY
       - uses: actions/cache/restore@v4
         with:
-          path: .local/daily-publisher/${{ steps.day.outputs.value }}/journal.json
+          path: .local/daily-publisher-openai/${{ steps.day.outputs.value }}/journal.json
           key: inspect-daily-${{ github.run_id }}
-          restore-keys: daily-editor-v1-${{ steps.day.outputs.value }}-
+          restore-keys: daily-editor-openai-v1-${{ steps.day.outputs.value }}-
       - name: Export generated drafts and review results only
         env:
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
@@ -40,7 +40,7 @@ jobs:
           python3 - <<'PY'
           import json, os, pathlib, re
           day = os.environ['PUBLICATION_DATE']
-          journal = json.loads(pathlib.Path(f'.local/daily-publisher/{day}/journal.json').read_text())
+          journal = json.loads(pathlib.Path(f'.local/daily-publisher-openai/{day}/journal.json').read_text())
           selected = {key: value for key, value in journal['checkpoints'].items()
                       if re.fullmatch(r'\d+\.(?:source|(?:low|medium|high)(?:\.(?:polish-v1|revision-v[234]-[a-f0-9]+))?|review-v[45]-[a-f0-9]+)', key)}
           report = {'date': day, 'attempts': journal['attempts'], 'inputCharacters': journal['inputCharacters'], 'drafts': selected}

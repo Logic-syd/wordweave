@@ -123,7 +123,9 @@ export function DailyLessonBar({
         <small>
           <time>{publication?.date ?? day}</time> ·{" "}
           {publication
-            ? ui("DeepSeek 编辑", "Processed with DeepSeek")
+            ? publication.provider === "OpenAI"
+              ? ui("OpenAI 编辑", "Processed with OpenAI")
+              : ui("DeepSeek 编辑", "Processed with DeepSeek")
             : ui("精选轮换", "Curated rotation")}
         </small>
         {publication && publication.date < day && (

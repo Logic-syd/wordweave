@@ -45,9 +45,9 @@ const limits = {
 let directory: string;
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), "daily-revision-test-"));
-  vi.stubEnv("DAILY_DEEPSEEK_API_KEY", "fixture-revision-key");
-  vi.stubEnv("DAILY_DEEPSEEK_MODEL", "fixture-model");
-  vi.stubEnv("DAILY_DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1");
+  vi.stubEnv("OPENAI_API_KEY", "fixture-revision-key");
+  vi.stubEnv("DAILY_OPENAI_MODEL", "fixture-model");
+  vi.stubEnv("DAILY_OPENAI_BASE_URL", "https://api.openai.com/v1");
 });
 afterEach(() => {
   vi.unstubAllGlobals();

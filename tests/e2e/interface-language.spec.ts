@@ -6,29 +6,29 @@ test.beforeEach(async ({ page }) => {
   await page.route(`${DAILY_FEED}/**`, (route) => route.abort());
 });
 
-async function checkLanguage(
-  page: Page,
-  language: "zh" | "en",
-  preference: "system" | "zh" | "en",
-) {
-  const zh = language === "zh";
-  const picker = page.locator(".interface-language select");
+type Language = "zh" | "en" | "de";
+async function choose(page: Page, language: Language) {
+  await page.locator(`.interface-language button[lang="${language}"]`).click();
+}
+async function checkLanguage(page: Page, language: Language) {
+  const picker = page.locator(".interface-language");
   await expect(page.locator("html")).toHaveAttribute(
     "lang",
-    zh ? "zh-CN" : "en",
+    language === "zh" ? "zh-CN" : language,
   );
   await expect(page.locator(".study-nav > a")).toHaveText(
-    zh ? ["阅读", "听力", "口语"] : ["Read", "Listen", "Speak"],
+    {
+      zh: ["阅读", "听力", "口语"],
+      en: ["Read", "Listen", "Speak"],
+      de: ["Lesen", "Hören", "Sprechen"],
+    }[language],
   );
-  await expect(picker).toHaveAccessibleName(
-    zh ? "界面语言" : "Interface language",
-  );
-  await expect(picker).toHaveValue(preference);
-  await expect(picker.locator('option[value="system"]')).toHaveText(
-    zh ? "跟随系统" : "System default",
+  await expect(picker.locator("select")).toHaveCount(0);
+  await expect(picker.locator("button")).toHaveText(["ZH", "EN", "DE"]);
+  await expect(picker.locator("[aria-pressed=true]")).toHaveText(
+    language.toUpperCase(),
   );
 }
-
 test.describe("English browser", () => {
   test.use({ locale: "en-US" });
 
@@ -36,7 +36,7 @@ test.describe("English browser", () => {
     page,
   }) => {
     await page.goto("/read");
-    await checkLanguage(page, "en", "system");
+    await checkLanguage(page, "en");
     await expect(page.locator(".reading-inbox h2")).toHaveText("Article inbox");
     await expect(page.locator(".inbox-modes button")).toHaveText([
       "English",
@@ -48,26 +48,25 @@ test.describe("English browser", () => {
     await expect(
       page.getByLabel("API base URL", { exact: true }),
     ).toBeVisible();
-    const picker = page.locator(".interface-language select");
-    await picker.selectOption("zh");
-    await checkLanguage(page, "zh", "zh");
+    await choose(page, "zh");
+    await checkLanguage(page, "zh");
     await expect(
       page.getByRole("combobox", { name: "AI 服务商", exact: true }),
     ).toHaveValue("custom");
     await expect(page.getByLabel("API 地址", { exact: true })).toBeVisible();
     await page.reload();
-    await checkLanguage(page, "zh", "zh");
+    await checkLanguage(page, "zh");
     await page.getByRole("link", { name: "口语", exact: true }).click();
-    await checkLanguage(page, "zh", "zh");
+    await checkLanguage(page, "zh");
     const sentences = page.locator("#sentences .sentence-content");
     await expect(sentences).toHaveCount(5);
     const content = await sentences.allTextContents();
-    await picker.selectOption("system");
-    await checkLanguage(page, "en", "system");
+    await choose(page, "en");
+    await checkLanguage(page, "en");
     await expect(sentences).toHaveText(content);
     await page.getByRole("link", { name: "Listen", exact: true }).click();
     await expect(page).toHaveURL(/\/listen\/?$/);
-    await checkLanguage(page, "en", "system");
+    await checkLanguage(page, "en");
   });
 });
 
@@ -78,7 +77,7 @@ test.describe("Chinese browser", () => {
     page,
   }) => {
     await page.goto("/settings");
-    await checkLanguage(page, "zh", "system");
+    await checkLanguage(page, "zh");
     await page.evaluate(() => {
       Object.defineProperty(navigator, "languages", {
         configurable: true,
@@ -86,24 +85,23 @@ test.describe("Chinese browser", () => {
       });
       window.dispatchEvent(new Event("languagechange"));
     });
-    await checkLanguage(page, "en", "system");
-    const picker = page.locator(".interface-language select");
-    await picker.selectOption("zh");
+    await checkLanguage(page, "de");
+    await choose(page, "zh");
     await page.evaluate(() =>
       window.dispatchEvent(new Event("languagechange")),
     );
-    await checkLanguage(page, "zh", "zh");
-    await picker.selectOption("system");
-    await checkLanguage(page, "en", "system");
+    await checkLanguage(page, "zh");
+    await choose(page, "de");
+    await checkLanguage(page, "de");
     await page.reload();
-    await checkLanguage(page, "zh", "system");
+    await checkLanguage(page, "de");
   });
 
   test("switching without reloading preserves unsaved input and the original lesson", async ({
     page,
   }) => {
     await page.goto("/read");
-    await checkLanguage(page, "zh", "system");
+    await checkLanguage(page, "zh");
     await expect(page.locator(".inbox-modes button")).toHaveText([
       "英语",
       "德语",
@@ -117,8 +115,8 @@ test.describe("Chinese browser", () => {
       .click();
     const draft = "中文 / English\n\nKeep this text exactly as typed.";
     await page.getByLabel("英文正文", { exact: true }).fill(draft);
-    await page.locator(".interface-language select").selectOption("en");
-    await checkLanguage(page, "en", "en");
+    await choose(page, "en");
+    await checkLanguage(page, "en");
     await expect(page.getByLabel("English text", { exact: true })).toHaveValue(
       draft,
     );
@@ -126,10 +124,10 @@ test.describe("Chinese browser", () => {
       "一次点击之后：从 React 状态快照到可靠界面",
     );
     await page.reload();
-    await checkLanguage(page, "en", "en");
+    await checkLanguage(page, "en");
   });
 
-  test("mobile navigation and page content fit in both languages", async ({
+  test("mobile navigation and page content fit in all three languages", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 800 });
@@ -138,9 +136,9 @@ test.describe("Chinese browser", () => {
       await expect(
         page.locator(".daily-lesson[data-content-id]"),
       ).toBeVisible();
-      for (const language of ["zh", "en"] as const) {
-        await page.locator(".interface-language select").selectOption(language);
-        await checkLanguage(page, language, language);
+      for (const language of ["zh", "en", "de"] as const) {
+        await choose(page, language);
+        await checkLanguage(page, language);
         await expect(page.locator(".interface-language")).toBeInViewport({
           ratio: 1,
         });

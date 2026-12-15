@@ -14,9 +14,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("interface language", () => {
   it("uses the first supported language, including regional variants", () => {
-    expect(resolveLanguage("system", ["de-DE", "zh-Hant-TW", "en"])).toBe("zh");
+    expect(resolveLanguage("system", ["de-DE", "zh-Hant-TW", "en"])).toBe("de");
     expect(resolveLanguage("system", ["EN_gb", "zh-CN"])).toBe("en");
-    expect(resolveLanguage("system", ["de"])).toBe("en");
+    expect(resolveLanguage("system", ["de"])).toBe("de");
     expect(resolveLanguage("system", [])).toBe("en");
     expect(resolveLanguage("zh", ["en"])).toBe("zh");
     expect(resolveLanguage("en", ["zh"])).toBe("en");
@@ -27,13 +27,14 @@ describe("interface language", () => {
       "en;q=0.1, en-US;q=0, de, zh-CN;q=0.8, en-GB;q=x",
     );
     expect(tags).toEqual(["de", "zh-CN", "en"]);
-    expect(resolveLanguage("system", tags)).toBe("zh");
+    expect(resolveLanguage("system", tags)).toBe("de");
     expect(acceptedLanguages(null)).toEqual([]);
-    expect(parsePreference("de")).toBe("system");
+    expect(parsePreference("de")).toBe("de");
     expect(parsePreference(null)).toBe("system");
   });
 
   it("keeps literal slashes, spacing and one language per label", () => {
+    expect(translateUI("de", " 阅读 ", "Read")).toBe(" Lesen ");
     expect(translateUI("zh", " 阅读 ")).toBe(" 阅读 ");
     expect(translateUI("en", " 阅读 ")).toBe(" Read ");
     expect(translateUI("zh", "上传 TXT / Markdown")).toBe(
