@@ -12,17 +12,12 @@ export default async function ReadingPage({
     part?: string;
   }>;
 }) {
-  const { article, sentence, lang, part } = await searchParams;
+  const { article, sentence, lang } = await searchParams;
   // Keep links saved when Read Along incorrectly occupied the reading entry.
   if (article) {
     const query = new URLSearchParams({ article });
     if (sentence) query.set("sentence", sentence);
     redirect(`/speak?${query}#exercise`);
   }
-  return (
-    <DirectReading
-      language={lang === "de" ? "de" : "en"}
-      part={part === "2" ? 1 : 0}
-    />
-  );
+  return <DirectReading language={lang === "de" ? "de" : "en"} />;
 }

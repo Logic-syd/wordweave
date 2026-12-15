@@ -10,6 +10,7 @@ import {
   useMemo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -273,7 +274,7 @@ export function Reader({
   const generationVersionBeforeRequest = useRef(initial.version?.id ?? null);
   const observedServerGeneration = useRef(Boolean(initial.generationStartedAt));
   const terminalGeneration = useRef<ArticleDetail | null>(null);
-  const restored = useRef(false);
+
   const progressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingProgress = useRef<Record<string, unknown>>({});
   const [clickedGloss, setClickedGloss] = useState<Set<string>>(
@@ -488,17 +489,56 @@ export function Reader({
     );
     return () => clearTimeout(timer);
   }, [hasGeneration, lastProgressAt]);
-  useEffect(() => {
-    if (restored.current) return;
-    restored.current = true;
+  useLayoutEffect(() => {
     const hash = window.location.hash.slice(1);
-    const target = hash || initial.progress?.paragraphId;
-    if (target)
-      requestAnimationFrame(() => {
-        document.getElementById(target)?.scrollIntoView({ block: "start" });
-        active.current = target;
-      });
-  }, [initial]);
+    // Library links still resume saved progress. The daily switch must never
+    // jump to a paragraph selected by a previous IntersectionObserver.
+    const target = hash || (!daily && initial.progress?.paragraphId);
+    if (target) {
+      document
+        .getElementById(target)
+        ?.scrollIntoView({ block: "start", behavior: "instant" });
+      active.current = target;
+    }
+    if (!daily) return;
+
+    const key = "wordweave.daily-viewport";
+    const previous = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    try {
+      const raw = sessionStorage.getItem(key);
+      sessionStorage.removeItem(key);
+      const navigation = performance.getEntriesByType("navigation")[0] as
+        PerformanceNavigationTiming | undefined;
+      if (!hash && raw && (!navigation || navigation.type === "reload")) {
+        const saved = JSON.parse(raw);
+        if (
+          saved.id === initial.id &&
+          saved.width === innerWidth &&
+          Number.isFinite(saved.y)
+        )
+          window.scrollTo({ top: saved.y, behavior: "instant" });
+      }
+    } catch {
+      /* Storage is optional. */
+    }
+
+    function saveViewport() {
+      try {
+        sessionStorage.setItem(
+          key,
+          JSON.stringify({ id: initial.id, width: innerWidth, y: scrollY }),
+        );
+      } catch {
+        /* Storage is optional. */
+      }
+    }
+    window.addEventListener("pagehide", saveViewport);
+    return () => {
+      window.removeEventListener("pagehide", saveViewport);
+      history.scrollRestoration = previous;
+    };
+  }, [daily, initial.id, initial.progress?.paragraphId]);
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {

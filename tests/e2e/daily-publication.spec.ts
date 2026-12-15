@@ -260,3 +260,62 @@ test("corrupt remote content keeps the last processed edition with its real date
     ),
   ).toBe(true);
 });
+
+for (const width of [1440, 390]) {
+  test(`daily reload restores exact offset and switching never scrolls at ${width}px`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date(`${tomorrow}T12:00:00Z`));
+    await page.setViewportSize({ width, height: 800 });
+    const edition = remoteEdition();
+    const body = JSON.stringify(edition);
+    const sha256 = createHash("sha256").update(body).digest("hex");
+    let requests = 0;
+    await page.route(`${DAILY_FEED}/index.json`, async (route) => {
+      requests++;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await route.fulfill({
+        json: { schemaVersion: 1, editions: [{ date: tomorrow, sha256 }] },
+      });
+    });
+    await page.route(`${DAILY_FEED}/editions/${tomorrow}.json`, (route) =>
+      route.fulfill({ contentType: "application/json", body }),
+    );
+    await page.goto("/read");
+    const title = page.locator(".article-heading h1");
+    await expect(title).toHaveText(edition.articles[0].title);
+    const links = page.locator(".daily-reading-switch a");
+    for (const part of [0, 1]) {
+      const y = await page.locator("#p0012").evaluate((el) => {
+        window.scrollTo(0, el.getBoundingClientRect().top + scrollY + 53);
+        return scrollY;
+      });
+      expect(y).toBeGreaterThan(500);
+      await page.reload();
+      await expect(title).toHaveText(edition.articles[part].title);
+      await page.evaluate(
+        () =>
+          new Promise<void>((ok) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => ok())),
+          ),
+      );
+      expect(await page.evaluate(() => scrollY)).toBe(y);
+      await page.evaluate(() => window.scrollTo(0, 48));
+      await expect(links.nth(1 - part)).toBeInViewport({ ratio: 1 });
+      await links.nth(1 - part).click();
+      await expect(title).toHaveText(edition.articles[1 - part].title);
+      await page.evaluate(
+        () =>
+          new Promise<void>((ok) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => ok())),
+          ),
+      );
+      expect(await page.evaluate(() => scrollY)).toBe(48);
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.reload();
+    await expect(title).toHaveText(edition.articles[0].title);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    expect(requests).toBe(4);
+  });
+}

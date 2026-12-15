@@ -2,7 +2,7 @@
 import { useUI } from "./interface-language";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { lastSkill } from "@/lib/learning-entry";
 import { getSample } from "@/lib/samples";
 import { SampleReader } from "./sample-reader";
@@ -23,20 +23,15 @@ export function ResumeLearning() {
     </main>
   );
 }
-export function DirectReading({
-  language = "en",
-  part = 0,
-}: {
-  language?: "en" | "de";
-  part?: 0 | 1;
-}) {
+export function DirectReading({ language = "en" }: { language?: "en" | "de" }) {
   const ui = useUI();
+  const part = useSearchParams().get("part") === "2" ? 1 : 0;
   const [day] = useState(localDay);
   const hydrated = useHydrated();
   const firstPublished = firstPublicationDate();
   const needsPublication =
     language === "en" && Boolean(firstPublished && day >= firstPublished);
-  const [publishedIds, setPublishedIds] = useState<string[]>([]);
+  const [publishedIds, setPublishedIds] = useState<string[] | null>(null);
   useEffect(() => {
     if (!needsPublication) return;
     let live = true;
@@ -47,13 +42,14 @@ export function DirectReading({
         }
       })
       .catch(() => {
-        /* The last processed edition is already readable. */
+        if (live) setPublishedIds([]);
       });
     return () => {
       live = false;
     };
   }, [day, needsPublication]);
-  if (!hydrated)
+  // Never mount a previous edition and then replace it under the reader.
+  if (!hydrated || (needsPublication && publishedIds === null))
     return (
       <main className="page entry-loading" aria-busy="true">
         <p role="status">
@@ -62,7 +58,7 @@ export function DirectReading({
       </main>
     );
   const sample = getSample(
-    (needsPublication ? publishedIds[part] : undefined) ??
+    (needsPublication ? publishedIds?.[part] : undefined) ??
       dailyReading(day, language, part),
   )!;
   return (

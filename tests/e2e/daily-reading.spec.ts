@@ -45,6 +45,10 @@ test("two complete daily English articles have separate bookmarks and reading pr
     .getByRole("link", { name: /第二篇/ })
     .click();
   await page.waitForURL(/part=2/);
+  await expect(page.locator(".daily-reading-switch a").nth(1)).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   const secondId = await bar.getAttribute("data-content-id");
   const secondTitle = await page.locator(".article-heading h1").innerText();
   expect(secondId).not.toBe(firstId);
@@ -103,6 +107,9 @@ test("the two-article switch fits small phones and the selected article survives
     await expect(page.locator(".article-heading h1")).toBeInViewport();
     await picker.getByRole("link", { name: /第二篇/ }).click();
     await page.waitForURL(/part=2/);
+    await expect(
+      page.locator(".daily-reading-switch a").nth(1),
+    ).toHaveAttribute("aria-current", "page");
     const title = await page.locator(".article-heading h1").innerText();
     await page.reload();
     await expect(page.locator(".article-heading h1")).toHaveText(title);

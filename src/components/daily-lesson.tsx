@@ -146,6 +146,18 @@ export function DailyLessonBar({
             <Link
               key={part}
               href={part === 0 ? "/read" : "/read?part=2"}
+              prefetch={false}
+              onNavigate={(event) => {
+                // Both articles are already loaded. Keep the reader shell and
+                // viewport in place while updating the shareable URL.
+                event.preventDefault();
+                if (part !== readingPart)
+                  window.history.pushState(
+                    null,
+                    "",
+                    part === 0 ? "/read" : "/read?part=2",
+                  );
+              }}
               aria-current={readingPart === part ? "page" : undefined}
             >
               <span>
