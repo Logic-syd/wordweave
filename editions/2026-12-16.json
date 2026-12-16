@@ -1,0 +1,2530 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-16",
+  "publishedAt": "2026-12-16T09:41:55.853Z",
+  "articles": [
+    {
+      "id": "sample-daily-2026-12-16-1",
+      "title": "支付重试策略：如何避免重复扣款",
+      "topic": "Choosing a retry policy that does not duplicate a payment",
+      "sourceText": "## The Problem of Duplicate Payments\n\nAt BlueWave Tech, a small SaaS company, the payment team faced a classic challenge: how to make their payment retry logic reliable without causing duplicate charges. Their web application allowed users to pay for subscriptions online. Sometimes, network failures or temporary server issues caused payment requests to fail. The system needed a way to retry failed payments automatically, but the team worried about accidentally charging customers twice for the same subscription period.\n\nThe team’s lead developer, Lin, gathered the group to discuss the risks. They all agreed that retrying failed payments was important for user experience and revenue. However, they also knew that duplicate payments could cause customer frustration and support headaches. The team needed a policy that balanced reliability with safety.\n\n## Understanding Why Duplicates Happen\n\nLin explained that duplicate payments usually happen when the system cannot tell if the first payment attempt succeeded. For example, if the server sends a payment request to the bank and then loses connection before receiving a response, it is unclear whether the bank processed the request. If the system simply retries, it might send a new payment request for the same order, leading to two charges.\n\nThe team realized that the root of the problem was uncertainty. Payment systems often involve multiple parties, and network failures can happen at any step. If the system does not know the result of a previous attempt, it risks duplicating the action. This is especially problematic for non-idempotent operations like charging a credit card, where repeating the same request can have real financial consequences.\n\n## Exploring Possible Retry Policies\n\nThe team considered several retry strategies. One idea was to never retry automatically and instead ask users to try again manually. This would avoid duplicates, but it would also annoy users and reduce successful payments. Another idea was to retry failed payments a fixed number of times, but this still risked duplicates if the system could not confirm the outcome of the first attempt.\n\nLin suggested using an idempotency key. This is a unique identifier attached to each payment request. If the server receives multiple requests with the same idempotency key, it processes only the first one and ignores the rest. This approach could make retries safe, since the payment provider would ensure that only one payment is processed for each key.\n\nHowever, the team was unsure if their payment provider supported idempotency keys. They checked the provider’s documentation and found that idempotency keys were supported for payment creation, but not for all operations. This meant that the solution would work for most cases, but there could still be edge cases where duplicates might occur.\n\n## Investigating the Payment Provider’s Behavior\n\nTo better understand the risks, the team set up a test environment. They simulated network failures by interrupting connections during payment requests. They observed how the payment provider handled repeated requests with the same idempotency key. In most cases, the provider returned the same result for repeated requests, confirming that only one payment was processed. However, in rare cases, the provider’s API returned an error or a timeout, leaving the system uncertain about the payment status.\n\nThe team also tested what happened when they retried requests without an idempotency key. As expected, the provider processed each request as a new payment, resulting in duplicate charges. This confirmed that idempotency keys were essential for safe retries.\n\nDespite these findings, the team noticed that their own system sometimes generated new idempotency keys for each retry. This happened because the retry logic was implemented in a separate service that did not share state with the original request handler. As a result, retries were not truly idempotent.\n\n## Making a Practical Decision\n\nGiven these observations, the team decided to change their retry policy. They updated their system to generate a single idempotency key for each payment attempt and to reuse this key for all retries. This required changes to how the retry logic stored and retrieved keys. They also added logging to track which idempotency key was used for each payment, making it easier to investigate any future issues.\n\nThe team recognized that this approach was not perfect. There was still a small chance that a payment could be duplicated if the provider’s idempotency mechanism failed or if the key was not reused correctly. However, they judged that the risk was much lower than before. They also decided to monitor payment logs for signs of duplicate charges and to handle any incidents quickly through customer support.\n\nTo further reduce uncertainty, the team added a reconciliation step. After each payment attempt, the system checked the payment provider’s API to confirm the status of the payment. If the status was unclear, the system did not retry automatically but instead flagged the payment for manual review. This added some operational overhead, but it gave the team more confidence in their process.\n\n## Lessons Learned and Takeaways\n\nThe BlueWave Tech team learned several important lessons from this experience. First, they realized that retrying non-idempotent operations is always risky unless the system can guarantee that each attempt is truly the same as the last. Using idempotency keys is a powerful way to achieve this, but it requires careful implementation and support from the payment provider.\n\nSecond, the team saw that uncertainty is often unavoidable in distributed systems. Network failures, timeouts, and partial errors can make it difficult to know what actually happened. In these cases, adding monitoring and manual review can help catch problems early and prevent them from affecting customers.\n\nFinally, the team recognized that no solution is perfect. There will always be edge cases and limitations, especially when working with third-party services. The best approach is to minimize risk, monitor outcomes, and be ready to respond quickly if something goes wrong.\n\nBy carefully investigating their retry logic and making thoughtful changes, the BlueWave Tech team improved their payment system’s reliability while protecting customers from duplicate charges. Their experience shows that even common problems like payment retries require careful design and a willingness to learn from real-world behavior.\n\nThe team’s journey highlights the importance of idempotency in payment systems and the value of practical investigation when making technical decisions. While uncertainty can never be eliminated entirely, a combination of good design, monitoring, and operational readiness can help teams manage risk and deliver a better experience for users.\n\nFurther reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Glossary/Idempotent).",
+      "references": [
+        "https://developer.mozilla.org/en-US/docs/Glossary/Idempotent"
+      ],
+      "sourceProcessing": {
+        "provider": "openai",
+        "model": "gpt-4.1-2025-04-14",
+        "completedAt": "2026-12-16T09:40:23.585Z",
+        "completionIds": [
+          "chatcmpl-EvfmbjOAH5l1uGT06ivOe4eKKSXUv"
+        ],
+        "inputTokens": 371,
+        "outputTokens": 1297
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "支付系统中的可靠性与幂等性实践",
+            "terms": [
+              {
+                "id": "c0_t_retry_logic",
+                "lemma": "payment retry logic",
+                "partOfSpeech": "noun",
+                "meaning": "支付系统中用于自动重试失败支付请求的逻辑或机制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在支付过程中，系统自动尝试重新发起支付请求以确保交易成功的机制。",
+                "example": "Our payment retry logic ensures that failed transactions are attempted again automatically.",
+                "exampleTranslation": "我们的支付重试逻辑可以确保失败的交易会自动再次尝试。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t_duplicate_charges",
+                "lemma": "duplicate charges",
+                "partOfSpeech": "noun",
+                "meaning": "同一笔交易被重复扣费的情况",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户因系统问题被多次收取相同费用的现象。",
+                "example": "Customers complained about duplicate charges on their credit cards.",
+                "exampleTranslation": "客户抱怨他们的信用卡被重复扣费。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t_idempotency_key",
+                "lemma": "idempotency key",
+                "partOfSpeech": "noun",
+                "meaning": "用于确保同一操作只被执行一次的唯一标识符",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在支付系统中，每个请求附带的唯一标识，使得重复请求不会导致多次扣款。",
+                "example": "By using an idempotency key, we avoid charging the customer twice for the same order.",
+                "exampleTranslation": "通过使用幂等键，我们避免了对同一订单重复扣费。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t_non_idempotent_operations",
+                "lemma": "non-idempotent operations",
+                "partOfSpeech": "noun",
+                "meaning": "重复执行会产生不同结果的操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在技术领域，指多次执行会导致副作用或多次收费等问题的操作。",
+                "example": "Charging a credit card is a non-idempotent operation.",
+                "exampleTranslation": "对信用卡扣款属于非幂等操作。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_idempotency_key",
+                "lemma": "idempotency key",
+                "partOfSpeech": "noun",
+                "meaning": "用于确保多次相同请求只会被处理一次的唯一标识符。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在支付等场景中，幂等性密钥用于防止重复扣款，保证即使多次请求也只会产生一次操作。",
+                "example": "They observed how the payment provider handled repeated requests with the same idempotency key.",
+                "exampleTranslation": "他们观察了支付服务商如何处理带有相同幂等性密钥的重复请求。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_simulate_network_failures",
+                "lemma": "simulate network failures",
+                "partOfSpeech": "phrase",
+                "meaning": "模拟网络故障以测试系统在异常情况下的表现。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "开发团队常用此方式验证系统的健壮性和异常处理能力。",
+                "example": "They simulated network failures by interrupting connections during payment requests.",
+                "exampleTranslation": "他们通过在支付请求期间中断连接来模拟网络故障。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_duplicate_charges",
+                "lemma": "duplicate charges",
+                "partOfSpeech": "noun",
+                "meaning": "因系统或操作失误导致的重复扣款。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "支付系统中常见的风险，通常由重复请求或幂等性机制失效引起。",
+                "example": "As expected, the provider processed each request as a new payment, resulting in duplicate charges.",
+                "exampleTranslation": "如预期，服务商将每个请求都处理为新的支付，导致重复扣款。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_reconciliation_step",
+                "lemma": "reconciliation step",
+                "partOfSpeech": "noun",
+                "meaning": "用于核对和确认交易状态的补充流程。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在支付等业务中，核对步骤有助于发现并解决状态不明确或异常的交易。",
+                "example": "To further reduce uncertainty, the team added a reconciliation step.",
+                "exampleTranslation": "为了进一步减少不确定性，团队增加了对账环节。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_monitor_payment_logs",
+                "lemma": "monitor payment logs",
+                "partOfSpeech": "phrase",
+                "meaning": "持续监控支付日志以发现异常或重复扣款等问题。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过日志监控可以及时发现和处理支付过程中的异常情况。",
+                "example": "They also decided to monitor payment logs for signs of duplicate charges and to handle any incidents quickly through customer support.",
+                "exampleTranslation": "他们还决定监控支付日志以发现重复扣款，并通过客服快速处理相关事件。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_retry_policy",
+                "lemma": "retry policy",
+                "partOfSpeech": "noun",
+                "meaning": "系统在请求失败时如何进行重试的策略和规则。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "合理的重试策略有助于提升系统的可靠性，并避免重复操作。",
+                "example": "Given these observations, the team decided to change their retry policy.",
+                "exampleTranslation": "基于这些观察，团队决定调整他们的重试策略。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_edge_cases",
+                "lemma": "edge case",
+                "partOfSpeech": "noun",
+                "meaning": "极端情况，指在系统或程序中较少出现但可能导致异常行为的特殊输入或场景。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在软件开发中，edge case 指的是那些不常见但可能引发问题的特殊情况，通常需要额外处理。",
+                "example": "There will always be edge cases and limitations, especially when working with third-party services.",
+                "exampleTranslation": "在与第三方服务合作时，总会遇到极端情况和限制。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_duplicate_charges",
+                "lemma": "duplicate charge",
+                "partOfSpeech": "noun",
+                "meaning": "重复扣款，指因系统或操作失误导致用户被多次收取同一笔费用。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "duplicate charge 在支付系统中指用户因某些原因被重复收取同一笔款项，需特别防范。",
+                "example": "the BlueWave Tech team improved their payment system’s reliability while protecting customers from duplicate charges.",
+                "exampleTranslation": "BlueWave Tech 团队提升了支付系统的可靠性，同时保护客户免受重复扣款。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_require_careful_design",
+                "lemma": "require careful design",
+                "partOfSpeech": "phrase",
+                "meaning": "需要精心设计，强调某个系统或功能必须经过细致的规划和实现。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "require careful design 用于说明某项工作不能草率，需要充分考虑各种情况和细节。",
+                "example": "even common problems like payment retries require careful design and a willingness to learn from real-world behavior.",
+                "exampleTranslation": "即使像支付重试这样常见的问题，也需要精心设计并愿意从实际行为中学习。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_importance_of_idempotency",
+                "lemma": "importance of idempotency",
+                "partOfSpeech": "phrase",
+                "meaning": "幂等性的重要性，指在支付等系统中确保多次操作不会造成副作用的关键性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "importance of idempotency 强调在支付系统等场景下，保证操作多次执行结果一致的重要性。",
+                "example": "The team’s journey highlights the importance of idempotency in payment systems and the value of practical investigation when making technical decisions.",
+                "exampleTranslation": "团队的经历突显了支付系统中幂等性的重要性，以及在技术决策时实践调查的价值。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t_support_headaches",
+                "lemma": "support headaches",
+                "partOfSpeech": "noun",
+                "meaning": "技术支持团队因问题频发而产生的困扰或麻烦",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指因系统或服务故障导致客户支持工作量大增，给团队带来压力。",
+                "example": "Duplicate payments can cause customer frustration and support headaches.",
+                "exampleTranslation": "重复支付会导致客户不满和技术支持的麻烦。",
+                "category": "general"
+              },
+              {
+                "id": "c2_minimize_risk",
+                "lemma": "minimize risk",
+                "partOfSpeech": "phrase",
+                "meaning": "尽量降低风险，采取措施减少潜在的问题或损失。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "minimize risk 用于描述通过各种手段让风险降到最低的行为，常见于项目管理和技术决策。",
+                "example": "The best approach is to minimize risk, monitor outcomes, and be ready to respond quickly if something goes wrong.",
+                "exampleTranslation": "最佳做法是尽量降低风险，监控结果，并在出现问题时能迅速应对。",
+                "category": "general"
+              },
+              {
+                "id": "c2_operational_readiness",
+                "lemma": "operational readiness",
+                "partOfSpeech": "noun",
+                "meaning": "运营准备度，指团队或系统在面对突发情况时的应急能力和准备状态。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "operational readiness 描述团队或系统在实际运行中应对异常或紧急情况的准备程度。",
+                "example": "a combination of good design, monitoring, and operational readiness can help teams manage risk and deliver a better experience for users.",
+                "exampleTranslation": "良好的设计、监控和运营准备的结合，有助于团队管理风险并为用户带来更好的体验。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 重复支付问题"
+                  }
+                ],
+                "original": "## The Problem of Duplicate Payments"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 BlueWave Tech 这家小型 SaaS 公司，支付团队遇到了一个经典难题：如何让他们的 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "payment retry logic",
+                    "termId": "c0_t_retry_logic",
+                    "meaning": "支付系统中用于自动重试失败支付请求的逻辑或机制",
+                    "sentence": "At BlueWave Tech, a small SaaS company, the payment team faced a classic challenge: how to make their payment retry logic reliable without causing duplicate charges.",
+                    "currentForm": "payment retry logic"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 既可靠又不会导致 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicate charges",
+                    "termId": "c0_t_duplicate_charges",
+                    "meaning": "同一笔交易被重复扣费的情况",
+                    "sentence": "At BlueWave Tech, a small SaaS company, the payment team faced a classic challenge: how to make their payment retry logic reliable without causing duplicate charges.",
+                    "currentForm": "duplicate charges"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们的 Web 应用允许用户在线支付订阅费用。有时，网络故障或服务器临时问题会导致支付请求失败。系统需要一种自动重试失败支付的方法，但团队担心会不小心让客户在同一订阅周期被扣费两次。"
+                  }
+                ],
+                "original": "At BlueWave Tech, a small SaaS company, the payment team faced a classic challenge: how to make their payment retry logic reliable without causing duplicate charges. Their web application allowed users to pay for subscriptions online. Sometimes, network failures or temporary server issues caused payment requests to fail. The system needed a way to retry failed payments automatically, but the team worried about accidentally charging customers twice for the same subscription period."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队的首席开发者林召集团队讨论风险。大家一致认为，重试失败支付对于用户体验和收入都很重要。然而，他们也清楚 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicate payments",
+                    "termId": "c0_t_duplicate_charges",
+                    "meaning": "同一笔交易被重复扣费的情况",
+                    "sentence": "However, they also knew that duplicate payments could cause customer frustration and support headaches.",
+                    "currentForm": "duplicate payments"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 会让客户感到沮丧，并增加 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "support headaches",
+                    "termId": "c0_t_support_headaches",
+                    "meaning": "技术支持团队因问题频发而产生的困扰或麻烦",
+                    "sentence": "However, they also knew that duplicate payments could cause customer frustration and support headaches.",
+                    "currentForm": "support headaches"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队需要一项既可靠又安全的策略。"
+                  }
+                ],
+                "original": "The team’s lead developer, Lin, gathered the group to discuss the risks. They all agreed that retrying failed payments was important for user experience and revenue. However, they also knew that duplicate payments could cause customer frustration and support headaches. The team needed a policy that balanced reliability with safety."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解重复支付发生的原因"
+                  }
+                ],
+                "original": "## Understanding Why Duplicates Happen"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "林解释说，重复支付通常发生在系统无法判断首次支付尝试是否成功时。例如，如果服务器向银行发送支付请求后，在收到响应前就失去连接，就无法确定银行是否处理了请求。如果系统直接重试，可能会为同一订单发送新的支付请求，导致被扣两次款。"
+                  }
+                ],
+                "original": "Lin explained that duplicate payments usually happen when the system cannot tell if the first payment attempt succeeded. For example, if the server sends a payment request to the bank and then loses connection before receiving a response, it is unclear whether the bank processed the request. If the system simply retries, it might send a new payment request for the same order, leading to two charges."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队意识到，问题的根源在于不确定性。支付系统通常涉及多方参与，任何环节都可能出现网络故障。如果系统无法获知上一次尝试的结果，就有可能重复执行操作。对于 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "non-idempotent operations",
+                    "termId": "c0_t_non_idempotent_operations",
+                    "meaning": "重复执行会产生不同结果的操作",
+                    "sentence": "This is especially problematic for non-idempotent operations like charging a credit card, where repeating the same request can have real financial consequences.",
+                    "currentForm": "non-idempotent operations"
+                  },
+                  {
+                    "type": "text",
+                    "text": "（如信用卡扣款）来说，重复请求会带来实际的财务后果，问题尤为严重。"
+                  }
+                ],
+                "original": "The team realized that the root of the problem was uncertainty. Payment systems often involve multiple parties, and network failures can happen at any step. If the system does not know the result of a previous attempt, it risks duplicating the action. This is especially problematic for non-idempotent operations like charging a credit card, where repeating the same request can have real financial consequences."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索可能的重试策略"
+                  }
+                ],
+                "original": "## Exploring Possible Retry Policies"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队考虑了几种重试策略。一个想法是完全不自动重试，而是让用户手动再次尝试，这样虽然能避免重复扣费，但会让用户感到不便，成功支付率也会降低。另一种想法是对失败支付固定重试几次，但如果系统无法确认首次尝试的结果，仍然有重复扣费的风险。"
+                  }
+                ],
+                "original": "The team considered several retry strategies. One idea was to never retry automatically and instead ask users to try again manually. This would avoid duplicates, but it would also annoy users and reduce successful payments. Another idea was to retry failed payments a fixed number of times, but this still risked duplicates if the system could not confirm the outcome of the first attempt."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "林建议使用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency key",
+                    "termId": "c0_t_idempotency_key",
+                    "meaning": "用于确保同一操作只被执行一次的唯一标识符",
+                    "sentence": "Lin suggested using an idempotency key.",
+                    "currentForm": "idempotency key"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这是每个支付请求附带的唯一标识符。如果服务器收到多个带有相同幂等键的请求，只处理第一个，其余忽略。这样可以让重试变得安全，因为支付服务商会确保每个键只处理一次支付。"
+                  }
+                ],
+                "original": "Lin suggested using an idempotency key. This is a unique identifier attached to each payment request. If the server receives multiple requests with the same idempotency key, it processes only the first one and ignores the rest. This approach could make retries safe, since the payment provider would ensure that only one payment is processed for each key."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "不过，团队不确定他们的支付服务商是否支持幂等键。他们查阅了服务商文档，发现幂等键只在创建支付时支持，并非所有操作都适用。这意味着该方案在大多数情况下有效，但仍有极端情况可能出现重复支付。"
+                  }
+                ],
+                "original": "However, the team was unsure if their payment provider supported idempotency keys. They checked the provider’s documentation and found that idempotency keys were supported for payment creation, but not for all operations. This meant that the solution would work for most cases, but there could still be edge cases where duplicates might occur."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查支付服务商的行为"
+                  }
+                ],
+                "original": "## Investigating the Payment Provider’s Behavior"
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了更好地理解风险，团队搭建了测试环境。他们 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "simulated network failures",
+                    "termId": "c1_simulate_network_failures",
+                    "meaning": "模拟网络故障以测试系统在异常情况下的表现。",
+                    "sentence": "They simulated network failures by interrupting connections during payment requests.",
+                    "currentForm": "simulated network failures"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，通过中断支付请求过程中的连接来测试系统表现，并观察支付服务商在多次使用相同 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency key",
+                    "termId": "c1_idempotency_key",
+                    "meaning": "用于确保多次相同请求只会被处理一次的唯一标识符。",
+                    "sentence": "They observed how the payment provider handled repeated requests with the same idempotency key.",
+                    "currentForm": "idempotency key"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 时的处理方式。大多数情况下，服务商对重复请求返回相同结果，确认只处理了一笔支付。但在极少数情况下，服务商的 API 会返回错误或超时，导致系统无法确定支付状态。"
+                  }
+                ],
+                "original": "To better understand the risks, the team set up a test environment. They simulated network failures by interrupting connections during payment requests. They observed how the payment provider handled repeated requests with the same idempotency key. In most cases, the provider returned the same result for repeated requests, confirming that only one payment was processed. However, in rare cases, the provider’s API returned an error or a timeout, leaving the system uncertain about the payment status."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还测试了在不使用幂等性密钥的情况下重试请求的结果。正如预期，服务商将每个请求都视为新的支付，导致 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicate charges",
+                    "termId": "c1_duplicate_charges",
+                    "meaning": "因系统或操作失误导致的重复扣款。",
+                    "sentence": "As expected, the provider processed each request as a new payment, resulting in duplicate charges.",
+                    "currentForm": "duplicate charges"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这进一步确认了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency keys were essential for safe retries",
+                    "termId": "c1_idempotency_key",
+                    "meaning": "用于确保多次相同请求只会被处理一次的唯一标识符。",
+                    "sentence": "This confirmed that idempotency keys were essential for safe retries.",
+                    "currentForm": "idempotency keys were essential for safe retries"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The team also tested what happened when they retried requests without an idempotency key. As expected, the provider processed each request as a new payment, resulting in duplicate charges. This confirmed that idempotency keys were essential for safe retries."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "尽管有上述发现，团队注意到他们自己的系统在每次重试时有时会生成新的幂等性密钥。这是因为 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "retry logic",
+                    "termId": "c1_retry_policy",
+                    "meaning": "系统在请求失败时如何进行重试的策略和规则。",
+                    "sentence": "This happened because the retry logic was implemented in a separate service that did not share state with the original request handler.",
+                    "currentForm": "retry logic"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 被实现为一个独立服务，未与原始请求处理器共享状态，导致重试操作实际上并不具备幂等性。"
+                  }
+                ],
+                "original": "Despite these findings, the team noticed that their own system sometimes generated new idempotency keys for each retry. This happened because the retry logic was implemented in a separate service that did not share state with the original request handler. As a result, retries were not truly idempotent."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 做出务实的决策"
+                  }
+                ],
+                "original": "## Making a Practical Decision"
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "基于这些观察，团队决定调整他们的 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "retry policy",
+                    "termId": "c1_retry_policy",
+                    "meaning": "系统在请求失败时如何进行重试的策略和规则。",
+                    "sentence": "Given these observations, the team decided to change their retry policy.",
+                    "currentForm": "retry policy"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们将系统更新为每次支付尝试只生成一个幂等性密钥，并在所有重试中复用该密钥。为此，他们修改了重试逻辑中密钥的存储和获取方式。同时，团队还增加了日志记录，跟踪每笔支付使用的幂等性密钥，便于后续问题的调查。"
+                  }
+                ],
+                "original": "Given these observations, the team decided to change their retry policy. They updated their system to generate a single idempotency key for each payment attempt and to reuse this key for all retries. This required changes to how the retry logic stored and retrieved keys. They also added logging to track which idempotency key was used for each payment, making it easier to investigate any future issues."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队认识到这种做法并不完美。如果服务商的幂等性机制失效，或密钥未被正确复用，仍有小概率导致支付重复。但他们认为风险已大大降低。此外，团队决定 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor payment logs",
+                    "termId": "c1_monitor_payment_logs",
+                    "meaning": "持续监控支付日志以发现异常或重复扣款等问题。",
+                    "sentence": "They also decided to monitor payment logs for signs of duplicate charges and to handle any incidents quickly through customer support.",
+                    "currentForm": "monitor payment logs"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，及时发现重复扣款，并通过客服快速处理相关事件。"
+                  }
+                ],
+                "original": "The team recognized that this approach was not perfect. There was still a small chance that a payment could be duplicated if the provider’s idempotency mechanism failed or if the key was not reused correctly. However, they judged that the risk was much lower than before. They also decided to monitor payment logs for signs of duplicate charges and to handle any incidents quickly through customer support."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了进一步减少不确定性，团队增加了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "reconciliation step",
+                    "termId": "c1_reconciliation_step",
+                    "meaning": "用于核对和确认交易状态的补充流程。",
+                    "sentence": "To further reduce uncertainty, the team added a reconciliation step.",
+                    "currentForm": "reconciliation step"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。每次支付尝试后，系统会查询支付服务商的 API 以确认支付状态。如果状态不明确，系统不会自动重试，而是将该支付标记为人工审核。虽然这样增加了一些运维负担，但让团队对流程更有信心。"
+                  }
+                ],
+                "original": "To further reduce uncertainty, the team added a reconciliation step. After each payment attempt, the system checked the payment provider’s API to confirm the status of the payment. If the status was unclear, the system did not retry automatically but instead flagged the payment for manual review. This added some operational overhead, but it gave the team more confidence in their process."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 经验教训与启示"
+                  }
+                ],
+                "original": "## Lessons Learned and Takeaways"
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "BlueWave Tech 团队从这次经历中收获了多项重要经验。首先，他们意识到，除非系统能确保每次重试与上一次完全一致，否则 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "retrying non-idempotent operations is always risky",
+                    "termId": "c1_retry_policy",
+                    "meaning": "系统在请求失败时如何进行重试的策略和规则。",
+                    "sentence": "First, they realized that retrying non-idempotent operations is always risky unless the system can guarantee that each attempt is truly the same as the last.",
+                    "currentForm": "retrying non-idempotent operations is always risky"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。使用幂等性密钥是一种有效手段，但需要系统实现和支付服务商的支持都足够严谨。"
+                  }
+                ],
+                "original": "The BlueWave Tech team learned several important lessons from this experience. First, they realized that retrying non-idempotent operations is always risky unless the system can guarantee that each attempt is truly the same as the last. Using idempotency keys is a powerful way to achieve this, but it requires careful implementation and support from the payment provider."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "其次，团队认识到在分布式系统中，不确定性往往难以避免。网络故障、超时和部分错误都可能让实际发生的事情变得难以确认。在这些情况下，增加监控和人工审核有助于及早发现问题，防止影响到客户。"
+                  }
+                ],
+                "original": "Second, the team saw that uncertainty is often unavoidable in distributed systems. Network failures, timeouts, and partial errors can make it difficult to know what actually happened. In these cases, adding monitoring and manual review can help catch problems early and prevent them from affecting customers."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，团队认识到没有任何解决方案是完美的。在与第三方服务合作时，总会遇到 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c2_edge_cases",
+                    "meaning": "极端情况，指在系统或程序中较少出现但可能导致异常行为的特殊输入或场景。",
+                    "sentence": "There will always be edge cases and limitations, especially when working with third-party services.",
+                    "currentForm": "edge cases"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 和各种限制。最佳做法是 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "minimize risk",
+                    "termId": "c2_minimize_risk",
+                    "meaning": "尽量降低风险，采取措施减少潜在的问题或损失。",
+                    "sentence": "The best approach is to minimize risk, monitor outcomes, and be ready to respond quickly if something goes wrong.",
+                    "currentForm": "minimize risk"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，监控结果，并在出现问题时能迅速应对。"
+                  }
+                ],
+                "original": "Finally, the team recognized that no solution is perfect. There will always be edge cases and limitations, especially when working with third-party services. The best approach is to minimize risk, monitor outcomes, and be ready to respond quickly if something goes wrong."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过仔细检查他们的重试逻辑并做出有针对性的调整，BlueWave Tech 团队提升了支付系统的可靠性，同时保护客户免受 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicate charges",
+                    "termId": "c2_duplicate_charges",
+                    "meaning": "重复扣款，指因系统或操作失误导致用户被多次收取同一笔费用。",
+                    "sentence": "By carefully investigating their retry logic and making thoughtful changes, the BlueWave Tech team improved their payment system’s reliability while protecting customers from duplicate charges.",
+                    "currentForm": "duplicate charges"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们的经验表明，即使像支付重试这样常见的问题，也 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "require careful design",
+                    "termId": "c2_require_careful_design",
+                    "meaning": "需要精心设计，强调某个系统或功能必须经过细致的规划和实现。",
+                    "sentence": "Their experience shows that even common problems like payment retries require careful design and a willingness to learn from real-world behavior.",
+                    "currentForm": "require careful design"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并且需要愿意从实际行为中持续学习。"
+                  }
+                ],
+                "original": "By carefully investigating their retry logic and making thoughtful changes, the BlueWave Tech team improved their payment system’s reliability while protecting customers from duplicate charges. Their experience shows that even common problems like payment retries require careful design and a willingness to learn from real-world behavior."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队的经历突显了支付系统中 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "importance of idempotency",
+                    "termId": "c2_importance_of_idempotency",
+                    "meaning": "幂等性的重要性，指在支付等系统中确保多次操作不会造成副作用的关键性。",
+                    "sentence": "The team’s journey highlights the importance of idempotency in payment systems and the value of practical investigation when making technical decisions.",
+                    "currentForm": "importance of idempotency"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以及在技术决策时实践调查的价值。虽然无法完全消除不确定性，但良好的设计、监控和 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "operational readiness",
+                    "termId": "c2_operational_readiness",
+                    "meaning": "运营准备度，指团队或系统在面对突发情况时的应急能力和准备状态。",
+                    "sentence": "While uncertainty can never be eliminated entirely, a combination of good design, monitoring, and operational readiness can help teams manage risk and deliver a better experience for users.",
+                    "currentForm": "operational readiness"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的结合，有助于团队管理风险并为用户带来更好的体验。"
+                  }
+                ],
+                "original": "The team’s journey highlights the importance of idempotency in payment systems and the value of practical investigation when making technical decisions. While uncertainty can never be eliminated entirely, a combination of good design, monitoring, and operational readiness can help teams manage risk and deliver a better experience for users."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://developer.mozilla.org/en-US/docs/Glossary/Idempotent)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Glossary/Idempotent)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-16T09:41:29.107Z",
+            "completionIds": [
+              "chatcmpl-EvfnPXd3aGNcdnATgxbQD55ONHF9C"
+            ],
+            "inputTokens": 10590,
+            "outputTokens": 6073
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "支付系统中的可靠性与幂等性实践",
+            "terms": [
+              {
+                "id": "c0_t_retry_logic",
+                "lemma": "payment retry logic",
+                "partOfSpeech": "noun",
+                "meaning": "支付系统中用于自动重试失败支付请求的逻辑或机制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在支付过程中，系统自动尝试重新发起支付请求以确保交易成功的机制。",
+                "example": "Our payment retry logic ensures that failed transactions are attempted again automatically.",
+                "exampleTranslation": "我们的支付重试逻辑可以确保失败的交易会自动再次尝试。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t_duplicate_charges",
+                "lemma": "duplicate charges",
+                "partOfSpeech": "noun",
+                "meaning": "同一笔交易被重复扣费的情况",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户因系统问题被多次收取相同费用的现象。",
+                "example": "Customers complained about duplicate charges on their credit cards.",
+                "exampleTranslation": "客户抱怨他们的信用卡被重复扣费。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t_idempotency_key",
+                "lemma": "idempotency key",
+                "partOfSpeech": "noun",
+                "meaning": "用于确保同一操作只被执行一次的唯一标识符",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在支付系统中，每个请求附带的唯一标识，使得重复请求不会导致多次扣款。",
+                "example": "By using an idempotency key, we avoid charging the customer twice for the same order.",
+                "exampleTranslation": "通过使用幂等键，我们避免了对同一订单重复扣费。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t_non_idempotent_operations",
+                "lemma": "non-idempotent operations",
+                "partOfSpeech": "noun",
+                "meaning": "重复执行会产生不同结果的操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在技术领域，指多次执行会导致副作用或多次收费等问题的操作。",
+                "example": "Charging a credit card is a non-idempotent operation.",
+                "exampleTranslation": "对信用卡扣款属于非幂等操作。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_idempotency_key",
+                "lemma": "idempotency key",
+                "partOfSpeech": "noun",
+                "meaning": "用于确保多次相同请求只会被处理一次的唯一标识符。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在支付等场景中，幂等性密钥用于防止重复扣款，保证即使多次请求也只会产生一次操作。",
+                "example": "They observed how the payment provider handled repeated requests with the same idempotency key.",
+                "exampleTranslation": "他们观察了支付服务商如何处理带有相同幂等性密钥的重复请求。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_simulate_network_failures",
+                "lemma": "simulate network failures",
+                "partOfSpeech": "phrase",
+                "meaning": "模拟网络故障以测试系统在异常情况下的表现。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "开发团队常用此方式验证系统的健壮性和异常处理能力。",
+                "example": "They simulated network failures by interrupting connections during payment requests.",
+                "exampleTranslation": "他们通过在支付请求期间中断连接来模拟网络故障。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_duplicate_charges",
+                "lemma": "duplicate charges",
+                "partOfSpeech": "noun",
+                "meaning": "因系统或操作失误导致的重复扣款。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "支付系统中常见的风险，通常由重复请求或幂等性机制失效引起。",
+                "example": "As expected, the provider processed each request as a new payment, resulting in duplicate charges.",
+                "exampleTranslation": "如预期，服务商将每个请求都处理为新的支付，导致重复扣款。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_reconciliation_step",
+                "lemma": "reconciliation step",
+                "partOfSpeech": "noun",
+                "meaning": "用于核对和确认交易状态的补充流程。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在支付等业务中，核对步骤有助于发现并解决状态不明确或异常的交易。",
+                "example": "To further reduce uncertainty, the team added a reconciliation step.",
+                "exampleTranslation": "为了进一步减少不确定性，团队增加了对账环节。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_monitor_payment_logs",
+                "lemma": "monitor payment logs",
+                "partOfSpeech": "phrase",
+                "meaning": "持续监控支付日志以发现异常或重复扣款等问题。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过日志监控可以及时发现和处理支付过程中的异常情况。",
+                "example": "They also decided to monitor payment logs for signs of duplicate charges and to handle any incidents quickly through customer support.",
+                "exampleTranslation": "他们还决定监控支付日志以发现重复扣款，并通过客服快速处理相关事件。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_retry_policy",
+                "lemma": "retry policy",
+                "partOfSpeech": "noun",
+                "meaning": "系统在请求失败时如何进行重试的策略和规则。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "合理的重试策略有助于提升系统的可靠性，并避免重复操作。",
+                "example": "Given these observations, the team decided to change their retry policy.",
+                "exampleTranslation": "基于这些观察，团队决定调整他们的重试策略。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_edge_cases",
+                "lemma": "edge case",
+                "partOfSpeech": "noun",
+                "meaning": "极端情况，指在系统或程序中较少出现但可能导致异常行为的特殊输入或场景。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在软件开发中，edge case 指的是那些不常见但可能引发问题的特殊情况，通常需要额外处理。",
+                "example": "There will always be edge cases and limitations, especially when working with third-party services.",
+                "exampleTranslation": "在与第三方服务合作时，总会遇到极端情况和限制。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_duplicate_charges",
+                "lemma": "duplicate charge",
+                "partOfSpeech": "noun",
+                "meaning": "重复扣款，指因系统或操作失误导致用户被多次收取同一笔费用。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "duplicate charge 在支付系统中指用户因某些原因被重复收取同一笔款项，需特别防范。",
+                "example": "the BlueWave Tech team improved their payment system’s reliability while protecting customers from duplicate charges.",
+                "exampleTranslation": "BlueWave Tech 团队提升了支付系统的可靠性，同时保护客户免受重复扣款。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_require_careful_design",
+                "lemma": "require careful design",
+                "partOfSpeech": "phrase",
+                "meaning": "需要精心设计，强调某个系统或功能必须经过细致的规划和实现。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "require careful design 用于说明某项工作不能草率，需要充分考虑各种情况和细节。",
+                "example": "even common problems like payment retries require careful design and a willingness to learn from real-world behavior.",
+                "exampleTranslation": "即使像支付重试这样常见的问题，也需要精心设计并愿意从实际行为中学习。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_importance_of_idempotency",
+                "lemma": "importance of idempotency",
+                "partOfSpeech": "phrase",
+                "meaning": "幂等性的重要性，指在支付等系统中确保多次操作不会造成副作用的关键性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "importance of idempotency 强调在支付系统等场景下，保证操作多次执行结果一致的重要性。",
+                "example": "The team’s journey highlights the importance of idempotency in payment systems and the value of practical investigation when making technical decisions.",
+                "exampleTranslation": "团队的经历突显了支付系统中幂等性的重要性，以及在技术决策时实践调查的价值。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t_support_headaches",
+                "lemma": "support headaches",
+                "partOfSpeech": "noun",
+                "meaning": "技术支持团队因问题频发而产生的困扰或麻烦",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指因系统或服务故障导致客户支持工作量大增，给团队带来压力。",
+                "example": "Duplicate payments can cause customer frustration and support headaches.",
+                "exampleTranslation": "重复支付会导致客户不满和技术支持的麻烦。",
+                "category": "general"
+              },
+              {
+                "id": "c2_minimize_risk",
+                "lemma": "minimize risk",
+                "partOfSpeech": "phrase",
+                "meaning": "尽量降低风险，采取措施减少潜在的问题或损失。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "minimize risk 用于描述通过各种手段让风险降到最低的行为，常见于项目管理和技术决策。",
+                "example": "The best approach is to minimize risk, monitor outcomes, and be ready to respond quickly if something goes wrong.",
+                "exampleTranslation": "最佳做法是尽量降低风险，监控结果，并在出现问题时能迅速应对。",
+                "category": "general"
+              },
+              {
+                "id": "c2_operational_readiness",
+                "lemma": "operational readiness",
+                "partOfSpeech": "noun",
+                "meaning": "运营准备度，指团队或系统在面对突发情况时的应急能力和准备状态。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "operational readiness 描述团队或系统在实际运行中应对异常或紧急情况的准备程度。",
+                "example": "a combination of good design, monitoring, and operational readiness can help teams manage risk and deliver a better experience for users.",
+                "exampleTranslation": "良好的设计、监控和运营准备的结合，有助于团队管理风险并为用户带来更好的体验。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 重复支付问题"
+                  }
+                ],
+                "original": "## The Problem of Duplicate Payments"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 BlueWave Tech 这家小型 SaaS 公司，支付团队遇到了一个经典难题：如何让他们的 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "payment retry logic",
+                    "termId": "c0_t_retry_logic",
+                    "meaning": "支付系统中用于自动重试失败支付请求的逻辑或机制",
+                    "sentence": "At BlueWave Tech, a small SaaS company, the payment team faced a classic challenge: how to make their payment retry logic reliable without causing duplicate charges.",
+                    "currentForm": "payment retry logic"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 既可靠又不会导致 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicate charges",
+                    "termId": "c0_t_duplicate_charges",
+                    "meaning": "同一笔交易被重复扣费的情况",
+                    "sentence": "At BlueWave Tech, a small SaaS company, the payment team faced a classic challenge: how to make their payment retry logic reliable without causing duplicate charges.",
+                    "currentForm": "duplicate charges"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们的 Web 应用允许用户在线支付订阅费用。有时，网络故障或服务器临时问题会导致支付请求失败。系统需要一种自动重试失败支付的方法，但团队担心会不小心让客户在同一订阅周期被扣费两次。"
+                  }
+                ],
+                "original": "At BlueWave Tech, a small SaaS company, the payment team faced a classic challenge: how to make their payment retry logic reliable without causing duplicate charges. Their web application allowed users to pay for subscriptions online. Sometimes, network failures or temporary server issues caused payment requests to fail. The system needed a way to retry failed payments automatically, but the team worried about accidentally charging customers twice for the same subscription period."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队的首席开发者林召集团队讨论风险。大家一致认为，重试失败支付对于用户体验和收入都很重要。然而，他们也清楚 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicate payments",
+                    "termId": "c0_t_duplicate_charges",
+                    "meaning": "同一笔交易被重复扣费的情况",
+                    "sentence": "However, they also knew that duplicate payments could cause customer frustration and support headaches.",
+                    "currentForm": "duplicate payments"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 会让客户感到沮丧，并增加 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "support headaches",
+                    "termId": "c0_t_support_headaches",
+                    "meaning": "技术支持团队因问题频发而产生的困扰或麻烦",
+                    "sentence": "However, they also knew that duplicate payments could cause customer frustration and support headaches.",
+                    "currentForm": "support headaches"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队需要一项既可靠又安全的策略。"
+                  }
+                ],
+                "original": "The team’s lead developer, Lin, gathered the group to discuss the risks. They all agreed that retrying failed payments was important for user experience and revenue. However, they also knew that duplicate payments could cause customer frustration and support headaches. The team needed a policy that balanced reliability with safety."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解重复支付发生的原因"
+                  }
+                ],
+                "original": "## Understanding Why Duplicates Happen"
+              },
+              {
+                "id": "p0005",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Lin explained that duplicate payments usually happen when the system cannot tell if the first payment attempt succeeded。举例来说，如果服务器向银行发送支付请求后，在收到响应前就失去连接，就无法确定银行是否处理了请求。如果系统 simply retries，可能会为同一订单发送新的支付请求，导致被扣两次款。"
+                  }
+                ],
+                "original": "Lin explained that duplicate payments usually happen when the system cannot tell if the first payment attempt succeeded. For example, if the server sends a payment request to the bank and then loses connection before receiving a response, it is unclear whether the bank processed the request. If the system simply retries, it might send a new payment request for the same order, leading to two charges."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队意识到，问题的根源在于 uncertainty。支付系统通常涉及多方参与，任何环节都可能出现 network failures。如果系统无法获知上一次尝试的结果，就有可能重复执行操作。对于 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "non-idempotent operations",
+                    "termId": "c0_t_non_idempotent_operations",
+                    "meaning": "重复执行会产生不同结果的操作",
+                    "sentence": "This is especially problematic for non-idempotent operations like charging a credit card, where repeating the same request can have real financial consequences.",
+                    "currentForm": "non-idempotent operations"
+                  },
+                  {
+                    "type": "text",
+                    "text": "（如信用卡扣款）来说，repeating the same request 会带来实际的财务后果，问题尤为严重。"
+                  }
+                ],
+                "original": "The team realized that the root of the problem was uncertainty. Payment systems often involve multiple parties, and network failures can happen at any step. If the system does not know the result of a previous attempt, it risks duplicating the action. This is especially problematic for non-idempotent operations like charging a credit card, where repeating the same request can have real financial consequences."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索可能的重试策略"
+                  }
+                ],
+                "original": "## Exploring Possible Retry Policies"
+              },
+              {
+                "id": "p0008",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队 considered several retry strategies。一个想法是 never retry automatically，而是让用户手动再次尝试，这样虽然能避免重复扣费，但会让用户感到不便，成功支付率也会降低。另一种想法是对失败支付 fixed number of times 重试，但如果系统无法确认首次尝试的结果，仍然有重复扣费的风险。"
+                  }
+                ],
+                "original": "The team considered several retry strategies. One idea was to never retry automatically and instead ask users to try again manually. This would avoid duplicates, but it would also annoy users and reduce successful payments. Another idea was to retry failed payments a fixed number of times, but this still risked duplicates if the system could not confirm the outcome of the first attempt."
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Lin suggested using an "
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency key",
+                    "termId": "c0_t_idempotency_key",
+                    "meaning": "用于确保同一操作只被执行一次的唯一标识符",
+                    "sentence": "Lin suggested using an idempotency key.",
+                    "currentForm": "idempotency key"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这是每个支付请求附带的唯一标识符。如果服务器收到多个带有相同幂等键的请求，只处理第一个，其余忽略。这样可以让 retries safe，因为支付服务商会确保每个键只处理一次支付。"
+                  }
+                ],
+                "original": "Lin suggested using an idempotency key. This is a unique identifier attached to each payment request. If the server receives multiple requests with the same idempotency key, it processes only the first one and ignores the rest. This approach could make retries safe, since the payment provider would ensure that only one payment is processed for each key."
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "However, the team was unsure if their payment provider supported idempotency keys。他们查阅了服务商文档，发现幂等键只在 payment creation 时支持，并非所有操作都适用。这意味着该方案在大多数情况下有效，但仍有 edge cases 可能出现重复支付。"
+                  }
+                ],
+                "original": "However, the team was unsure if their payment provider supported idempotency keys. They checked the provider’s documentation and found that idempotency keys were supported for payment creation, but not for all operations. This meant that the solution would work for most cases, but there could still be edge cases where duplicates might occur."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查支付服务商的行为"
+                  }
+                ],
+                "original": "## Investigating the Payment Provider’s Behavior"
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了更好地理解风险，团队搭建了测试环境。他们 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "simulated network failures",
+                    "termId": "c1_simulate_network_failures",
+                    "meaning": "模拟网络故障以测试系统在异常情况下的表现。",
+                    "sentence": "They simulated network failures by interrupting connections during payment requests.",
+                    "currentForm": "simulated network failures"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，通过中断支付请求过程中的连接来测试系统表现，并观察支付服务商在多次使用相同 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency key",
+                    "termId": "c1_idempotency_key",
+                    "meaning": "用于确保多次相同请求只会被处理一次的唯一标识符。",
+                    "sentence": "They observed how the payment provider handled repeated requests with the same idempotency key.",
+                    "currentForm": "idempotency key"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 时的处理方式。大多数情况下，服务商对重复请求返回相同结果，确认只处理了一笔支付。但在极少数情况下，服务商的 API 会返回错误或超时，导致系统无法确定支付状态。"
+                  }
+                ],
+                "original": "To better understand the risks, the team set up a test environment. They simulated network failures by interrupting connections during payment requests. They observed how the payment provider handled repeated requests with the same idempotency key. In most cases, the provider returned the same result for repeated requests, confirming that only one payment was processed. However, in rare cases, the provider’s API returned an error or a timeout, leaving the system uncertain about the payment status."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还测试了在不使用幂等性密钥的情况下重试请求的结果。正如预期，服务商将每个请求都视为新的支付，导致 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicate charges",
+                    "termId": "c1_duplicate_charges",
+                    "meaning": "因系统或操作失误导致的重复扣款。",
+                    "sentence": "As expected, the provider processed each request as a new payment, resulting in duplicate charges.",
+                    "currentForm": "duplicate charges"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这进一步确认了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency keys were essential for safe retries",
+                    "termId": "c1_idempotency_key",
+                    "meaning": "用于确保多次相同请求只会被处理一次的唯一标识符。",
+                    "sentence": "This confirmed that idempotency keys were essential for safe retries.",
+                    "currentForm": "idempotency keys were essential for safe retries"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The team also tested what happened when they retried requests without an idempotency key. As expected, the provider processed each request as a new payment, resulting in duplicate charges. This confirmed that idempotency keys were essential for safe retries."
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "尽管有上述发现，团队注意到他们自己的系统在每次重试时有时会生成新的幂等性密钥。这是因为 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "retry logic",
+                    "termId": "c1_retry_policy",
+                    "meaning": "系统在请求失败时如何进行重试的策略和规则。",
+                    "sentence": "This happened because the retry logic was implemented in a separate service that did not share state with the original request handler.",
+                    "currentForm": "retry logic"
+                  },
+                  {
+                    "type": "text",
+                    "text": " was implemented in a separate service，未与原始请求处理器共享状态，导致重试操作实际上并不具备幂等性。"
+                  }
+                ],
+                "original": "Despite these findings, the team noticed that their own system sometimes generated new idempotency keys for each retry. This happened because the retry logic was implemented in a separate service that did not share state with the original request handler. As a result, retries were not truly idempotent."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 做出务实的决策"
+                  }
+                ],
+                "original": "## Making a Practical Decision"
+              },
+              {
+                "id": "p0016",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Given these observations, the team decided to change their "
+                  },
+                  {
+                    "type": "term",
+                    "text": "retry policy",
+                    "termId": "c1_retry_policy",
+                    "meaning": "系统在请求失败时如何进行重试的策略和规则。",
+                    "sentence": "Given these observations, the team decided to change their retry policy.",
+                    "currentForm": "retry policy"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们将系统更新为每次支付尝试只生成一个 idempotency key，并在所有重试中复用该密钥。为此，他们修改了重试逻辑中密钥的存储和获取方式。同时，团队还增加了 logging，跟踪每笔支付使用的幂等性密钥，便于后续问题的调查。"
+                  }
+                ],
+                "original": "Given these observations, the team decided to change their retry policy. They updated their system to generate a single idempotency key for each payment attempt and to reuse this key for all retries. This required changes to how the retry logic stored and retrieved keys. They also added logging to track which idempotency key was used for each payment, making it easier to investigate any future issues."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队认识到这种做法并不完美。如果服务商的幂等性机制失效，或密钥未被正确复用，仍有小概率导致支付重复。但他们认为风险已大大降低。此外，团队决定 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor payment logs",
+                    "termId": "c1_monitor_payment_logs",
+                    "meaning": "持续监控支付日志以发现异常或重复扣款等问题。",
+                    "sentence": "They also decided to monitor payment logs for signs of duplicate charges and to handle any incidents quickly through customer support.",
+                    "currentForm": "monitor payment logs"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，及时发现重复扣款，并通过客服快速处理相关事件。"
+                  }
+                ],
+                "original": "The team recognized that this approach was not perfect. There was still a small chance that a payment could be duplicated if the provider’s idempotency mechanism failed or if the key was not reused correctly. However, they judged that the risk was much lower than before. They also decided to monitor payment logs for signs of duplicate charges and to handle any incidents quickly through customer support."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了进一步减少不确定性，团队增加了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "reconciliation step",
+                    "termId": "c1_reconciliation_step",
+                    "meaning": "用于核对和确认交易状态的补充流程。",
+                    "sentence": "To further reduce uncertainty, the team added a reconciliation step.",
+                    "currentForm": "reconciliation step"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。每次支付尝试后，系统会查询支付服务商的 API 以确认支付状态。如果状态不明确，系统不会自动重试，而是将该支付标记为人工审核。虽然这样增加了一些运维负担，但让团队对流程更有信心。"
+                  }
+                ],
+                "original": "To further reduce uncertainty, the team added a reconciliation step. After each payment attempt, the system checked the payment provider’s API to confirm the status of the payment. If the status was unclear, the system did not retry automatically but instead flagged the payment for manual review. This added some operational overhead, but it gave the team more confidence in their process."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 经验教训与启示"
+                  }
+                ],
+                "original": "## Lessons Learned and Takeaways"
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "BlueWave Tech 团队从这次经历中收获了多项重要经验。首先，他们意识到，除非系统能确保每次重试与上一次完全一致，否则 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "retrying non-idempotent operations is always risky",
+                    "termId": "c1_retry_policy",
+                    "meaning": "系统在请求失败时如何进行重试的策略和规则。",
+                    "sentence": "First, they realized that retrying non-idempotent operations is always risky unless the system can guarantee that each attempt is truly the same as the last.",
+                    "currentForm": "retrying non-idempotent operations is always risky"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。使用幂等性密钥是一种有效手段，但需要系统实现和支付服务商的支持都足够严谨。"
+                  }
+                ],
+                "original": "The BlueWave Tech team learned several important lessons from this experience. First, they realized that retrying non-idempotent operations is always risky unless the system can guarantee that each attempt is truly the same as the last. Using idempotency keys is a powerful way to achieve this, but it requires careful implementation and support from the payment provider."
+              },
+              {
+                "id": "p0021",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Second, the team saw that uncertainty is often unavoidable in distributed systems。网络故障、timeouts 和部分错误都可能让实际发生的事情变得难以确认。在这些情况下，adding monitoring and manual review 有助于及早发现问题，防止影响到客户。"
+                  }
+                ],
+                "original": "Second, the team saw that uncertainty is often unavoidable in distributed systems. Network failures, timeouts, and partial errors can make it difficult to know what actually happened. In these cases, adding monitoring and manual review can help catch problems early and prevent them from affecting customers."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，团队认识到没有任何解决方案是完美的。在与第三方服务合作时，总会遇到 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c2_edge_cases",
+                    "meaning": "极端情况，指在系统或程序中较少出现但可能导致异常行为的特殊输入或场景。",
+                    "sentence": "There will always be edge cases and limitations, especially when working with third-party services.",
+                    "currentForm": "edge cases"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 和各种限制。最佳做法是 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "minimize risk",
+                    "termId": "c2_minimize_risk",
+                    "meaning": "尽量降低风险，采取措施减少潜在的问题或损失。",
+                    "sentence": "The best approach is to minimize risk, monitor outcomes, and be ready to respond quickly if something goes wrong.",
+                    "currentForm": "minimize risk"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，监控结果，并在出现问题时能迅速应对。"
+                  }
+                ],
+                "original": "Finally, the team recognized that no solution is perfect. There will always be edge cases and limitations, especially when working with third-party services. The best approach is to minimize risk, monitor outcomes, and be ready to respond quickly if something goes wrong."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过仔细检查他们的重试逻辑并做出有针对性的调整，BlueWave Tech 团队提升了支付系统的可靠性，同时保护客户免受 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicate charges",
+                    "termId": "c2_duplicate_charges",
+                    "meaning": "重复扣款，指因系统或操作失误导致用户被多次收取同一笔费用。",
+                    "sentence": "By carefully investigating their retry logic and making thoughtful changes, the BlueWave Tech team improved their payment system’s reliability while protecting customers from duplicate charges.",
+                    "currentForm": "duplicate charges"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们的经验表明，即使像支付重试这样常见的问题，也 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "require careful design",
+                    "termId": "c2_require_careful_design",
+                    "meaning": "需要精心设计，强调某个系统或功能必须经过细致的规划和实现。",
+                    "sentence": "Their experience shows that even common problems like payment retries require careful design and a willingness to learn from real-world behavior.",
+                    "currentForm": "require careful design"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并且需要愿意从实际行为中持续学习。"
+                  }
+                ],
+                "original": "By carefully investigating their retry logic and making thoughtful changes, the BlueWave Tech team improved their payment system’s reliability while protecting customers from duplicate charges. Their experience shows that even common problems like payment retries require careful design and a willingness to learn from real-world behavior."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队的经历突显了支付系统中 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "importance of idempotency",
+                    "termId": "c2_importance_of_idempotency",
+                    "meaning": "幂等性的重要性，指在支付等系统中确保多次操作不会造成副作用的关键性。",
+                    "sentence": "The team’s journey highlights the importance of idempotency in payment systems and the value of practical investigation when making technical decisions.",
+                    "currentForm": "importance of idempotency"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以及在技术决策时实践调查的价值。虽然无法完全消除不确定性，但良好的设计、监控和 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "operational readiness",
+                    "termId": "c2_operational_readiness",
+                    "meaning": "运营准备度，指团队或系统在面对突发情况时的应急能力和准备状态。",
+                    "sentence": "While uncertainty can never be eliminated entirely, a combination of good design, monitoring, and operational readiness can help teams manage risk and deliver a better experience for users.",
+                    "currentForm": "operational readiness"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的结合，有助于团队管理风险并为用户带来更好的体验。"
+                  }
+                ],
+                "original": "The team’s journey highlights the importance of idempotency in payment systems and the value of practical investigation when making technical decisions. While uncertainty can never be eliminated entirely, a combination of good design, monitoring, and operational readiness can help teams manage risk and deliver a better experience for users."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://developer.mozilla.org/en-US/docs/Glossary/Idempotent)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Glossary/Idempotent)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-16T09:41:49.327Z",
+            "completionIds": [
+              "chatcmpl-Evfmi6WhPBIV8yXNpZh6nkt3qIApU",
+              "chatcmpl-Evfmsl2eoy7giR1s9WOQSY7166JYM",
+              "chatcmpl-Evfn383L928yyrneBbpn83G75SHEz",
+              "chatcmpl-EvfnBnhLDt9XRBPguvvLpQgNT1AKZ",
+              "chatcmpl-EvfnNCQ0AA6kU2xrdSmocxzC4ry84",
+              "chatcmpl-Evfo02cCVVXOesRuhdD8XRAUmQHzR"
+            ],
+            "inputTokens": 24481,
+            "outputTokens": 11278
+          }
+        },
+        "high": {
+          "content": {
+            "title": "支付系统中的可靠性与幂等性实践",
+            "terms": [
+              {
+                "id": "c0_t_retry_logic",
+                "lemma": "payment retry logic",
+                "partOfSpeech": "noun",
+                "meaning": "支付系统中用于自动重试失败支付请求的逻辑或机制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在支付过程中，系统自动尝试重新发起支付请求以确保交易成功的机制。",
+                "example": "Our payment retry logic ensures that failed transactions are attempted again automatically.",
+                "exampleTranslation": "我们的支付重试逻辑可以确保失败的交易会自动再次尝试。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t_duplicate_charges",
+                "lemma": "duplicate charges",
+                "partOfSpeech": "noun",
+                "meaning": "同一笔交易被重复扣费的情况",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户因系统问题被多次收取相同费用的现象。",
+                "example": "Customers complained about duplicate charges on their credit cards.",
+                "exampleTranslation": "客户抱怨他们的信用卡被重复扣费。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t_idempotency_key",
+                "lemma": "idempotency key",
+                "partOfSpeech": "noun",
+                "meaning": "用于确保同一操作只被执行一次的唯一标识符",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在支付系统中，每个请求附带的唯一标识，使得重复请求不会导致多次扣款。",
+                "example": "By using an idempotency key, we avoid charging the customer twice for the same order.",
+                "exampleTranslation": "通过使用幂等键，我们避免了对同一订单重复扣费。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t_non_idempotent_operations",
+                "lemma": "non-idempotent operations",
+                "partOfSpeech": "noun",
+                "meaning": "重复执行会产生不同结果的操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在技术领域，指多次执行会导致副作用或多次收费等问题的操作。",
+                "example": "Charging a credit card is a non-idempotent operation.",
+                "exampleTranslation": "对信用卡扣款属于非幂等操作。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_idempotency_key",
+                "lemma": "idempotency key",
+                "partOfSpeech": "noun",
+                "meaning": "用于确保多次相同请求只会被处理一次的唯一标识符。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在支付等场景中，幂等性密钥用于防止重复扣款，保证即使多次请求也只会产生一次操作。",
+                "example": "They observed how the payment provider handled repeated requests with the same idempotency key.",
+                "exampleTranslation": "他们观察了支付服务商如何处理带有相同幂等性密钥的重复请求。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_simulate_network_failures",
+                "lemma": "simulate network failures",
+                "partOfSpeech": "phrase",
+                "meaning": "模拟网络故障以测试系统在异常情况下的表现。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "开发团队常用此方式验证系统的健壮性和异常处理能力。",
+                "example": "They simulated network failures by interrupting connections during payment requests.",
+                "exampleTranslation": "他们通过在支付请求期间中断连接来模拟网络故障。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_duplicate_charges",
+                "lemma": "duplicate charges",
+                "partOfSpeech": "noun",
+                "meaning": "因系统或操作失误导致的重复扣款。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "支付系统中常见的风险，通常由重复请求或幂等性机制失效引起。",
+                "example": "As expected, the provider processed each request as a new payment, resulting in duplicate charges.",
+                "exampleTranslation": "如预期，服务商将每个请求都处理为新的支付，导致重复扣款。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_reconciliation_step",
+                "lemma": "reconciliation step",
+                "partOfSpeech": "noun",
+                "meaning": "用于核对和确认交易状态的补充流程。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在支付等业务中，核对步骤有助于发现并解决状态不明确或异常的交易。",
+                "example": "To further reduce uncertainty, the team added a reconciliation step.",
+                "exampleTranslation": "为了进一步减少不确定性，团队增加了对账环节。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_monitor_payment_logs",
+                "lemma": "monitor payment logs",
+                "partOfSpeech": "phrase",
+                "meaning": "持续监控支付日志以发现异常或重复扣款等问题。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过日志监控可以及时发现和处理支付过程中的异常情况。",
+                "example": "They also decided to monitor payment logs for signs of duplicate charges and to handle any incidents quickly through customer support.",
+                "exampleTranslation": "他们还决定监控支付日志以发现重复扣款，并通过客服快速处理相关事件。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_retry_policy",
+                "lemma": "retry policy",
+                "partOfSpeech": "noun",
+                "meaning": "系统在请求失败时如何进行重试的策略和规则。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "合理的重试策略有助于提升系统的可靠性，并避免重复操作。",
+                "example": "Given these observations, the team decided to change their retry policy.",
+                "exampleTranslation": "基于这些观察，团队决定调整他们的重试策略。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_edge_cases",
+                "lemma": "edge case",
+                "partOfSpeech": "noun",
+                "meaning": "极端情况，指在系统或程序中较少出现但可能导致异常行为的特殊输入或场景。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在软件开发中，edge case 指的是那些不常见但可能引发问题的特殊情况，通常需要额外处理。",
+                "example": "There will always be edge cases and limitations, especially when working with third-party services.",
+                "exampleTranslation": "在与第三方服务合作时，总会遇到极端情况和限制。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_duplicate_charges",
+                "lemma": "duplicate charge",
+                "partOfSpeech": "noun",
+                "meaning": "重复扣款，指因系统或操作失误导致用户被多次收取同一笔费用。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "duplicate charge 在支付系统中指用户因某些原因被重复收取同一笔款项，需特别防范。",
+                "example": "the BlueWave Tech team improved their payment system’s reliability while protecting customers from duplicate charges.",
+                "exampleTranslation": "BlueWave Tech 团队提升了支付系统的可靠性，同时保护客户免受重复扣款。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_require_careful_design",
+                "lemma": "require careful design",
+                "partOfSpeech": "phrase",
+                "meaning": "需要精心设计，强调某个系统或功能必须经过细致的规划和实现。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "require careful design 用于说明某项工作不能草率，需要充分考虑各种情况和细节。",
+                "example": "even common problems like payment retries require careful design and a willingness to learn from real-world behavior.",
+                "exampleTranslation": "即使像支付重试这样常见的问题，也需要精心设计并愿意从实际行为中学习。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_importance_of_idempotency",
+                "lemma": "importance of idempotency",
+                "partOfSpeech": "phrase",
+                "meaning": "幂等性的重要性，指在支付等系统中确保多次操作不会造成副作用的关键性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "importance of idempotency 强调在支付系统等场景下，保证操作多次执行结果一致的重要性。",
+                "example": "The team’s journey highlights the importance of idempotency in payment systems and the value of practical investigation when making technical decisions.",
+                "exampleTranslation": "团队的经历突显了支付系统中幂等性的重要性，以及在技术决策时实践调查的价值。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t_support_headaches",
+                "lemma": "support headaches",
+                "partOfSpeech": "noun",
+                "meaning": "技术支持团队因问题频发而产生的困扰或麻烦",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指因系统或服务故障导致客户支持工作量大增，给团队带来压力。",
+                "example": "Duplicate payments can cause customer frustration and support headaches.",
+                "exampleTranslation": "重复支付会导致客户不满和技术支持的麻烦。",
+                "category": "general"
+              },
+              {
+                "id": "c2_minimize_risk",
+                "lemma": "minimize risk",
+                "partOfSpeech": "phrase",
+                "meaning": "尽量降低风险，采取措施减少潜在的问题或损失。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "minimize risk 用于描述通过各种手段让风险降到最低的行为，常见于项目管理和技术决策。",
+                "example": "The best approach is to minimize risk, monitor outcomes, and be ready to respond quickly if something goes wrong.",
+                "exampleTranslation": "最佳做法是尽量降低风险，监控结果，并在出现问题时能迅速应对。",
+                "category": "general"
+              },
+              {
+                "id": "c2_operational_readiness",
+                "lemma": "operational readiness",
+                "partOfSpeech": "noun",
+                "meaning": "运营准备度，指团队或系统在面对突发情况时的应急能力和准备状态。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "operational readiness 描述团队或系统在实际运行中应对异常或紧急情况的准备程度。",
+                "example": "a combination of good design, monitoring, and operational readiness can help teams manage risk and deliver a better experience for users.",
+                "exampleTranslation": "良好的设计、监控和运营准备的结合，有助于团队管理风险并为用户带来更好的体验。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 重复支付问题"
+                  }
+                ],
+                "original": "## The Problem of Duplicate Payments"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 BlueWave Tech 这家小型 SaaS 公司，支付团队遇到了一个经典难题：如何让他们的 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "payment retry logic",
+                    "termId": "c0_t_retry_logic",
+                    "meaning": "支付系统中用于自动重试失败支付请求的逻辑或机制",
+                    "sentence": "At BlueWave Tech, a small SaaS company, the payment team faced a classic challenge: how to make their payment retry logic reliable without causing duplicate charges.",
+                    "currentForm": "payment retry logic"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 既可靠又不会导致 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicate charges",
+                    "termId": "c0_t_duplicate_charges",
+                    "meaning": "同一笔交易被重复扣费的情况",
+                    "sentence": "At BlueWave Tech, a small SaaS company, the payment team faced a classic challenge: how to make their payment retry logic reliable without causing duplicate charges.",
+                    "currentForm": "duplicate charges"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们的 Web 应用允许用户在线支付订阅费用。有时候，网络故障或服务器临时问题会导致支付请求失败。系统必须有办法自动重试失败的支付，但团队也担心会不小心让客户在同一订阅周期被扣费两次。"
+                  }
+                ],
+                "original": "At BlueWave Tech, a small SaaS company, the payment team faced a classic challenge: how to make their payment retry logic reliable without causing duplicate charges. Their web application allowed users to pay for subscriptions online. Sometimes, network failures or temporary server issues caused payment requests to fail. The system needed a way to retry failed payments automatically, but the team worried about accidentally charging customers twice for the same subscription period."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队的首席开发者林召集团队讨论风险。大家一致认为，重试失败支付对于用户体验和收入都很重要。然而，他们也清楚 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicate payments",
+                    "termId": "c0_t_duplicate_charges",
+                    "meaning": "同一笔交易被重复扣费的情况",
+                    "sentence": "However, they also knew that duplicate payments could cause customer frustration and support headaches.",
+                    "currentForm": "duplicate payments"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 会让客户感到沮丧，并增加 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "support headaches",
+                    "termId": "c0_t_support_headaches",
+                    "meaning": "技术支持团队因问题频发而产生的困扰或麻烦",
+                    "sentence": "However, they also knew that duplicate payments could cause customer frustration and support headaches.",
+                    "currentForm": "support headaches"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。因此，团队需要制定一种既能保证可靠性又能兼顾安全性的策略。"
+                  }
+                ],
+                "original": "The team’s lead developer, Lin, gathered the group to discuss the risks. They all agreed that retrying failed payments was important for user experience and revenue. However, they also knew that duplicate payments could cause customer frustration and support headaches. The team needed a policy that balanced reliability with safety."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解重复支付发生的原因"
+                  }
+                ],
+                "original": "## Understanding Why Duplicates Happen"
+              },
+              {
+                "id": "p0005",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Lin explained that duplicate payments usually happen when the system cannot tell if the first payment attempt succeeded. 他举例说，如果服务器向银行发送支付请求后，在收到响应前就失去连接，就无法确定银行是否处理了请求。如果系统 simply retries，可能会为同一订单发送新的支付请求，最终导致两次扣款。"
+                  }
+                ],
+                "original": "Lin explained that duplicate payments usually happen when the system cannot tell if the first payment attempt succeeded. For example, if the server sends a payment request to the bank and then loses connection before receiving a response, it is unclear whether the bank processed the request. If the system simply retries, it might send a new payment request for the same order, leading to two charges."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队意识到，问题的根源在于 uncertainty。Payment systems often involve multiple parties, and network failures can happen at any step。如果系统无法获知上一次尝试的结果，就有可能重复执行操作。对于 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "non-idempotent operations",
+                    "termId": "c0_t_non_idempotent_operations",
+                    "meaning": "重复执行会产生不同结果的操作",
+                    "sentence": "This is especially problematic for non-idempotent operations like charging a credit card, where repeating the same request can have real financial consequences.",
+                    "currentForm": "non-idempotent operations"
+                  },
+                  {
+                    "type": "text",
+                    "text": "（如信用卡扣款）来说，repeating the same request can have real financial consequences，这种情况尤其棘手。"
+                  }
+                ],
+                "original": "The team realized that the root of the problem was uncertainty. Payment systems often involve multiple parties, and network failures can happen at any step. If the system does not know the result of a previous attempt, it risks duplicating the action. This is especially problematic for non-idempotent operations like charging a credit card, where repeating the same request can have real financial consequences."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索可能的重试策略"
+                  }
+                ],
+                "original": "## Exploring Possible Retry Policies"
+              },
+              {
+                "id": "p0008",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The team considered several retry strategies。一个方案是 never retry automatically，而是让用户手动再次尝试，这样可以避免重复扣费，但也会让用户感到不便，降低 successful payments。另一种方案是对失败支付 fixed number of times 重试，但如果系统无法确认首次尝试的结果，仍然有重复扣费的风险。"
+                  }
+                ],
+                "original": "The team considered several retry strategies. One idea was to never retry automatically and instead ask users to try again manually. This would avoid duplicates, but it would also annoy users and reduce successful payments. Another idea was to retry failed payments a fixed number of times, but this still risked duplicates if the system could not confirm the outcome of the first attempt."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "林建议使用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency key",
+                    "termId": "c0_t_idempotency_key",
+                    "meaning": "用于确保同一操作只被执行一次的唯一标识符",
+                    "sentence": "Lin suggested using an idempotency key.",
+                    "currentForm": "idempotency key"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。每个支付请求都附带一个唯一标识符。如果服务器收到多个带有相同幂等性密钥的请求，只处理第一个，其余全部忽略。这样可以让重试变得安全，因为支付服务商会确保每个 key 只处理一次支付。"
+                  }
+                ],
+                "original": "Lin suggested using an idempotency key. This is a unique identifier attached to each payment request. If the server receives multiple requests with the same idempotency key, it processes only the first one and ignores the rest. This approach could make retries safe, since the payment provider would ensure that only one payment is processed for each key."
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "However, the team was unsure if their payment provider supported idempotency keys。他们查阅了服务商文档，发现 idempotency keys were supported for payment creation, but not for all operations。这意味着该方案在大多数情况下有效，但仍然可能有 edge cases 导致重复支付。"
+                  }
+                ],
+                "original": "However, the team was unsure if their payment provider supported idempotency keys. They checked the provider’s documentation and found that idempotency keys were supported for payment creation, but not for all operations. This meant that the solution would work for most cases, but there could still be edge cases where duplicates might occur."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查支付服务商的行为"
+                  }
+                ],
+                "original": "## Investigating the Payment Provider’s Behavior"
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了更好地理解风险，团队搭建了测试环境。他们 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "simulated network failures",
+                    "termId": "c1_simulate_network_failures",
+                    "meaning": "模拟网络故障以测试系统在异常情况下的表现。",
+                    "sentence": "They simulated network failures by interrupting connections during payment requests.",
+                    "currentForm": "simulated network failures"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，通过中断支付请求过程中的连接来测试系统表现，并观察支付服务商在多次使用相同 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency key",
+                    "termId": "c1_idempotency_key",
+                    "meaning": "用于确保多次相同请求只会被处理一次的唯一标识符。",
+                    "sentence": "They observed how the payment provider handled repeated requests with the same idempotency key.",
+                    "currentForm": "idempotency key"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 时的处理方式。大多数情况下，服务商对重复请求返回相同结果，确认只处理了一笔支付。但在极少数情况下，API 会返回错误或超时，导致系统无法确定支付状态。"
+                  }
+                ],
+                "original": "To better understand the risks, the team set up a test environment. They simulated network failures by interrupting connections during payment requests. They observed how the payment provider handled repeated requests with the same idempotency key. In most cases, the provider returned the same result for repeated requests, confirming that only one payment was processed. However, in rare cases, the provider’s API returned an error or a timeout, leaving the system uncertain about the payment status."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还测试了如果不使用幂等性密钥重试请求会发生什么。正如预期，服务商将每个请求都视为新的支付，导致 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicate charges",
+                    "termId": "c1_duplicate_charges",
+                    "meaning": "因系统或操作失误导致的重复扣款。",
+                    "sentence": "As expected, the provider processed each request as a new payment, resulting in duplicate charges.",
+                    "currentForm": "duplicate charges"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这进一步确认了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "idempotency keys were essential for safe retries",
+                    "termId": "c1_idempotency_key",
+                    "meaning": "用于确保多次相同请求只会被处理一次的唯一标识符。",
+                    "sentence": "This confirmed that idempotency keys were essential for safe retries.",
+                    "currentForm": "idempotency keys were essential for safe retries"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The team also tested what happened when they retried requests without an idempotency key. As expected, the provider processed each request as a new payment, resulting in duplicate charges. This confirmed that idempotency keys were essential for safe retries."
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "尽管有这些发现，团队注意到他们自己的系统有时每次重试都会生成新的幂等性密钥。这是因为 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "retry logic",
+                    "termId": "c1_retry_policy",
+                    "meaning": "系统在请求失败时如何进行重试的策略和规则。",
+                    "sentence": "This happened because the retry logic was implemented in a separate service that did not share state with the original request handler.",
+                    "currentForm": "retry logic"
+                  },
+                  {
+                    "type": "text",
+                    "text": " was implemented in a separate service that did not share state with the original request handler，导致重试实际上并不具备幂等性。"
+                  }
+                ],
+                "original": "Despite these findings, the team noticed that their own system sometimes generated new idempotency keys for each retry. This happened because the retry logic was implemented in a separate service that did not share state with the original request handler. As a result, retries were not truly idempotent."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 做出务实的决策"
+                  }
+                ],
+                "original": "## Making a Practical Decision"
+              },
+              {
+                "id": "p0016",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Given these observations, the team decided to change their retry policy。他们将系统更新为每次支付尝试只生成一个幂等性密钥，并在所有重试中 reuse this key。为此，他们修改了重试逻辑中密钥的存储和获取方式。同时，团队还增加了 logging to track which idempotency key was used for each payment，便于后续问题调查。"
+                  }
+                ],
+                "original": "Given these observations, the team decided to change their retry policy. They updated their system to generate a single idempotency key for each payment attempt and to reuse this key for all retries. This required changes to how the retry logic stored and retrieved keys. They also added logging to track which idempotency key was used for each payment, making it easier to investigate any future issues."
+              },
+              {
+                "id": "p0017",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The team recognized that this approach was not perfect。If the provider’s idempotency mechanism failed or if the key was not reused correctly，仍有小概率导致支付重复。但他们判断风险已 much lower than before。此外，团队决定 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor payment logs",
+                    "termId": "c1_monitor_payment_logs",
+                    "meaning": "持续监控支付日志以发现异常或重复扣款等问题。",
+                    "sentence": "They also decided to monitor payment logs for signs of duplicate charges and to handle any incidents quickly through customer support.",
+                    "currentForm": "monitor payment logs"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，及时发现重复扣款，并通过客服快速处理相关事件。"
+                  }
+                ],
+                "original": "The team recognized that this approach was not perfect. There was still a small chance that a payment could be duplicated if the provider’s idempotency mechanism failed or if the key was not reused correctly. However, they judged that the risk was much lower than before. They also decided to monitor payment logs for signs of duplicate charges and to handle any incidents quickly through customer support."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了进一步减少不确定性，团队增加了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "reconciliation step",
+                    "termId": "c1_reconciliation_step",
+                    "meaning": "用于核对和确认交易状态的补充流程。",
+                    "sentence": "To further reduce uncertainty, the team added a reconciliation step.",
+                    "currentForm": "reconciliation step"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。每次支付尝试后，系统会查询支付服务商的 API 以确认支付状态。如果状态不明确，系统不会自动重试，而是将该支付标记为人工审核。虽然这样增加了一些运维负担，但让团队对流程更有信心。"
+                  }
+                ],
+                "original": "To further reduce uncertainty, the team added a reconciliation step. After each payment attempt, the system checked the payment provider’s API to confirm the status of the payment. If the status was unclear, the system did not retry automatically but instead flagged the payment for manual review. This added some operational overhead, but it gave the team more confidence in their process."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 经验教训与启示"
+                  }
+                ],
+                "original": "## Lessons Learned and Takeaways"
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "BlueWave Tech 团队从这次经历中收获了多项重要经验。首先，他们意识到，除非系统能确保每次重试与上一次完全一致，否则 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "retrying non-idempotent operations is always risky",
+                    "termId": "c1_retry_policy",
+                    "meaning": "系统在请求失败时如何进行重试的策略和规则。",
+                    "sentence": "First, they realized that retrying non-idempotent operations is always risky unless the system can guarantee that each attempt is truly the same as the last.",
+                    "currentForm": "retrying non-idempotent operations is always risky"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。使用幂等性密钥是一种有效手段，但需要系统实现和支付服务商的支持都足够严谨。"
+                  }
+                ],
+                "original": "The BlueWave Tech team learned several important lessons from this experience. First, they realized that retrying non-idempotent operations is always risky unless the system can guarantee that each attempt is truly the same as the last. Using idempotency keys is a powerful way to achieve this, but it requires careful implementation and support from the payment provider."
+              },
+              {
+                "id": "p0021",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Second, the team saw that uncertainty is often unavoidable in distributed systems。Network failures, timeouts, and partial errors can make it difficult to know what actually happened。在这些情况下，adding monitoring and manual review can help catch problems early and prevent them from affecting customers。"
+                  }
+                ],
+                "original": "Second, the team saw that uncertainty is often unavoidable in distributed systems. Network failures, timeouts, and partial errors can make it difficult to know what actually happened. In these cases, adding monitoring and manual review can help catch problems early and prevent them from affecting customers."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，团队认识到没有任何解决方案是完美的。在与第三方服务合作时，总会遇到 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c2_edge_cases",
+                    "meaning": "极端情况，指在系统或程序中较少出现但可能导致异常行为的特殊输入或场景。",
+                    "sentence": "There will always be edge cases and limitations, especially when working with third-party services.",
+                    "currentForm": "edge cases"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 和各种限制。最佳做法是 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "minimize risk",
+                    "termId": "c2_minimize_risk",
+                    "meaning": "尽量降低风险，采取措施减少潜在的问题或损失。",
+                    "sentence": "The best approach is to minimize risk, monitor outcomes, and be ready to respond quickly if something goes wrong.",
+                    "currentForm": "minimize risk"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，监控结果，并在出现问题时能迅速应对。"
+                  }
+                ],
+                "original": "Finally, the team recognized that no solution is perfect. There will always be edge cases and limitations, especially when working with third-party services. The best approach is to minimize risk, monitor outcomes, and be ready to respond quickly if something goes wrong."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过仔细检查他们的重试逻辑并做出有针对性的调整，BlueWave Tech 团队提升了支付系统的可靠性，同时保护客户免受 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicate charges",
+                    "termId": "c2_duplicate_charges",
+                    "meaning": "重复扣款，指因系统或操作失误导致用户被多次收取同一笔费用。",
+                    "sentence": "By carefully investigating their retry logic and making thoughtful changes, the BlueWave Tech team improved their payment system’s reliability while protecting customers from duplicate charges.",
+                    "currentForm": "duplicate charges"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们的经验表明，即使像支付重试这样常见的问题，也 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "require careful design",
+                    "termId": "c2_require_careful_design",
+                    "meaning": "需要精心设计，强调某个系统或功能必须经过细致的规划和实现。",
+                    "sentence": "Their experience shows that even common problems like payment retries require careful design and a willingness to learn from real-world behavior.",
+                    "currentForm": "require careful design"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并且需要愿意从实际行为中持续学习。"
+                  }
+                ],
+                "original": "By carefully investigating their retry logic and making thoughtful changes, the BlueWave Tech team improved their payment system’s reliability while protecting customers from duplicate charges. Their experience shows that even common problems like payment retries require careful design and a willingness to learn from real-world behavior."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队的经历突显了支付系统中 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "importance of idempotency",
+                    "termId": "c2_importance_of_idempotency",
+                    "meaning": "幂等性的重要性，指在支付等系统中确保多次操作不会造成副作用的关键性。",
+                    "sentence": "The team’s journey highlights the importance of idempotency in payment systems and the value of practical investigation when making technical decisions.",
+                    "currentForm": "importance of idempotency"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以及在技术决策时实践调查的价值。虽然无法完全消除不确定性，但良好的设计、监控和 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "operational readiness",
+                    "termId": "c2_operational_readiness",
+                    "meaning": "运营准备度，指团队或系统在面对突发情况时的应急能力和准备状态。",
+                    "sentence": "While uncertainty can never be eliminated entirely, a combination of good design, monitoring, and operational readiness can help teams manage risk and deliver a better experience for users.",
+                    "currentForm": "operational readiness"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的结合，有助于团队管理风险并为用户带来更好的体验。"
+                  }
+                ],
+                "original": "The team’s journey highlights the importance of idempotency in payment systems and the value of practical investigation when making technical decisions. While uncertainty can never be eliminated entirely, a combination of good design, monitoring, and operational readiness can help teams manage risk and deliver a better experience for users."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://developer.mozilla.org/en-US/docs/Glossary/Idempotent)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Glossary/Idempotent)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-16T09:41:54.657Z",
+            "completionIds": [
+              "chatcmpl-EvfnlMVu6zp8N4H3ANTYOJjTnWRjV",
+              "chatcmpl-Evfo5o0taHqbqeH8d1E1blNxt7Yaf"
+            ],
+            "inputTokens": 15479,
+            "outputTokens": 4437
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 5,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "openai",
+          "model": "gpt-4.1-2025-04-14",
+          "completedAt": "2026-12-16T09:41:55.767Z",
+          "completionIds": [
+            "chatcmpl-EvfoAJoKCiDwNE4ak7qzJWry2I7XH"
+          ],
+          "inputTokens": 6377,
+          "outputTokens": 31
+        }
+      }
+    }
+  ]
+}
