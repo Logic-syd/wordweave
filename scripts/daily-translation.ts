@@ -25,6 +25,14 @@ export const dailyTranslationSchema = z.object({
 export function expandDailyTranslation(
   value: z.infer<typeof dailyTranslationSchema>,
 ) {
+  return compactDailyIds({
+    ...value,
+    terms: value.terms.map((term) => ({ ...term, grammar: {} })),
+  });
+}
+// Legacy validated chunks may have legal 50-character IDs that overflow
+// after the engine adds its cN_ namespace. Normalize on cache reads too.
+export function compactDailyIds(value: z.input<typeof generationSchema>) {
   const ids = new Map<string, string>();
   for (const { id } of value.terms) {
     if (ids.has(id)) throw new Error("词条 ID 重复");
@@ -35,7 +43,6 @@ export function expandDailyTranslation(
     terms: value.terms.map((term) => ({
       ...term,
       id: ids.get(term.id),
-      grammar: {},
     })),
     paragraphs: value.paragraphs.map((p) => ({
       ...p,

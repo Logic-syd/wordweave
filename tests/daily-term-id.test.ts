@@ -1,3 +1,5 @@
+import { compactDailyIds } from "../scripts/daily-translation";
+import { generationSchema } from "../src/lib/schemas";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -51,4 +53,28 @@ it("never guesses duplicate, blank or missing references, including collisions w
   expect(() => translate(["a", "a"], ["a"])).toThrow();
   expect(() => translate([" "], [" "])).toThrow();
   expect(() => translate(["invalid.id"], ["t1"])).toThrow();
+});
+it("replays old 50-character IDs without breaking namespaced references", () => {
+  const old = translate(["a"], ["a"]);
+  const id = "a".repeat(50);
+  old.terms[0].id = id;
+  const p = old.paragraphs[0];
+  p.original = "We review.";
+  const s = p.segments[0];
+  if (s.type !== "term") throw new Error();
+  s.termId = id;
+  const cached = generationSchema.parse(old);
+  expect(() =>
+    generationSchema.parse({
+      ...old,
+      terms: [{ ...old.terms[0], id: "c2_" + id }],
+    }),
+  ).toThrow();
+  const result = compactDailyIds(cached);
+  expect(result.paragraphs[0].original).toBe(p.original);
+  expect(result.paragraphs[0].segments[0]).toMatchObject({
+    termId: result.terms[0].id,
+  });
+  expect(compactDailyIds(result)).toEqual(result);
+  expect(cached.terms[0].id).toBe(id);
 });

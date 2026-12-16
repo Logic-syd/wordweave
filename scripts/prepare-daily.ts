@@ -49,6 +49,7 @@ import {
   dailyTranslationPrompt,
   dailyTranslationSchema,
   expandDailyTranslation,
+  compactDailyIds,
 } from "./daily-translation";
 import { generationSchema } from "../src/lib/schemas";
 import {
@@ -352,12 +353,12 @@ async function main() {
                 {
                   chunkCharacters: 3200,
                   retryBudget: new GenerationRetryBudget(1),
-                  withValidatedChunk: (chunk, generate) => {
+                  withValidatedChunk: async (chunk, generate) => {
                     const key = createHash("sha256")
                       .update(JSON.stringify(chunk))
                       .digest("hex")
                       .slice(0, 16);
-                    return model.checkpoint(
+                    const validated = await model.checkpoint(
                       `${stage}.validated-v1-${key}`,
                       generationSchema,
                       async () => {
@@ -369,6 +370,7 @@ async function main() {
                         return result;
                       },
                     );
+                    return compactDailyIds(validated);
                   },
                   callModel: async (
                     instruction,
