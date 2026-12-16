@@ -1,0 +1,38 @@
+name: Track daily reading failures
+on:
+  workflow_run:
+    workflows: ["Prepare daily reading", "Check daily reading publication"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      failed_run:
+        description: "Replay a failed main-branch reading run ID without generating content"
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+  issues: write
+jobs:
+  report:
+    if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: daily-reading-issues
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/github-script@v8
+        env:
+          FAILED_RUN: ${{ github.event.workflow_run.id || inputs.failed_run }}
+          FAILED_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        with:
+          script: |
+            const { reportFailure } = require('./scripts/daily-bugs.mjs')
+            await reportFailure(github, context.repo, process.env.FAILED_RUN, process.env.FAILED_ATTEMPT)
