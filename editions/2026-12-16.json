@@ -2525,6 +2525,2691 @@
           "outputTokens": 31
         }
       }
+    },
+    {
+      "id": "sample-daily-2026-12-16-2",
+      "title": "设计评审中的技术权衡：本地缓存与一致性",
+      "topic": "Explaining a technical trade-off in a design review",
+      "sourceText": "## The Setting: A Team Faces a Design Decision\n\nAt BlueSky Logistics, a mid-sized company building a real-time shipment tracking platform, the engineering team is preparing for a major design review. Their platform must show customers the latest location and status of their shipments. The system receives frequent updates from delivery trucks, warehouses, and customer service agents. The team’s goal is to ensure the web dashboard always displays the most recent data, with minimal delays.\n\nRecently, the team noticed that their backend servers are under heavy load. Every time a user opens the dashboard, the system queries the central database for the latest shipment data. As the user base grows, database response times are increasing, and occasional slowdowns are affecting customer experience. The team wants to improve performance without sacrificing the freshness of the data.\n\n## The Proposal: Introducing Local Caching\n\nDuring the design review, Alice, one of the senior engineers, proposes a solution: using local in-memory caches on each backend server. Instead of querying the central database for every user request, the server would keep a copy of recent shipment data in memory. When a user requests the dashboard, the server could respond immediately from its local cache, reducing database load and improving response times.\n\nHowever, Alice points out a trade-off. If the cache is not updated quickly enough, users might see slightly out-of-date information. In a logistics platform, this could mean a customer sees their shipment as still in the warehouse, even though it has already left. The team must weigh the benefits of faster responses against the risk of showing stale data.\n\n## Exploring the Causes and Trade-offs\n\nThe team discusses the root causes of their performance issues. The central database is a single source of truth, but it is also a bottleneck. Every backend server must connect to it for the latest shipment status. As more users join the platform, the number of database queries grows rapidly. This causes higher latency and increases the risk of database overload.\n\nLocal caching can solve this by reducing the number of database queries. Each server keeps its own copy of frequently accessed data. If most user requests can be served from the cache, the database load drops, and the system becomes more scalable. But this introduces the problem of cache consistency. How can the team ensure that each server’s cache is up-to-date?\n\nThere are several strategies for keeping caches fresh. One approach is to set a time-to-live (TTL) for each cache entry. After a certain period, the data is considered expired, and the server fetches a fresh copy from the database. Another approach is to use a publish-subscribe mechanism, where the database or a central service notifies all servers when shipment data changes. Each method has its own trade-offs in terms of complexity, network usage, and consistency.\n\n## Preserving Uncertainty and Limitations\n\nThe team realizes there is no perfect solution. If they set a short TTL, caches will expire quickly, and servers will fetch fresh data often. This keeps data fresh but reduces the benefit of caching, as servers still make frequent database queries. If they set a long TTL, response times improve, but users may see outdated shipment statuses for longer periods.\n\nA publish-subscribe system can provide near real-time updates to all caches, but it adds complexity. The team would need to build and maintain a reliable messaging system. There is also the risk of missed updates if a server is temporarily offline or if messages are lost. The team discusses whether the added complexity is justified for their current scale.\n\nAnother limitation is that not all shipment updates are equally important. For example, a change in estimated delivery time may not be as critical as a status change from “in warehouse” to “out for delivery.” The team considers whether they can use different caching strategies for different types of updates, but this would further increase the complexity of the system.\n\n## A Practical Investigation: Testing Cache Strategies\n\nTo make an informed decision, the team decides to run a small experiment. They implement a simple in-memory cache with a TTL of 30 seconds on one backend server. For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users. They also measure the reduction in database queries.\n\nDuring the experiment, they find that most user requests are served from the cache, and response times improve significantly. Database load drops by 60%, and the system feels much more responsive. However, they also find that about 8% of shipment status updates are delayed in reaching users, with an average delay of 15 seconds. Most users do not notice the delay, but a few customers contact support when they see a mismatch between the dashboard and the status update they received by SMS.\n\nThe team also tries a shorter TTL of 10 seconds. This reduces the average delay to 5 seconds, but the database load increases again, as more cache entries expire and require fresh data. The team realizes that there is a direct trade-off between data freshness and performance.\n\n## The Decision: Balancing Performance and Consistency\n\nAfter reviewing the experiment results, the team discusses their priorities. They agree that, for most customers, a delay of up to 10 seconds is acceptable. The main goal is to provide a fast, reliable dashboard experience, while ensuring that critical shipment status changes are not missed.\n\nTo address the few cases where users need the most up-to-date information, the team decides to add a “Refresh” button to the dashboard. This allows users to manually fetch the latest data from the database if they suspect the information is out-of-date. They also plan to monitor customer feedback and adjust the cache TTL if necessary.\n\nThe team documents their decision and the reasoning behind it. They note that, as the platform grows, they may need to revisit the caching strategy. If the number of users or the frequency of updates increases, they might need to invest in a more complex publish-subscribe system to keep caches in sync in real time.\n\n## Takeaways: Lessons for Future Design Reviews\n\nThis experience teaches the BlueSky Logistics team several valuable lessons about technical trade-offs in system design. First, there is rarely a perfect solution. Every design choice involves balancing competing goals, such as performance, consistency, and complexity. It is important to understand the needs of users and the limitations of the technology.\n\nSecond, small experiments can provide useful data to guide decisions. By testing different caching strategies, the team was able to measure the impact on performance and data freshness, rather than relying on guesswork or assumptions.\n\nThird, clear communication is essential. By documenting their decision and explaining the trade-offs, the team ensures that future engineers understand why the system was designed this way. This makes it easier to revisit and improve the design as requirements change.\n\nFinally, the team learns that it is important to preserve uncertainty and remain flexible. As the platform evolves, new challenges may arise, and the best solution today may not be the best solution tomorrow. By staying open to change and regularly reviewing their design choices, the team can continue to deliver a reliable and responsive experience for their users.\n\nFurther reading: [Official documentation](https://google.github.io/eng-practices/review/reviewer/).",
+      "references": [
+        "https://google.github.io/eng-practices/review/reviewer/"
+      ],
+      "sourceProcessing": {
+        "provider": "openai",
+        "model": "gpt-4.1-2025-04-14",
+        "completedAt": "2026-12-16T09:42:10.876Z",
+        "completionIds": [
+          "chatcmpl-EvfoD0T0mu5708g79fnpbosq4c0r1",
+          "chatcmpl-EvfoJQHar8eBrzwb72JuRUgJrAYBf"
+        ],
+        "inputTokens": 777,
+        "outputTokens": 2647
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "系统设计复盘与经验教训",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "database response times",
+                "partOfSpeech": "noun",
+                "meaning": "数据库对请求的响应时间",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据库从接收到请求到返回数据所需的时间，常用来衡量系统性能。",
+                "example": "As the user base grows, database response times are increasing, and occasional slowdowns are affecting customer experience.",
+                "exampleTranslation": "随着用户数量增加，数据库响应时间变长，偶尔的延迟影响了客户体验。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "sacrificing the freshness of the data",
+                "partOfSpeech": "phrase",
+                "meaning": "牺牲数据的新鲜度",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指为了其他目标（如性能）而放松对数据实时性的要求。",
+                "example": "The team wants to improve performance without sacrificing the freshness of the data.",
+                "exampleTranslation": "团队希望在不牺牲数据新鲜度的前提下提升性能。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "in-memory caches",
+                "partOfSpeech": "noun",
+                "meaning": "内存缓存",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "将数据保存在服务器内存中以便快速访问，减少对数据库的频繁请求。",
+                "example": "During the design review, Alice, one of the senior engineers, proposes a solution: using local in-memory caches on each backend server.",
+                "exampleTranslation": "在设计评审时，Alice提出在每台后端服务器上使用本地内存缓存的方案。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "a single source of truth",
+                "partOfSpeech": "phrase",
+                "meaning": "唯一真实数据源",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统中唯一权威的数据存储点，所有数据以此为准。",
+                "example": "The central database is a single source of truth, but it is also a bottleneck.",
+                "exampleTranslation": "中央数据库是唯一真实数据源，但也是瓶颈。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "cache consistency",
+                "partOfSpeech": "noun",
+                "meaning": "缓存一致性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指缓存中的数据与数据库保持同步、准确的状态。",
+                "example": "But this introduces the problem of cache consistency.",
+                "exampleTranslation": "但这带来了缓存一致性的问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "time-to-live (TTL)",
+                "partOfSpeech": "noun",
+                "meaning": "存活时间（TTL）",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "缓存条目的有效期，过期后需重新获取数据。",
+                "example": "One approach is to set a time-to-live (TTL) for each cache entry.",
+                "exampleTranslation": "一种方法是为每个缓存项设置存活时间（TTL）。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "publish-subscribe mechanism",
+                "partOfSpeech": "noun",
+                "meaning": "发布-订阅机制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种消息通信模式，数据变更时通知所有订阅者。",
+                "example": "Another approach is to use a publish-subscribe mechanism, where the database or a central service notifies all servers when shipment data changes.",
+                "exampleTranslation": "另一种方法是使用发布-订阅机制，当货运数据变更时，数据库或中心服务通知所有服务器。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "TTL",
+                "partOfSpeech": "noun",
+                "meaning": "缓存条目的生存时间（Time To Live），即缓存数据在失效前可以保留的时长。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "TTL常用于缓存系统，决定数据多久后需要刷新。",
+                "example": "If they set a short TTL, caches will expire quickly, and servers will fetch fresh data often.",
+                "exampleTranslation": "如果他们设置较短的TTL，缓存会很快过期，服务器就会频繁获取新数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "cache hit rate",
+                "partOfSpeech": "noun",
+                "meaning": "缓存命中率，指请求被缓存直接响应的比例。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "衡量缓存效果的重要指标，命中率越高，数据库压力越小。",
+                "example": "For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users.",
+                "exampleTranslation": "一周内，他们监控缓存命中率、响应时间以及向用户展示过期数据的频率。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "publish-subscribe system",
+                "partOfSpeech": "noun",
+                "meaning": "一种消息传递架构，发布者将消息发送到主题，订阅者接收感兴趣主题的消息。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于分布式系统中实现实时数据同步。",
+                "example": "A publish-subscribe system can provide near real-time updates to all caches, but it adds complexity.",
+                "exampleTranslation": "发布-订阅系统可以为所有缓存提供近实时更新，但会增加复杂性。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "stale data",
+                "partOfSpeech": "noun",
+                "meaning": "过期数据，指缓存中的数据已经不再是最新的。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "缓存未及时更新时，用户可能会看到stale data。",
+                "example": "For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users.",
+                "exampleTranslation": "他们监控一周内展示给用户的过期数据频率。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "revisit the caching strategy",
+                "partOfSpeech": "phrase",
+                "meaning": "重新审视缓存策略，可能根据需求变化进行调整。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指随着平台发展，团队需要定期评估并可能调整缓存策略以适应新的需求。",
+                "example": "They note that, as the platform grows, they may need to revisit the caching strategy.",
+                "exampleTranslation": "他们指出，随着平台的发展，可能需要重新审视缓存策略。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "publish-subscribe system",
+                "partOfSpeech": "noun",
+                "meaning": "发布-订阅系统，一种用于实时同步数据的消息传递架构。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在分布式系统中，发布-订阅系统用于让不同组件实时同步信息，常用于缓存一致性。",
+                "example": "they might need to invest in a more complex publish-subscribe system to keep caches in sync in real time.",
+                "exampleTranslation": "他们可能需要投入到更复杂的发布-订阅系统中，以实现缓存的实时同步。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "technical trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "技术权衡，指在系统设计中需要在不同目标之间做出取舍。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在系统设计时，通常需要在性能、一致性和复杂性等目标之间做出权衡。",
+                "example": "This experience teaches the BlueSky Logistics team several valuable lessons about technical trade-offs in system design.",
+                "exampleTranslation": "这次经验让团队学到了关于系统设计技术权衡的宝贵经验。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "balancing competing goals",
+                "partOfSpeech": "phrase",
+                "meaning": "平衡相互竞争的目标，如性能、一致性和复杂性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "系统设计时，常常需要在多个目标之间进行平衡，无法兼得所有优势。",
+                "example": "Every design choice involves balancing competing goals, such as performance, consistency, and complexity.",
+                "exampleTranslation": "每个设计选择都涉及平衡性能、一致性和复杂性等相互竞争的目标。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "measure the impact on performance and data freshness",
+                "partOfSpeech": "phrase",
+                "meaning": "衡量对性能和数据新鲜度的影响。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过实验不同策略，评估它们对系统性能和数据实时性的具体影响。",
+                "example": "the team was able to measure the impact on performance and data freshness, rather than relying on guesswork or assumptions.",
+                "exampleTranslation": "团队能够衡量对性能和数据新鲜度的影响，而不是依赖猜测或假设。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "documenting their decision and explaining the trade-offs",
+                "partOfSpeech": "phrase",
+                "meaning": "记录决策并解释权衡过程，方便团队成员理解设计原因。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过详细记录决策和权衡，帮助后续团队成员理解系统设计背景。",
+                "example": "By documenting their decision and explaining the trade-offs, the team ensures that future engineers understand why the system was designed this way.",
+                "exampleTranslation": "通过记录决策并解释权衡，团队确保后续工程师能理解系统为何这样设计。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "trade-off between data freshness and performance",
+                "partOfSpeech": "phrase",
+                "meaning": "在数据新鲜度和系统性能之间的权衡。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "提高数据新鲜度通常会降低性能，反之亦然，需根据实际需求做出平衡。",
+                "example": "The team realizes that there is a direct trade-off between data freshness and performance.",
+                "exampleTranslation": "团队意识到数据新鲜度和性能之间存在直接权衡。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "response times improve significantly",
+                "partOfSpeech": "phrase",
+                "meaning": "响应时间显著提升，系统变得更快。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通常指优化措施让用户等待时间大幅缩短。",
+                "example": "During the experiment, they find that most user requests are served from the cache, and response times improve significantly.",
+                "exampleTranslation": "实验期间，他们发现大部分用户请求由缓存直接响应，响应时间显著提升。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "preserve uncertainty and remain flexible",
+                "partOfSpeech": "phrase",
+                "meaning": "保留不确定性并保持灵活性，以便应对未来变化。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在系统设计中，承认未来可能出现的不确定性，保持调整和优化的空间。",
+                "example": "the team learns that it is important to preserve uncertainty and remain flexible.",
+                "exampleTranslation": "团队认识到保留不确定性并保持灵活性的重要性。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 情境设定：团队面临设计抉择"
+                  }
+                ],
+                "original": "## The Setting: A Team Faces a Design Decision"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在BlueSky Logistics这家中型公司，工程团队正为其实时货运追踪平台准备一次重要的设计评审。该平台必须向客户展示货物的最新位置和状态。系统持续接收来自送货卡车、仓库和客服人员的频繁更新。团队的目标是确保网页仪表盘始终以最小延迟显示最新数据。"
+                  }
+                ],
+                "original": "At BlueSky Logistics, a mid-sized company building a real-time shipment tracking platform, the engineering team is preparing for a major design review. Their platform must show customers the latest location and status of their shipments. The system receives frequent updates from delivery trucks, warehouses, and customer service agents. The team’s goal is to ensure the web dashboard always displays the most recent data, with minimal delays."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最近，团队注意到后端服务器负载很高。每当用户打开仪表盘时，系统都会向中央数据库查询最新的货运数据。随着用户数量增加，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "database response times",
+                    "termId": "c0_t1",
+                    "meaning": "数据库对请求的响应时间",
+                    "sentence": "As the user base grows, database response times are increasing, and occasional slowdowns are affecting customer experience."
+                  },
+                  {
+                    "type": "text",
+                    "text": "变长，偶尔的延迟影响了客户体验。团队希望在不"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sacrificing the freshness of the data",
+                    "termId": "c0_t2",
+                    "meaning": "牺牲数据的新鲜度",
+                    "sentence": "The team wants to improve performance without sacrificing the freshness of the data."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的前提下提升性能。"
+                  }
+                ],
+                "original": "Recently, the team noticed that their backend servers are under heavy load. Every time a user opens the dashboard, the system queries the central database for the latest shipment data. As the user base grows, database response times are increasing, and occasional slowdowns are affecting customer experience. The team wants to improve performance without sacrificing the freshness of the data."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 方案提出：引入本地缓存"
+                  }
+                ],
+                "original": "## The Proposal: Introducing Local Caching"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在设计评审时，高级工程师Alice提出了一个解决方案：在每台后端服务器上使用本地"
+                  },
+                  {
+                    "type": "term",
+                    "text": "in-memory caches",
+                    "termId": "c0_t3",
+                    "meaning": "内存缓存",
+                    "sentence": "During the design review, Alice, one of the senior engineers, proposes a solution: using local in-memory caches on each backend server."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。服务器不再为每个用户请求都查询中央数据库，而是将最近的货运数据保存在内存中。当用户请求仪表盘时，服务器可以直接从本地缓存中立即响应，从而减少数据库负载并提升响应速度。"
+                  }
+                ],
+                "original": "During the design review, Alice, one of the senior engineers, proposes a solution: using local in-memory caches on each backend server. Instead of querying the central database for every user request, the server would keep a copy of recent shipment data in memory. When a user requests the dashboard, the server could respond immediately from its local cache, reducing database load and improving response times."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "不过，Alice也指出了权衡。如果缓存更新不够及时，用户可能会看到略微过时的信息。在物流平台中，这可能意味着客户看到货物还在仓库，实际上它已经离开了。团队必须权衡更快响应和显示过期数据的风险。"
+                  }
+                ],
+                "original": "However, Alice points out a trade-off. If the cache is not updated quickly enough, users might see slightly out-of-date information. In a logistics platform, this could mean a customer sees their shipment as still in the warehouse, even though it has already left. The team must weigh the benefits of faster responses against the risk of showing stale data."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索原因与权衡"
+                  }
+                ],
+                "original": "## Exploring the Causes and Trade-offs"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队讨论了性能问题的根本原因。中央数据库是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a single source of truth",
+                    "termId": "c0_t4",
+                    "meaning": "唯一真实数据源",
+                    "sentence": "The central database is a single source of truth, but it is also a bottleneck."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但也是瓶颈。每台后端服务器都必须连接它以获取最新货运状态。随着平台用户增加，数据库查询数量迅速增长，导致延迟升高，也增加了数据库过载的风险。"
+                  }
+                ],
+                "original": "The team discusses the root causes of their performance issues. The central database is a single source of truth, but it is also a bottleneck. Every backend server must connect to it for the latest shipment status. As more users join the platform, the number of database queries grows rapidly. This causes higher latency and increases the risk of database overload."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "本地缓存可以通过减少数据库查询来解决这一问题。每台服务器保留自己常用数据的副本。如果大多数用户请求都能从缓存中响应，数据库负载会下降，系统也更易扩展。但这也带来了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cache consistency",
+                    "termId": "c0_t5",
+                    "meaning": "缓存一致性",
+                    "sentence": "But this introduces the problem of cache consistency."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的问题。团队需要思考如何确保每台服务器的缓存都是最新的。"
+                  }
+                ],
+                "original": "Local caching can solve this by reducing the number of database queries. Each server keeps its own copy of frequently accessed data. If most user requests can be served from the cache, the database load drops, and the system becomes more scalable. But this introduces the problem of cache consistency. How can the team ensure that each server’s cache is up-to-date?"
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "保持缓存新鲜有多种策略。一种方法是为每个缓存项设置"
+                  },
+                  {
+                    "type": "term",
+                    "text": "time-to-live (TTL)",
+                    "termId": "c0_t6",
+                    "meaning": "存活时间（TTL）",
+                    "sentence": "One approach is to set a time-to-live (TTL) for each cache entry."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。到期后，数据视为过期，服务器会重新从数据库获取最新副本。另一种方法是采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "publish-subscribe mechanism",
+                    "termId": "c0_t7",
+                    "meaning": "发布-订阅机制",
+                    "sentence": "Another approach is to use a publish-subscribe mechanism, where the database or a central service notifies all servers when shipment data changes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即数据库或中心服务在货运数据变更时通知所有服务器。每种方法在复杂度、网络使用和一致性方面都有各自的权衡。"
+                  }
+                ],
+                "original": "There are several strategies for keeping caches fresh. One approach is to set a time-to-live (TTL) for each cache entry. After a certain period, the data is considered expired, and the server fetches a fresh copy from the database. Another approach is to use a publish-subscribe mechanism, where the database or a central service notifies all servers when shipment data changes. Each method has its own trade-offs in terms of complexity, network usage, and consistency."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 保持不确定性与局限性"
+                  }
+                ],
+                "original": "## Preserving Uncertainty and Limitations"
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队意识到，并不存在完美的解决方案。如果他们设置较短的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "TTL",
+                    "termId": "c1_t1",
+                    "meaning": "缓存条目的生存时间（Time To Live），即缓存数据在失效前可以保留的时长。",
+                    "sentence": "If they set a short TTL, caches will expire quickly, and servers will fetch fresh data often.",
+                    "currentForm": "TTL"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，缓存会很快过期，服务器就需要频繁获取新数据。这样虽然能保证数据新鲜，但由于服务器仍需频繁访问数据库，缓存带来的好处就会减少。如果设置较长的TTL，虽然响应时间提升，但用户可能会更长时间看到过期的物流状态。"
+                  }
+                ],
+                "original": "The team realizes there is no perfect solution. If they set a short TTL, caches will expire quickly, and servers will fetch fresh data often. This keeps data fresh but reduces the benefit of caching, as servers still make frequent database queries. If they set a long TTL, response times improve, but users may see outdated shipment statuses for longer periods."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "publish-subscribe system",
+                    "termId": "c1_t3",
+                    "meaning": "一种消息传递架构，发布者将消息发送到主题，订阅者接收感兴趣主题的消息。",
+                    "sentence": "A publish-subscribe system can provide near real-time updates to all caches, but it adds complexity.",
+                    "currentForm": "publish-subscribe system"
+                  },
+                  {
+                    "type": "text",
+                    "text": "可以让所有缓存几乎实时获得更新，但这会增加系统复杂度。团队需要构建并维护一个可靠的消息系统。如果某台服务器临时离线或消息丢失，还存在更新遗漏的风险。团队讨论了在当前规模下，这种复杂性是否值得引入。"
+                  }
+                ],
+                "original": "A publish-subscribe system can provide near real-time updates to all caches, but it adds complexity. The team would need to build and maintain a reliable messaging system. There is also the risk of missed updates if a server is temporarily offline or if messages are lost. The team discusses whether the added complexity is justified for their current scale."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个限制是，并非所有物流状态更新都同等重要。例如，预计送达时间的变化可能没有“仓库中”到“派送中”这种状态变更那么关键。团队考虑是否能针对不同类型的更新采用不同的缓存策略，但这会进一步增加系统复杂度。"
+                  }
+                ],
+                "original": "Another limitation is that not all shipment updates are equally important. For example, a change in estimated delivery time may not be as critical as a status change from “in warehouse” to “out for delivery.” The team considers whether they can use different caching strategies for different types of updates, but this would further increase the complexity of the system."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 实践调查：测试缓存策略"
+                  }
+                ],
+                "original": "## A Practical Investigation: Testing Cache Strategies"
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了做出明智决策，团队决定进行一个小型实验。他们在一台后端服务器上实现了一个TTL为30秒的简单内存缓存。一周内，团队监控"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cache hit rate",
+                    "termId": "c1_t2",
+                    "meaning": "缓存命中率，指请求被缓存直接响应的比例。",
+                    "sentence": "For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users.",
+                    "currentForm": "cache hit rate"
+                  },
+                  {
+                    "type": "text",
+                    "text": "、响应时间，以及向用户展示"
+                  },
+                  {
+                    "type": "term",
+                    "text": "stale data",
+                    "termId": "c1_t5",
+                    "meaning": "过期数据，指缓存中的数据已经不再是最新的。",
+                    "sentence": "For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users.",
+                    "currentForm": "stale data"
+                  },
+                  {
+                    "type": "text",
+                    "text": "的频率，并测量数据库查询次数的减少。"
+                  }
+                ],
+                "original": "To make an informed decision, the team decides to run a small experiment. They implement a simple in-memory cache with a TTL of 30 seconds on one backend server. For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users. They also measure the reduction in database queries."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在实验期间，他们发现大部分用户请求都由缓存直接响应，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "response times improve significantly",
+                    "termId": "c1_t6",
+                    "meaning": "响应时间显著提升，系统变得更快。",
+                    "sentence": "During the experiment, they find that most user requests are served from the cache, and response times improve significantly.",
+                    "currentForm": "response times improve significantly"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。数据库负载下降了60%，系统的响应性明显增强。然而，他们也发现大约8%的物流状态更新延迟到达用户，平均延迟为15秒。大多数用户并未察觉到延迟，但有少数客户在看到仪表盘与短信状态不一致时联系了客服。"
+                  }
+                ],
+                "original": "During the experiment, they find that most user requests are served from the cache, and response times improve significantly. Database load drops by 60%, and the system feels much more responsive. However, they also find that about 8% of shipment status updates are delayed in reaching users, with an average delay of 15 seconds. Most users do not notice the delay, but a few customers contact support when they see a mismatch between the dashboard and the status update they received by SMS."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还尝试了10秒的更短TTL。这样平均延迟降至5秒，但数据库负载又上升了，因为更多缓存条目过期，需要重新获取数据。团队认识到，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-off between data freshness and performance",
+                    "termId": "c1_t4",
+                    "meaning": "在数据新鲜度和系统性能之间的权衡。",
+                    "sentence": "The team realizes that there is a direct trade-off between data freshness and performance.",
+                    "currentForm": "trade-off between data freshness and performance"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The team also tries a shorter TTL of 10 seconds. This reduces the average delay to 5 seconds, but the database load increases again, as more cache entries expire and require fresh data. The team realizes that there is a direct trade-off between data freshness and performance."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 决策：平衡性能与一致性"
+                  }
+                ],
+                "original": "## The Decision: Balancing Performance and Consistency"
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在回顾实验结果后，团队讨论了他们的优先事项。他们一致认为，对于大多数客户来说，最多10秒的延迟是可以接受的。主要目标是提供快速、可靠的仪表盘体验，同时确保关键的物流状态变更不会被遗漏。"
+                  }
+                ],
+                "original": "After reviewing the experiment results, the team discusses their priorities. They agree that, for most customers, a delay of up to 10 seconds is acceptable. The main goal is to provide a fast, reliable dashboard experience, while ensuring that critical shipment status changes are not missed."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了解决极少数用户需要最新信息的情况，团队决定在仪表盘上增加“刷新”按钮。如果用户怀疑信息过时，可以手动从数据库获取最新数据。团队还计划持续关注客户反馈，并在必要时调整缓存TTL。"
+                  }
+                ],
+                "original": "To address the few cases where users need the most up-to-date information, the team decides to add a “Refresh” button to the dashboard. This allows users to manually fetch the latest data from the database if they suspect the information is out-of-date. They also plan to monitor customer feedback and adjust the cache TTL if necessary."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队记录了他们的决策以及背后的原因。他们指出，随着平台的发展，未来可能需要"
+                  },
+                  {
+                    "type": "term",
+                    "text": "revisit the caching strategy",
+                    "termId": "c2_t1",
+                    "meaning": "重新审视缓存策略，可能根据需求变化进行调整。",
+                    "sentence": "They note that, as the platform grows, they may need to revisit the caching strategy.",
+                    "currentForm": "revisit the caching strategy"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果用户数量或更新频率增加，团队可能需要投入到更复杂的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "publish-subscribe system",
+                    "termId": "c2_t2",
+                    "meaning": "发布-订阅系统，一种用于实时同步数据的消息传递架构。",
+                    "sentence": "If the number of users or the frequency of updates increases, they might need to invest in a more complex publish-subscribe system to keep caches in sync in real time.",
+                    "currentForm": "publish-subscribe system"
+                  },
+                  {
+                    "type": "text",
+                    "text": "中，以实现缓存的实时同步。"
+                  }
+                ],
+                "original": "The team documents their decision and the reasoning behind it. They note that, as the platform grows, they may need to revisit the caching strategy. If the number of users or the frequency of updates increases, they might need to invest in a more complex publish-subscribe system to keep caches in sync in real time."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 经验总结：未来设计评审的启示"
+                  }
+                ],
+                "original": "## Takeaways: Lessons for Future Design Reviews"
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这次经历让BlueSky Logistics团队在系统设计的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "technical trade-offs",
+                    "termId": "c2_t3",
+                    "meaning": "技术权衡，指在系统设计中需要在不同目标之间做出取舍。",
+                    "sentence": "This experience teaches the BlueSky Logistics team several valuable lessons about technical trade-offs in system design.",
+                    "currentForm": "technical trade-offs"
+                  },
+                  {
+                    "type": "text",
+                    "text": "方面获得了许多宝贵的经验。首先，很少有完美的解决方案。每一次设计选择都涉及"
+                  },
+                  {
+                    "type": "term",
+                    "text": "balancing competing goals",
+                    "termId": "c2_t4",
+                    "meaning": "平衡相互竞争的目标，如性能、一致性和复杂性。",
+                    "sentence": "Every design choice involves balancing competing goals, such as performance, consistency, and complexity.",
+                    "currentForm": "balancing competing goals"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。理解用户需求和技术限制同样重要。"
+                  }
+                ],
+                "original": "This experience teaches the BlueSky Logistics team several valuable lessons about technical trade-offs in system design. First, there is rarely a perfect solution. Every design choice involves balancing competing goals, such as performance, consistency, and complexity. It is important to understand the needs of users and the limitations of the technology."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "其次，小规模实验能够为决策提供有用的数据。通过测试不同的缓存策略，团队能够"
+                  },
+                  {
+                    "type": "term",
+                    "text": "measure the impact on performance and data freshness",
+                    "termId": "c2_t5",
+                    "meaning": "衡量对性能和数据新鲜度的影响。",
+                    "sentence": "By testing different caching strategies, the team was able to measure the impact on performance and data freshness, rather than relying on guesswork or assumptions.",
+                    "currentForm": "measure the impact on performance and data freshness"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而不是依赖猜测或假设。"
+                  }
+                ],
+                "original": "Second, small experiments can provide useful data to guide decisions. By testing different caching strategies, the team was able to measure the impact on performance and data freshness, rather than relying on guesswork or assumptions."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三，清晰的沟通至关重要。通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "documenting their decision and explaining the trade-offs",
+                    "termId": "c2_t6",
+                    "meaning": "记录决策并解释权衡过程，方便团队成员理解设计原因。",
+                    "sentence": "By documenting their decision and explaining the trade-offs, the team ensures that future engineers understand why the system was designed this way.",
+                    "currentForm": "documenting their decision and explaining the trade-offs"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，团队确保后续工程师能理解系统为何这样设计。这也便于在需求变化时重新审视和改进设计。"
+                  }
+                ],
+                "original": "Third, clear communication is essential. By documenting their decision and explaining the trade-offs, the team ensures that future engineers understand why the system was designed this way. This makes it easier to revisit and improve the design as requirements change."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，团队认识到"
+                  },
+                  {
+                    "type": "term",
+                    "text": "preserve uncertainty and remain flexible",
+                    "termId": "c2_t7",
+                    "meaning": "保留不确定性并保持灵活性，以便应对未来变化。",
+                    "sentence": "Finally, the team learns that it is important to preserve uncertainty and remain flexible.",
+                    "currentForm": "preserve uncertainty and remain flexible"
+                  },
+                  {
+                    "type": "text",
+                    "text": "的重要性。随着平台不断发展，新的挑战可能会出现，今天的最佳方案未必适用于未来。保持对变化的开放态度并定期复盘设计选择，有助于持续为用户提供可靠和高响应的体验。"
+                  }
+                ],
+                "original": "Finally, the team learns that it is important to preserve uncertainty and remain flexible. As the platform evolves, new challenges may arise, and the best solution today may not be the best solution tomorrow. By staying open to change and regularly reviewing their design choices, the team can continue to deliver a reliable and responsive experience for their users."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://google.github.io/eng-practices/review/reviewer/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://google.github.io/eng-practices/review/reviewer/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-16T13:41:22.800Z",
+            "completionIds": [
+              "chatcmpl-EvjXUprsbD8GENGYN6R5XzSIAwKBl"
+            ],
+            "inputTokens": 11327,
+            "outputTokens": 6203
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "系统设计复盘与经验教训",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "database response times",
+                "partOfSpeech": "noun",
+                "meaning": "数据库对请求的响应时间",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据库从接收到请求到返回数据所需的时间，常用来衡量系统性能。",
+                "example": "As the user base grows, database response times are increasing, and occasional slowdowns are affecting customer experience.",
+                "exampleTranslation": "随着用户数量增加，数据库响应时间变长，偶尔的延迟影响了客户体验。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "sacrificing the freshness of the data",
+                "partOfSpeech": "phrase",
+                "meaning": "牺牲数据的新鲜度",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指为了其他目标（如性能）而放松对数据实时性的要求。",
+                "example": "The team wants to improve performance without sacrificing the freshness of the data.",
+                "exampleTranslation": "团队希望在不牺牲数据新鲜度的前提下提升性能。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "in-memory caches",
+                "partOfSpeech": "noun",
+                "meaning": "内存缓存",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "将数据保存在服务器内存中以便快速访问，减少对数据库的频繁请求。",
+                "example": "During the design review, Alice, one of the senior engineers, proposes a solution: using local in-memory caches on each backend server.",
+                "exampleTranslation": "在设计评审时，Alice提出在每台后端服务器上使用本地内存缓存的方案。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "a single source of truth",
+                "partOfSpeech": "phrase",
+                "meaning": "唯一真实数据源",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统中唯一权威的数据存储点，所有数据以此为准。",
+                "example": "The central database is a single source of truth, but it is also a bottleneck.",
+                "exampleTranslation": "中央数据库是唯一真实数据源，但也是瓶颈。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "cache consistency",
+                "partOfSpeech": "noun",
+                "meaning": "缓存一致性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指缓存中的数据与数据库保持同步、准确的状态。",
+                "example": "But this introduces the problem of cache consistency.",
+                "exampleTranslation": "但这带来了缓存一致性的问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "time-to-live (TTL)",
+                "partOfSpeech": "noun",
+                "meaning": "存活时间（TTL）",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "缓存条目的有效期，过期后需重新获取数据。",
+                "example": "One approach is to set a time-to-live (TTL) for each cache entry.",
+                "exampleTranslation": "一种方法是为每个缓存项设置存活时间（TTL）。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "publish-subscribe mechanism",
+                "partOfSpeech": "noun",
+                "meaning": "发布-订阅机制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种消息通信模式，数据变更时通知所有订阅者。",
+                "example": "Another approach is to use a publish-subscribe mechanism, where the database or a central service notifies all servers when shipment data changes.",
+                "exampleTranslation": "另一种方法是使用发布-订阅机制，当货运数据变更时，数据库或中心服务通知所有服务器。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "TTL",
+                "partOfSpeech": "noun",
+                "meaning": "缓存条目的生存时间（Time To Live），即缓存数据在失效前可以保留的时长。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "TTL常用于缓存系统，决定数据多久后需要刷新。",
+                "example": "If they set a short TTL, caches will expire quickly, and servers will fetch fresh data often.",
+                "exampleTranslation": "如果他们设置较短的TTL，缓存会很快过期，服务器就会频繁获取新数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "cache hit rate",
+                "partOfSpeech": "noun",
+                "meaning": "缓存命中率，指请求被缓存直接响应的比例。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "衡量缓存效果的重要指标，命中率越高，数据库压力越小。",
+                "example": "For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users.",
+                "exampleTranslation": "一周内，他们监控缓存命中率、响应时间以及向用户展示过期数据的频率。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "publish-subscribe system",
+                "partOfSpeech": "noun",
+                "meaning": "一种消息传递架构，发布者将消息发送到主题，订阅者接收感兴趣主题的消息。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于分布式系统中实现实时数据同步。",
+                "example": "A publish-subscribe system can provide near real-time updates to all caches, but it adds complexity.",
+                "exampleTranslation": "发布-订阅系统可以为所有缓存提供近实时更新，但会增加复杂性。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "stale data",
+                "partOfSpeech": "noun",
+                "meaning": "过期数据，指缓存中的数据已经不再是最新的。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "缓存未及时更新时，用户可能会看到stale data。",
+                "example": "For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users.",
+                "exampleTranslation": "他们监控一周内展示给用户的过期数据频率。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "revisit the caching strategy",
+                "partOfSpeech": "phrase",
+                "meaning": "重新审视缓存策略，可能根据需求变化进行调整。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指随着平台发展，团队需要定期评估并可能调整缓存策略以适应新的需求。",
+                "example": "They note that, as the platform grows, they may need to revisit the caching strategy.",
+                "exampleTranslation": "他们指出，随着平台的发展，可能需要重新审视缓存策略。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "publish-subscribe system",
+                "partOfSpeech": "noun",
+                "meaning": "发布-订阅系统，一种用于实时同步数据的消息传递架构。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在分布式系统中，发布-订阅系统用于让不同组件实时同步信息，常用于缓存一致性。",
+                "example": "they might need to invest in a more complex publish-subscribe system to keep caches in sync in real time.",
+                "exampleTranslation": "他们可能需要投入到更复杂的发布-订阅系统中，以实现缓存的实时同步。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "technical trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "技术权衡，指在系统设计中需要在不同目标之间做出取舍。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在系统设计时，通常需要在性能、一致性和复杂性等目标之间做出权衡。",
+                "example": "This experience teaches the BlueSky Logistics team several valuable lessons about technical trade-offs in system design.",
+                "exampleTranslation": "这次经验让团队学到了关于系统设计技术权衡的宝贵经验。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "balancing competing goals",
+                "partOfSpeech": "phrase",
+                "meaning": "平衡相互竞争的目标，如性能、一致性和复杂性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "系统设计时，常常需要在多个目标之间进行平衡，无法兼得所有优势。",
+                "example": "Every design choice involves balancing competing goals, such as performance, consistency, and complexity.",
+                "exampleTranslation": "每个设计选择都涉及平衡性能、一致性和复杂性等相互竞争的目标。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "measure the impact on performance and data freshness",
+                "partOfSpeech": "phrase",
+                "meaning": "衡量对性能和数据新鲜度的影响。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过实验不同策略，评估它们对系统性能和数据实时性的具体影响。",
+                "example": "the team was able to measure the impact on performance and data freshness, rather than relying on guesswork or assumptions.",
+                "exampleTranslation": "团队能够衡量对性能和数据新鲜度的影响，而不是依赖猜测或假设。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "documenting their decision and explaining the trade-offs",
+                "partOfSpeech": "phrase",
+                "meaning": "记录决策并解释权衡过程，方便团队成员理解设计原因。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过详细记录决策和权衡，帮助后续团队成员理解系统设计背景。",
+                "example": "By documenting their decision and explaining the trade-offs, the team ensures that future engineers understand why the system was designed this way.",
+                "exampleTranslation": "通过记录决策并解释权衡，团队确保后续工程师能理解系统为何这样设计。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "trade-off between data freshness and performance",
+                "partOfSpeech": "phrase",
+                "meaning": "在数据新鲜度和系统性能之间的权衡。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "提高数据新鲜度通常会降低性能，反之亦然，需根据实际需求做出平衡。",
+                "example": "The team realizes that there is a direct trade-off between data freshness and performance.",
+                "exampleTranslation": "团队意识到数据新鲜度和性能之间存在直接权衡。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "response times improve significantly",
+                "partOfSpeech": "phrase",
+                "meaning": "响应时间显著提升，系统变得更快。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通常指优化措施让用户等待时间大幅缩短。",
+                "example": "During the experiment, they find that most user requests are served from the cache, and response times improve significantly.",
+                "exampleTranslation": "实验期间，他们发现大部分用户请求由缓存直接响应，响应时间显著提升。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "preserve uncertainty and remain flexible",
+                "partOfSpeech": "phrase",
+                "meaning": "保留不确定性并保持灵活性，以便应对未来变化。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在系统设计中，承认未来可能出现的不确定性，保持调整和优化的空间。",
+                "example": "the team learns that it is important to preserve uncertainty and remain flexible.",
+                "exampleTranslation": "团队认识到保留不确定性并保持灵活性的重要性。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 情境设定：团队面临设计抉择"
+                  }
+                ],
+                "original": "## The Setting: A Team Faces a Design Decision"
+              },
+              {
+                "id": "p0002",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在BlueSky Logistics这家中型公司，工程团队正为其实时货运追踪平台准备一次重要的设计评审。Their platform must show customers the latest location and status of their shipments。系统会不断接收来自送货卡车、仓库和客服人员的更新。团队的目标是确保网页仪表盘始终以最小延迟显示最新数据。"
+                  }
+                ],
+                "original": "At BlueSky Logistics, a mid-sized company building a real-time shipment tracking platform, the engineering team is preparing for a major design review. Their platform must show customers the latest location and status of their shipments. The system receives frequent updates from delivery trucks, warehouses, and customer service agents. The team’s goal is to ensure the web dashboard always displays the most recent data, with minimal delays."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最近，团队注意到后端服务器负载很高。每当用户打开仪表盘时，系统都会向中央数据库查询最新的货运数据。随着用户数量增加，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "database response times",
+                    "termId": "c0_t1",
+                    "meaning": "数据库对请求的响应时间",
+                    "sentence": "As the user base grows, database response times are increasing, and occasional slowdowns are affecting customer experience."
+                  },
+                  {
+                    "type": "text",
+                    "text": "变长，偶尔的延迟影响了客户体验。团队希望在不"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sacrificing the freshness of the data",
+                    "termId": "c0_t2",
+                    "meaning": "牺牲数据的新鲜度",
+                    "sentence": "The team wants to improve performance without sacrificing the freshness of the data."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的前提下提升性能。"
+                  }
+                ],
+                "original": "Recently, the team noticed that their backend servers are under heavy load. Every time a user opens the dashboard, the system queries the central database for the latest shipment data. As the user base grows, database response times are increasing, and occasional slowdowns are affecting customer experience. The team wants to improve performance without sacrificing the freshness of the data."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 方案提出：引入本地缓存"
+                  }
+                ],
+                "original": "## The Proposal: Introducing Local Caching"
+              },
+              {
+                "id": "p0005",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在设计评审时，高级工程师Alice提出了一个解决方案：在每台后端服务器上使用本地"
+                  },
+                  {
+                    "type": "term",
+                    "text": "in-memory caches",
+                    "termId": "c0_t3",
+                    "meaning": "内存缓存",
+                    "sentence": "During the design review, Alice, one of the senior engineers, proposes a solution: using local in-memory caches on each backend server."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。Instead of querying the central database for every user request, the server would keep a copy of recent shipment data in memory。当用户请求仪表盘时，服务器可以直接从本地缓存中立即响应，从而减少数据库负载并提升响应速度。"
+                  }
+                ],
+                "original": "During the design review, Alice, one of the senior engineers, proposes a solution: using local in-memory caches on each backend server. Instead of querying the central database for every user request, the server would keep a copy of recent shipment data in memory. When a user requests the dashboard, the server could respond immediately from its local cache, reducing database load and improving response times."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "不过，Alice也指出了权衡。如果缓存更新不够及时，users might see slightly out-of-date information。在物流平台中，这可能意味着客户看到货物还在仓库，实际上它已经离开了。团队必须权衡更快响应和显示过时数据的风险。"
+                  }
+                ],
+                "original": "However, Alice points out a trade-off. If the cache is not updated quickly enough, users might see slightly out-of-date information. In a logistics platform, this could mean a customer sees their shipment as still in the warehouse, even though it has already left. The team must weigh the benefits of faster responses against the risk of showing stale data."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索原因与权衡"
+                  }
+                ],
+                "original": "## Exploring the Causes and Trade-offs"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队讨论了性能问题的根本原因。中央数据库是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a single source of truth",
+                    "termId": "c0_t4",
+                    "meaning": "唯一真实数据源",
+                    "sentence": "The central database is a single source of truth, but it is also a bottleneck."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但也是瓶颈。每台后端服务器都必须连接它以获取最新货运状态。随着平台用户增加，数据库查询数量迅速增长，导致延迟升高，也增加了数据库过载的风险。"
+                  }
+                ],
+                "original": "The team discusses the root causes of their performance issues. The central database is a single source of truth, but it is also a bottleneck. Every backend server must connect to it for the latest shipment status. As more users join the platform, the number of database queries grows rapidly. This causes higher latency and increases the risk of database overload."
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "本地缓存可以通过减少数据库查询来解决这一问题。Each server keeps its own copy of frequently accessed data。如果大多数用户请求都能从缓存中响应，数据库负载会下降，系统也更易扩展。但这也带来了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cache consistency",
+                    "termId": "c0_t5",
+                    "meaning": "缓存一致性",
+                    "sentence": "But this introduces the problem of cache consistency."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的问题。团队需要思考如何确保每台服务器的缓存都是最新的。"
+                  }
+                ],
+                "original": "Local caching can solve this by reducing the number of database queries. Each server keeps its own copy of frequently accessed data. If most user requests can be served from the cache, the database load drops, and the system becomes more scalable. But this introduces the problem of cache consistency. How can the team ensure that each server’s cache is up-to-date?"
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "保持缓存新鲜有多种策略。一种方法是为每个缓存项设置"
+                  },
+                  {
+                    "type": "term",
+                    "text": "time-to-live (TTL)",
+                    "termId": "c0_t6",
+                    "meaning": "存活时间（TTL）",
+                    "sentence": "One approach is to set a time-to-live (TTL) for each cache entry."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。到期后，数据视为过期，服务器会重新从数据库获取最新副本。另一种方法是采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "publish-subscribe mechanism",
+                    "termId": "c0_t7",
+                    "meaning": "发布-订阅机制",
+                    "sentence": "Another approach is to use a publish-subscribe mechanism, where the database or a central service notifies all servers when shipment data changes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即数据库或中心服务在货运数据变更时通知所有服务器。每种方法在复杂度、网络使用和一致性方面都有各自的权衡。"
+                  }
+                ],
+                "original": "There are several strategies for keeping caches fresh. One approach is to set a time-to-live (TTL) for each cache entry. After a certain period, the data is considered expired, and the server fetches a fresh copy from the database. Another approach is to use a publish-subscribe mechanism, where the database or a central service notifies all servers when shipment data changes. Each method has its own trade-offs in terms of complexity, network usage, and consistency."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 保持不确定性与局限性"
+                  }
+                ],
+                "original": "## Preserving Uncertainty and Limitations"
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队意识到，并不存在完美的解决方案。如果他们设置较短的TTL，缓存会很快过期，服务器就需要频繁获取新数据。这样虽然能保证数据新鲜，但由于服务器仍需频繁访问数据库，缓存带来的好处就会减少。如果设置较长的TTL，虽然响应时间提升，但用户可能会更长时间看到过期的物流状态。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "TTL",
+                    "termId": "c1_t1",
+                    "meaning": "缓存条目的生存时间（Time To Live），即缓存数据在失效前可以保留的时长。",
+                    "sentence": "If they set a short TTL, caches will expire quickly, and servers will fetch fresh data often.",
+                    "currentForm": "TTL"
+                  }
+                ],
+                "original": "The team realizes there is no perfect solution. If they set a short TTL, caches will expire quickly, and servers will fetch fresh data often. This keeps data fresh but reduces the benefit of caching, as servers still make frequent database queries. If they set a long TTL, response times improve, but users may see outdated shipment statuses for longer periods."
+              },
+              {
+                "id": "p0013",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "publish-subscribe system",
+                    "termId": "c1_t3",
+                    "meaning": "一种消息传递架构，发布者将消息发送到主题，订阅者接收感兴趣主题的消息。",
+                    "sentence": "A publish-subscribe system can provide near real-time updates to all caches, but it adds complexity.",
+                    "currentForm": "publish-subscribe system"
+                  },
+                  {
+                    "type": "text",
+                    "text": "可以让所有缓存几乎实时获得更新，但这会增加系统复杂度。团队需要构建并维护一个可靠的消息系统。如果某台服务器临时离线或消息丢失，还存在更新遗漏的风险。团队讨论了在当前规模下，这种复杂性是否值得引入。"
+                  }
+                ],
+                "original": "A publish-subscribe system can provide near real-time updates to all caches, but it adds complexity. The team would need to build and maintain a reliable messaging system. There is also the risk of missed updates if a server is temporarily offline or if messages are lost. The team discusses whether the added complexity is justified for their current scale."
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个限制是，并非所有物流状态更新都同等重要。For example, a change in estimated delivery time may not be as critical as a status change from “in warehouse” to “out for delivery.”团队考虑是否能针对不同类型的更新采用不同的缓存策略，但这会进一步增加系统复杂度。"
+                  }
+                ],
+                "original": "Another limitation is that not all shipment updates are equally important. For example, a change in estimated delivery time may not be as critical as a status change from “in warehouse” to “out for delivery.” The team considers whether they can use different caching strategies for different types of updates, but this would further increase the complexity of the system."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 实践调查：测试缓存策略"
+                  }
+                ],
+                "original": "## A Practical Investigation: Testing Cache Strategies"
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了做出明智决策，团队决定进行一个小型实验。他们在一台后端服务器上实现了一个TTL为30秒的简单内存缓存。一周内，团队监控缓存命中率、响应时间，以及向用户展示过期数据的频率，并测量数据库查询次数的减少。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cache hit rate",
+                    "termId": "c1_t2",
+                    "meaning": "缓存命中率，指请求被缓存直接响应的比例。",
+                    "sentence": "For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users.",
+                    "currentForm": "cache hit rate"
+                  },
+                  {
+                    "type": "term",
+                    "text": "stale data",
+                    "termId": "c1_t5",
+                    "meaning": "过期数据，指缓存中的数据已经不再是最新的。",
+                    "sentence": "For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users.",
+                    "currentForm": "stale data"
+                  }
+                ],
+                "original": "To make an informed decision, the team decides to run a small experiment. They implement a simple in-memory cache with a TTL of 30 seconds on one backend server. For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users. They also measure the reduction in database queries."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在实验期间，他们发现大部分用户请求都由缓存直接响应，响应时间显著提升。数据库负载下降了60%，系统的响应性明显增强。然而，他们也发现大约8%的物流状态更新延迟到达用户，平均延迟为15秒。大多数用户并未察觉到延迟，但有少数客户在看到仪表盘与短信状态不一致时联系了客服。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "response times improve significantly",
+                    "termId": "c1_t6",
+                    "meaning": "响应时间显著提升，系统变得更快。",
+                    "sentence": "During the experiment, they find that most user requests are served from the cache, and response times improve significantly.",
+                    "currentForm": "response times improve significantly"
+                  }
+                ],
+                "original": "During the experiment, they find that most user requests are served from the cache, and response times improve significantly. Database load drops by 60%, and the system feels much more responsive. However, they also find that about 8% of shipment status updates are delayed in reaching users, with an average delay of 15 seconds. Most users do not notice the delay, but a few customers contact support when they see a mismatch between the dashboard and the status update they received by SMS."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还尝试了10秒的更短TTL。这样平均延迟降至5秒，但数据库负载又上升了，因为更多缓存条目过期，需要重新获取数据。团队认识到，数据新鲜度和性能之间存在直接的权衡。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-off between data freshness and performance",
+                    "termId": "c1_t4",
+                    "meaning": "在数据新鲜度和系统性能之间的权衡。",
+                    "sentence": "The team realizes that there is a direct trade-off between data freshness and performance.",
+                    "currentForm": "trade-off between data freshness and performance"
+                  }
+                ],
+                "original": "The team also tries a shorter TTL of 10 seconds. This reduces the average delay to 5 seconds, but the database load increases again, as more cache entries expire and require fresh data. The team realizes that there is a direct trade-off between data freshness and performance."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 决策：平衡性能与一致性"
+                  }
+                ],
+                "original": "## The Decision: Balancing Performance and Consistency"
+              },
+              {
+                "id": "p0020",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在回顾实验结果后，团队讨论了他们的优先事项。They agree that, for most customers, a delay of up to 10 seconds is acceptable。主要目标是提供快速、可靠的仪表盘体验，同时确保关键的物流状态变更不会被遗漏。"
+                  }
+                ],
+                "original": "After reviewing the experiment results, the team discusses their priorities. They agree that, for most customers, a delay of up to 10 seconds is acceptable. The main goal is to provide a fast, reliable dashboard experience, while ensuring that critical shipment status changes are not missed."
+              },
+              {
+                "id": "p0021",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了解决极少数用户需要最新信息的情况，团队决定在仪表盘上增加“刷新”按钮。This allows users to manually fetch the latest data from the database if they suspect the information is out-of-date。团队还计划持续关注客户反馈，并在必要时调整缓存TTL。"
+                  }
+                ],
+                "original": "To address the few cases where users need the most up-to-date information, the team decides to add a “Refresh” button to the dashboard. This allows users to manually fetch the latest data from the database if they suspect the information is out-of-date. They also plan to monitor customer feedback and adjust the cache TTL if necessary."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队记录了他们的决策以及背后的原因。他们指出，随着平台的发展，未来可能需要重新审视缓存策略。如果用户数量或更新频率增加，团队可能需要投入到更复杂的发布-订阅系统中，以实现缓存的实时同步。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "revisit the caching strategy",
+                    "termId": "c2_t1",
+                    "meaning": "重新审视缓存策略，可能根据需求变化进行调整。",
+                    "sentence": "They note that, as the platform grows, they may need to revisit the caching strategy.",
+                    "currentForm": "revisit the caching strategy"
+                  },
+                  {
+                    "type": "term",
+                    "text": "publish-subscribe system",
+                    "termId": "c2_t2",
+                    "meaning": "发布-订阅系统，一种用于实时同步数据的消息传递架构。",
+                    "sentence": "If the number of users or the frequency of updates increases, they might need to invest in a more complex publish-subscribe system to keep caches in sync in real time.",
+                    "currentForm": "publish-subscribe system"
+                  }
+                ],
+                "original": "The team documents their decision and the reasoning behind it. They note that, as the platform grows, they may need to revisit the caching strategy. If the number of users or the frequency of updates increases, they might need to invest in a more complex publish-subscribe system to keep caches in sync in real time."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 经验总结：未来设计评审的启示"
+                  }
+                ],
+                "original": "## Takeaways: Lessons for Future Design Reviews"
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这次经历让BlueSky Logistics团队在系统设计的技术权衡方面获得了许多宝贵的经验。首先，很少有完美的解决方案。每一次设计选择都涉及平衡性能、一致性和复杂性等相互竞争的目标。理解用户需求和技术限制同样重要。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "technical trade-offs",
+                    "termId": "c2_t3",
+                    "meaning": "技术权衡，指在系统设计中需要在不同目标之间做出取舍。",
+                    "sentence": "This experience teaches the BlueSky Logistics team several valuable lessons about technical trade-offs in system design.",
+                    "currentForm": "technical trade-offs"
+                  },
+                  {
+                    "type": "term",
+                    "text": "balancing competing goals",
+                    "termId": "c2_t4",
+                    "meaning": "平衡相互竞争的目标，如性能、一致性和复杂性。",
+                    "sentence": "Every design choice involves balancing competing goals, such as performance, consistency, and complexity.",
+                    "currentForm": "balancing competing goals"
+                  }
+                ],
+                "original": "This experience teaches the BlueSky Logistics team several valuable lessons about technical trade-offs in system design. First, there is rarely a perfect solution. Every design choice involves balancing competing goals, such as performance, consistency, and complexity. It is important to understand the needs of users and the limitations of the technology."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "其次，小规模实验能够为决策提供有用的数据。通过测试不同的缓存策略，团队能够衡量对性能和数据新鲜度的影响，而不是依赖猜测或假设。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "measure the impact on performance and data freshness",
+                    "termId": "c2_t5",
+                    "meaning": "衡量对性能和数据新鲜度的影响。",
+                    "sentence": "By testing different caching strategies, the team was able to measure the impact on performance and data freshness, rather than relying on guesswork or assumptions.",
+                    "currentForm": "measure the impact on performance and data freshness"
+                  }
+                ],
+                "original": "Second, small experiments can provide useful data to guide decisions. By testing different caching strategies, the team was able to measure the impact on performance and data freshness, rather than relying on guesswork or assumptions."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三，清晰的沟通至关重要。通过记录决策并解释权衡，团队确保后续工程师能理解系统为何这样设计。这也便于在需求变化时重新审视和改进设计。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "documenting their decision and explaining the trade-offs",
+                    "termId": "c2_t6",
+                    "meaning": "记录决策并解释权衡过程，方便团队成员理解设计原因。",
+                    "sentence": "By documenting their decision and explaining the trade-offs, the team ensures that future engineers understand why the system was designed this way.",
+                    "currentForm": "documenting their decision and explaining the trade-offs"
+                  }
+                ],
+                "original": "Third, clear communication is essential. By documenting their decision and explaining the trade-offs, the team ensures that future engineers understand why the system was designed this way. This makes it easier to revisit and improve the design as requirements change."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，团队认识到保留不确定性并保持灵活性的重要性。随着平台不断发展，新的挑战可能会出现，今天的最佳方案未必适用于未来。保持对变化的开放态度并定期复盘设计选择，有助于持续为用户提供可靠和高响应的体验。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "preserve uncertainty and remain flexible",
+                    "termId": "c2_t7",
+                    "meaning": "保留不确定性并保持灵活性，以便应对未来变化。",
+                    "sentence": "Finally, the team learns that it is important to preserve uncertainty and remain flexible.",
+                    "currentForm": "preserve uncertainty and remain flexible"
+                  }
+                ],
+                "original": "Finally, the team learns that it is important to preserve uncertainty and remain flexible. As the platform evolves, new challenges may arise, and the best solution today may not be the best solution tomorrow. By staying open to change and regularly reviewing their design choices, the team can continue to deliver a reliable and responsive experience for their users."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://google.github.io/eng-practices/review/reviewer/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://google.github.io/eng-practices/review/reviewer/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-16T13:41:46.142Z",
+            "completionIds": [
+              "chatcmpl-EvfoRNHfYroI740jZmzKCjSbS4k9j",
+              "chatcmpl-EvfobGSCBgoOkOExZzaepLxDVIKRx",
+              "chatcmpl-EvfolmijRXSs35nRTC0KdsnipxD2V",
+              "chatcmpl-Evfou4JWuNaHTXWgi2qXRW3fJsU3y",
+              "chatcmpl-Evg3NeeULcOsRpOxXBwg2SQV7LYQ8",
+              "chatcmpl-Evg3Wi9a00eFlHGK7AqpjBEAo5qUw",
+              "chatcmpl-EvjX0zgvZJSFa1RZLzXLgpeSYhDLe",
+              "chatcmpl-EvjYElg6qHN4SVvKexxTVHOWATyQv"
+            ],
+            "inputTokens": 32911,
+            "outputTokens": 20148
+          }
+        },
+        "high": {
+          "content": {
+            "title": "系统设计复盘与经验教训",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "database response times",
+                "partOfSpeech": "noun",
+                "meaning": "数据库对请求的响应时间",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据库从接收到请求到返回数据所需的时间，常用来衡量系统性能。",
+                "example": "As the user base grows, database response times are increasing, and occasional slowdowns are affecting customer experience.",
+                "exampleTranslation": "随着用户数量增加，数据库响应时间变长，偶尔的延迟影响了客户体验。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "sacrificing the freshness of the data",
+                "partOfSpeech": "phrase",
+                "meaning": "牺牲数据的新鲜度",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指为了其他目标（如性能）而放松对数据实时性的要求。",
+                "example": "The team wants to improve performance without sacrificing the freshness of the data.",
+                "exampleTranslation": "团队希望在不牺牲数据新鲜度的前提下提升性能。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "in-memory caches",
+                "partOfSpeech": "noun",
+                "meaning": "内存缓存",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "将数据保存在服务器内存中以便快速访问，减少对数据库的频繁请求。",
+                "example": "During the design review, Alice, one of the senior engineers, proposes a solution: using local in-memory caches on each backend server.",
+                "exampleTranslation": "在设计评审时，Alice提出在每台后端服务器上使用本地内存缓存的方案。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "a single source of truth",
+                "partOfSpeech": "phrase",
+                "meaning": "唯一真实数据源",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统中唯一权威的数据存储点，所有数据以此为准。",
+                "example": "The central database is a single source of truth, but it is also a bottleneck.",
+                "exampleTranslation": "中央数据库是唯一真实数据源，但也是瓶颈。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "cache consistency",
+                "partOfSpeech": "noun",
+                "meaning": "缓存一致性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指缓存中的数据与数据库保持同步、准确的状态。",
+                "example": "But this introduces the problem of cache consistency.",
+                "exampleTranslation": "但这带来了缓存一致性的问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "time-to-live (TTL)",
+                "partOfSpeech": "noun",
+                "meaning": "存活时间（TTL）",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "缓存条目的有效期，过期后需重新获取数据。",
+                "example": "One approach is to set a time-to-live (TTL) for each cache entry.",
+                "exampleTranslation": "一种方法是为每个缓存项设置存活时间（TTL）。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "publish-subscribe mechanism",
+                "partOfSpeech": "noun",
+                "meaning": "发布-订阅机制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种消息通信模式，数据变更时通知所有订阅者。",
+                "example": "Another approach is to use a publish-subscribe mechanism, where the database or a central service notifies all servers when shipment data changes.",
+                "exampleTranslation": "另一种方法是使用发布-订阅机制，当货运数据变更时，数据库或中心服务通知所有服务器。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "TTL",
+                "partOfSpeech": "noun",
+                "meaning": "缓存条目的生存时间（Time To Live），即缓存数据在失效前可以保留的时长。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "TTL常用于缓存系统，决定数据多久后需要刷新。",
+                "example": "If they set a short TTL, caches will expire quickly, and servers will fetch fresh data often.",
+                "exampleTranslation": "如果他们设置较短的TTL，缓存会很快过期，服务器就会频繁获取新数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "cache hit rate",
+                "partOfSpeech": "noun",
+                "meaning": "缓存命中率，指请求被缓存直接响应的比例。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "衡量缓存效果的重要指标，命中率越高，数据库压力越小。",
+                "example": "For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users.",
+                "exampleTranslation": "一周内，他们监控缓存命中率、响应时间以及向用户展示过期数据的频率。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "publish-subscribe system",
+                "partOfSpeech": "noun",
+                "meaning": "一种消息传递架构，发布者将消息发送到主题，订阅者接收感兴趣主题的消息。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于分布式系统中实现实时数据同步。",
+                "example": "A publish-subscribe system can provide near real-time updates to all caches, but it adds complexity.",
+                "exampleTranslation": "发布-订阅系统可以为所有缓存提供近实时更新，但会增加复杂性。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "stale data",
+                "partOfSpeech": "noun",
+                "meaning": "过期数据，指缓存中的数据已经不再是最新的。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "缓存未及时更新时，用户可能会看到stale data。",
+                "example": "For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users.",
+                "exampleTranslation": "他们监控一周内展示给用户的过期数据频率。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "revisit the caching strategy",
+                "partOfSpeech": "phrase",
+                "meaning": "重新审视缓存策略，可能根据需求变化进行调整。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指随着平台发展，团队需要定期评估并可能调整缓存策略以适应新的需求。",
+                "example": "They note that, as the platform grows, they may need to revisit the caching strategy.",
+                "exampleTranslation": "他们指出，随着平台的发展，可能需要重新审视缓存策略。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "publish-subscribe system",
+                "partOfSpeech": "noun",
+                "meaning": "发布-订阅系统，一种用于实时同步数据的消息传递架构。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在分布式系统中，发布-订阅系统用于让不同组件实时同步信息，常用于缓存一致性。",
+                "example": "they might need to invest in a more complex publish-subscribe system to keep caches in sync in real time.",
+                "exampleTranslation": "他们可能需要投入到更复杂的发布-订阅系统中，以实现缓存的实时同步。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "technical trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "技术权衡，指在系统设计中需要在不同目标之间做出取舍。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在系统设计时，通常需要在性能、一致性和复杂性等目标之间做出权衡。",
+                "example": "This experience teaches the BlueSky Logistics team several valuable lessons about technical trade-offs in system design.",
+                "exampleTranslation": "这次经验让团队学到了关于系统设计技术权衡的宝贵经验。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "balancing competing goals",
+                "partOfSpeech": "phrase",
+                "meaning": "平衡相互竞争的目标，如性能、一致性和复杂性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "系统设计时，常常需要在多个目标之间进行平衡，无法兼得所有优势。",
+                "example": "Every design choice involves balancing competing goals, such as performance, consistency, and complexity.",
+                "exampleTranslation": "每个设计选择都涉及平衡性能、一致性和复杂性等相互竞争的目标。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "measure the impact on performance and data freshness",
+                "partOfSpeech": "phrase",
+                "meaning": "衡量对性能和数据新鲜度的影响。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过实验不同策略，评估它们对系统性能和数据实时性的具体影响。",
+                "example": "the team was able to measure the impact on performance and data freshness, rather than relying on guesswork or assumptions.",
+                "exampleTranslation": "团队能够衡量对性能和数据新鲜度的影响，而不是依赖猜测或假设。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "documenting their decision and explaining the trade-offs",
+                "partOfSpeech": "phrase",
+                "meaning": "记录决策并解释权衡过程，方便团队成员理解设计原因。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过详细记录决策和权衡，帮助后续团队成员理解系统设计背景。",
+                "example": "By documenting their decision and explaining the trade-offs, the team ensures that future engineers understand why the system was designed this way.",
+                "exampleTranslation": "通过记录决策并解释权衡，团队确保后续工程师能理解系统为何这样设计。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "trade-off between data freshness and performance",
+                "partOfSpeech": "phrase",
+                "meaning": "在数据新鲜度和系统性能之间的权衡。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "提高数据新鲜度通常会降低性能，反之亦然，需根据实际需求做出平衡。",
+                "example": "The team realizes that there is a direct trade-off between data freshness and performance.",
+                "exampleTranslation": "团队意识到数据新鲜度和性能之间存在直接权衡。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "response times improve significantly",
+                "partOfSpeech": "phrase",
+                "meaning": "响应时间显著提升，系统变得更快。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通常指优化措施让用户等待时间大幅缩短。",
+                "example": "During the experiment, they find that most user requests are served from the cache, and response times improve significantly.",
+                "exampleTranslation": "实验期间，他们发现大部分用户请求由缓存直接响应，响应时间显著提升。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "preserve uncertainty and remain flexible",
+                "partOfSpeech": "phrase",
+                "meaning": "保留不确定性并保持灵活性，以便应对未来变化。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在系统设计中，承认未来可能出现的不确定性，保持调整和优化的空间。",
+                "example": "the team learns that it is important to preserve uncertainty and remain flexible.",
+                "exampleTranslation": "团队认识到保留不确定性并保持灵活性的重要性。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 情境设定：团队面临设计抉择"
+                  }
+                ],
+                "original": "## The Setting: A Team Faces a Design Decision"
+              },
+              {
+                "id": "p0002",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在BlueSky Logistics这家中型公司，工程团队正为其实时货运追踪平台准备一次重要的设计评审。At BlueSky Logistics, a mid-sized company building a real-time shipment tracking platform, the engineering team is preparing for a major design review. 他们的平台必须向客户展示货物的最新位置和状态。Their platform must show customers the latest location and status of their shipments. 系统会不断接收来自送货卡车、仓库和客服人员的频繁更新。The system receives frequent updates from delivery trucks, warehouses, and customer service agents. 团队的目标是确保网页仪表盘始终以最小延迟显示最新数据。The team’s goal is to ensure the web dashboard always displays the most recent data, with minimal delays."
+                  }
+                ],
+                "original": "At BlueSky Logistics, a mid-sized company building a real-time shipment tracking platform, the engineering team is preparing for a major design review. Their platform must show customers the latest location and status of their shipments. The system receives frequent updates from delivery trucks, warehouses, and customer service agents. The team’s goal is to ensure the web dashboard always displays the most recent data, with minimal delays."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最近，团队注意到后端服务器负载很高。每当用户打开仪表盘时，系统都会向中央数据库查询最新的货运数据。随着用户数量增加，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "database response times",
+                    "termId": "c0_t1",
+                    "meaning": "数据库对请求的响应时间",
+                    "sentence": "As the user base grows, database response times are increasing, and occasional slowdowns are affecting customer experience."
+                  },
+                  {
+                    "type": "text",
+                    "text": "变得越来越长，偶尔的延迟已经影响到客户体验。团队希望提升性能，但又不想"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sacrificing the freshness of the data",
+                    "termId": "c0_t2",
+                    "meaning": "牺牲数据的新鲜度",
+                    "sentence": "The team wants to improve performance without sacrificing the freshness of the data."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Recently, the team noticed that their backend servers are under heavy load. Every time a user opens the dashboard, the system queries the central database for the latest shipment data. As the user base grows, database response times are increasing, and occasional slowdowns are affecting customer experience. The team wants to improve performance without sacrificing the freshness of the data."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 方案提出：引入本地缓存"
+                  }
+                ],
+                "original": "## The Proposal: Introducing Local Caching"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在设计评审时，高级工程师Alice提出了一个解决方案：在每台后端服务器上使用本地"
+                  },
+                  {
+                    "type": "term",
+                    "text": "in-memory caches",
+                    "termId": "c0_t3",
+                    "meaning": "内存缓存",
+                    "sentence": "During the design review, Alice, one of the senior engineers, proposes a solution: using local in-memory caches on each backend server."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。服务器不再为每个用户请求都查询中央数据库，而是将最近的货运数据保存在内存中。当用户请求仪表盘时，服务器可以直接从本地缓存中立即响应，从而减少数据库负载并提升响应速度。"
+                  }
+                ],
+                "original": "During the design review, Alice, one of the senior engineers, proposes a solution: using local in-memory caches on each backend server. Instead of querying the central database for every user request, the server would keep a copy of recent shipment data in memory. When a user requests the dashboard, the server could respond immediately from its local cache, reducing database load and improving response times."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "不过，Alice也指出了权衡。However, Alice points out a trade-off. 如果缓存更新不够及时，用户可能会看到略微过时的信息。If the cache is not updated quickly enough, users might see slightly out-of-date information. 在物流平台中，这可能意味着客户看到货物还在仓库，实际上它已经离开了。In a logistics platform, this could mean a customer sees their shipment as still in the warehouse, even though it has already left. 团队必须权衡更快响应和显示过时数据的风险。The team must weigh the benefits of faster responses against the risk of showing stale data."
+                  }
+                ],
+                "original": "However, Alice points out a trade-off. If the cache is not updated quickly enough, users might see slightly out-of-date information. In a logistics platform, this could mean a customer sees their shipment as still in the warehouse, even though it has already left. The team must weigh the benefits of faster responses against the risk of showing stale data."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索原因与权衡"
+                  }
+                ],
+                "original": "## Exploring the Causes and Trade-offs"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队讨论了性能问题的根本原因。中央数据库虽然是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a single source of truth",
+                    "termId": "c0_t4",
+                    "meaning": "唯一真实数据源",
+                    "sentence": "The central database is a single source of truth, but it is also a bottleneck."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但同时也是瓶颈。每台后端服务器都必须连接它以获取最新货运状态。随着平台用户增加，数据库查询数量迅速增长，导致延迟升高，也增加了数据库过载的风险。"
+                  }
+                ],
+                "original": "The team discusses the root causes of their performance issues. The central database is a single source of truth, but it is also a bottleneck. Every backend server must connect to it for the latest shipment status. As more users join the platform, the number of database queries grows rapidly. This causes higher latency and increases the risk of database overload."
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "本地缓存可以通过减少数据库查询来解决这一问题。Local caching can solve this by reducing the number of database queries. 每台服务器保留自己常用数据的副本。Each server keeps its own copy of frequently accessed data. 如果大多数用户请求都能从缓存中响应，数据库负载会下降，系统也更易扩展。If most user requests can be served from the cache, the database load drops, and the system becomes more scalable. 但这也带来了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cache consistency",
+                    "termId": "c0_t5",
+                    "meaning": "缓存一致性",
+                    "sentence": "But this introduces the problem of cache consistency."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的问题。团队需要思考如何确保每台服务器的缓存都是最新的。How can the team ensure that each server’s cache is up-to-date?"
+                  }
+                ],
+                "original": "Local caching can solve this by reducing the number of database queries. Each server keeps its own copy of frequently accessed data. If most user requests can be served from the cache, the database load drops, and the system becomes more scalable. But this introduces the problem of cache consistency. How can the team ensure that each server’s cache is up-to-date?"
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "保持缓存新鲜有多种策略。一种方法是为每个缓存项设置"
+                  },
+                  {
+                    "type": "term",
+                    "text": "time-to-live (TTL)",
+                    "termId": "c0_t6",
+                    "meaning": "存活时间（TTL）",
+                    "sentence": "One approach is to set a time-to-live (TTL) for each cache entry."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。到期后，数据视为过期，服务器会重新从数据库获取最新副本。另一种方法是采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "publish-subscribe mechanism",
+                    "termId": "c0_t7",
+                    "meaning": "发布-订阅机制",
+                    "sentence": "Another approach is to use a publish-subscribe mechanism, where the database or a central service notifies all servers when shipment data changes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即数据库或中心服务在货运数据变更时通知所有服务器。每种方法在复杂度、网络使用和一致性方面都有各自的权衡。"
+                  }
+                ],
+                "original": "There are several strategies for keeping caches fresh. One approach is to set a time-to-live (TTL) for each cache entry. After a certain period, the data is considered expired, and the server fetches a fresh copy from the database. Another approach is to use a publish-subscribe mechanism, where the database or a central service notifies all servers when shipment data changes. Each method has its own trade-offs in terms of complexity, network usage, and consistency."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 保持不确定性与局限性"
+                  }
+                ],
+                "original": "## Preserving Uncertainty and Limitations"
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队意识到，并不存在完美的解决方案。The team realizes there is no perfect solution. 如果他们设置较短的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "TTL",
+                    "termId": "c1_t1",
+                    "meaning": "缓存条目的生存时间（Time To Live），即缓存数据在失效前可以保留的时长。",
+                    "sentence": "If they set a short TTL, caches will expire quickly, and servers will fetch fresh data often.",
+                    "currentForm": "TTL"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，缓存会很快过期，服务器就需要频繁获取新数据。If they set a short TTL, caches will expire quickly, and servers will fetch fresh data often. 这样虽然能保证数据新鲜，但由于服务器仍需频繁访问数据库，缓存带来的好处就会减少。This keeps data fresh but reduces the benefit of caching, as servers still make frequent database queries. 如果设置较长的TTL，虽然响应时间提升，但用户可能会更长时间看到过期的物流状态。If they set a long TTL, response times improve, but users may see outdated shipment statuses for longer periods."
+                  }
+                ],
+                "original": "The team realizes there is no perfect solution. If they set a short TTL, caches will expire quickly, and servers will fetch fresh data often. This keeps data fresh but reduces the benefit of caching, as servers still make frequent database queries. If they set a long TTL, response times improve, but users may see outdated shipment statuses for longer periods."
+              },
+              {
+                "id": "p0013",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "publish-subscribe system",
+                    "termId": "c1_t3",
+                    "meaning": "一种消息传递架构，发布者将消息发送到主题，订阅者接收感兴趣主题的消息。",
+                    "sentence": "A publish-subscribe system can provide near real-time updates to all caches, but it adds complexity.",
+                    "currentForm": "publish-subscribe system"
+                  },
+                  {
+                    "type": "text",
+                    "text": "可以让所有缓存几乎实时获得更新。A publish-subscribe system can provide near real-time updates to all caches, but it adds complexity. 但这会增加系统复杂度。团队需要构建并维护一个可靠的消息系统。The team would need to build and maintain a reliable messaging system. 如果某台服务器临时离线或消息丢失，还存在更新遗漏的风险。There is also the risk of missed updates if a server is temporarily offline or if messages are lost. 团队讨论了在当前规模下，这种复杂性是否值得引入。The team discusses whether the added complexity is justified for their current scale."
+                  }
+                ],
+                "original": "A publish-subscribe system can provide near real-time updates to all caches, but it adds complexity. The team would need to build and maintain a reliable messaging system. There is also the risk of missed updates if a server is temporarily offline or if messages are lost. The team discusses whether the added complexity is justified for their current scale."
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个限制是，并非所有物流状态更新都同等重要。Another limitation is that not all shipment updates are equally important. 例如，预计送达时间的变化可能没有“仓库中”到“派送中”这种状态变更那么关键。For example, a change in estimated delivery time may not be as critical as a status change from “in warehouse” to “out for delivery.” 团队考虑是否能针对不同类型的更新采用不同的缓存策略，但这会进一步增加系统复杂度。The team considers whether they can use different caching strategies for different types of updates, but this would further increase the complexity of the system."
+                  }
+                ],
+                "original": "Another limitation is that not all shipment updates are equally important. For example, a change in estimated delivery time may not be as critical as a status change from “in warehouse” to “out for delivery.” The team considers whether they can use different caching strategies for different types of updates, but this would further increase the complexity of the system."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 实践调查：测试缓存策略"
+                  }
+                ],
+                "original": "## A Practical Investigation: Testing Cache Strategies"
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了做出明智决策，团队决定进行一个小型实验。他们在一台后端服务器上实现了一个TTL为30秒的简单内存缓存。一周内，团队监控"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cache hit rate",
+                    "termId": "c1_t2",
+                    "meaning": "缓存命中率，指请求被缓存直接响应的比例。",
+                    "sentence": "For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users.",
+                    "currentForm": "cache hit rate"
+                  },
+                  {
+                    "type": "text",
+                    "text": "、响应时间，以及向用户展示"
+                  },
+                  {
+                    "type": "term",
+                    "text": "stale data",
+                    "termId": "c1_t5",
+                    "meaning": "过期数据，指缓存中的数据已经不再是最新的。",
+                    "sentence": "For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users.",
+                    "currentForm": "stale data"
+                  },
+                  {
+                    "type": "text",
+                    "text": "的频率，并测量数据库查询次数的减少。"
+                  }
+                ],
+                "original": "To make an informed decision, the team decides to run a small experiment. They implement a simple in-memory cache with a TTL of 30 seconds on one backend server. For one week, they monitor the cache hit rate, response times, and the frequency of stale data being shown to users. They also measure the reduction in database queries."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在实验期间，他们发现大部分用户请求都由缓存直接响应，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "response times improve significantly",
+                    "termId": "c1_t6",
+                    "meaning": "响应时间显著提升，系统变得更快。",
+                    "sentence": "During the experiment, they find that most user requests are served from the cache, and response times improve significantly.",
+                    "currentForm": "response times improve significantly"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。数据库负载下降了60%，系统的响应性明显增强。然而，他们也发现大约8%的物流状态更新延迟到达用户，平均延迟为15秒。大多数用户并未察觉到延迟，但有少数客户在看到仪表盘与短信状态不一致时联系了客服。"
+                  }
+                ],
+                "original": "During the experiment, they find that most user requests are served from the cache, and response times improve significantly. Database load drops by 60%, and the system feels much more responsive. However, they also find that about 8% of shipment status updates are delayed in reaching users, with an average delay of 15 seconds. Most users do not notice the delay, but a few customers contact support when they see a mismatch between the dashboard and the status update they received by SMS."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还尝试了10秒的更短TTL。这样平均延迟降至5秒，但数据库负载又上升了，因为更多缓存条目过期，需要重新获取数据。团队认识到，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-off between data freshness and performance",
+                    "termId": "c1_t4",
+                    "meaning": "在数据新鲜度和系统性能之间的权衡。",
+                    "sentence": "The team realizes that there is a direct trade-off between data freshness and performance.",
+                    "currentForm": "trade-off between data freshness and performance"
+                  },
+                  {
+                    "type": "text",
+                    "text": "是不可避免的。"
+                  }
+                ],
+                "original": "The team also tries a shorter TTL of 10 seconds. This reduces the average delay to 5 seconds, but the database load increases again, as more cache entries expire and require fresh data. The team realizes that there is a direct trade-off between data freshness and performance."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 决策：平衡性能与一致性"
+                  }
+                ],
+                "original": "## The Decision: Balancing Performance and Consistency"
+              },
+              {
+                "id": "p0020",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在回顾实验结果后，团队讨论了他们的优先事项。After reviewing the experiment results, the team discusses their priorities. 他们一致认为，对于大多数客户来说，最多10秒的延迟是可以接受的。They agree that, for most customers, a delay of up to 10 seconds is acceptable. 主要目标是提供快速、可靠的仪表盘体验，同时确保关键的物流状态变更不会被遗漏。The main goal is to provide a fast, reliable dashboard experience, while ensuring that critical shipment status changes are not missed."
+                  }
+                ],
+                "original": "After reviewing the experiment results, the team discusses their priorities. They agree that, for most customers, a delay of up to 10 seconds is acceptable. The main goal is to provide a fast, reliable dashboard experience, while ensuring that critical shipment status changes are not missed."
+              },
+              {
+                "id": "p0021",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了解决极少数用户需要最新信息的情况，团队决定在仪表盘上增加“刷新”按钮。To address the few cases where users need the most up-to-date information, the team decides to add a “Refresh” button to the dashboard. 如果用户怀疑信息过时，可以手动从数据库获取最新数据。This allows users to manually fetch the latest data from the database if they suspect the information is out-of-date. 团队还计划持续关注客户反馈，并在必要时调整缓存TTL。They also plan to monitor customer feedback and adjust the cache TTL if necessary."
+                  }
+                ],
+                "original": "To address the few cases where users need the most up-to-date information, the team decides to add a “Refresh” button to the dashboard. This allows users to manually fetch the latest data from the database if they suspect the information is out-of-date. They also plan to monitor customer feedback and adjust the cache TTL if necessary."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队记录了他们的决策以及背后的原因。他们指出，随着平台的发展，未来可能需要"
+                  },
+                  {
+                    "type": "term",
+                    "text": "revisit the caching strategy",
+                    "termId": "c2_t1",
+                    "meaning": "重新审视缓存策略，可能根据需求变化进行调整。",
+                    "sentence": "They note that, as the platform grows, they may need to revisit the caching strategy.",
+                    "currentForm": "revisit the caching strategy"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果用户数量或更新频率增加，团队可能需要投入到更复杂的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "publish-subscribe system",
+                    "termId": "c2_t2",
+                    "meaning": "发布-订阅系统，一种用于实时同步数据的消息传递架构。",
+                    "sentence": "If the number of users or the frequency of updates increases, they might need to invest in a more complex publish-subscribe system to keep caches in sync in real time.",
+                    "currentForm": "publish-subscribe system"
+                  },
+                  {
+                    "type": "text",
+                    "text": "中，以实现缓存的实时同步。"
+                  }
+                ],
+                "original": "The team documents their decision and the reasoning behind it. They note that, as the platform grows, they may need to revisit the caching strategy. If the number of users or the frequency of updates increases, they might need to invest in a more complex publish-subscribe system to keep caches in sync in real time."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 经验总结：未来设计评审的启示"
+                  }
+                ],
+                "original": "## Takeaways: Lessons for Future Design Reviews"
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这次经历让BlueSky Logistics团队在系统设计的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "technical trade-offs",
+                    "termId": "c2_t3",
+                    "meaning": "技术权衡，指在系统设计中需要在不同目标之间做出取舍。",
+                    "sentence": "This experience teaches the BlueSky Logistics team several valuable lessons about technical trade-offs in system design.",
+                    "currentForm": "technical trade-offs"
+                  },
+                  {
+                    "type": "text",
+                    "text": "方面获得了许多宝贵的经验。首先，很少有完美的解决方案。每一次设计选择都涉及"
+                  },
+                  {
+                    "type": "term",
+                    "text": "balancing competing goals",
+                    "termId": "c2_t4",
+                    "meaning": "平衡相互竞争的目标，如性能、一致性和复杂性。",
+                    "sentence": "Every design choice involves balancing competing goals, such as performance, consistency, and complexity.",
+                    "currentForm": "balancing competing goals"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，如性能、一致性和复杂性。理解用户需求和技术限制同样重要。"
+                  }
+                ],
+                "original": "This experience teaches the BlueSky Logistics team several valuable lessons about technical trade-offs in system design. First, there is rarely a perfect solution. Every design choice involves balancing competing goals, such as performance, consistency, and complexity. It is important to understand the needs of users and the limitations of the technology."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "其次，小规模实验能够为决策提供有用的数据。通过测试不同的缓存策略，团队能够"
+                  },
+                  {
+                    "type": "term",
+                    "text": "measure the impact on performance and data freshness",
+                    "termId": "c2_t5",
+                    "meaning": "衡量对性能和数据新鲜度的影响。",
+                    "sentence": "By testing different caching strategies, the team was able to measure the impact on performance and data freshness, rather than relying on guesswork or assumptions.",
+                    "currentForm": "measure the impact on performance and data freshness"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而不是依赖猜测或假设。"
+                  }
+                ],
+                "original": "Second, small experiments can provide useful data to guide decisions. By testing different caching strategies, the team was able to measure the impact on performance and data freshness, rather than relying on guesswork or assumptions."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三，清晰的沟通至关重要。通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "documenting their decision and explaining the trade-offs",
+                    "termId": "c2_t6",
+                    "meaning": "记录决策并解释权衡过程，方便团队成员理解设计原因。",
+                    "sentence": "By documenting their decision and explaining the trade-offs, the team ensures that future engineers understand why the system was designed this way.",
+                    "currentForm": "documenting their decision and explaining the trade-offs"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，团队确保后续工程师能理解系统为何这样设计。这也便于在需求变化时重新审视和改进设计。"
+                  }
+                ],
+                "original": "Third, clear communication is essential. By documenting their decision and explaining the trade-offs, the team ensures that future engineers understand why the system was designed this way. This makes it easier to revisit and improve the design as requirements change."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，团队认识到"
+                  },
+                  {
+                    "type": "term",
+                    "text": "preserve uncertainty and remain flexible",
+                    "termId": "c2_t7",
+                    "meaning": "保留不确定性并保持灵活性，以便应对未来变化。",
+                    "sentence": "Finally, the team learns that it is important to preserve uncertainty and remain flexible.",
+                    "currentForm": "preserve uncertainty and remain flexible"
+                  },
+                  {
+                    "type": "text",
+                    "text": "的重要性。随着平台不断发展，新的挑战可能会出现，今天的最佳方案未必适用于未来。保持对变化的开放态度并定期复盘设计选择，有助于持续为用户提供可靠和高响应的体验。"
+                  }
+                ],
+                "original": "Finally, the team learns that it is important to preserve uncertainty and remain flexible. As the platform evolves, new challenges may arise, and the best solution today may not be the best solution tomorrow. By staying open to change and regularly reviewing their design choices, the team can continue to deliver a reliable and responsive experience for their users."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://google.github.io/eng-practices/review/reviewer/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://google.github.io/eng-practices/review/reviewer/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-16T13:41:56.005Z",
+            "completionIds": [
+              "chatcmpl-EvjXvKpWIe1ID0ll4Fw9yJxHhKyvR",
+              "chatcmpl-EvjYIDvN0H6f7XUM0KOM6EqLp466w"
+            ],
+            "inputTokens": 16123,
+            "outputTokens": 4888
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 5,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "openai",
+          "model": "gpt-4.1-2025-04-14",
+          "completedAt": "2026-12-16T13:41:57.106Z",
+          "completionIds": [
+            "chatcmpl-EvjYSSRc7xNs20fKzUHz0LwJh2ttd"
+          ],
+          "inputTokens": 7828,
+          "outputTokens": 23
+        }
+      }
     }
   ]
 }
