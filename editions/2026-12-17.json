@@ -3318,6 +3318,2864 @@
           "outputTokens": 23
         }
       }
+    },
+    {
+      "id": "sample-daily-2026-12-17-2",
+      "title": "让部署更容易回滚",
+      "topic": "Making a deployment easier to reverse",
+      "sourceText": "## The Challenge of Reversible Deployments\n\nAt BrightSky Software, a team of developers is preparing to release a new feature for their cloud-based project management platform. The team is excited, but everyone remembers a recent incident where a rushed deployment caused unexpected problems for users. It took hours to roll back the changes, and some customer data was temporarily unavailable. Now, the team wants to make sure that their next deployment will be much easier to reverse if anything goes wrong.\n\nThe company’s CTO, Mei Lin, has asked the team to investigate how they can make deployments easier to roll back. She reminds them that no deployment is ever risk-free. Even with careful testing, there is always a chance that something will go wrong in production. The team’s goal is not just to deploy new features quickly, but also to be able to undo changes safely and efficiently.\n\n## Understanding the Causes and Trade-Offs\n\nThe team starts by discussing why deployments can be hard to reverse. One common cause is database schema changes. If a new deployment modifies the structure of the database, rolling back the code alone might not be enough. Data could be lost or corrupted if the schema is not compatible with the previous version of the application.\n\nAnother cause is the use of stateful services. If a deployment changes the way data is stored or processed, reverting to an old version of the code might not work unless the data is also restored to its previous state. This can be complicated and time-consuming, especially if there is a lot of data or if the changes are not well-documented.\n\nThe team also considers the trade-offs involved in making deployments reversible. Adding extra steps to support rollback can slow down the release process. For example, keeping two versions of the code running at the same time may require more infrastructure and careful coordination. There is also a risk that rollback procedures are not tested as often as forward deployments, so they might not work as expected when needed.\n\n## Exploring Strategies for Easier Rollbacks\n\nTo address these challenges, the team reviews several strategies. One approach is to use feature toggles. With this method, new features are deployed to production but are hidden behind a switch. If a problem occurs, the feature can be turned off without rolling back the entire deployment. This reduces the risk of downtime and makes it easier to test new features with a small group of users before a full release.\n\nAnother strategy is to use blue-green deployments. In this approach, two environments are maintained: one running the current version (blue) and one running the new version (green). Traffic can be switched between the two environments with minimal downtime. If the new version causes problems, traffic can be quickly redirected back to the old environment.\n\nThe team also considers canary releases. This involves deploying the new version to a small subset of users first. If no issues are found, the deployment is gradually expanded to more users. If problems are detected, the deployment can be stopped or rolled back before it affects everyone.\n\n## A Practical Investigation: Feature Toggles in Action\n\nAfter discussing the options, the team decides to try feature toggles for their next deployment. They believe this approach will allow them to test the new feature in production without exposing it to all users at once. If something goes wrong, they can simply turn off the feature toggle and investigate the issue without a full rollback.\n\nThe developers work together to implement the toggle. They add logic to the application so that the new feature is only active when the toggle is enabled. The toggle can be controlled through an admin dashboard, making it easy to switch on or off without redeploying the code.\n\nDuring testing, the team discovers a few challenges. For example, they need to make sure that turning off the feature does not leave any data in an inconsistent state. They also need to coordinate with the customer support team, so that they know how to respond if users report issues with the new feature.\n\nOn deployment day, the team releases the new version with the feature toggle set to off. They monitor the system for any unexpected errors. After a few hours, they enable the feature for a small group of users. Everything works as expected, so they gradually roll it out to more users over the next few days.\n\nA week later, a bug is discovered that affects only users with the new feature enabled. The team quickly turns off the feature toggle, which stops the problem from spreading. They fix the bug, test the solution, and then re-enable the feature. The entire process takes less than an hour, and no users lose data or experience downtime.\n\n## Limitations and Uncertainty\n\nWhile the feature toggle approach works well for this deployment, the team recognizes that it is not a universal solution. Some changes, especially those involving database schema or critical business logic, may not be easily hidden behind a toggle. In these cases, other rollback strategies may be necessary.\n\nThe team also notes that feature toggles add complexity to the codebase. Developers must ensure that both the old and new code paths are maintained and tested. If toggles are left in place for too long, they can lead to confusion and technical debt.\n\nThere is also uncertainty about how users will react to features being enabled and disabled. Some users may notice changes and become confused or frustrated if features appear and disappear. The team decides to communicate clearly with users about upcoming changes and to provide support if needed.\n\n## Takeaways for Future Deployments\n\nAfter their investigation, the BrightSky Software team feels more confident about making deployments easier to reverse. They understand that no single strategy is perfect for every situation. Instead, they plan to choose the right approach based on the specific risks and requirements of each deployment.\n\nThey agree to document their rollback procedures and to test them regularly, not just when a problem occurs. They also commit to reviewing their use of feature toggles and removing them when they are no longer needed.\n\nMost importantly, the team learns that making deployments reversible is not just a technical challenge. It requires good communication, careful planning, and a willingness to learn from past mistakes. By focusing on these principles, they hope to deliver new features quickly and safely, while minimizing the risk to their users and their business.\n\nFurther reading: [Official documentation](https://martinfowler.com/bliki/FeatureToggle.html).",
+      "references": [
+        "https://martinfowler.com/bliki/FeatureToggle.html"
+      ],
+      "sourceProcessing": {
+        "provider": "openai",
+        "model": "gpt-4.1-2025-04-14",
+        "completedAt": "2026-12-17T02:00:15.777Z",
+        "completionIds": [
+          "chatcmpl-Evv4rtsVbjVR0x96oMG6mMbJxY4qM"
+        ],
+        "inputTokens": 361,
+        "outputTokens": 1295
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "团队如何实现可逆部署",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "roll back the changes",
+                "partOfSpeech": "phrase",
+                "meaning": "撤销已部署的更改，将系统恢复到先前状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在部署后出现问题时，将系统或应用恢复到更早的安全版本。",
+                "example": "It took hours to roll back the changes, and some customer data was temporarily unavailable.",
+                "exampleTranslation": "花了好几个小时才撤销这些更改，一些客户数据在此期间暂时无法访问。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "undo changes safely and efficiently",
+                "partOfSpeech": "phrase",
+                "meaning": "安全且高效地撤销更改",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调在出现问题时，能够以安全和高效的方式恢复到原有状态。",
+                "example": "The team’s goal is not just to deploy new features quickly, but also to be able to undo changes safely and efficiently.",
+                "exampleTranslation": "团队的目标不仅是快速上线新功能，还要能够安全且高效地撤销更改。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "database schema changes",
+                "partOfSpeech": "noun",
+                "meaning": "数据库结构变更",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指对数据库表结构（如字段、索引等）的修改，这类更改可能影响数据兼容性。",
+                "example": "One common cause is database schema changes.",
+                "exampleTranslation": "一个常见原因是数据库结构变更。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "stateful services",
+                "partOfSpeech": "noun",
+                "meaning": "有状态服务",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指需要保存和管理状态信息的服务，通常涉及数据持久化。",
+                "example": "Another cause is the use of stateful services.",
+                "exampleTranslation": "另一个原因是使用了有状态服务。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "feature toggles",
+                "partOfSpeech": "noun",
+                "meaning": "功能开关（特性开关）",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种软件开发技术，通过开关控制新功能是否对用户可见，便于快速启用或禁用新功能。",
+                "example": "One approach is to use feature toggles.",
+                "exampleTranslation": "一种方法是使用功能开关。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "blue-green deployments",
+                "partOfSpeech": "noun",
+                "meaning": "蓝绿部署",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种部署策略，维护两个环境（蓝和绿），便于在新旧版本间快速切换。",
+                "example": "Another strategy is to use blue-green deployments.",
+                "exampleTranslation": "另一种策略是使用蓝绿部署。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "canary releases",
+                "partOfSpeech": "noun",
+                "meaning": "金丝雀发布",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种逐步发布新版本的策略，先让一小部分用户试用，确认无误后再全面推开。",
+                "example": "The team also considers canary releases.",
+                "exampleTranslation": "团队还考虑了金丝雀发布。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "feature toggles",
+                "partOfSpeech": "noun",
+                "meaning": "用于在不重新部署代码的情况下控制新功能是否对用户可见的开关机制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "feature toggles 是一种允许开发团队在生产环境中有选择性地启用或禁用新功能的技术手段。",
+                "example": "The team decides to try feature toggles for their next deployment.",
+                "exampleTranslation": "团队决定在下次部署中尝试使用特性开关。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "test the new feature in production",
+                "partOfSpeech": "phrase",
+                "meaning": "在生产环境中对新功能进行测试",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指的是直接在真实用户环境下验证新功能的表现和稳定性。",
+                "example": "They believe this approach will allow them to test the new feature in production without exposing it to all users at once.",
+                "exampleTranslation": "他们认为这种方式可以让他们在生产环境中测试新功能，而不会一次性向所有用户开放。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "full rollback",
+                "partOfSpeech": "noun",
+                "meaning": "将系统完全回退到之前的版本",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指的是遇到问题时，将所有变更撤销，恢复到部署前的状态。",
+                "example": "If something goes wrong, they can simply turn off the feature toggle and investigate the issue without a full rollback.",
+                "exampleTranslation": "如果出现问题，他们可以直接关闭特性开关并排查问题，而无需完全回滚。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "admin dashboard",
+                "partOfSpeech": "noun",
+                "meaning": "用于管理和控制系统功能的后台界面",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "admin dashboard 是管理员操作和监控系统的可视化界面。",
+                "example": "The toggle can be controlled through an admin dashboard, making it easy to switch on or off without redeploying the code.",
+                "exampleTranslation": "特性开关可以通过后台管理界面控制，无需重新部署代码即可切换。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "leave any data in an inconsistent state",
+                "partOfSpeech": "phrase",
+                "meaning": "导致数据处于不一致的状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指关闭功能后，数据可能出现前后不一致或错误的情况。",
+                "example": "They need to make sure that turning off the feature does not leave any data in an inconsistent state.",
+                "exampleTranslation": "他们需要确保关闭该功能不会导致数据不一致。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "monitor the system for any unexpected errors",
+                "partOfSpeech": "phrase",
+                "meaning": "监控系统以发现任何意外错误",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在新版本上线后，持续观察系统运行状态，及时发现异常。",
+                "example": "They monitor the system for any unexpected errors.",
+                "exampleTranslation": "他们监控系统，以便及时发现任何意外错误。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "roll it out to more users",
+                "partOfSpeech": "phrase",
+                "meaning": "逐步向更多用户开放新功能",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指新功能经过初步验证后，逐步扩大开放范围。",
+                "example": "Everything works as expected, so they gradually roll it out to more users over the next few days.",
+                "exampleTranslation": "一切运行正常，因此他们在接下来的几天里逐步向更多用户开放新功能。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "technical debt",
+                "partOfSpeech": "noun",
+                "meaning": "因快速开发或临时方案积累下来的代码维护负担",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "技术债务指的是为追求短期目标而留下的代码质量或架构问题，后续需要额外投入修复。",
+                "example": "If toggles are left in place for too long, they can lead to confusion and technical debt.",
+                "exampleTranslation": "如果特性开关保留过久，可能会导致混乱和技术债务。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "making deployments reversible",
+                "partOfSpeech": "phrase",
+                "meaning": "让部署过程可以被撤销或恢复到先前状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述软件发布时，能够在发现问题后撤回或还原更改的能力。",
+                "example": "Most importantly, the team learns that making deployments reversible is not just a technical challenge.",
+                "exampleTranslation": "最重要的是，团队了解到让部署过程可逆不仅仅是技术上的挑战。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "risk-free",
+                "partOfSpeech": "adjective",
+                "meaning": "无风险的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述完全没有风险或危险的情况，常用于技术或商业决策讨论。",
+                "example": "She reminds them that no deployment is ever risk-free.",
+                "exampleTranslation": "她提醒他们，任何部署都不可能完全没有风险。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "trade-offs involved in making deployments reversible",
+                "partOfSpeech": "phrase",
+                "meaning": "实现可逆部署时需要权衡的取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在实现可逆部署过程中，不同方案之间的利弊权衡。",
+                "example": "The team also considers the trade-offs involved in making deployments reversible.",
+                "exampleTranslation": "团队还考虑了实现可逆部署时需要权衡的取舍。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "coordinate with the customer support team",
+                "partOfSpeech": "phrase",
+                "meaning": "与客户支持团队进行协调",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指开发团队与客服团队沟通，以便应对用户反馈的新功能问题。",
+                "example": "They also need to coordinate with the customer support team, so that they know how to respond if users report issues with the new feature.",
+                "exampleTranslation": "他们还需要与客户支持团队协调，以便用户反馈新功能问题时能够及时响应。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "careful planning",
+                "partOfSpeech": "phrase",
+                "meaning": "周密的计划和安排",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调在执行任务前需要充分思考和准备，避免疏漏。",
+                "example": "It requires good communication, careful planning, and a willingness to learn from past mistakes.",
+                "exampleTranslation": "这需要良好的沟通、周密的计划，以及愿意从过去的错误中学习。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "minimizing the risk",
+                "partOfSpeech": "phrase",
+                "meaning": "尽量降低风险",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指采取措施减少对用户或业务可能造成的负面影响。",
+                "example": "By focusing on these principles, they hope to deliver new features quickly and safely, while minimizing the risk to their users and their business.",
+                "exampleTranslation": "通过专注于这些原则，他们希望能快速且安全地交付新功能，同时尽量降低对用户和业务的风险。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "a willingness to learn from past mistakes",
+                "partOfSpeech": "phrase",
+                "meaning": "愿意从以往的错误中吸取教训",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调团队成员应具备反思和改进的态度。",
+                "example": "It requires good communication, careful planning, and a willingness to learn from past mistakes.",
+                "exampleTranslation": "这需要良好的沟通、周密的计划，以及愿意从过去的错误中学习。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 可逆部署的挑战"
+                  }
+                ],
+                "original": "## The Challenge of Reversible Deployments"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 BrightSky Software，开发团队正准备为云端项目管理平台上线新功能。大家虽然很期待，但都记得最近一次由于部署过于仓促，导致用户遇到意外问题的事件。当时，团队花了好几个小时才"
+                  },
+                  {
+                    "type": "term",
+                    "text": "roll back the changes",
+                    "termId": "c0_t1",
+                    "meaning": "撤销已部署的更改，将系统恢复到先前状态",
+                    "sentence": "It took hours to roll back the changes, and some customer data was temporarily unavailable.",
+                    "currentForm": "roll back the changes"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并且部分客户数据一度无法访问。现在，团队希望确保下次部署如果遇到问题，能够更容易地回退。"
+                  }
+                ],
+                "original": "At BrightSky Software, a team of developers is preparing to release a new feature for their cloud-based project management platform. The team is excited, but everyone remembers a recent incident where a rushed deployment caused unexpected problems for users. It took hours to roll back the changes, and some customer data was temporarily unavailable. Now, the team wants to make sure that their next deployment will be much easier to reverse if anything goes wrong."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "公司 CTO 林梅要求团队研究如何让部署更容易回滚。她提醒大家，任何部署都不可能完全"
+                  },
+                  {
+                    "type": "term",
+                    "text": "risk-free",
+                    "termId": "c0_t2",
+                    "meaning": "无风险的",
+                    "sentence": "She reminds them that no deployment is ever risk-free.",
+                    "currentForm": "risk-free"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。即使经过仔细测试，生产环境中仍然可能出现问题。团队的目标不仅是快速上线新功能，还要能够"
+                  },
+                  {
+                    "type": "term",
+                    "text": "undo changes safely and efficiently",
+                    "termId": "c0_t3",
+                    "meaning": "安全且高效地撤销更改",
+                    "sentence": "The team’s goal is not just to deploy new features quickly, but also to be able to undo changes safely and efficiently.",
+                    "currentForm": "undo changes safely and efficiently"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The company’s CTO, Mei Lin, has asked the team to investigate how they can make deployments easier to roll back. She reminds them that no deployment is ever risk-free. Even with careful testing, there is always a chance that something will go wrong in production. The team’s goal is not just to deploy new features quickly, but also to be able to undo changes safely and efficiently."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解原因与权衡"
+                  }
+                ],
+                "original": "## Understanding the Causes and Trade-Offs"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队首先讨论了为什么部署难以回滚。其中一个常见原因是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "database schema changes",
+                    "termId": "c0_t4",
+                    "meaning": "数据库结构变更",
+                    "sentence": "One common cause is database schema changes.",
+                    "currentForm": "database schema changes"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果新的部署修改了数据库结构，仅回滚代码往往不够，数据可能会丢失或损坏，尤其当新旧结构不兼容时。"
+                  }
+                ],
+                "original": "The team starts by discussing why deployments can be hard to reverse. One common cause is database schema changes. If a new deployment modifies the structure of the database, rolling back the code alone might not be enough. Data could be lost or corrupted if the schema is not compatible with the previous version of the application."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个原因是使用了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "stateful services",
+                    "termId": "c0_t5",
+                    "meaning": "有状态服务",
+                    "sentence": "Another cause is the use of stateful services.",
+                    "currentForm": "stateful services"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果部署改变了数据的存储或处理方式，除非数据也恢复到原先状态，否则仅回退代码可能无法解决问题。这种情况尤其复杂且耗时，特别是数据量大或变更缺乏文档时。"
+                  }
+                ],
+                "original": "Another cause is the use of stateful services. If a deployment changes the way data is stored or processed, reverting to an old version of the code might not work unless the data is also restored to its previous state. This can be complicated and time-consuming, especially if there is a lot of data or if the changes are not well-documented."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs involved in making deployments reversible",
+                    "termId": "c0_t6",
+                    "meaning": "实现可逆部署时需要权衡的取舍",
+                    "sentence": "The team also considers the trade-offs involved in making deployments reversible.",
+                    "currentForm": "trade-offs involved in making deployments reversible"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。为支持回滚增加的额外步骤会让发布流程变慢。例如，同时运行两套代码版本，需要更多基础设施和精细协调。此外，回滚流程往往不像正向部署那样频繁测试，因此在需要时可能无法如预期运行。"
+                  }
+                ],
+                "original": "The team also considers the trade-offs involved in making deployments reversible. Adding extra steps to support rollback can slow down the release process. For example, keeping two versions of the code running at the same time may require more infrastructure and careful coordination. There is also a risk that rollback procedures are not tested as often as forward deployments, so they might not work as expected when needed."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索更易回滚的策略"
+                  }
+                ],
+                "original": "## Exploring Strategies for Easier Rollbacks"
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为应对这些挑战，团队回顾了几种策略。其中一种方法是使用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "feature toggles",
+                    "termId": "c0_t7",
+                    "meaning": "功能开关（特性开关）",
+                    "sentence": "One approach is to use feature toggles.",
+                    "currentForm": "feature toggles"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这种方式下，新功能虽然已部署到生产环境，但通过开关隐藏。如果出现问题，可以关闭该功能，无需回滚整个部署。这不仅降低了停机风险，还能让小范围用户先行测试新功能。"
+                  }
+                ],
+                "original": "To address these challenges, the team reviews several strategies. One approach is to use feature toggles. With this method, new features are deployed to production but are hidden behind a switch. If a problem occurs, the feature can be turned off without rolling back the entire deployment. This reduces the risk of downtime and makes it easier to test new features with a small group of users before a full release."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种策略是采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "blue-green deployments",
+                    "termId": "c0_t8",
+                    "meaning": "蓝绿部署",
+                    "sentence": "Another strategy is to use blue-green deployments.",
+                    "currentForm": "blue-green deployments"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这种方式下，维护两个环境：一个运行当前版本（蓝），一个运行新版本（绿）。可以在两者之间快速切换流量，若新版本有问题，能迅速切回旧环境，最大限度减少停机时间。"
+                  }
+                ],
+                "original": "Another strategy is to use blue-green deployments. In this approach, two environments are maintained: one running the current version (blue) and one running the new version (green). Traffic can be switched between the two environments with minimal downtime. If the new version causes problems, traffic can be quickly redirected back to the old environment."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "canary releases",
+                    "termId": "c0_t9",
+                    "meaning": "金丝雀发布",
+                    "sentence": "The team also considers canary releases.",
+                    "currentForm": "canary releases"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这种策略先将新版本部署给一小部分用户试用，若未发现问题，再逐步扩大范围。如果检测到问题，可以在影响所有用户前及时停止或回滚部署。"
+                  }
+                ],
+                "original": "The team also considers canary releases. This involves deploying the new version to a small subset of users first. If no issues are found, the deployment is gradually expanded to more users. If problems are detected, the deployment can be stopped or rolled back before it affects everyone."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 实践探索：功能开关的实际应用"
+                  }
+                ],
+                "original": "## A Practical Investigation: Feature Toggles in Action"
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在讨论了各种选项后，团队决定在下次部署时尝试使用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "feature toggles",
+                    "termId": "c1_t1",
+                    "meaning": "用于在不重新部署代码的情况下控制新功能是否对用户可见的开关机制",
+                    "sentence": "After discussing the options, the team decides to try feature toggles for their next deployment.",
+                    "currentForm": "feature toggles"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们认为，这种方式可以让他们在生产环境中"
+                  },
+                  {
+                    "type": "term",
+                    "text": "test the new feature in production",
+                    "termId": "c1_t2",
+                    "meaning": "在生产环境中对新功能进行测试",
+                    "sentence": "They believe this approach will allow them to test the new feature in production without exposing it to all users at once.",
+                    "currentForm": "test the new feature in production"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但不会一次性向所有用户开放。如果出现问题，他们可以直接关闭特性开关并排查问题，无需进行"
+                  },
+                  {
+                    "type": "term",
+                    "text": "full rollback",
+                    "termId": "c1_t3",
+                    "meaning": "将系统完全回退到之前的版本",
+                    "sentence": "If something goes wrong, they can simply turn off the feature toggle and investigate the issue without a full rollback.",
+                    "currentForm": "full rollback"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "After discussing the options, the team decides to try feature toggles for their next deployment. They believe this approach will allow them to test the new feature in production without exposing it to all users at once. If something goes wrong, they can simply turn off the feature toggle and investigate the issue without a full rollback."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发人员协作实现了特性开关。他们在应用中添加了逻辑，确保新功能只有在开关被激活时才会启用。通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "admin dashboard",
+                    "termId": "c1_t4",
+                    "meaning": "用于管理和控制系统功能的后台界面",
+                    "sentence": "The toggle can be controlled through an admin dashboard, making it easy to switch on or off without redeploying the code.",
+                    "currentForm": "admin dashboard"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，可以方便地切换开关，无需重新部署代码。"
+                  }
+                ],
+                "original": "The developers work together to implement the toggle. They add logic to the application so that the new feature is only active when the toggle is enabled. The toggle can be controlled through an admin dashboard, making it easy to switch on or off without redeploying the code."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在测试过程中，团队遇到了一些挑战。例如，他们需要确保关闭功能不会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "leave any data in an inconsistent state",
+                    "termId": "c1_t5",
+                    "meaning": "导致数据处于不一致的状态",
+                    "sentence": "For example, they need to make sure that turning off the feature does not leave any data in an inconsistent state.",
+                    "currentForm": "leave any data in an inconsistent state"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。此外，团队还需要"
+                  },
+                  {
+                    "type": "term",
+                    "text": "coordinate with the customer support team",
+                    "termId": "c1_t6",
+                    "meaning": "与客户支持团队进行协调",
+                    "sentence": "They also need to coordinate with the customer support team, so that they know how to respond if users report issues with the new feature.",
+                    "currentForm": "coordinate with the customer support team"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以便用户反馈新功能问题时能够及时响应。"
+                  }
+                ],
+                "original": "During testing, the team discovers a few challenges. For example, they need to make sure that turning off the feature does not leave any data in an inconsistent state. They also need to coordinate with the customer support team, so that they know how to respond if users report issues with the new feature."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在部署当天，团队发布了新版本，并将特性开关设为关闭。他们持续"
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor the system for any unexpected errors",
+                    "termId": "c1_t7",
+                    "meaning": "监控系统以发现任何意外错误",
+                    "sentence": "They monitor the system for any unexpected errors.",
+                    "currentForm": "monitor the system for any unexpected errors"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。几小时后，他们为一小部分用户启用新功能。一切运行正常，因此他们在接下来的几天里逐步"
+                  },
+                  {
+                    "type": "term",
+                    "text": "roll it out to more users",
+                    "termId": "c1_t8",
+                    "meaning": "逐步向更多用户开放新功能",
+                    "sentence": "Everything works as expected, so they gradually roll it out to more users over the next few days.",
+                    "currentForm": "roll it out to more users"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "On deployment day, the team releases the new version with the feature toggle set to off. They monitor the system for any unexpected errors. After a few hours, they enable the feature for a small group of users. Everything works as expected, so they gradually roll it out to more users over the next few days."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一周后，团队发现仅对新功能用户有影响的 bug。他们迅速关闭特性开关，防止问题扩散。团队修复了 bug，测试解决方案后重新启用该功能。整个过程不到一小时，没有用户丢失数据或遇到停机。"
+                  }
+                ],
+                "original": "A week later, a bug is discovered that affects only users with the new feature enabled. The team quickly turns off the feature toggle, which stops the problem from spreading. They fix the bug, test the solution, and then re-enable the feature. The entire process takes less than an hour, and no users lose data or experience downtime."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 局限性与不确定性"
+                  }
+                ],
+                "original": "## Limitations and Uncertainty"
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "虽然特性开关在本次部署中效果良好，团队也意识到这并非万能方案。有些变更，特别是涉及数据库结构或关键业务逻辑的，可能无法轻易隐藏在开关后。这种情况下，可能需要采用其他回滚策略。"
+                  }
+                ],
+                "original": "While the feature toggle approach works well for this deployment, the team recognizes that it is not a universal solution. Some changes, especially those involving database schema or critical business logic, may not be easily hidden behind a toggle. In these cases, other rollback strategies may be necessary."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还注意到，特性开关会增加代码库的复杂性。开发者必须保证新旧两套代码路径都得到维护和测试。如果开关保留过久，可能会导致混乱和"
+                  },
+                  {
+                    "type": "term",
+                    "text": "technical debt",
+                    "termId": "c1_t9",
+                    "meaning": "因快速开发或临时方案积累下来的代码维护负担",
+                    "sentence": "If toggles are left in place for too long, they can lead to confusion and technical debt.",
+                    "currentForm": "technical debt"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The team also notes that feature toggles add complexity to the codebase. Developers must ensure that both the old and new code paths are maintained and tested. If toggles are left in place for too long, they can lead to confusion and technical debt."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队也对用户在功能启用和关闭时的反应存在不确定性。有些用户可能会注意到变化，因功能出现和消失而感到困惑或不满。团队决定提前与用户沟通即将到来的变更，并在需要时提供支持。"
+                  }
+                ],
+                "original": "There is also uncertainty about how users will react to features being enabled and disabled. Some users may notice changes and become confused or frustrated if features appear and disappear. The team decides to communicate clearly with users about upcoming changes and to provide support if needed."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 未来部署的启示"
+                  }
+                ],
+                "original": "## Takeaways for Future Deployments"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过这次实践，BrightSky Software 团队对让部署更易于回退更有信心。他们明白没有一种策略适用于所有场景，因此计划根据每次部署的具体风险和需求选择合适的方法。"
+                  }
+                ],
+                "original": "After their investigation, the BrightSky Software team feels more confident about making deployments easier to reverse. They understand that no single strategy is perfect for every situation. Instead, they plan to choose the right approach based on the specific risks and requirements of each deployment."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队同意记录回滚流程，并定期进行测试，而不仅仅是在出现问题时才测试。他们还承诺定期审查特性开关的使用，并在不再需要时及时移除。"
+                  }
+                ],
+                "original": "They agree to document their rollback procedures and to test them regularly, not just when a problem occurs. They also commit to reviewing their use of feature toggles and removing them when they are no longer needed."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最重要的是，团队认识到"
+                  },
+                  {
+                    "type": "term",
+                    "text": "making deployments reversible",
+                    "termId": "c2_t1",
+                    "meaning": "让部署过程可以被撤销或恢复到先前状态",
+                    "sentence": "Most importantly, the team learns that making deployments reversible is not just a technical challenge.",
+                    "currentForm": "making deployments reversible"
+                  },
+                  {
+                    "type": "text",
+                    "text": "不仅仅是技术上的挑战。实现这一目标还需要良好的沟通、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "careful planning",
+                    "termId": "c2_t2",
+                    "meaning": "周密的计划和安排",
+                    "sentence": "It requires good communication, careful planning, and a willingness to learn from past mistakes.",
+                    "currentForm": "careful planning"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以及"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a willingness to learn from past mistakes",
+                    "termId": "c2_t4",
+                    "meaning": "愿意从以往的错误中吸取教训",
+                    "sentence": "It requires good communication, careful planning, and a willingness to learn from past mistakes.",
+                    "currentForm": "a willingness to learn from past mistakes"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。通过专注于这些原则，他们希望能快速且安全地交付新功能，同时"
+                  },
+                  {
+                    "type": "term",
+                    "text": "minimizing the risk",
+                    "termId": "c2_t3",
+                    "meaning": "尽量降低风险",
+                    "sentence": "By focusing on these principles, they hope to deliver new features quickly and safely, while minimizing the risk to their users and their business.",
+                    "currentForm": "minimizing the risk"
+                  },
+                  {
+                    "type": "text",
+                    "text": "对用户和业务。"
+                  }
+                ],
+                "original": "Most importantly, the team learns that making deployments reversible is not just a technical challenge. It requires good communication, careful planning, and a willingness to learn from past mistakes. By focusing on these principles, they hope to deliver new features quickly and safely, while minimizing the risk to their users and their business."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://martinfowler.com/bliki/FeatureToggle.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://martinfowler.com/bliki/FeatureToggle.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-17T02:01:28.737Z",
+            "completionIds": [
+              "chatcmpl-Evv5s4miTJvGOvzelqF6iFAaProGl"
+            ],
+            "inputTokens": 10690,
+            "outputTokens": 4450
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "团队如何实现可逆部署",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "roll back the changes",
+                "partOfSpeech": "phrase",
+                "meaning": "撤销已部署的更改，将系统恢复到先前状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在部署后出现问题时，将系统或应用恢复到更早的安全版本。",
+                "example": "It took hours to roll back the changes, and some customer data was temporarily unavailable.",
+                "exampleTranslation": "花了好几个小时才撤销这些更改，一些客户数据在此期间暂时无法访问。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "undo changes safely and efficiently",
+                "partOfSpeech": "phrase",
+                "meaning": "安全且高效地撤销更改",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调在出现问题时，能够以安全和高效的方式恢复到原有状态。",
+                "example": "The team’s goal is not just to deploy new features quickly, but also to be able to undo changes safely and efficiently.",
+                "exampleTranslation": "团队的目标不仅是快速上线新功能，还要能够安全且高效地撤销更改。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "database schema changes",
+                "partOfSpeech": "noun",
+                "meaning": "数据库结构变更",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指对数据库表结构（如字段、索引等）的修改，这类更改可能影响数据兼容性。",
+                "example": "One common cause is database schema changes.",
+                "exampleTranslation": "一个常见原因是数据库结构变更。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "stateful services",
+                "partOfSpeech": "noun",
+                "meaning": "有状态服务",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指需要保存和管理状态信息的服务，通常涉及数据持久化。",
+                "example": "Another cause is the use of stateful services.",
+                "exampleTranslation": "另一个原因是使用了有状态服务。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "feature toggles",
+                "partOfSpeech": "noun",
+                "meaning": "功能开关（特性开关）",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种软件开发技术，通过开关控制新功能是否对用户可见，便于快速启用或禁用新功能。",
+                "example": "One approach is to use feature toggles.",
+                "exampleTranslation": "一种方法是使用功能开关。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "blue-green deployments",
+                "partOfSpeech": "noun",
+                "meaning": "蓝绿部署",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种部署策略，维护两个环境（蓝和绿），便于在新旧版本间快速切换。",
+                "example": "Another strategy is to use blue-green deployments.",
+                "exampleTranslation": "另一种策略是使用蓝绿部署。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "canary releases",
+                "partOfSpeech": "noun",
+                "meaning": "金丝雀发布",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种逐步发布新版本的策略，先让一小部分用户试用，确认无误后再全面推开。",
+                "example": "The team also considers canary releases.",
+                "exampleTranslation": "团队还考虑了金丝雀发布。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "feature toggles",
+                "partOfSpeech": "noun",
+                "meaning": "用于在不重新部署代码的情况下控制新功能是否对用户可见的开关机制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "feature toggles 是一种允许开发团队在生产环境中有选择性地启用或禁用新功能的技术手段。",
+                "example": "The team decides to try feature toggles for their next deployment.",
+                "exampleTranslation": "团队决定在下次部署中尝试使用特性开关。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "test the new feature in production",
+                "partOfSpeech": "phrase",
+                "meaning": "在生产环境中对新功能进行测试",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指的是直接在真实用户环境下验证新功能的表现和稳定性。",
+                "example": "They believe this approach will allow them to test the new feature in production without exposing it to all users at once.",
+                "exampleTranslation": "他们认为这种方式可以让他们在生产环境中测试新功能，而不会一次性向所有用户开放。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "full rollback",
+                "partOfSpeech": "noun",
+                "meaning": "将系统完全回退到之前的版本",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指的是遇到问题时，将所有变更撤销，恢复到部署前的状态。",
+                "example": "If something goes wrong, they can simply turn off the feature toggle and investigate the issue without a full rollback.",
+                "exampleTranslation": "如果出现问题，他们可以直接关闭特性开关并排查问题，而无需完全回滚。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "admin dashboard",
+                "partOfSpeech": "noun",
+                "meaning": "用于管理和控制系统功能的后台界面",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "admin dashboard 是管理员操作和监控系统的可视化界面。",
+                "example": "The toggle can be controlled through an admin dashboard, making it easy to switch on or off without redeploying the code.",
+                "exampleTranslation": "特性开关可以通过后台管理界面控制，无需重新部署代码即可切换。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "leave any data in an inconsistent state",
+                "partOfSpeech": "phrase",
+                "meaning": "导致数据处于不一致的状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指关闭功能后，数据可能出现前后不一致或错误的情况。",
+                "example": "They need to make sure that turning off the feature does not leave any data in an inconsistent state.",
+                "exampleTranslation": "他们需要确保关闭该功能不会导致数据不一致。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "monitor the system for any unexpected errors",
+                "partOfSpeech": "phrase",
+                "meaning": "监控系统以发现任何意外错误",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在新版本上线后，持续观察系统运行状态，及时发现异常。",
+                "example": "They monitor the system for any unexpected errors.",
+                "exampleTranslation": "他们监控系统，以便及时发现任何意外错误。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "roll it out to more users",
+                "partOfSpeech": "phrase",
+                "meaning": "逐步向更多用户开放新功能",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指新功能经过初步验证后，逐步扩大开放范围。",
+                "example": "Everything works as expected, so they gradually roll it out to more users over the next few days.",
+                "exampleTranslation": "一切运行正常，因此他们在接下来的几天里逐步向更多用户开放新功能。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "technical debt",
+                "partOfSpeech": "noun",
+                "meaning": "因快速开发或临时方案积累下来的代码维护负担",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "技术债务指的是为追求短期目标而留下的代码质量或架构问题，后续需要额外投入修复。",
+                "example": "If toggles are left in place for too long, they can lead to confusion and technical debt.",
+                "exampleTranslation": "如果特性开关保留过久，可能会导致混乱和技术债务。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "making deployments reversible",
+                "partOfSpeech": "phrase",
+                "meaning": "让部署过程可以被撤销或恢复到先前状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述软件发布时，能够在发现问题后撤回或还原更改的能力。",
+                "example": "Most importantly, the team learns that making deployments reversible is not just a technical challenge.",
+                "exampleTranslation": "最重要的是，团队了解到让部署过程可逆不仅仅是技术上的挑战。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "risk-free",
+                "partOfSpeech": "adjective",
+                "meaning": "无风险的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述完全没有风险或危险的情况，常用于技术或商业决策讨论。",
+                "example": "She reminds them that no deployment is ever risk-free.",
+                "exampleTranslation": "她提醒他们，任何部署都不可能完全没有风险。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "trade-offs involved in making deployments reversible",
+                "partOfSpeech": "phrase",
+                "meaning": "实现可逆部署时需要权衡的取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在实现可逆部署过程中，不同方案之间的利弊权衡。",
+                "example": "The team also considers the trade-offs involved in making deployments reversible.",
+                "exampleTranslation": "团队还考虑了实现可逆部署时需要权衡的取舍。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "coordinate with the customer support team",
+                "partOfSpeech": "phrase",
+                "meaning": "与客户支持团队进行协调",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指开发团队与客服团队沟通，以便应对用户反馈的新功能问题。",
+                "example": "They also need to coordinate with the customer support team, so that they know how to respond if users report issues with the new feature.",
+                "exampleTranslation": "他们还需要与客户支持团队协调，以便用户反馈新功能问题时能够及时响应。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "careful planning",
+                "partOfSpeech": "phrase",
+                "meaning": "周密的计划和安排",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调在执行任务前需要充分思考和准备，避免疏漏。",
+                "example": "It requires good communication, careful planning, and a willingness to learn from past mistakes.",
+                "exampleTranslation": "这需要良好的沟通、周密的计划，以及愿意从过去的错误中学习。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "minimizing the risk",
+                "partOfSpeech": "phrase",
+                "meaning": "尽量降低风险",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指采取措施减少对用户或业务可能造成的负面影响。",
+                "example": "By focusing on these principles, they hope to deliver new features quickly and safely, while minimizing the risk to their users and their business.",
+                "exampleTranslation": "通过专注于这些原则，他们希望能快速且安全地交付新功能，同时尽量降低对用户和业务的风险。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "a willingness to learn from past mistakes",
+                "partOfSpeech": "phrase",
+                "meaning": "愿意从以往的错误中吸取教训",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调团队成员应具备反思和改进的态度。",
+                "example": "It requires good communication, careful planning, and a willingness to learn from past mistakes.",
+                "exampleTranslation": "这需要良好的沟通、周密的计划，以及愿意从过去的错误中学习。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 可逆部署的挑战"
+                  }
+                ],
+                "original": "## The Challenge of Reversible Deployments"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 BrightSky Software，开发团队正准备为他们的云端项目管理平台上线新功能。大家虽然很期待，但都记得最近一次由于部署过于仓促，导致用户遇到意外问题的事件。当时，团队花了好几个小时才"
+                  },
+                  {
+                    "type": "term",
+                    "text": "roll back the changes",
+                    "termId": "c0_t1",
+                    "meaning": "撤销已部署的更改，将系统恢复到先前状态",
+                    "sentence": "It took hours to roll back the changes, and some customer data was temporarily unavailable.",
+                    "currentForm": "roll back the changes"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并且部分客户数据一度无法访问。现在，团队希望确保下次部署如果遇到问题，能够更容易地回退。"
+                  }
+                ],
+                "original": "At BrightSky Software, a team of developers is preparing to release a new feature for their cloud-based project management platform. The team is excited, but everyone remembers a recent incident where a rushed deployment caused unexpected problems for users. It took hours to roll back the changes, and some customer data was temporarily unavailable. Now, the team wants to make sure that their next deployment will be much easier to reverse if anything goes wrong."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "公司 CTO 林梅要求团队研究如何让部署更容易回滚。她提醒大家，任何部署都不可能完全"
+                  },
+                  {
+                    "type": "term",
+                    "text": "risk-free",
+                    "termId": "c0_t2",
+                    "meaning": "无风险的",
+                    "sentence": "She reminds them that no deployment is ever risk-free.",
+                    "currentForm": "risk-free"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。即使经过仔细测试，生产环境中仍然可能出现问题。团队的目标不仅是快速上线新功能，还要能够"
+                  },
+                  {
+                    "type": "term",
+                    "text": "undo changes safely and efficiently",
+                    "termId": "c0_t3",
+                    "meaning": "安全且高效地撤销更改",
+                    "sentence": "The team’s goal is not just to deploy new features quickly, but also to be able to undo changes safely and efficiently.",
+                    "currentForm": "undo changes safely and efficiently"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The company’s CTO, Mei Lin, has asked the team to investigate how they can make deployments easier to roll back. She reminds them that no deployment is ever risk-free. Even with careful testing, there is always a chance that something will go wrong in production. The team’s goal is not just to deploy new features quickly, but also to be able to undo changes safely and efficiently."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解原因与权衡"
+                  }
+                ],
+                "original": "## Understanding the Causes and Trade-Offs"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队首先讨论了为什么部署难以回滚。其中一个常见原因是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "database schema changes",
+                    "termId": "c0_t4",
+                    "meaning": "数据库结构变更",
+                    "sentence": "One common cause is database schema changes.",
+                    "currentForm": "database schema changes"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果新的部署修改了数据库结构，仅回滚代码往往不够，数据可能会丢失或损坏，尤其当新旧结构不兼容时。"
+                  }
+                ],
+                "original": "The team starts by discussing why deployments can be hard to reverse. One common cause is database schema changes. If a new deployment modifies the structure of the database, rolling back the code alone might not be enough. Data could be lost or corrupted if the schema is not compatible with the previous version of the application."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个原因是使用了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "stateful services",
+                    "termId": "c0_t5",
+                    "meaning": "有状态服务",
+                    "sentence": "Another cause is the use of stateful services.",
+                    "currentForm": "stateful services"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。If a deployment changes the way data is stored or processed，除非数据也恢复到原先状态，否则仅回退代码可能无法解决问题。这种情况尤其 complicated and time-consuming，特别是数据量大或变更缺乏文档时。"
+                  }
+                ],
+                "original": "Another cause is the use of stateful services. If a deployment changes the way data is stored or processed, reverting to an old version of the code might not work unless the data is also restored to its previous state. This can be complicated and time-consuming, especially if there is a lot of data or if the changes are not well-documented."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs involved in making deployments reversible",
+                    "termId": "c0_t6",
+                    "meaning": "实现可逆部署时需要权衡的取舍",
+                    "sentence": "The team also considers the trade-offs involved in making deployments reversible.",
+                    "currentForm": "trade-offs involved in making deployments reversible"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。为支持回滚增加的额外步骤会让发布流程变慢。例如，同时运行两套代码版本，需要更多基础设施和精细协调。此外，回滚流程往往不像正向部署那样频繁测试，因此在需要时可能无法如预期运行。"
+                  }
+                ],
+                "original": "The team also considers the trade-offs involved in making deployments reversible. Adding extra steps to support rollback can slow down the release process. For example, keeping two versions of the code running at the same time may require more infrastructure and careful coordination. There is also a risk that rollback procedures are not tested as often as forward deployments, so they might not work as expected when needed."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索更易回滚的策略"
+                  }
+                ],
+                "original": "## Exploring Strategies for Easier Rollbacks"
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为应对这些 challenges，团队回顾了几种策略。其中一种方法是使用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "feature toggles",
+                    "termId": "c0_t7",
+                    "meaning": "功能开关（特性开关）",
+                    "sentence": "One approach is to use feature toggles.",
+                    "currentForm": "feature toggles"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。With this method，新功能虽然已部署到生产环境，但通过开关隐藏。如果出现问题，可以关闭该功能，无需回滚整个部署。这不仅 reduces the risk of downtime，还能让小范围用户先行测试新功能。"
+                  }
+                ],
+                "original": "To address these challenges, the team reviews several strategies. One approach is to use feature toggles. With this method, new features are deployed to production but are hidden behind a switch. If a problem occurs, the feature can be turned off without rolling back the entire deployment. This reduces the risk of downtime and makes it easier to test new features with a small group of users before a full release."
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种策略是采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "blue-green deployments",
+                    "termId": "c0_t8",
+                    "meaning": "蓝绿部署",
+                    "sentence": "Another strategy is to use blue-green deployments.",
+                    "currentForm": "blue-green deployments"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。In this approach，维护两个环境：一个运行当前版本（蓝），一个运行新版本（绿）。Traffic can be switched between the two environments with minimal downtime。若新版本有问题，能迅速切回旧环境，最大限度减少停机时间。"
+                  }
+                ],
+                "original": "Another strategy is to use blue-green deployments. In this approach, two environments are maintained: one running the current version (blue) and one running the new version (green). Traffic can be switched between the two environments with minimal downtime. If the new version causes problems, traffic can be quickly redirected back to the old environment."
+              },
+              {
+                "id": "p0011",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "canary releases",
+                    "termId": "c0_t9",
+                    "meaning": "金丝雀发布",
+                    "sentence": "The team also considers canary releases.",
+                    "currentForm": "canary releases"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。This involves deploying the new version to a small subset of users first。若未发现问题，再逐步扩大范围。如果检测到问题，可以在影响所有用户前及时停止或回滚部署。"
+                  }
+                ],
+                "original": "The team also considers canary releases. This involves deploying the new version to a small subset of users first. If no issues are found, the deployment is gradually expanded to more users. If problems are detected, the deployment can be stopped or rolled back before it affects everyone."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 实践探索：功能开关的实际应用"
+                  }
+                ],
+                "original": "## A Practical Investigation: Feature Toggles in Action"
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在讨论了各种选项后，团队决定在下次部署时尝试使用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "feature toggles",
+                    "termId": "c1_t1",
+                    "meaning": "用于在不重新部署代码的情况下控制新功能是否对用户可见的开关机制",
+                    "sentence": "After discussing the options, the team decides to try feature toggles for their next deployment.",
+                    "currentForm": "feature toggles"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们认为，这种方式可以让他们在生产环境中"
+                  },
+                  {
+                    "type": "term",
+                    "text": "test the new feature in production",
+                    "termId": "c1_t2",
+                    "meaning": "在生产环境中对新功能进行测试",
+                    "sentence": "They believe this approach will allow them to test the new feature in production without exposing it to all users at once.",
+                    "currentForm": "test the new feature in production"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但不会一次性向所有用户开放。如果出现问题，他们可以直接关闭特性开关并排查问题，无需进行"
+                  },
+                  {
+                    "type": "term",
+                    "text": "full rollback",
+                    "termId": "c1_t3",
+                    "meaning": "将系统完全回退到之前的版本",
+                    "sentence": "If something goes wrong, they can simply turn off the feature toggle and investigate the issue without a full rollback.",
+                    "currentForm": "full rollback"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "After discussing the options, the team decides to try feature toggles for their next deployment. They believe this approach will allow them to test the new feature in production without exposing it to all users at once. If something goes wrong, they can simply turn off the feature toggle and investigate the issue without a full rollback."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发人员协作实现了特性开关。他们在应用中添加了逻辑，确保新功能只有在开关被激活时才会启用。通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "admin dashboard",
+                    "termId": "c1_t4",
+                    "meaning": "用于管理和控制系统功能的后台界面",
+                    "sentence": "The toggle can be controlled through an admin dashboard, making it easy to switch on or off without redeploying the code.",
+                    "currentForm": "admin dashboard"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，可以方便地切换开关，无需重新部署代码。"
+                  }
+                ],
+                "original": "The developers work together to implement the toggle. They add logic to the application so that the new feature is only active when the toggle is enabled. The toggle can be controlled through an admin dashboard, making it easy to switch on or off without redeploying the code."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在测试过程中，团队遇到了一些挑战。例如，他们需要确保关闭功能不会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "leave any data in an inconsistent state",
+                    "termId": "c1_t5",
+                    "meaning": "导致数据处于不一致的状态",
+                    "sentence": "For example, they need to make sure that turning off the feature does not leave any data in an inconsistent state.",
+                    "currentForm": "leave any data in an inconsistent state"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。此外，团队还需要"
+                  },
+                  {
+                    "type": "term",
+                    "text": "coordinate with the customer support team",
+                    "termId": "c1_t6",
+                    "meaning": "与客户支持团队进行协调",
+                    "sentence": "They also need to coordinate with the customer support team, so that they know how to respond if users report issues with the new feature.",
+                    "currentForm": "coordinate with the customer support team"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以便用户反馈新功能问题时能够及时响应。"
+                  }
+                ],
+                "original": "During testing, the team discovers a few challenges. For example, they need to make sure that turning off the feature does not leave any data in an inconsistent state. They also need to coordinate with the customer support team, so that they know how to respond if users report issues with the new feature."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在部署当天，团队发布了新版本，并将特性开关设为关闭。他们持续"
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor the system for any unexpected errors",
+                    "termId": "c1_t7",
+                    "meaning": "监控系统以发现任何意外错误",
+                    "sentence": "They monitor the system for any unexpected errors.",
+                    "currentForm": "monitor the system for any unexpected errors"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。几小时后，他们为一小部分用户启用新功能。一切运行正常，因此他们在接下来的几天里逐步"
+                  },
+                  {
+                    "type": "term",
+                    "text": "roll it out to more users",
+                    "termId": "c1_t8",
+                    "meaning": "逐步向更多用户开放新功能",
+                    "sentence": "Everything works as expected, so they gradually roll it out to more users over the next few days.",
+                    "currentForm": "roll it out to more users"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "On deployment day, the team releases the new version with the feature toggle set to off. They monitor the system for any unexpected errors. After a few hours, they enable the feature for a small group of users. Everything works as expected, so they gradually roll it out to more users over the next few days."
+              },
+              {
+                "id": "p0017",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "A week later，团队发现仅对新功能用户有影响的 bug。他们迅速关闭特性开关，防止问题扩散。团队修复了 bug，test the solution 后重新启用该功能。The entire process takes less than an hour，没有用户丢失数据或遇到停机。"
+                  }
+                ],
+                "original": "A week later, a bug is discovered that affects only users with the new feature enabled. The team quickly turns off the feature toggle, which stops the problem from spreading. They fix the bug, test the solution, and then re-enable the feature. The entire process takes less than an hour, and no users lose data or experience downtime."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 局限性与不确定性"
+                  }
+                ],
+                "original": "## Limitations and Uncertainty"
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "While the feature toggle approach works well for this deployment，团队也意识到这并非万能方案。有些变更，特别是涉及 database schema 或关键业务逻辑的，可能无法轻易隐藏在开关后。这种情况下，可能需要采用其他 rollback strategies。"
+                  }
+                ],
+                "original": "While the feature toggle approach works well for this deployment, the team recognizes that it is not a universal solution. Some changes, especially those involving database schema or critical business logic, may not be easily hidden behind a toggle. In these cases, other rollback strategies may be necessary."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还注意到，特性开关会增加代码库的复杂性。开发者必须保证新旧两套代码路径都得到维护和测试。如果开关保留过久，可能会导致混乱和"
+                  },
+                  {
+                    "type": "term",
+                    "text": "technical debt",
+                    "termId": "c1_t9",
+                    "meaning": "因快速开发或临时方案积累下来的代码维护负担",
+                    "sentence": "If toggles are left in place for too long, they can lead to confusion and technical debt.",
+                    "currentForm": "technical debt"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The team also notes that feature toggles add complexity to the codebase. Developers must ensure that both the old and new code paths are maintained and tested. If toggles are left in place for too long, they can lead to confusion and technical debt."
+              },
+              {
+                "id": "p0021",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "There is also uncertainty about how users will react to features being enabled and disabled。有些用户可能会注意到变化，因功能出现和消失而感到困惑或不满。团队决定提前与用户沟通即将到来的变更，并在需要时提供 support。"
+                  }
+                ],
+                "original": "There is also uncertainty about how users will react to features being enabled and disabled. Some users may notice changes and become confused or frustrated if features appear and disappear. The team decides to communicate clearly with users about upcoming changes and to provide support if needed."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 未来部署的启示"
+                  }
+                ],
+                "original": "## Takeaways for Future Deployments"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过这次实践，BrightSky Software 团队对让部署更易于回退更有信心。他们明白没有一种策略适用于所有场景，因此计划根据每次部署的具体风险和需求选择合适的方法。"
+                  }
+                ],
+                "original": "After their investigation, the BrightSky Software team feels more confident about making deployments easier to reverse. They understand that no single strategy is perfect for every situation. Instead, they plan to choose the right approach based on the specific risks and requirements of each deployment."
+              },
+              {
+                "id": "p0024",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "They agree to document their rollback procedures and to test them regularly，而不仅仅是在出现问题时才测试。他们还承诺定期审查特性开关的使用，并在不再需要时及时移除。"
+                  }
+                ],
+                "original": "They agree to document their rollback procedures and to test them regularly, not just when a problem occurs. They also commit to reviewing their use of feature toggles and removing them when they are no longer needed."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最重要的是，团队认识到"
+                  },
+                  {
+                    "type": "term",
+                    "text": "making deployments reversible",
+                    "termId": "c2_t1",
+                    "meaning": "让部署过程可以被撤销或恢复到先前状态",
+                    "sentence": "Most importantly, the team learns that making deployments reversible is not just a technical challenge.",
+                    "currentForm": "making deployments reversible"
+                  },
+                  {
+                    "type": "text",
+                    "text": "不仅仅是技术上的挑战。实现这一目标还需要良好的沟通、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "careful planning",
+                    "termId": "c2_t2",
+                    "meaning": "周密的计划和安排",
+                    "sentence": "It requires good communication, careful planning, and a willingness to learn from past mistakes.",
+                    "currentForm": "careful planning"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以及"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a willingness to learn from past mistakes",
+                    "termId": "c2_t4",
+                    "meaning": "愿意从以往的错误中吸取教训",
+                    "sentence": "It requires good communication, careful planning, and a willingness to learn from past mistakes.",
+                    "currentForm": "a willingness to learn from past mistakes"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。通过专注于这些原则，他们希望能快速且安全地交付新功能，同时"
+                  },
+                  {
+                    "type": "term",
+                    "text": "minimizing the risk",
+                    "termId": "c2_t3",
+                    "meaning": "尽量降低风险",
+                    "sentence": "By focusing on these principles, they hope to deliver new features quickly and safely, while minimizing the risk to their users and their business.",
+                    "currentForm": "minimizing the risk"
+                  },
+                  {
+                    "type": "text",
+                    "text": "对用户和业务。"
+                  }
+                ],
+                "original": "Most importantly, the team learns that making deployments reversible is not just a technical challenge. It requires good communication, careful planning, and a willingness to learn from past mistakes. By focusing on these principles, they hope to deliver new features quickly and safely, while minimizing the risk to their users and their business."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://martinfowler.com/bliki/FeatureToggle.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://martinfowler.com/bliki/FeatureToggle.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-17T02:02:00.602Z",
+            "completionIds": [
+              "chatcmpl-Evv4yi4cojzSlRO0RujnuDClas0Jq",
+              "chatcmpl-Evv5Bqwa4h9hoEIRVffXv6IchEHDC",
+              "chatcmpl-Evv5RiN54AN02C6It5P9BEXnC0L2k",
+              "chatcmpl-Evv5WP8bYLPYPAbZtONatnK4xsW2a",
+              "chatcmpl-Evv6WPV1PvjAE74Xz5dCBVzkyVFdC"
+            ],
+            "inputTokens": 24115,
+            "outputTokens": 13756
+          }
+        },
+        "high": {
+          "content": {
+            "title": "团队如何实现可逆部署",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "roll back the changes",
+                "partOfSpeech": "phrase",
+                "meaning": "撤销已部署的更改，将系统恢复到先前状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在部署后出现问题时，将系统或应用恢复到更早的安全版本。",
+                "example": "It took hours to roll back the changes, and some customer data was temporarily unavailable.",
+                "exampleTranslation": "花了好几个小时才撤销这些更改，一些客户数据在此期间暂时无法访问。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "undo changes safely and efficiently",
+                "partOfSpeech": "phrase",
+                "meaning": "安全且高效地撤销更改",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调在出现问题时，能够以安全和高效的方式恢复到原有状态。",
+                "example": "The team’s goal is not just to deploy new features quickly, but also to be able to undo changes safely and efficiently.",
+                "exampleTranslation": "团队的目标不仅是快速上线新功能，还要能够安全且高效地撤销更改。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "database schema changes",
+                "partOfSpeech": "noun",
+                "meaning": "数据库结构变更",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指对数据库表结构（如字段、索引等）的修改，这类更改可能影响数据兼容性。",
+                "example": "One common cause is database schema changes.",
+                "exampleTranslation": "一个常见原因是数据库结构变更。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "stateful services",
+                "partOfSpeech": "noun",
+                "meaning": "有状态服务",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指需要保存和管理状态信息的服务，通常涉及数据持久化。",
+                "example": "Another cause is the use of stateful services.",
+                "exampleTranslation": "另一个原因是使用了有状态服务。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "feature toggles",
+                "partOfSpeech": "noun",
+                "meaning": "功能开关（特性开关）",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种软件开发技术，通过开关控制新功能是否对用户可见，便于快速启用或禁用新功能。",
+                "example": "One approach is to use feature toggles.",
+                "exampleTranslation": "一种方法是使用功能开关。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "blue-green deployments",
+                "partOfSpeech": "noun",
+                "meaning": "蓝绿部署",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种部署策略，维护两个环境（蓝和绿），便于在新旧版本间快速切换。",
+                "example": "Another strategy is to use blue-green deployments.",
+                "exampleTranslation": "另一种策略是使用蓝绿部署。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "canary releases",
+                "partOfSpeech": "noun",
+                "meaning": "金丝雀发布",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种逐步发布新版本的策略，先让一小部分用户试用，确认无误后再全面推开。",
+                "example": "The team also considers canary releases.",
+                "exampleTranslation": "团队还考虑了金丝雀发布。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "feature toggles",
+                "partOfSpeech": "noun",
+                "meaning": "用于在不重新部署代码的情况下控制新功能是否对用户可见的开关机制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "feature toggles 是一种允许开发团队在生产环境中有选择性地启用或禁用新功能的技术手段。",
+                "example": "The team decides to try feature toggles for their next deployment.",
+                "exampleTranslation": "团队决定在下次部署中尝试使用特性开关。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "test the new feature in production",
+                "partOfSpeech": "phrase",
+                "meaning": "在生产环境中对新功能进行测试",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指的是直接在真实用户环境下验证新功能的表现和稳定性。",
+                "example": "They believe this approach will allow them to test the new feature in production without exposing it to all users at once.",
+                "exampleTranslation": "他们认为这种方式可以让他们在生产环境中测试新功能，而不会一次性向所有用户开放。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "full rollback",
+                "partOfSpeech": "noun",
+                "meaning": "将系统完全回退到之前的版本",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指的是遇到问题时，将所有变更撤销，恢复到部署前的状态。",
+                "example": "If something goes wrong, they can simply turn off the feature toggle and investigate the issue without a full rollback.",
+                "exampleTranslation": "如果出现问题，他们可以直接关闭特性开关并排查问题，而无需完全回滚。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "admin dashboard",
+                "partOfSpeech": "noun",
+                "meaning": "用于管理和控制系统功能的后台界面",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "admin dashboard 是管理员操作和监控系统的可视化界面。",
+                "example": "The toggle can be controlled through an admin dashboard, making it easy to switch on or off without redeploying the code.",
+                "exampleTranslation": "特性开关可以通过后台管理界面控制，无需重新部署代码即可切换。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "leave any data in an inconsistent state",
+                "partOfSpeech": "phrase",
+                "meaning": "导致数据处于不一致的状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指关闭功能后，数据可能出现前后不一致或错误的情况。",
+                "example": "They need to make sure that turning off the feature does not leave any data in an inconsistent state.",
+                "exampleTranslation": "他们需要确保关闭该功能不会导致数据不一致。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "monitor the system for any unexpected errors",
+                "partOfSpeech": "phrase",
+                "meaning": "监控系统以发现任何意外错误",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在新版本上线后，持续观察系统运行状态，及时发现异常。",
+                "example": "They monitor the system for any unexpected errors.",
+                "exampleTranslation": "他们监控系统，以便及时发现任何意外错误。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "roll it out to more users",
+                "partOfSpeech": "phrase",
+                "meaning": "逐步向更多用户开放新功能",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指新功能经过初步验证后，逐步扩大开放范围。",
+                "example": "Everything works as expected, so they gradually roll it out to more users over the next few days.",
+                "exampleTranslation": "一切运行正常，因此他们在接下来的几天里逐步向更多用户开放新功能。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "technical debt",
+                "partOfSpeech": "noun",
+                "meaning": "因快速开发或临时方案积累下来的代码维护负担",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "技术债务指的是为追求短期目标而留下的代码质量或架构问题，后续需要额外投入修复。",
+                "example": "If toggles are left in place for too long, they can lead to confusion and technical debt.",
+                "exampleTranslation": "如果特性开关保留过久，可能会导致混乱和技术债务。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "making deployments reversible",
+                "partOfSpeech": "phrase",
+                "meaning": "让部署过程可以被撤销或恢复到先前状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述软件发布时，能够在发现问题后撤回或还原更改的能力。",
+                "example": "Most importantly, the team learns that making deployments reversible is not just a technical challenge.",
+                "exampleTranslation": "最重要的是，团队了解到让部署过程可逆不仅仅是技术上的挑战。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "risk-free",
+                "partOfSpeech": "adjective",
+                "meaning": "无风险的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述完全没有风险或危险的情况，常用于技术或商业决策讨论。",
+                "example": "She reminds them that no deployment is ever risk-free.",
+                "exampleTranslation": "她提醒他们，任何部署都不可能完全没有风险。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "trade-offs involved in making deployments reversible",
+                "partOfSpeech": "phrase",
+                "meaning": "实现可逆部署时需要权衡的取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在实现可逆部署过程中，不同方案之间的利弊权衡。",
+                "example": "The team also considers the trade-offs involved in making deployments reversible.",
+                "exampleTranslation": "团队还考虑了实现可逆部署时需要权衡的取舍。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "coordinate with the customer support team",
+                "partOfSpeech": "phrase",
+                "meaning": "与客户支持团队进行协调",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指开发团队与客服团队沟通，以便应对用户反馈的新功能问题。",
+                "example": "They also need to coordinate with the customer support team, so that they know how to respond if users report issues with the new feature.",
+                "exampleTranslation": "他们还需要与客户支持团队协调，以便用户反馈新功能问题时能够及时响应。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "careful planning",
+                "partOfSpeech": "phrase",
+                "meaning": "周密的计划和安排",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调在执行任务前需要充分思考和准备，避免疏漏。",
+                "example": "It requires good communication, careful planning, and a willingness to learn from past mistakes.",
+                "exampleTranslation": "这需要良好的沟通、周密的计划，以及愿意从过去的错误中学习。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "minimizing the risk",
+                "partOfSpeech": "phrase",
+                "meaning": "尽量降低风险",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指采取措施减少对用户或业务可能造成的负面影响。",
+                "example": "By focusing on these principles, they hope to deliver new features quickly and safely, while minimizing the risk to their users and their business.",
+                "exampleTranslation": "通过专注于这些原则，他们希望能快速且安全地交付新功能，同时尽量降低对用户和业务的风险。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "a willingness to learn from past mistakes",
+                "partOfSpeech": "phrase",
+                "meaning": "愿意从以往的错误中吸取教训",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调团队成员应具备反思和改进的态度。",
+                "example": "It requires good communication, careful planning, and a willingness to learn from past mistakes.",
+                "exampleTranslation": "这需要良好的沟通、周密的计划，以及愿意从过去的错误中学习。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 可逆部署的挑战"
+                  }
+                ],
+                "original": "## The Challenge of Reversible Deployments"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 BrightSky Software，开发团队正准备为他们的云端项目管理平台上线新功能。团队成员都很期待，但大家还记得最近一次由于部署过于仓促，导致用户遇到意外问题的事件。当时，团队花了好几个小时才"
+                  },
+                  {
+                    "type": "term",
+                    "text": "roll back the changes",
+                    "termId": "c0_t1",
+                    "meaning": "撤销已部署的更改，将系统恢复到先前状态",
+                    "sentence": "It took hours to roll back the changes, and some customer data was temporarily unavailable.",
+                    "currentForm": "roll back the changes"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并且部分客户数据一度无法访问。现在，团队希望确保下次部署如果遇到问题，能够更容易地回退。"
+                  }
+                ],
+                "original": "At BrightSky Software, a team of developers is preparing to release a new feature for their cloud-based project management platform. The team is excited, but everyone remembers a recent incident where a rushed deployment caused unexpected problems for users. It took hours to roll back the changes, and some customer data was temporarily unavailable. Now, the team wants to make sure that their next deployment will be much easier to reverse if anything goes wrong."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "公司 CTO 林梅要求团队研究如何让部署更容易回滚。她提醒大家，任何部署都不可能完全"
+                  },
+                  {
+                    "type": "term",
+                    "text": "risk-free",
+                    "termId": "c0_t2",
+                    "meaning": "无风险的",
+                    "sentence": "She reminds them that no deployment is ever risk-free.",
+                    "currentForm": "risk-free"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。即使经过仔细测试，生产环境中仍然可能出现问题。团队的目标不仅是快速上线新功能，还要能够"
+                  },
+                  {
+                    "type": "term",
+                    "text": "undo changes safely and efficiently",
+                    "termId": "c0_t3",
+                    "meaning": "安全且高效地撤销更改",
+                    "sentence": "The team’s goal is not just to deploy new features quickly, but also to be able to undo changes safely and efficiently.",
+                    "currentForm": "undo changes safely and efficiently"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The company’s CTO, Mei Lin, has asked the team to investigate how they can make deployments easier to roll back. She reminds them that no deployment is ever risk-free. Even with careful testing, there is always a chance that something will go wrong in production. The team’s goal is not just to deploy new features quickly, but also to be able to undo changes safely and efficiently."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解原因与权衡"
+                  }
+                ],
+                "original": "## Understanding the Causes and Trade-Offs"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队首先讨论了为什么部署难以回滚。其中一个常见原因是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "database schema changes",
+                    "termId": "c0_t4",
+                    "meaning": "数据库结构变更",
+                    "sentence": "One common cause is database schema changes.",
+                    "currentForm": "database schema changes"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果新的部署修改了数据库结构，仅回滚代码往往不够，数据可能会丢失或损坏，尤其当新旧结构不兼容时。"
+                  }
+                ],
+                "original": "The team starts by discussing why deployments can be hard to reverse. One common cause is database schema changes. If a new deployment modifies the structure of the database, rolling back the code alone might not be enough. Data could be lost or corrupted if the schema is not compatible with the previous version of the application."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Another cause is the use of "
+                  },
+                  {
+                    "type": "term",
+                    "text": "stateful services",
+                    "termId": "c0_t5",
+                    "meaning": "有状态服务",
+                    "sentence": "Another cause is the use of stateful services.",
+                    "currentForm": "stateful services"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果部署改变了数据的存储或处理方式，reverting to an old version of the code might not work unless the data is also restored to its previous state。也就是说，仅回退代码可能无法解决问题。这种情况尤其 complicated and time-consuming，特别是数据量大或变更缺乏文档时。"
+                  }
+                ],
+                "original": "Another cause is the use of stateful services. If a deployment changes the way data is stored or processed, reverting to an old version of the code might not work unless the data is also restored to its previous state. This can be complicated and time-consuming, especially if there is a lot of data or if the changes are not well-documented."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs involved in making deployments reversible",
+                    "termId": "c0_t6",
+                    "meaning": "实现可逆部署时需要权衡的取舍",
+                    "sentence": "The team also considers the trade-offs involved in making deployments reversible.",
+                    "currentForm": "trade-offs involved in making deployments reversible"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。为支持回滚增加的额外步骤会让发布流程变慢。例如，同时运行两套代码版本，需要更多基础设施和精细协调。此外，回滚流程往往不像正向部署那样频繁测试，因此在需要时可能无法如预期运行。"
+                  }
+                ],
+                "original": "The team also considers the trade-offs involved in making deployments reversible. Adding extra steps to support rollback can slow down the release process. For example, keeping two versions of the code running at the same time may require more infrastructure and careful coordination. There is also a risk that rollback procedures are not tested as often as forward deployments, so they might not work as expected when needed."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索更易回滚的策略"
+                  }
+                ],
+                "original": "## Exploring Strategies for Easier Rollbacks"
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "To address these challenges, the team reviews several strategies。其中一种方法是使用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "feature toggles",
+                    "termId": "c0_t7",
+                    "meaning": "功能开关（特性开关）",
+                    "sentence": "One approach is to use feature toggles.",
+                    "currentForm": "feature toggles"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。With this method, new features are deployed to production but are hidden behind a switch。如果出现问题，可以关闭该功能，无需回滚整个部署。这不仅 reduces the risk of downtime，还能让小范围用户先行测试新功能。"
+                  }
+                ],
+                "original": "To address these challenges, the team reviews several strategies. One approach is to use feature toggles. With this method, new features are deployed to production but are hidden behind a switch. If a problem occurs, the feature can be turned off without rolling back the entire deployment. This reduces the risk of downtime and makes it easier to test new features with a small group of users before a full release."
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Another strategy is to use "
+                  },
+                  {
+                    "type": "term",
+                    "text": "blue-green deployments",
+                    "termId": "c0_t8",
+                    "meaning": "蓝绿部署",
+                    "sentence": "Another strategy is to use blue-green deployments.",
+                    "currentForm": "blue-green deployments"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。In this approach, two environments are maintained: one running the current version (blue) and one running the new version (green)。可以在两者之间快速切换流量，Traffic can be switched between the two environments with minimal downtime。如果新版本有问题，traffic can be quickly redirected back to the old environment，最大限度减少停机时间。"
+                  }
+                ],
+                "original": "Another strategy is to use blue-green deployments. In this approach, two environments are maintained: one running the current version (blue) and one running the new version (green). Traffic can be switched between the two environments with minimal downtime. If the new version causes problems, traffic can be quickly redirected back to the old environment."
+              },
+              {
+                "id": "p0011",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The team also considers "
+                  },
+                  {
+                    "type": "term",
+                    "text": "canary releases",
+                    "termId": "c0_t9",
+                    "meaning": "金丝雀发布",
+                    "sentence": "The team also considers canary releases.",
+                    "currentForm": "canary releases"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。This involves deploying the new version to a small subset of users first。如果没有发现问题，the deployment is gradually expanded to more users。如果检测到问题，the deployment can be stopped or rolled back before it affects everyone。"
+                  }
+                ],
+                "original": "The team also considers canary releases. This involves deploying the new version to a small subset of users first. If no issues are found, the deployment is gradually expanded to more users. If problems are detected, the deployment can be stopped or rolled back before it affects everyone."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 实践探索：功能开关的实际应用"
+                  }
+                ],
+                "original": "## A Practical Investigation: Feature Toggles in Action"
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在讨论了各种选项后，团队决定在下次部署时尝试使用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "feature toggles",
+                    "termId": "c1_t1",
+                    "meaning": "用于在不重新部署代码的情况下控制新功能是否对用户可见的开关机制",
+                    "sentence": "After discussing the options, the team decides to try feature toggles for their next deployment.",
+                    "currentForm": "feature toggles"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们认为，这种方式可以让他们在生产环境中"
+                  },
+                  {
+                    "type": "term",
+                    "text": "test the new feature in production",
+                    "termId": "c1_t2",
+                    "meaning": "在生产环境中对新功能进行测试",
+                    "sentence": "They believe this approach will allow them to test the new feature in production without exposing it to all users at once.",
+                    "currentForm": "test the new feature in production"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但不会一次性向所有用户开放。如果出现问题，他们可以直接关闭特性开关并排查问题，无需进行"
+                  },
+                  {
+                    "type": "term",
+                    "text": "full rollback",
+                    "termId": "c1_t3",
+                    "meaning": "将系统完全回退到之前的版本",
+                    "sentence": "If something goes wrong, they can simply turn off the feature toggle and investigate the issue without a full rollback.",
+                    "currentForm": "full rollback"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "After discussing the options, the team decides to try feature toggles for their next deployment. They believe this approach will allow them to test the new feature in production without exposing it to all users at once. If something goes wrong, they can simply turn off the feature toggle and investigate the issue without a full rollback."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发人员协作实现了特性开关。他们在应用中添加了逻辑，确保新功能只有在开关被激活时才会启用。通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "admin dashboard",
+                    "termId": "c1_t4",
+                    "meaning": "用于管理和控制系统功能的后台界面",
+                    "sentence": "The toggle can be controlled through an admin dashboard, making it easy to switch on or off without redeploying the code.",
+                    "currentForm": "admin dashboard"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，可以方便地切换开关，无需重新部署代码。"
+                  }
+                ],
+                "original": "The developers work together to implement the toggle. They add logic to the application so that the new feature is only active when the toggle is enabled. The toggle can be controlled through an admin dashboard, making it easy to switch on or off without redeploying the code."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在测试过程中，团队遇到了一些挑战。例如，他们需要确保关闭功能不会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "leave any data in an inconsistent state",
+                    "termId": "c1_t5",
+                    "meaning": "导致数据处于不一致的状态",
+                    "sentence": "For example, they need to make sure that turning off the feature does not leave any data in an inconsistent state.",
+                    "currentForm": "leave any data in an inconsistent state"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。此外，团队还需要"
+                  },
+                  {
+                    "type": "term",
+                    "text": "coordinate with the customer support team",
+                    "termId": "c1_t6",
+                    "meaning": "与客户支持团队进行协调",
+                    "sentence": "They also need to coordinate with the customer support team, so that they know how to respond if users report issues with the new feature.",
+                    "currentForm": "coordinate with the customer support team"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以便用户反馈新功能问题时能够及时响应。"
+                  }
+                ],
+                "original": "During testing, the team discovers a few challenges. For example, they need to make sure that turning off the feature does not leave any data in an inconsistent state. They also need to coordinate with the customer support team, so that they know how to respond if users report issues with the new feature."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在部署当天，团队发布了新版本，并将特性开关设为关闭。他们持续"
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor the system for any unexpected errors",
+                    "termId": "c1_t7",
+                    "meaning": "监控系统以发现任何意外错误",
+                    "sentence": "They monitor the system for any unexpected errors.",
+                    "currentForm": "monitor the system for any unexpected errors"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。几小时后，他们为一小部分用户启用新功能。一切运行正常，因此他们在接下来的几天里逐步"
+                  },
+                  {
+                    "type": "term",
+                    "text": "roll it out to more users",
+                    "termId": "c1_t8",
+                    "meaning": "逐步向更多用户开放新功能",
+                    "sentence": "Everything works as expected, so they gradually roll it out to more users over the next few days.",
+                    "currentForm": "roll it out to more users"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "On deployment day, the team releases the new version with the feature toggle set to off. They monitor the system for any unexpected errors. After a few hours, they enable the feature for a small group of users. Everything works as expected, so they gradually roll it out to more users over the next few days."
+              },
+              {
+                "id": "p0017",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "A week later, a bug is discovered that affects only users with the new feature enabled。团队迅速关闭特性开关，which stops the problem from spreading。They fix the bug, test the solution, and then re-enable the feature。整个过程 takes less than an hour，并且没有用户丢失数据或遇到停机。"
+                  }
+                ],
+                "original": "A week later, a bug is discovered that affects only users with the new feature enabled. The team quickly turns off the feature toggle, which stops the problem from spreading. They fix the bug, test the solution, and then re-enable the feature. The entire process takes less than an hour, and no users lose data or experience downtime."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 局限性与不确定性"
+                  }
+                ],
+                "original": "## Limitations and Uncertainty"
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "While the feature toggle approach works well for this deployment, the team recognizes that it is not a universal solution。有些变更，especially those involving database schema or critical business logic，may not be easily hidden behind a toggle。在这些情况下，other rollback strategies may be necessary。"
+                  }
+                ],
+                "original": "While the feature toggle approach works well for this deployment, the team recognizes that it is not a universal solution. Some changes, especially those involving database schema or critical business logic, may not be easily hidden behind a toggle. In these cases, other rollback strategies may be necessary."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还注意到，特性开关会增加代码库的复杂性。开发者必须保证新旧两套代码路径都得到维护和测试。如果开关保留过久，可能会导致混乱和"
+                  },
+                  {
+                    "type": "term",
+                    "text": "technical debt",
+                    "termId": "c1_t9",
+                    "meaning": "因快速开发或临时方案积累下来的代码维护负担",
+                    "sentence": "If toggles are left in place for too long, they can lead to confusion and technical debt.",
+                    "currentForm": "technical debt"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The team also notes that feature toggles add complexity to the codebase. Developers must ensure that both the old and new code paths are maintained and tested. If toggles are left in place for too long, they can lead to confusion and technical debt."
+              },
+              {
+                "id": "p0021",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "There is also uncertainty about how users will react to features being enabled and disabled。有些用户可能会注意到变化，and become confused or frustrated if features appear and disappear。团队决定提前与用户沟通即将到来的变更，并在需要时 provide support。"
+                  }
+                ],
+                "original": "There is also uncertainty about how users will react to features being enabled and disabled. Some users may notice changes and become confused or frustrated if features appear and disappear. The team decides to communicate clearly with users about upcoming changes and to provide support if needed."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 未来部署的启示"
+                  }
+                ],
+                "original": "## Takeaways for Future Deployments"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过这次实践，BrightSky Software 团队对让部署更易于回退更有信心。他们明白没有一种策略适用于所有场景，因此计划根据每次部署的具体风险和需求选择合适的方法。"
+                  }
+                ],
+                "original": "After their investigation, the BrightSky Software team feels more confident about making deployments easier to reverse. They understand that no single strategy is perfect for every situation. Instead, they plan to choose the right approach based on the specific risks and requirements of each deployment."
+              },
+              {
+                "id": "p0024",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "They agree to document their rollback procedures and to test them regularly, not just when a problem occurs。他们还承诺定期审查特性开关的使用，并在不再需要时及时移除。"
+                  }
+                ],
+                "original": "They agree to document their rollback procedures and to test them regularly, not just when a problem occurs. They also commit to reviewing their use of feature toggles and removing them when they are no longer needed."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最重要的是，团队认识到"
+                  },
+                  {
+                    "type": "term",
+                    "text": "making deployments reversible",
+                    "termId": "c2_t1",
+                    "meaning": "让部署过程可以被撤销或恢复到先前状态",
+                    "sentence": "Most importantly, the team learns that making deployments reversible is not just a technical challenge.",
+                    "currentForm": "making deployments reversible"
+                  },
+                  {
+                    "type": "text",
+                    "text": "不仅仅是技术上的挑战。实现这一目标还需要良好的沟通、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "careful planning",
+                    "termId": "c2_t2",
+                    "meaning": "周密的计划和安排",
+                    "sentence": "It requires good communication, careful planning, and a willingness to learn from past mistakes.",
+                    "currentForm": "careful planning"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以及"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a willingness to learn from past mistakes",
+                    "termId": "c2_t4",
+                    "meaning": "愿意从以往的错误中吸取教训",
+                    "sentence": "It requires good communication, careful planning, and a willingness to learn from past mistakes.",
+                    "currentForm": "a willingness to learn from past mistakes"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。通过专注于这些原则，他们希望能快速且安全地交付新功能，同时"
+                  },
+                  {
+                    "type": "term",
+                    "text": "minimizing the risk",
+                    "termId": "c2_t3",
+                    "meaning": "尽量降低风险",
+                    "sentence": "By focusing on these principles, they hope to deliver new features quickly and safely, while minimizing the risk to their users and their business.",
+                    "currentForm": "minimizing the risk"
+                  },
+                  {
+                    "type": "text",
+                    "text": "对用户和业务。"
+                  }
+                ],
+                "original": "Most importantly, the team learns that making deployments reversible is not just a technical challenge. It requires good communication, careful planning, and a willingness to learn from past mistakes. By focusing on these principles, they hope to deliver new features quickly and safely, while minimizing the risk to their users and their business."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://martinfowler.com/bliki/FeatureToggle.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://martinfowler.com/bliki/FeatureToggle.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-17T02:02:04.232Z",
+            "completionIds": [
+              "chatcmpl-Evv69kRoGlYgq7XlQiaUTQTjRQ4Ri",
+              "chatcmpl-Evv6e24Jz6Vt9bLXVDXxaehVMwl2n"
+            ],
+            "inputTokens": 15302,
+            "outputTokens": 6691
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 5,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "openai",
+          "model": "gpt-4.1-2025-04-14",
+          "completedAt": "2026-12-17T02:02:04.897Z",
+          "completionIds": [
+            "chatcmpl-Evv6ic77fzpsupy7UxaX1PgIXdWHY"
+          ],
+          "inputTokens": 5614,
+          "outputTokens": 31
+        }
+      }
     }
   ]
 }
