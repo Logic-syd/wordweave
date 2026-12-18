@@ -23,6 +23,8 @@ type Call = {
   model: string;
   completedAt: string;
   inputTokens: number;
+  cachedInputTokens?: number;
+  incomplete?: boolean;
   outputTokens: number;
 };
 type Journal = {
@@ -131,8 +133,8 @@ export class DailyModel {
     return structuredClone(this.journal.checkpoints);
   }
   receipt(prefix: string) {
-    const calls = this.journal.calls.filter((call) =>
-      call.stage.startsWith(prefix),
+    const calls = this.journal.calls.filter(
+      (call) => !call.incomplete && call.stage.startsWith(prefix),
     );
     if (!calls.length)
       throw new Error(
@@ -150,6 +152,16 @@ export class DailyModel {
   statistics() {
     return {
       requests: this.journal.attempts,
+      requestsWithoutUsage: this.journal.attempts - this.journal.calls.length,
+      cachedInputTokens: this.journal.calls.reduce(
+        (sum, c) => sum + (c.cachedInputTokens ?? 0),
+        0,
+      ),
+      inputsWithoutCacheDetails: this.journal.calls.reduce(
+        (sum, c) =>
+          sum + (c.cachedInputTokens === undefined ? c.inputTokens : 0),
+        0,
+      ),
       inputTokens: this.journal.calls.reduce((n, c) => n + c.inputTokens, 0),
       outputTokens: this.journal.calls.reduce((n, c) => n + c.outputTokens, 0),
     };
@@ -291,16 +303,15 @@ export class DailyModel {
           .min(1),
         usage: z.object({
           prompt_tokens: z.number().int().nonnegative(),
+          prompt_tokens_details: z
+            .object({
+              cached_tokens: z.number().int().nonnegative().optional(),
+            })
+            .nullish(),
           completion_tokens: z.number().int().nonnegative(),
         }),
       })
       .parse(body);
-    if (result.choices[0].finish_reason !== "stop")
-      throw new ModelRequestError(
-        "The daily model output was incomplete.",
-        "output_length",
-        false,
-      );
     if (result.choices[0].message.content.includes(this.key))
       throw new Error(
         "Credential found in model output; stopped without saving it.",
@@ -311,9 +322,19 @@ export class DailyModel {
       model: result.model,
       completedAt: new Date().toISOString(),
       inputTokens: result.usage.prompt_tokens,
+      cachedInputTokens: result.usage.prompt_tokens_details?.cached_tokens,
+      ...(result.choices[0].finish_reason !== "stop"
+        ? { incomplete: true }
+        : {}),
       outputTokens: result.usage.completion_tokens,
     });
     this.save();
+    if (result.choices[0].finish_reason !== "stop")
+      throw new ModelRequestError(
+        "The daily model output was incomplete.",
+        "output_length",
+        false,
+      );
     try {
       return schema.parse(JSON.parse(result.choices[0].message.content));
     } catch (error) {

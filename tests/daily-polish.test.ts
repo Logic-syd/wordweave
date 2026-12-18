@@ -49,7 +49,7 @@ it("recovers from invalid polishing drafts on a later run without resetting usag
   }
   const good = { paragraphs };
   const bad = { paragraphs: paragraphs.slice(1) }; // Valid schema, missing source paragraph.
-  let response = bad;
+  let response: unknown = bad;
   const fetcher = vi.fn(async () =>
     Response.json({
       id: "fixture-polish-completion",
@@ -81,11 +81,18 @@ it("recovers from invalid polishing drafts on a later run without resetting usag
   expect(failedJournal.attempts).toBe(2);
   expect(failedJournal.checkpoints).toEqual({});
 
-  response = good;
+  // Compact prose round-trips through the same structural checks and cache.
+  response = {
+    paragraphs: good.paragraphs.map((p) => ({
+      ...p,
+      segments: p.segments.map((s) => (s.type === "text" ? s.text : s)),
+    })),
+  };
   const recovered = await run();
   expect(() =>
     validateDailyLearningVersion(recovered, article.sourceText),
   ).not.toThrow();
+  expect(recovered.paragraphs).toEqual(draft.paragraphs);
   expect(fetcher).toHaveBeenCalledTimes(3);
   expect(await run()).toEqual(recovered);
   expect(fetcher).toHaveBeenCalledTimes(3);
@@ -119,6 +126,32 @@ it("keeps every source-checked draft card eligible and retries invented IDs agai
       new Set(draft.terms.map((t) => t.id)),
     );
     expect(request.messages[0].content).toContain('"enum"');
+    for (const term of data.allowedTerms) {
+      expect(term).not.toHaveProperty("example");
+      expect(term).not.toHaveProperty("grammar");
+      expect(term.meaning).toBe(
+        draft.terms.find((t) => t.id === term.id)?.meaning,
+      );
+    }
+    expect(
+      data.source.some((b: { text?: string }) => b.text === undefined),
+    ).toBe(true);
+    for (const [i, block] of blocks.entries()) {
+      const row = data.source[i];
+      expect(
+        row.text ??
+          row.sentences.map((s: { text: string }) => s.text).join(" "),
+      ).toBe(block.masked);
+    }
+    for (const [i, paragraph] of paragraphs.entries()) {
+      expect(data.draft[i].segments).toEqual(
+        paragraph.segments.map((s) =>
+          s.type === "text"
+            ? s.text
+            : { termId: s.termId, text: s.text, meaning: s.meaning },
+        ),
+      );
+    }
     if (attempts) expect(data.feedback).toBeTruthy();
     return Response.json({
       id: `polish-id-regression-${attempts}`,

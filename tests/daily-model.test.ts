@@ -341,3 +341,35 @@ describe("private daily publisher", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
+
+it("accounts for cached input and truncated completions once across resumes", async () => {
+  const reply = await success().json();
+  reply.choices[0].finish_reason = "length";
+  reply.usage.prompt_tokens_details = { cached_tokens: 10 };
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(reply))
+      .mockResolvedValueOnce(success()),
+  );
+  const m = new DailyModel(directory);
+  await expect(m.request("1.source", schema, "JSON", {})).rejects.toMatchObject(
+    { kind: "output_length" },
+  );
+  expect(new DailyModel(directory).statistics()).toMatchObject({
+    requests: 1,
+    inputTokens: 15,
+    outputTokens: 9,
+    cachedInputTokens: 10,
+    requestsWithoutUsage: 0,
+  });
+  await m.request("1.source", schema, "JSON", {});
+  expect(new DailyModel(directory).statistics()).toMatchObject({
+    requests: 2,
+    inputTokens: 30,
+    outputTokens: 18,
+    cachedInputTokens: 10,
+    inputsWithoutCacheDetails: 15,
+  });
+});
