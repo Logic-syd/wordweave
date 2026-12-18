@@ -9,6 +9,7 @@ import { learningEnglishWords } from "../src/lib/daily-publication";
 import { DailyModel } from "../scripts/daily-model";
 import {
   applyDailyRevision,
+  planRetentionParagraphs,
   issuesForLevel,
   reviseDailyVersion,
   reviewParagraphIds,
@@ -66,6 +67,37 @@ function completion(value: unknown) {
 }
 
 describe("bounded daily editorial revisions", () => {
+  it("plans the 176 → 100 word repair without relying on eight partial rewrites", () => {
+    const counts = [
+      6, 11, 13, 21, 6, 13, 9, 9, 21, 5, 5, 6, 5, 9, 12, 6, 2, 7, 8, 2,
+    ];
+    const markdown = counts.map(() => "word ".repeat(50).trim()).join("\n\n");
+    const draft = candidate();
+    draft.paragraphs = parseSource(markdown).map((b, i) => ({
+      ...draft.paragraphs[0],
+      id: b.id,
+      segments: [{ type: "text", text: "word ".repeat(counts[i]) }],
+    }));
+    expect(learningEnglishWords(draft, markdown)).toBe(176);
+    const plan = planRetentionParagraphs(markdown, draft, -76, true, 156);
+    expect(
+      plan.map((p) =>
+        "maximumEnglishWords" in p ? p.maximumEnglishWords : undefined,
+      ),
+    ).toEqual([0, 0, 0, 0, 0, 7]);
+    const tight = planRetentionParagraphs(markdown, draft, -76, true, 76);
+    expect(
+      tight.reduce(
+        (n, p) =>
+          n +
+          ("maximumEnglishWords" in p
+            ? p.currentEnglishWords - p.maximumEnglishWords
+            : 0),
+        0,
+      ),
+    ).toBe(76);
+  });
+
   it("can reduce excessive English in planned prose without touching protected content", async () => {
     const draft = candidate();
     const count = learningEnglishWords(draft, source);
