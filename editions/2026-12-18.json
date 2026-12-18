@@ -2772,6 +2772,3748 @@
           "outputTokens": 23
         }
       }
+    },
+    {
+      "id": "sample-daily-2026-12-18-2",
+      "title": "设计有用的文件上传错误信息",
+      "topic": "Designing useful error messages for a file upload",
+      "sourceText": "## A New Challenge at ByteSpring\n\nAt ByteSpring, a mid-sized software company, the product team recently decided to improve the user experience of their web-based document management system. The system allows users to upload files for storage and sharing. However, the support team noticed a recurring problem: users were often confused or frustrated by the error messages shown during file uploads. Some users did not understand why their upload failed, while others gave up and called support for help. The product manager, Lila, asked the development team to investigate and redesign the error messages for file uploads.\n\n## Understanding the Problem Space\n\nThe first step was to gather data. The developers, led by Anil, reviewed support tickets and feedback logs. They found that most complaints fell into a few categories. Users did not know if their file was too large, if the file type was unsupported, or if there was a network problem. Sometimes, the error messages were too technical, such as “HTTP 413: Payload Too Large,” or too vague, like “Upload failed.”\n\nAnil realized that the current error messages were mostly copied from server responses or default browser alerts. These messages were not written with the end user in mind. The team agreed that better error messages could reduce support calls and make the product easier to use. However, they also knew that designing good error messages was not as simple as replacing technical terms with friendlier language.\n\n## Balancing Clarity and Detail\n\nThe team started by listing the most common reasons why a file upload might fail. These included file size limits, unsupported file types, network interruptions, server errors, and permission issues. For each case, they discussed what information the user needed to solve the problem themselves. For example, if a file was too large, should the message say exactly how big the file was and what the limit was? Or would that overwhelm the user?\n\nThey also debated how much technical detail to include. Some users might appreciate knowing the exact error code or server response, especially if they were IT professionals. Others might find this confusing or alarming. Lila suggested that the message should always be clear and actionable, but not hide all technical details. The team considered showing more details only if the user clicked a “Show details” link.\n\n## Considering Accessibility and Localization\n\nAnother important factor was accessibility. The team wanted to make sure that error messages could be understood by users with different abilities. They checked the Web Content Accessibility Guidelines (WCAG) and realized that error messages should be easy to read, should not rely only on color, and should be announced by screen readers. This meant avoiding red text alone to signal errors, and making sure all messages were written in plain language.\n\nLocalization was also a concern. ByteSpring had customers in several countries, and the error messages needed to be translated. The team worked with the localization manager, Mei, to review their draft messages. Mei pointed out that some English phrases, like “Oops!” or “Something went wrong,” did not translate well. She recommended using simple, direct sentences and avoiding idioms. This would make translation easier and reduce confusion for non-native speakers.\n\n## Prototyping and Testing Messages\n\nWith these considerations in mind, the team wrote draft messages for each error case. For example, instead of “HTTP 413: Payload Too Large,” they wrote, “Your file is too large. The maximum file size is 10 MB.” For unsupported file types, they wrote, “This file type is not supported. Please upload a PDF, DOCX, or JPG file.” For network errors, they suggested, “The upload was interrupted. Please check your internet connection and try again.”\n\nTo test these messages, the team created a prototype upload form with simulated errors. They asked colleagues from other departments to try uploading files and report how well they understood the error messages. Some testers said the new messages were much clearer, but a few still had questions. For example, one user asked, “How do I check the size of my file?” Another asked if there was a way to retry the upload without starting over.\n\nThe team realized that even clear error messages could not solve every problem. Sometimes, users needed more guidance or better tools. They added a link to a help article on checking file sizes and considered adding a “Retry” button for failed uploads. They also discussed whether to show the allowed file types near the upload button, so users would know before they tried to upload.\n\n## Trade-offs and Uncertainties\n\nAs the team refined their messages, they faced some trade-offs. Making messages more detailed could help some users, but might overwhelm others. For example, showing the exact file size and limit could be useful, but might also distract users who just wanted to know what to do next. The team decided to keep the main message simple, but allow users to see more details if they wanted.\n\nAnother trade-off was between showing all possible errors at once or one at a time. If a user tried to upload a large file of the wrong type, should the system show both errors, or just the first one it found? Showing all errors might be more helpful, but could also be confusing. The team chose to show the most important error first, but to update the message if the user fixed one problem and tried again.\n\nThere were also uncertainties about how users would react to the new messages. Would they find them helpful, or would they still need support? The team decided to monitor support tickets and feedback after the new messages were released. They also planned to run a short survey asking users if the error messages were clear.\n\n## Implementation and Monitoring\n\nOnce the team agreed on the new messages, they worked with the frontend developers to update the upload form. They made sure that error messages were shown in a consistent place, with clear formatting and accessible markup. They also updated the server responses to provide more useful information when possible, so that the frontend could show the right message.\n\nAfter the changes went live, the team kept an eye on support tickets and user feedback. In the first few weeks, they saw a small drop in upload-related support calls. Some users commented that the new messages were easier to understand. However, a few users still struggled with file size limits or network problems. The team realized that while better error messages helped, some issues required better documentation or even changes to the upload process itself.\n\nThey also discovered that some users ignored error messages altogether, especially if they were in a hurry. This led the team to consider adding short animations or highlighting the error message more clearly. They discussed whether to add a short delay before dismissing the message, so users would have time to read it.\n\n## Lessons Learned and Best Practices\n\nThrough this project, the ByteSpring team learned several lessons about designing useful error messages for file uploads. First, error messages should be clear, specific, and actionable. Users need to know what went wrong and what they can do to fix it. Second, messages should be accessible and easy to translate. This means using plain language, avoiding jargon, and following accessibility guidelines.\n\nThird, it is important to test error messages with real users, not just developers. Users may have different expectations or levels of technical knowledge. Feedback from testing can reveal gaps in understanding or missing information. Fourth, error messages are just one part of the user experience. Sometimes, better documentation, clearer instructions, or improved features are needed to help users succeed.\n\nFinally, the team learned that there is no perfect error message for every user or situation. Trade-offs are always necessary, and it is important to monitor user feedback and be ready to make changes. By focusing on the needs of the user and being willing to adapt, the team was able to make meaningful improvements to the file upload experience.\n\n## Takeaways for Developers\n\nDesigning useful error messages for file uploads is a complex task that requires careful thought and user empathy. Developers should work closely with product managers, support staff, and localization experts to understand user needs and common pain points. Messages should be clear, specific, and provide guidance on how to resolve the problem.\n\nAccessibility and localization should be considered from the start, not as an afterthought. Testing messages with real users can reveal unexpected issues and help refine the design. Finally, developers should remember that error messages are not just technical details, but an important part of the user experience. By investing time in designing better error messages, teams can reduce support costs, improve user satisfaction, and build more user-friendly products.\n\nFurther reading: [Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/).",
+      "references": [
+        "https://www.w3.org/WAI/tutorials/forms/validation/"
+      ],
+      "sourceProcessing": {
+        "provider": "openai",
+        "model": "gpt-4.1-2025-04-14",
+        "completedAt": "2026-12-18T01:07:01.677Z",
+        "completionIds": [
+          "chatcmpl-EwGijj3qBk9wXbTvOWqz0KtuEOuNJ",
+          "chatcmpl-EwGiqL6AY7gtpJ1CHqQclM5rxSCgD"
+        ],
+        "inputTokens": 771,
+        "outputTokens": 2959
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "延伸阅读",
+            "terms": [
+              {
+                "id": "c0_t5",
+                "lemma": "unsupported file types",
+                "partOfSpeech": "noun",
+                "meaning": "不被系统支持的文件类型",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统无法识别或处理的文件格式，通常会导致上传失败。",
+                "example": "Users did not know if their file was too large, if the file type was unsupported, or if there was a network problem.",
+                "exampleTranslation": "用户不知道他们的文件是否过大、文件类型是否不被支持，或者是否存在网络问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "server responses",
+                "partOfSpeech": "noun",
+                "meaning": "服务器返回的信息或数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指服务器对客户端请求的回应内容，可能包括状态码、错误信息等。",
+                "example": "Anil realized that the current error messages were mostly copied from server responses or default browser alerts.",
+                "exampleTranslation": "Anil意识到当前的错误提示大多是从服务器响应或浏览器默认警告中直接复制的。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "reduce support calls",
+                "partOfSpeech": "phrase",
+                "meaning": "减少用户向技术支持部门的求助电话",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过优化产品或服务，降低用户遇到问题时需要寻求帮助的频率。",
+                "example": "better error messages could reduce support calls and make the product easier to use.",
+                "exampleTranslation": "更好的错误提示可以减少支持电话，让产品更易用。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "file size limits",
+                "partOfSpeech": "noun",
+                "meaning": "文件大小限制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统对可上传文件的最大允许大小的规定。",
+                "example": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                "exampleTranslation": "这些包括文件大小限制、不支持的文件类型、网络中断、服务器错误和权限问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "network interruptions",
+                "partOfSpeech": "noun",
+                "meaning": "网络中断",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指网络连接在操作过程中被意外中断，导致操作失败。",
+                "example": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                "exampleTranslation": "这些包括文件大小限制、不支持的文件类型、网络中断、服务器错误和权限问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "Web Content Accessibility Guidelines (WCAG)",
+                "partOfSpeech": "noun",
+                "meaning": "网页内容无障碍指南",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "国际上广泛采用的无障碍网页设计标准，旨在帮助残障人士更好地访问网页内容。",
+                "example": "They checked the Web Content Accessibility Guidelines (WCAG) and realized that error messages should be easy to read, should not rely only on color, and should be announced by screen readers.",
+                "exampleTranslation": "他们查阅了网页内容无障碍指南（WCAG），意识到错误提示应易于阅读，不应仅依赖颜色，并能被屏幕阅读器朗读。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "simulated errors",
+                "partOfSpeech": "phrase",
+                "meaning": "人为制造的错误情景，用于测试系统反应",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在测试阶段故意设置错误，以检验系统的错误处理和用户反馈。",
+                "example": "the team created a prototype upload form with simulated errors.",
+                "exampleTranslation": "团队创建了一个带有模拟错误的上传表单原型。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "retry the upload",
+                "partOfSpeech": "phrase",
+                "meaning": "重新尝试上传操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户在上传失败后再次发起上传的操作，常见于文件上传场景。",
+                "example": "Another asked if there was a way to retry the upload without starting over.",
+                "exampleTranslation": "另一位用户问是否有办法在不重新开始的情况下重试上传。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "help article",
+                "partOfSpeech": "noun",
+                "meaning": "为用户提供帮助和指导的文章",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通常指在产品帮助中心或支持页面发布的说明性文档。",
+                "example": "They added a link to a help article on checking file sizes",
+                "exampleTranslation": "他们添加了一个关于检查文件大小的帮助文章链接",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "monitor support tickets",
+                "partOfSpeech": "phrase",
+                "meaning": "持续关注用户提交的支持请求",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队通过跟踪用户反馈和工单，了解产品问题和用户需求。",
+                "example": "The team decided to monitor support tickets and feedback after the new messages were released.",
+                "exampleTranslation": "团队决定在新消息发布后监控支持工单和反馈。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t13",
+                "lemma": "test error messages with real users",
+                "partOfSpeech": "phrase",
+                "meaning": "用真实用户测试错误信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调应通过实际用户测试，发现潜在理解障碍或信息缺失。",
+                "example": "Third, it is important to test error messages with real users, not just developers.",
+                "exampleTranslation": "第三，重要的是要用真实用户而不仅仅是开发者来测试错误信息。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t17",
+                "lemma": "Accessibility and localization should be considered from the start",
+                "partOfSpeech": "phrase",
+                "meaning": "无障碍和本地化应从一开始就考虑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调产品设计初期就要重视无障碍和多语言支持，而不是事后补充。",
+                "example": "Accessibility and localization should be considered from the start, not as an afterthought.",
+                "exampleTranslation": "无障碍和本地化应从一开始就考虑，而不是事后补充。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "actionable",
+                "partOfSpeech": "adjective",
+                "meaning": "可操作的、能让用户采取行动的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指信息或建议具体明确，用户可以据此采取下一步措施。",
+                "example": "Lila suggested that the message should always be clear and actionable, but not hide all technical details.",
+                "exampleTranslation": "Lila建议提示信息应始终清晰且可操作，但不应完全隐藏技术细节。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "在多种选择之间权衡利弊",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在设计或决策过程中，不同方案各有优缺点，需要做出取舍。",
+                "example": "As the team refined their messages, they faced some trade-offs.",
+                "exampleTranslation": "在优化消息时，团队面临了一些权衡。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "overwhelm others",
+                "partOfSpeech": "phrase",
+                "meaning": "让其他人感到负担过重或难以应对",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述信息量过大或复杂度过高时，用户可能会感到困惑或压力。",
+                "example": "Making messages more detailed could help some users, but might overwhelm others.",
+                "exampleTranslation": "更详细的消息可能对部分用户有帮助，但也可能让其他用户感到负担。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t14",
+                "lemma": "monitor user feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "持续监控用户反馈",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队应定期收集和分析用户意见，以便及时调整产品。",
+                "example": "Trade-offs are always necessary, and it is important to monitor user feedback and be ready to make changes.",
+                "exampleTranslation": "权衡总是必要的，持续监控用户反馈并做好调整准备也很重要。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 在 ByteSpring 迎接新挑战"
+                  }
+                ],
+                "original": "## A New Challenge at ByteSpring"
+              },
+              {
+                "id": "p0002",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在中型软件公司ByteSpring，产品团队最近决定提升他们基于网页的文档管理系统的用户体验。该系统允许用户上传文件进行存储和共享。但支持团队注意到一个反复出现的问题：用户在文件上传过程中经常被错误提示搞糊涂或感到沮丧。有些人不明白上传失败的原因，另一些则直接放弃并致电支持部门寻求帮助。产品经理Lila要求开发团队调查并重新设计错误提示信息，以改善文件上传体验。"
+                  }
+                ],
+                "original": "At ByteSpring, a mid-sized software company, the product team recently decided to improve the user experience of their web-based document management system. The system allows users to upload files for storage and sharing. However, the support team noticed a recurring problem: users were often confused or frustrated by the error messages shown during file uploads. Some users did not understand why their upload failed, while others gave up and called support for help. The product manager, Lila, asked the development team to investigate and redesign the error messages for file uploads."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解问题领域"
+                  }
+                ],
+                "original": "## Understanding the Problem Space"
+              },
+              {
+                "id": "p0004",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第一步是收集数据。Anil带领的开发者们回顾了支持工单和反馈日志。他们发现大多数投诉集中在几个类别：用户不知道文件是否过大、文件类型是否被支持，或者是否存在网络问题。有时，错误提示过于技术化，比如“HTTP 413: Payload Too Large”；有时又太模糊，例如“Upload failed”。"
+                  }
+                ],
+                "original": "The first step was to gather data. The developers, led by Anil, reviewed support tickets and feedback logs. They found that most complaints fell into a few categories. Users did not know if their file was too large, if the file type was unsupported, or if there was a network problem. Sometimes, the error messages were too technical, such as “HTTP 413: Payload Too Large,” or too vague, like “Upload failed.”"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anil 发现，当前的错误提示大多直接复制自 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "server responses",
+                    "termId": "c0_t6",
+                    "meaning": "服务器返回的信息或数据",
+                    "sentence": "Anil realized that the current error messages were mostly copied from server responses or default browser alerts.",
+                    "currentForm": "server responses"
+                  },
+                  {
+                    "type": "text",
+                    "text": "或浏览器默认警告，这些内容并未考虑终端用户的实际需求。团队一致认为，更好的错误提示可以 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "reduce support calls",
+                    "termId": "c0_t7",
+                    "meaning": "减少用户向技术支持部门的求助电话",
+                    "sentence": "The team agreed that better error messages could reduce support calls and make the product easier to use.",
+                    "currentForm": "reduce support calls"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让产品更易用。但他们也清楚，设计好的错误信息并不只是把技术术语换成友好语言那么简单。"
+                  }
+                ],
+                "original": "Anil realized that the current error messages were mostly copied from server responses or default browser alerts. These messages were not written with the end user in mind. The team agreed that better error messages could reduce support calls and make the product easier to use. However, they also knew that designing good error messages was not as simple as replacing technical terms with friendlier language."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 平衡清晰度与细节"
+                  }
+                ],
+                "original": "## Balancing Clarity and Detail"
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队首先列出了文件上传失败的常见原因，包括 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "file size limits",
+                    "termId": "c0_t8",
+                    "meaning": "文件大小限制",
+                    "sentence": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                    "currentForm": "file size limits"
+                  },
+                  {
+                    "type": "text",
+                    "text": "、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "unsupported file types",
+                    "termId": "c0_t5",
+                    "meaning": "不被系统支持的文件类型",
+                    "sentence": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                    "currentForm": "unsupported file types"
+                  },
+                  {
+                    "type": "text",
+                    "text": "、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "network interruptions",
+                    "termId": "c0_t9",
+                    "meaning": "网络中断",
+                    "sentence": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                    "currentForm": "network interruptions"
+                  },
+                  {
+                    "type": "text",
+                    "text": "、服务器错误和权限问题。针对每种情况，他们讨论了用户需要哪些信息才能自行解决。例如，若文件过大，提示是否应明确指出实际大小和上限，还是会让用户信息过载？"
+                  }
+                ],
+                "original": "The team started by listing the most common reasons why a file upload might fail. These included file size limits, unsupported file types, network interruptions, server errors, and permission issues. For each case, they discussed what information the user needed to solve the problem themselves. For example, if a file was too large, should the message say exactly how big the file was and what the limit was? Or would that overwhelm the user?"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还讨论了应包含多少技术细节。有些用户，特别是 IT 专业人士，可能希望了解具体的错误代码或服务器响应；其他用户则可能会被这些内容困扰或吓到。Lila 建议消息应始终清晰且 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "actionable",
+                    "termId": "c0_t10",
+                    "meaning": "可操作的、能让用户采取行动的",
+                    "sentence": "Lila suggested that the message should always be clear and actionable, but not hide all technical details.",
+                    "currentForm": "actionable"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但不应完全隐藏技术细节。团队考虑仅在用户点击“显示详情”时再展示更多内容。"
+                  }
+                ],
+                "original": "They also debated how much technical detail to include. Some users might appreciate knowing the exact error code or server response, especially if they were IT professionals. Others might find this confusing or alarming. Lila suggested that the message should always be clear and actionable, but not hide all technical details. The team considered showing more details only if the user clicked a “Show details” link."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 考虑无障碍与本地化"
+                  }
+                ],
+                "original": "## Considering Accessibility and Localization"
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个重要因素是无障碍性。团队希望确保不同能力的用户都能理解错误提示。他们查阅了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "Web Content Accessibility Guidelines (WCAG)",
+                    "termId": "c0_t11",
+                    "meaning": "网页内容无障碍指南",
+                    "sentence": "They checked the Web Content Accessibility Guidelines (WCAG) and realized that error messages should be easy to read, should not rely only on color, and should be announced by screen readers.",
+                    "currentForm": "Web Content Accessibility Guidelines (WCAG)"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，意识到错误提示应易于阅读，不应仅依赖颜色，并能被屏幕阅读器朗读。这意味着不能只用红色文本提示错误，还要确保所有信息都用简明易懂的语言表达。"
+                  }
+                ],
+                "original": "Another important factor was accessibility. The team wanted to make sure that error messages could be understood by users with different abilities. They checked the Web Content Accessibility Guidelines (WCAG) and realized that error messages should be easy to read, should not rely only on color, and should be announced by screen readers. This meant avoiding red text alone to signal errors, and making sure all messages were written in plain language."
+              },
+              {
+                "id": "p0011",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "本地化也是团队关注的问题。ByteSpring在多个国家有客户，因此错误信息需要翻译。团队与本地化经理梅一起审核了草稿。梅指出，某些英文短语如“Ooops!”或“Something went wrong”难以准确翻译。她建议使用简单直接的句子，避免使用习语，这样更易于翻译，也能减少非母语用户的困惑。"
+                  }
+                ],
+                "original": "Localization was also a concern. ByteSpring had customers in several countries, and the error messages needed to be translated. The team worked with the localization manager, Mei, to review their draft messages. Mei pointed out that some English phrases, like “Oops!” or “Something went wrong,” did not translate well. She recommended using simple, direct sentences and avoiding idioms. This would make translation easier and reduce confusion for non-native speakers."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 原型设计与消息测试"
+                  }
+                ],
+                "original": "## Prototyping and Testing Messages"
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "考虑到这些因素，团队为每种错误情况编写了消息草稿。例如，他们没有直接显示“HTTP 413: Payload Too Large”，而是写成“您的文件太大，最大文件大小为10MB”。对于不支持的文件类型，他们写道：“此文件类型不受支持，请上传 PDF、DOCX 或 JPG 文件。”遇到网络错误时，建议的消息是：“上传被中断，请检查您的网络连接并重试。”"
+                  }
+                ],
+                "original": "With these considerations in mind, the team wrote draft messages for each error case. For example, instead of “HTTP 413: Payload Too Large,” they wrote, “Your file is too large. The maximum file size is 10 MB.” For unsupported file types, they wrote, “This file type is not supported. Please upload a PDF, DOCX, or JPG file.” For network errors, they suggested, “The upload was interrupted. Please check your internet connection and try again.”"
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了测试这些消息，团队创建了一个带有 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "simulated errors",
+                    "termId": "c1_t4",
+                    "meaning": "人为制造的错误情景，用于测试系统反应",
+                    "sentence": "To test these messages, the team created a prototype upload form with simulated errors.",
+                    "currentForm": "simulated errors"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的上传表单原型。他们邀请其他部门同事尝试上传文件，并反馈对错误消息的理解。有些测试者表示新消息更清晰，但仍有疑问。例如，有人问“如何查看文件大小？”，还有人询问是否可以 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "retry the upload",
+                    "termId": "c1_t5",
+                    "meaning": "重新尝试上传操作",
+                    "sentence": "Another asked if there was a way to retry the upload without starting over.",
+                    "currentForm": "retry the upload"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 而无需重新开始。"
+                  }
+                ],
+                "original": "To test these messages, the team created a prototype upload form with simulated errors. They asked colleagues from other departments to try uploading files and report how well they understood the error messages. Some testers said the new messages were much clearer, but a few still had questions. For example, one user asked, “How do I check the size of my file?” Another asked if there was a way to retry the upload without starting over."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队意识到，即使清晰的错误消息也无法解决所有问题。有时用户还需要更多指引或更好的工具。他们添加了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "help article",
+                    "termId": "c1_t6",
+                    "meaning": "为用户提供帮助和指导的文章",
+                    "sentence": "They added a link to a help article on checking file sizes and considered adding a “Retry” button for failed uploads.",
+                    "currentForm": "help article"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 链接，帮助用户了解如何查看文件大小，并考虑为上传失败增加“重试”按钮。团队还讨论是否要在上传按钮附近直接展示支持的文件类型，让用户提前知晓要求。"
+                  }
+                ],
+                "original": "The team realized that even clear error messages could not solve every problem. Sometimes, users needed more guidance or better tools. They added a link to a help article on checking file sizes and considered adding a “Retry” button for failed uploads. They also discussed whether to show the allowed file types near the upload button, so users would know before they tried to upload."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 权衡与不确定性"
+                  }
+                ],
+                "original": "## Trade-offs and Uncertainties"
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在不断完善消息内容的过程中，团队遇到了一些 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c1_t7",
+                    "meaning": "在多种选择之间权衡利弊",
+                    "sentence": "As the team refined their messages, they faced some trade-offs.",
+                    "currentForm": "trade-offs"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。消息越详细，对部分用户越有帮助，但也可能 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "overwhelm others",
+                    "termId": "c1_t8",
+                    "meaning": "让其他人感到负担过重或难以应对",
+                    "sentence": "Making messages more detailed could help some users, but might overwhelm others.",
+                    "currentForm": "overwhelm others"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。例如，显示文件大小和限制对部分人有用，但也可能让只关心下一步的用户分心。团队决定主消息保持简洁，同时允许用户在需要时查看更多细节。"
+                  }
+                ],
+                "original": "As the team refined their messages, they faced some trade-offs. Making messages more detailed could help some users, but might overwhelm others. For example, showing the exact file size and limit could be useful, but might also distract users who just wanted to know what to do next. The team decided to keep the main message simple, but allow users to see more details if they wanted."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个权衡是一次性展示所有可能的错误，还是只显示一个。如果用户上传了一个既太大又格式错误的文件，系统应该同时提示两个问题，还是只显示第一个？虽然全部显示可能更全面，但也可能让用户困惑。团队最终选择先显示最重要的错误，并在用户修正后及时更新提示。"
+                  }
+                ],
+                "original": "Another trade-off was between showing all possible errors at once or one at a time. If a user tried to upload a large file of the wrong type, should the system show both errors, or just the first one it found? Showing all errors might be more helpful, but could also be confusing. The team chose to show the most important error first, but to update the message if the user fixed one problem and tried again."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队也不确定用户对新消息的反应——他们是否觉得有帮助，还是仍然需要支持？因此，团队决定在新消息上线后持续 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor support tickets",
+                    "termId": "c1_t9",
+                    "meaning": "持续关注用户提交的支持请求",
+                    "sentence": "The team decided to monitor support tickets and feedback after the new messages were released.",
+                    "currentForm": "monitor support tickets"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 和用户反馈，并计划通过简短问卷调查用户对错误消息的理解情况。"
+                  }
+                ],
+                "original": "There were also uncertainties about how users would react to the new messages. Would they find them helpful, or would they still need support? The team decided to monitor support tickets and feedback after the new messages were released. They also planned to run a short survey asking users if the error messages were clear."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 实施与监控"
+                  }
+                ],
+                "original": "## Implementation and Monitoring"
+              },
+              {
+                "id": "p0021",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队在达成新错误信息方案后，与前端开发者合作，更新了上传表单。他们确保错误信息显示在统一的位置，采用清晰的格式和无障碍标记。此外，团队还更新了服务器响应内容，尽量提供有用的信息，以便前端能够准确展示合适的提示。"
+                  }
+                ],
+                "original": "Once the team agreed on the new messages, they worked with the frontend developers to update the upload form. They made sure that error messages were shown in a consistent place, with clear formatting and accessible markup. They also updated the server responses to provide more useful information when possible, so that the frontend could show the right message."
+              },
+              {
+                "id": "p0022",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "上线后，团队密切关注支持工单和用户反馈。头几周内，他们注意到与上传相关的支持电话有所减少。有用户表示新消息更易理解，但仍有一部分用户在文件大小限制或网络问题上遇到困难。团队认识到，虽然更好的错误信息起到了帮助作用，但有些问题还需要更完善的文档或对上传流程本身的优化。"
+                  }
+                ],
+                "original": "After the changes went live, the team kept an eye on support tickets and user feedback. In the first few weeks, they saw a small drop in upload-related support calls. Some users commented that the new messages were easier to understand. However, a few users still struggled with file size limits or network problems. The team realized that while better error messages helped, some issues required better documentation or even changes to the upload process itself."
+              },
+              {
+                "id": "p0023",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还发现，有些用户会完全忽略错误信息，尤其在赶时间时。这促使他们考虑通过动画或视觉效果增强提示的可见性。他们还讨论是否在关闭消息前添加短暂延迟，让用户有充足时间阅读。"
+                  }
+                ],
+                "original": "They also discovered that some users ignored error messages altogether, especially if they were in a hurry. This led the team to consider adding short animations or highlighting the error message more clearly. They discussed whether to add a short delay before dismissing the message, so users would have time to read it."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 经验总结与最佳实践"
+                  }
+                ],
+                "original": "## Lessons Learned and Best Practices"
+              },
+              {
+                "id": "p0025",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过本项目，ByteSpring团队总结了多个关于文件上传错误信息设计的经验。首先，错误信息应清晰、具体且可操作，帮助用户明确问题和解决方法。其次，提示内容要易于访问且便于翻译，即采用通俗语言、避免术语，并遵循无障碍标准。"
+                  }
+                ],
+                "original": "Through this project, the ByteSpring team learned several lessons about designing useful error messages for file uploads. First, error messages should be clear, specific, and actionable. Users need to know what went wrong and what they can do to fix it. Second, messages should be accessible and easy to translate. This means using plain language, avoiding jargon, and following accessibility guidelines."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "test error messages with real users",
+                    "termId": "c2_t13",
+                    "meaning": "用真实用户测试错误信息",
+                    "sentence": "Third, it is important to test error messages with real users, not just developers.",
+                    "currentForm": "test error messages with real users"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 很重要，因为用户的期望和技术水平各异，测试反馈有助于发现理解障碍或信息缺失。第四，错误信息只是用户体验的一部分，有时还需更完善的文档、清晰的操作指引或功能改进。"
+                  }
+                ],
+                "original": "Third, it is important to test error messages with real users, not just developers. Users may have different expectations or levels of technical knowledge. Feedback from testing can reveal gaps in understanding or missing information. Fourth, error messages are just one part of the user experience. Sometimes, better documentation, clearer instructions, or improved features are needed to help users succeed."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，团队认识到不存在适用于所有用户和场景的完美错误信息。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor user feedback",
+                    "termId": "c2_t14",
+                    "meaning": "持续监控用户反馈",
+                    "sentence": "Trade-offs are always necessary, and it is important to monitor user feedback and be ready to make changes.",
+                    "currentForm": "monitor user feedback"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 并随时准备调整是必要的。以用户需求为中心并保持灵活，团队才能持续优化文件上传体验。"
+                  }
+                ],
+                "original": "Finally, the team learned that there is no perfect error message for every user or situation. Trade-offs are always necessary, and it is important to monitor user feedback and be ready to make changes. By focusing on the needs of the user and being willing to adapt, the team was able to make meaningful improvements to the file upload experience."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 开发者的实践建议"
+                  }
+                ],
+                "original": "## Takeaways for Developers"
+              },
+              {
+                "id": "p0029",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "设计实用的文件上传错误信息是一项复杂且需要用户同理心的任务。开发者应与产品经理、支持人员和本地化专家紧密合作，深入理解用户需求和常见痛点。消息内容应清晰、具体，并为用户提供解决问题的指导。"
+                  }
+                ],
+                "original": "Designing useful error messages for file uploads is a complex task that requires careful thought and user empathy. Developers should work closely with product managers, support staff, and localization experts to understand user needs and common pain points. Messages should be clear, specific, and provide guidance on how to resolve the problem."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "Accessibility and localization should be considered from the start",
+                    "termId": "c2_t17",
+                    "meaning": "无障碍和本地化应从一开始就考虑",
+                    "sentence": "Accessibility and localization should be considered from the start, not as an afterthought.",
+                    "currentForm": "Accessibility and localization should be considered from the start"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而不是事后补充。用真实用户测试消息有助于发现意外问题并优化设计。最后，开发者应牢记错误信息不仅是技术细节，更是用户体验的重要组成部分。投入时间优化错误信息，能降低支持成本、提升用户满意度，并打造更友好的产品。"
+                  }
+                ],
+                "original": "Accessibility and localization should be considered from the start, not as an afterthought. Testing messages with real users can reveal unexpected issues and help refine the design. Finally, developers should remember that error messages are not just technical details, but an important part of the user experience. By investing time in designing better error messages, teams can reduce support costs, improve user satisfaction, and build more user-friendly products."
+              },
+              {
+                "id": "p0031",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-18T01:09:26.683Z",
+            "completionIds": [
+              "chatcmpl-EwGkLFWlCOsjIY9kPVVAs8LcrxECi",
+              "chatcmpl-EwGlFus9pWDEHuplAWhLkhXzk4Tnl"
+            ],
+            "inputTokens": 24403,
+            "outputTokens": 5620
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "延伸阅读",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "user experience",
+                "partOfSpeech": "noun",
+                "meaning": "用户在使用产品或服务时的整体体验和感受",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户在与产品交互过程中获得的感受和满意度，常用于产品设计和改进讨论。",
+                "example": "The product team recently decided to improve the user experience of their web-based document management system.",
+                "exampleTranslation": "产品团队最近决定提升他们基于网页的文档管理系统的用户体验。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "redesign the error messages",
+                "partOfSpeech": "phrase",
+                "meaning": "重新设计错误提示信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指对现有的错误提示内容和表现方式进行改进，以提升用户理解和体验。",
+                "example": "The product manager, Lila, asked the development team to investigate and redesign the error messages for file uploads.",
+                "exampleTranslation": "产品经理Lila要求开发团队调查并重新设计文件上传的错误提示信息。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "support tickets",
+                "partOfSpeech": "noun",
+                "meaning": "用户提交的技术支持请求单",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户向技术支持团队提交的问题或故障报告，常用于分析用户遇到的问题。",
+                "example": "The developers, led by Anil, reviewed support tickets and feedback logs.",
+                "exampleTranslation": "Anil带领的开发者们回顾了支持工单和反馈日志。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "unsupported file types",
+                "partOfSpeech": "noun",
+                "meaning": "不被系统支持的文件类型",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统无法识别或处理的文件格式，通常会导致上传失败。",
+                "example": "Users did not know if their file was too large, if the file type was unsupported, or if there was a network problem.",
+                "exampleTranslation": "用户不知道他们的文件是否过大、文件类型是否不被支持，或者是否存在网络问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "server responses",
+                "partOfSpeech": "noun",
+                "meaning": "服务器返回的信息或数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指服务器对客户端请求的回应内容，可能包括状态码、错误信息等。",
+                "example": "Anil realized that the current error messages were mostly copied from server responses or default browser alerts.",
+                "exampleTranslation": "Anil意识到当前的错误提示大多是从服务器响应或浏览器默认警告中直接复制的。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "reduce support calls",
+                "partOfSpeech": "phrase",
+                "meaning": "减少用户向技术支持部门的求助电话",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过优化产品或服务，降低用户遇到问题时需要寻求帮助的频率。",
+                "example": "better error messages could reduce support calls and make the product easier to use.",
+                "exampleTranslation": "更好的错误提示可以减少支持电话，让产品更易用。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "file size limits",
+                "partOfSpeech": "noun",
+                "meaning": "文件大小限制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统对可上传文件的最大允许大小的规定。",
+                "example": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                "exampleTranslation": "这些包括文件大小限制、不支持的文件类型、网络中断、服务器错误和权限问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "network interruptions",
+                "partOfSpeech": "noun",
+                "meaning": "网络中断",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指网络连接在操作过程中被意外中断，导致操作失败。",
+                "example": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                "exampleTranslation": "这些包括文件大小限制、不支持的文件类型、网络中断、服务器错误和权限问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "Web Content Accessibility Guidelines (WCAG)",
+                "partOfSpeech": "noun",
+                "meaning": "网页内容无障碍指南",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "国际上广泛采用的无障碍网页设计标准，旨在帮助残障人士更好地访问网页内容。",
+                "example": "They checked the Web Content Accessibility Guidelines (WCAG) and realized that error messages should be easy to read, should not rely only on color, and should be announced by screen readers.",
+                "exampleTranslation": "他们查阅了网页内容无障碍指南（WCAG），意识到错误提示应易于阅读，不应仅依赖颜色，并能被屏幕阅读器朗读。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "localization manager",
+                "partOfSpeech": "noun",
+                "meaning": "负责产品或内容多语言翻译和本地化工作的管理者",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指专门负责协调和管理产品本地化流程的职位，常见于跨国公司。",
+                "example": "The team worked with the localization manager, Mei, to review their draft messages.",
+                "exampleTranslation": "团队与本地化经理梅一起审核了他们的消息草稿。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "did not translate well",
+                "partOfSpeech": "phrase",
+                "meaning": "（某些表达）难以准确翻译到其他语言",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述某些词语或短语在翻译成其他语言时无法保留原意或表达效果。",
+                "example": "or “Something went wrong,” did not translate well.",
+                "exampleTranslation": "或者“Something went wrong”这样的表达难以准确翻译。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "avoiding idioms",
+                "partOfSpeech": "phrase",
+                "meaning": "避免使用成语或习惯用语",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "建议在国际化内容中不用难以直译的英语习语，以便更好地被非母语者理解。",
+                "example": "She recommended using simple, direct sentences and avoiding idioms.",
+                "exampleTranslation": "她建议使用简单直接的句子，并避免使用习语。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "simulated errors",
+                "partOfSpeech": "phrase",
+                "meaning": "人为制造的错误情景，用于测试系统反应",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在测试阶段故意设置错误，以检验系统的错误处理和用户反馈。",
+                "example": "the team created a prototype upload form with simulated errors.",
+                "exampleTranslation": "团队创建了一个带有模拟错误的上传表单原型。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "retry the upload",
+                "partOfSpeech": "phrase",
+                "meaning": "重新尝试上传操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户在上传失败后再次发起上传的操作，常见于文件上传场景。",
+                "example": "Another asked if there was a way to retry the upload without starting over.",
+                "exampleTranslation": "另一位用户问是否有办法在不重新开始的情况下重试上传。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "help article",
+                "partOfSpeech": "noun",
+                "meaning": "为用户提供帮助和指导的文章",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通常指在产品帮助中心或支持页面发布的说明性文档。",
+                "example": "They added a link to a help article on checking file sizes",
+                "exampleTranslation": "他们添加了一个关于检查文件大小的帮助文章链接",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "monitor support tickets",
+                "partOfSpeech": "phrase",
+                "meaning": "持续关注用户提交的支持请求",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队通过跟踪用户反馈和工单，了解产品问题和用户需求。",
+                "example": "The team decided to monitor support tickets and feedback after the new messages were released.",
+                "exampleTranslation": "团队决定在新消息发布后监控支持工单和反馈。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "update the upload form",
+                "partOfSpeech": "phrase",
+                "meaning": "更新上传表单",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指开发团队对前端上传表单进行修改或优化，以提升用户体验或功能。",
+                "example": "Once the team agreed on the new messages, they worked with the frontend developers to update the upload form.",
+                "exampleTranslation": "一旦团队达成了新消息的共识，他们便与前端开发者合作，更新了上传表单。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "error messages were shown in a consistent place",
+                "partOfSpeech": "phrase",
+                "meaning": "错误信息显示在统一的位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调界面设计中错误提示应始终出现在同一位置，便于用户识别。",
+                "example": "They made sure that error messages were shown in a consistent place, with clear formatting and accessible markup.",
+                "exampleTranslation": "他们确保错误信息显示在统一的位置，格式清晰且易于访问。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "provide more useful information",
+                "partOfSpeech": "phrase",
+                "meaning": "提供更有用的信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指后端返回的信息应尽量详细和实用，帮助前端展示合适的提示。",
+                "example": "They also updated the server responses to provide more useful information when possible, so that the frontend could show the right message.",
+                "exampleTranslation": "他们还更新了服务器响应，在可能的情况下提供更有用的信息，以便前端能显示正确的消息。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "adding short animations or highlighting the error message",
+                "partOfSpeech": "phrase",
+                "meaning": "添加简短动画或突出显示错误信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过动画或视觉效果增强错误信息的可见性和注意力。",
+                "example": "This led the team to consider adding short animations or highlighting the error message more clearly.",
+                "exampleTranslation": "这促使团队考虑添加简短动画或更清晰地突出显示错误信息。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t10",
+                "lemma": "add a short delay before dismissing the message",
+                "partOfSpeech": "phrase",
+                "meaning": "在关闭消息前添加短暂延迟",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指为确保用户有时间阅读错误提示，延迟其自动消失。",
+                "example": "They discussed whether to add a short delay before dismissing the message, so users would have time to read it.",
+                "exampleTranslation": "他们讨论是否在关闭消息前添加短暂延迟，以便用户有时间阅读。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t11",
+                "lemma": "clear, specific, and actionable",
+                "partOfSpeech": "phrase",
+                "meaning": "清晰、具体且可操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述理想的错误信息应具备的三大特征：易懂、明确、能指导用户解决问题。",
+                "example": "First, error messages should be clear, specific, and actionable.",
+                "exampleTranslation": "首先，错误信息应当清晰、具体且可操作。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t12",
+                "lemma": "accessible and easy to translate",
+                "partOfSpeech": "phrase",
+                "meaning": "易于访问且便于翻译",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指错误信息应符合无障碍标准，并便于多语言本地化。",
+                "example": "Second, messages should be accessible and easy to translate.",
+                "exampleTranslation": "其次，消息应易于访问且便于翻译。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t13",
+                "lemma": "test error messages with real users",
+                "partOfSpeech": "phrase",
+                "meaning": "用真实用户测试错误信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调应通过实际用户测试，发现潜在理解障碍或信息缺失。",
+                "example": "Third, it is important to test error messages with real users, not just developers.",
+                "exampleTranslation": "第三，重要的是要用真实用户而不仅仅是开发者来测试错误信息。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t15",
+                "lemma": "work closely with product managers, support staff, and localization experts",
+                "partOfSpeech": "phrase",
+                "meaning": "与产品经理、支持人员和本地化专家紧密合作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调开发者需跨部门协作，深入理解用户需求和常见问题。",
+                "example": "Developers should work closely with product managers, support staff, and localization experts to understand user needs and common pain points.",
+                "exampleTranslation": "开发者应与产品经理、支持人员和本地化专家紧密合作，以了解用户需求和常见痛点。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t16",
+                "lemma": "provide guidance on how to resolve the problem",
+                "partOfSpeech": "phrase",
+                "meaning": "提供解决问题的指导",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指错误信息不仅说明问题，还应告诉用户如何修复。",
+                "example": "Messages should be clear, specific, and provide guidance on how to resolve the problem.",
+                "exampleTranslation": "消息应清晰、具体，并提供解决问题的指导。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t17",
+                "lemma": "Accessibility and localization should be considered from the start",
+                "partOfSpeech": "phrase",
+                "meaning": "无障碍和本地化应从一开始就考虑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调产品设计初期就要重视无障碍和多语言支持，而不是事后补充。",
+                "example": "Accessibility and localization should be considered from the start, not as an afterthought.",
+                "exampleTranslation": "无障碍和本地化应从一开始就考虑，而不是事后补充。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "recurring problem",
+                "partOfSpeech": "noun",
+                "meaning": "反复出现的问题",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指同一个问题多次发生，通常需要系统性解决。",
+                "example": "the support team noticed a recurring problem: users were often confused or frustrated by the error messages shown during file uploads.",
+                "exampleTranslation": "支持团队注意到一个反复出现的问题：用户在文件上传过程中经常被错误信息搞糊涂或感到沮丧。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "actionable",
+                "partOfSpeech": "adjective",
+                "meaning": "可操作的、能让用户采取行动的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指信息或建议具体明确，用户可以据此采取下一步措施。",
+                "example": "Lila suggested that the message should always be clear and actionable, but not hide all technical details.",
+                "exampleTranslation": "Lila建议提示信息应始终清晰且可操作，但不应完全隐藏技术细节。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "在多种选择之间权衡利弊",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在设计或决策过程中，不同方案各有优缺点，需要做出取舍。",
+                "example": "As the team refined their messages, they faced some trade-offs.",
+                "exampleTranslation": "在优化消息时，团队面临了一些权衡。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "overwhelm others",
+                "partOfSpeech": "phrase",
+                "meaning": "让其他人感到负担过重或难以应对",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述信息量过大或复杂度过高时，用户可能会感到困惑或压力。",
+                "example": "Making messages more detailed could help some users, but might overwhelm others.",
+                "exampleTranslation": "更详细的消息可能对部分用户有帮助，但也可能让其他用户感到负担。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "kept an eye on support tickets and user feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "密切关注支持工单和用户反馈",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示团队持续监控用户提交的问题和反馈，以评估改动效果。",
+                "example": "After the changes went live, the team kept an eye on support tickets and user feedback.",
+                "exampleTranslation": "改动上线后，团队密切关注支持工单和用户反馈。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "a small drop in upload-related support calls",
+                "partOfSpeech": "phrase",
+                "meaning": "与上传相关的支持电话略有减少",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指由于改进，用户因上传问题而寻求帮助的次数有所下降。",
+                "example": "In the first few weeks, they saw a small drop in upload-related support calls.",
+                "exampleTranslation": "在最初几周，他们观察到与上传相关的支持电话略有减少。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "struggled with file size limits or network problems",
+                "partOfSpeech": "phrase",
+                "meaning": "在文件大小限制或网络问题上遇到困难",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述用户在上传过程中仍然因文件过大或网络不佳而遇到障碍。",
+                "example": "However, a few users still struggled with file size limits or network problems.",
+                "exampleTranslation": "然而，仍有一些用户在文件大小限制或网络问题上遇到困难。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "better error messages helped",
+                "partOfSpeech": "phrase",
+                "meaning": "更好的错误信息起到了帮助作用",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调改进后的错误提示对用户体验有积极影响。",
+                "example": "The team realized that while better error messages helped, some issues required better documentation or even changes to the upload process itself.",
+                "exampleTranslation": "团队意识到，虽然更好的错误信息起到了帮助作用，但有些问题还需要更好的文档或对上传流程本身的改进。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "ignored error messages altogether",
+                "partOfSpeech": "phrase",
+                "meaning": "完全忽略错误信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某些用户在操作时直接无视了界面上的错误提示。",
+                "example": "They also discovered that some users ignored error messages altogether, especially if they were in a hurry.",
+                "exampleTranslation": "他们还发现，有些用户完全忽略了错误信息，尤其是在赶时间的时候。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t14",
+                "lemma": "monitor user feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "持续监控用户反馈",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队应定期收集和分析用户意见，以便及时调整产品。",
+                "example": "Trade-offs are always necessary, and it is important to monitor user feedback and be ready to make changes.",
+                "exampleTranslation": "权衡总是必要的，持续监控用户反馈并做好调整准备也很重要。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 在 ByteSpring 迎接新挑战"
+                  }
+                ],
+                "original": "## A New Challenge at ByteSpring"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在中型软件公司 ByteSpring，产品团队最近决定提升他们基于网页的文档管理系统的 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "user experience",
+                    "termId": "c0_t1",
+                    "meaning": "用户在使用产品或服务时的整体体验和感受",
+                    "sentence": "At ByteSpring, a mid-sized software company, the product team recently decided to improve the user experience of their web-based document management system.",
+                    "currentForm": "user experience"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。该系统允许用户上传文件进行存储和共享。但支持团队注意到一个 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "recurring problem",
+                    "termId": "c0_t2",
+                    "meaning": "反复出现的问题",
+                    "sentence": "However, the support team noticed a recurring problem: users were often confused or frustrated by the error messages shown during file uploads.",
+                    "currentForm": "recurring problem"
+                  },
+                  {
+                    "type": "text",
+                    "text": "：用户在文件上传过程中经常被错误提示搞糊涂或感到沮丧。有些人不明白上传失败的原因，另一些则直接放弃并致电支持部门寻求帮助。产品经理 Lila 要求开发团队调查并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "redesign the error messages",
+                    "termId": "c0_t3",
+                    "meaning": "重新设计错误提示信息",
+                    "sentence": "The product manager, Lila, asked the development team to investigate and redesign the error messages for file uploads.",
+                    "currentForm": "redesign the error messages"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以改善文件上传体验。"
+                  }
+                ],
+                "original": "At ByteSpring, a mid-sized software company, the product team recently decided to improve the user experience of their web-based document management system. The system allows users to upload files for storage and sharing. However, the support team noticed a recurring problem: users were often confused or frustrated by the error messages shown during file uploads. Some users did not understand why their upload failed, while others gave up and called support for help. The product manager, Lila, asked the development team to investigate and redesign the error messages for file uploads."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解问题领域"
+                  }
+                ],
+                "original": "## Understanding the Problem Space"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第一步是收集数据。Anil 带领的开发者们回顾了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "support tickets",
+                    "termId": "c0_t4",
+                    "meaning": "用户提交的技术支持请求单",
+                    "sentence": "The developers, led by Anil, reviewed support tickets and feedback logs.",
+                    "currentForm": "support tickets"
+                  },
+                  {
+                    "type": "text",
+                    "text": "和反馈日志。他们发现大多数投诉集中在几个类别：用户不知道文件是否过大、文件类型是否为 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "the file type was unsupported",
+                    "termId": "c0_t5",
+                    "meaning": "不被系统支持的文件类型",
+                    "sentence": "Users did not know if their file was too large, if the file type was unsupported, or if there was a network problem.",
+                    "currentForm": "unsupported file types"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，或者是否存在网络问题。有时，错误提示过于技术化，比如“HTTP 413: Payload Too Large”；有时又太模糊，例如“Upload failed”。"
+                  }
+                ],
+                "original": "The first step was to gather data. The developers, led by Anil, reviewed support tickets and feedback logs. They found that most complaints fell into a few categories. Users did not know if their file was too large, if the file type was unsupported, or if there was a network problem. Sometimes, the error messages were too technical, such as “HTTP 413: Payload Too Large,” or too vague, like “Upload failed.”"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anil 发现，当前的错误提示大多直接复制自 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "server responses",
+                    "termId": "c0_t6",
+                    "meaning": "服务器返回的信息或数据",
+                    "sentence": "Anil realized that the current error messages were mostly copied from server responses or default browser alerts.",
+                    "currentForm": "server responses"
+                  },
+                  {
+                    "type": "text",
+                    "text": "或浏览器默认警告，这些内容并未考虑终端用户的实际需求。团队一致认为，更好的错误提示可以 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "reduce support calls",
+                    "termId": "c0_t7",
+                    "meaning": "减少用户向技术支持部门的求助电话",
+                    "sentence": "The team agreed that better error messages could reduce support calls and make the product easier to use.",
+                    "currentForm": "reduce support calls"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让产品更易用。但他们也清楚，设计好的错误信息并不只是把技术术语换成友好语言那么简单。"
+                  }
+                ],
+                "original": "Anil realized that the current error messages were mostly copied from server responses or default browser alerts. These messages were not written with the end user in mind. The team agreed that better error messages could reduce support calls and make the product easier to use. However, they also knew that designing good error messages was not as simple as replacing technical terms with friendlier language."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 平衡清晰度与细节"
+                  }
+                ],
+                "original": "## Balancing Clarity and Detail"
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队首先列出了文件上传失败的常见原因，包括 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "file size limits",
+                    "termId": "c0_t8",
+                    "meaning": "文件大小限制",
+                    "sentence": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                    "currentForm": "file size limits"
+                  },
+                  {
+                    "type": "text",
+                    "text": "、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "unsupported file types",
+                    "termId": "c0_t5",
+                    "meaning": "不被系统支持的文件类型",
+                    "sentence": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                    "currentForm": "unsupported file types"
+                  },
+                  {
+                    "type": "text",
+                    "text": "、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "network interruptions",
+                    "termId": "c0_t9",
+                    "meaning": "网络中断",
+                    "sentence": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                    "currentForm": "network interruptions"
+                  },
+                  {
+                    "type": "text",
+                    "text": "、服务器错误和权限问题。针对每种情况，他们讨论了用户需要哪些信息才能自行解决。例如，若文件过大，提示是否应明确指出实际大小和上限，还是会让用户信息过载？"
+                  }
+                ],
+                "original": "The team started by listing the most common reasons why a file upload might fail. These included file size limits, unsupported file types, network interruptions, server errors, and permission issues. For each case, they discussed what information the user needed to solve the problem themselves. For example, if a file was too large, should the message say exactly how big the file was and what the limit was? Or would that overwhelm the user?"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还讨论了应包含多少技术细节。有些用户，特别是 IT 专业人士，可能希望了解具体的错误代码或服务器响应；其他用户则可能会被这些内容困扰或吓到。Lila 建议消息应始终清晰且 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "actionable",
+                    "termId": "c0_t10",
+                    "meaning": "可操作的、能让用户采取行动的",
+                    "sentence": "Lila suggested that the message should always be clear and actionable, but not hide all technical details.",
+                    "currentForm": "actionable"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但不应完全隐藏技术细节。团队考虑仅在用户点击“显示详情”时再展示更多内容。"
+                  }
+                ],
+                "original": "They also debated how much technical detail to include. Some users might appreciate knowing the exact error code or server response, especially if they were IT professionals. Others might find this confusing or alarming. Lila suggested that the message should always be clear and actionable, but not hide all technical details. The team considered showing more details only if the user clicked a “Show details” link."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 考虑无障碍与本地化"
+                  }
+                ],
+                "original": "## Considering Accessibility and Localization"
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个重要因素是无障碍性。团队希望确保不同能力的用户都能理解错误提示。他们查阅了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "Web Content Accessibility Guidelines (WCAG)",
+                    "termId": "c0_t11",
+                    "meaning": "网页内容无障碍指南",
+                    "sentence": "They checked the Web Content Accessibility Guidelines (WCAG) and realized that error messages should be easy to read, should not rely only on color, and should be announced by screen readers.",
+                    "currentForm": "Web Content Accessibility Guidelines (WCAG)"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，意识到错误提示应易于阅读，不应仅依赖颜色，并能被屏幕阅读器朗读。这意味着不能只用红色文本提示错误，还要确保所有信息都用简明易懂的语言表达。"
+                  }
+                ],
+                "original": "Another important factor was accessibility. The team wanted to make sure that error messages could be understood by users with different abilities. They checked the Web Content Accessibility Guidelines (WCAG) and realized that error messages should be easy to read, should not rely only on color, and should be announced by screen readers. This meant avoiding red text alone to signal errors, and making sure all messages were written in plain language."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "本地化也是团队关注的问题。ByteSpring 在多个国家有客户，因此错误信息需要翻译。团队与 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "localization manager",
+                    "termId": "c1_t1",
+                    "meaning": "负责产品或内容多语言翻译和本地化工作的管理者",
+                    "sentence": "The team worked with the localization manager, Mei, to review their draft messages.",
+                    "currentForm": "localization manager"
+                  },
+                  {
+                    "type": "text",
+                    "text": "梅一起审核了草稿。梅指出，某些英文短语如“Ooops!”或“Something went wrong”"
+                  },
+                  {
+                    "type": "term",
+                    "text": "did not translate well",
+                    "termId": "c1_t2",
+                    "meaning": "（某些表达）难以准确翻译到其他语言",
+                    "sentence": "or “Something went wrong,” did not translate well.",
+                    "currentForm": "did not translate well"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。她建议使用简单直接的句子，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "avoiding idioms",
+                    "termId": "c1_t3",
+                    "meaning": "避免使用成语或习惯用语",
+                    "sentence": "She recommended using simple, direct sentences and avoiding idioms.",
+                    "currentForm": "avoiding idioms"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，这样更易于翻译，也能减少非母语用户的困惑。"
+                  }
+                ],
+                "original": "Localization was also a concern. ByteSpring had customers in several countries, and the error messages needed to be translated. The team worked with the localization manager, Mei, to review their draft messages. Mei pointed out that some English phrases, like “Oops!” or “Something went wrong,” did not translate well. She recommended using simple, direct sentences and avoiding idioms. This would make translation easier and reduce confusion for non-native speakers."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 原型设计与消息测试"
+                  }
+                ],
+                "original": "## Prototyping and Testing Messages"
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "考虑到这些因素，团队为每种错误情况编写了消息草稿。例如，他们没有直接显示“HTTP 413: Payload Too Large”，而是写成“您的文件太大，最大文件大小为10MB”。对于不支持的文件类型，他们写道：“此文件类型不受支持，请上传 PDF、DOCX 或 JPG 文件。”遇到网络错误时，建议的消息是：“上传被中断，请检查您的网络连接并重试。”"
+                  }
+                ],
+                "original": "With these considerations in mind, the team wrote draft messages for each error case. For example, instead of “HTTP 413: Payload Too Large,” they wrote, “Your file is too large. The maximum file size is 10 MB.” For unsupported file types, they wrote, “This file type is not supported. Please upload a PDF, DOCX, or JPG file.” For network errors, they suggested, “The upload was interrupted. Please check your internet connection and try again.”"
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了测试这些消息，团队创建了一个带有 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "simulated errors",
+                    "termId": "c1_t4",
+                    "meaning": "人为制造的错误情景，用于测试系统反应",
+                    "sentence": "To test these messages, the team created a prototype upload form with simulated errors.",
+                    "currentForm": "simulated errors"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的上传表单原型。他们邀请其他部门同事尝试上传文件，并反馈对错误消息的理解。有些测试者表示新消息更清晰，但仍有疑问。例如，有人问“如何查看文件大小？”，还有人询问是否可以 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "retry the upload",
+                    "termId": "c1_t5",
+                    "meaning": "重新尝试上传操作",
+                    "sentence": "Another asked if there was a way to retry the upload without starting over.",
+                    "currentForm": "retry the upload"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 而无需重新开始。"
+                  }
+                ],
+                "original": "To test these messages, the team created a prototype upload form with simulated errors. They asked colleagues from other departments to try uploading files and report how well they understood the error messages. Some testers said the new messages were much clearer, but a few still had questions. For example, one user asked, “How do I check the size of my file?” Another asked if there was a way to retry the upload without starting over."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队意识到，即使清晰的错误消息也无法解决所有问题。有时用户还需要更多指引或更好的工具。他们添加了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "help article",
+                    "termId": "c1_t6",
+                    "meaning": "为用户提供帮助和指导的文章",
+                    "sentence": "They added a link to a help article on checking file sizes and considered adding a “Retry” button for failed uploads.",
+                    "currentForm": "help article"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 链接，帮助用户了解如何查看文件大小，并考虑为上传失败增加“重试”按钮。团队还讨论是否要在上传按钮附近直接展示支持的文件类型，让用户提前知晓要求。"
+                  }
+                ],
+                "original": "The team realized that even clear error messages could not solve every problem. Sometimes, users needed more guidance or better tools. They added a link to a help article on checking file sizes and considered adding a “Retry” button for failed uploads. They also discussed whether to show the allowed file types near the upload button, so users would know before they tried to upload."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 权衡与不确定性"
+                  }
+                ],
+                "original": "## Trade-offs and Uncertainties"
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在不断完善消息内容的过程中，团队遇到了一些 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c1_t7",
+                    "meaning": "在多种选择之间权衡利弊",
+                    "sentence": "As the team refined their messages, they faced some trade-offs.",
+                    "currentForm": "trade-offs"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。消息越详细，对部分用户越有帮助，但也可能 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "overwhelm others",
+                    "termId": "c1_t8",
+                    "meaning": "让其他人感到负担过重或难以应对",
+                    "sentence": "Making messages more detailed could help some users, but might overwhelm others.",
+                    "currentForm": "overwhelm others"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。例如，显示文件大小和限制对部分人有用，但也可能让只关心下一步的用户分心。团队决定主消息保持简洁，同时允许用户在需要时查看更多细节。"
+                  }
+                ],
+                "original": "As the team refined their messages, they faced some trade-offs. Making messages more detailed could help some users, but might overwhelm others. For example, showing the exact file size and limit could be useful, but might also distract users who just wanted to know what to do next. The team decided to keep the main message simple, but allow users to see more details if they wanted."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个权衡是一次性展示所有可能的错误，还是只显示一个。如果用户上传了一个既太大又格式错误的文件，系统应该同时提示两个问题，还是只显示第一个？虽然全部显示可能更全面，但也可能让用户困惑。团队最终选择先显示最重要的错误，并在用户修正后及时更新提示。"
+                  }
+                ],
+                "original": "Another trade-off was between showing all possible errors at once or one at a time. If a user tried to upload a large file of the wrong type, should the system show both errors, or just the first one it found? Showing all errors might be more helpful, but could also be confusing. The team chose to show the most important error first, but to update the message if the user fixed one problem and tried again."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队也不确定用户对新消息的反应——他们是否觉得有帮助，还是仍然需要支持？因此，团队决定在新消息上线后持续 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor support tickets",
+                    "termId": "c1_t9",
+                    "meaning": "持续关注用户提交的支持请求",
+                    "sentence": "The team decided to monitor support tickets and feedback after the new messages were released.",
+                    "currentForm": "monitor support tickets"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 和用户反馈，并计划通过简短问卷调查用户对错误消息的理解情况。"
+                  }
+                ],
+                "original": "There were also uncertainties about how users would react to the new messages. Would they find them helpful, or would they still need support? The team decided to monitor support tickets and feedback after the new messages were released. They also planned to run a short survey asking users if the error messages were clear."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 实施与监控"
+                  }
+                ],
+                "original": "## Implementation and Monitoring"
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队在达成新错误信息方案后，与前端开发者合作，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "update the upload form",
+                    "termId": "c2_t1",
+                    "meaning": "更新上传表单",
+                    "sentence": "Once the team agreed on the new messages, they worked with the frontend developers to update the upload form.",
+                    "currentForm": "update the upload form"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们确保 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "error messages were shown in a consistent place",
+                    "termId": "c2_t2",
+                    "meaning": "错误信息显示在统一的位置",
+                    "sentence": "They made sure that error messages were shown in a consistent place, with clear formatting and accessible markup.",
+                    "currentForm": "error messages were shown in a consistent place"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，采用清晰的格式和无障碍标记。此外，团队还更新了服务器响应内容，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "provide more useful information",
+                    "termId": "c2_t3",
+                    "meaning": "提供更有用的信息",
+                    "sentence": "They also updated the server responses to provide more useful information when possible, so that the frontend could show the right message.",
+                    "currentForm": "provide more useful information"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以便前端能够准确展示合适的提示。"
+                  }
+                ],
+                "original": "Once the team agreed on the new messages, they worked with the frontend developers to update the upload form. They made sure that error messages were shown in a consistent place, with clear formatting and accessible markup. They also updated the server responses to provide more useful information when possible, so that the frontend could show the right message."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "上线后，团队 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "kept an eye on support tickets and user feedback",
+                    "termId": "c2_t4",
+                    "meaning": "密切关注支持工单和用户反馈",
+                    "sentence": "After the changes went live, the team kept an eye on support tickets and user feedback.",
+                    "currentForm": "kept an eye on support tickets and user feedback"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。头几周内，他们注意到 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "a small drop in upload-related support calls",
+                    "termId": "c2_t5",
+                    "meaning": "与上传相关的支持电话略有减少",
+                    "sentence": "In the first few weeks, they saw a small drop in upload-related support calls.",
+                    "currentForm": "a small drop in upload-related support calls"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。有用户表示新消息更易理解，但仍有一部分用户 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "struggled with file size limits or network problems",
+                    "termId": "c2_t6",
+                    "meaning": "在文件大小限制或网络问题上遇到困难",
+                    "sentence": "However, a few users still struggled with file size limits or network problems.",
+                    "currentForm": "struggled with file size limits or network problems"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队认识到，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "better error messages helped",
+                    "termId": "c2_t7",
+                    "meaning": "更好的错误信息起到了帮助作用",
+                    "sentence": "The team realized that while better error messages helped, some issues required better documentation or even changes to the upload process itself.",
+                    "currentForm": "better error messages helped"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但有些问题还需要更完善的文档或对上传流程本身的优化。"
+                  }
+                ],
+                "original": "After the changes went live, the team kept an eye on support tickets and user feedback. In the first few weeks, they saw a small drop in upload-related support calls. Some users commented that the new messages were easier to understand. However, a few users still struggled with file size limits or network problems. The team realized that while better error messages helped, some issues required better documentation or even changes to the upload process itself."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还发现，有些用户 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "ignored error messages altogether",
+                    "termId": "c2_t8",
+                    "meaning": "完全忽略错误信息",
+                    "sentence": "They also discovered that some users ignored error messages altogether, especially if they were in a hurry.",
+                    "currentForm": "ignored error messages altogether"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，尤其在赶时间时。这促使他们考虑 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "adding short animations or highlighting the error message",
+                    "termId": "c2_t9",
+                    "meaning": "添加简短动画或突出显示错误信息",
+                    "sentence": "This led the team to consider adding short animations or highlighting the error message more clearly.",
+                    "currentForm": "adding short animations or highlighting the error message"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 来增强提示的可见性。他们还讨论是否 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "add a short delay before dismissing the message",
+                    "termId": "c2_t10",
+                    "meaning": "在关闭消息前添加短暂延迟",
+                    "sentence": "They discussed whether to add a short delay before dismissing the message, so users would have time to read it.",
+                    "currentForm": "add a short delay before dismissing the message"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让用户有充足时间阅读。"
+                  }
+                ],
+                "original": "They also discovered that some users ignored error messages altogether, especially if they were in a hurry. This led the team to consider adding short animations or highlighting the error message more clearly. They discussed whether to add a short delay before dismissing the message, so users would have time to read it."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 经验总结与最佳实践"
+                  }
+                ],
+                "original": "## Lessons Learned and Best Practices"
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过本项目，ByteSpring 团队总结了多个关于文件上传错误信息设计的经验。首先，错误信息应 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "clear, specific, and actionable",
+                    "termId": "c2_t11",
+                    "meaning": "清晰、具体且可操作",
+                    "sentence": "First, error messages should be clear, specific, and actionable.",
+                    "currentForm": "clear, specific, and actionable"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，帮助用户明确问题和解决方法。其次，提示内容要 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "accessible and easy to translate",
+                    "termId": "c2_t12",
+                    "meaning": "易于访问且便于翻译",
+                    "sentence": "Second, messages should be accessible and easy to translate.",
+                    "currentForm": "accessible and easy to translate"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即采用通俗语言、避免术语，并遵循无障碍标准。"
+                  }
+                ],
+                "original": "Through this project, the ByteSpring team learned several lessons about designing useful error messages for file uploads. First, error messages should be clear, specific, and actionable. Users need to know what went wrong and what they can do to fix it. Second, messages should be accessible and easy to translate. This means using plain language, avoiding jargon, and following accessibility guidelines."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "test error messages with real users",
+                    "termId": "c2_t13",
+                    "meaning": "用真实用户测试错误信息",
+                    "sentence": "Third, it is important to test error messages with real users, not just developers.",
+                    "currentForm": "test error messages with real users"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 很重要，因为用户的期望和技术水平各异，测试反馈有助于发现理解障碍或信息缺失。第四，错误信息只是用户体验的一部分，有时还需更完善的文档、清晰的操作指引或功能改进。"
+                  }
+                ],
+                "original": "Third, it is important to test error messages with real users, not just developers. Users may have different expectations or levels of technical knowledge. Feedback from testing can reveal gaps in understanding or missing information. Fourth, error messages are just one part of the user experience. Sometimes, better documentation, clearer instructions, or improved features are needed to help users succeed."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，团队认识到不存在适用于所有用户和场景的完美错误信息。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor user feedback",
+                    "termId": "c2_t14",
+                    "meaning": "持续监控用户反馈",
+                    "sentence": "Trade-offs are always necessary, and it is important to monitor user feedback and be ready to make changes.",
+                    "currentForm": "monitor user feedback"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 并随时准备调整是必要的。以用户需求为中心并保持灵活，团队才能持续优化文件上传体验。"
+                  }
+                ],
+                "original": "Finally, the team learned that there is no perfect error message for every user or situation. Trade-offs are always necessary, and it is important to monitor user feedback and be ready to make changes. By focusing on the needs of the user and being willing to adapt, the team was able to make meaningful improvements to the file upload experience."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 开发者的实践建议"
+                  }
+                ],
+                "original": "## Takeaways for Developers"
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "设计实用的文件上传错误信息是一项需要深思熟虑和用户同理心的复杂任务。开发者应 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "work closely with product managers, support staff, and localization experts",
+                    "termId": "c2_t15",
+                    "meaning": "与产品经理、支持人员和本地化专家紧密合作",
+                    "sentence": "Developers should work closely with product managers, support staff, and localization experts to understand user needs and common pain points.",
+                    "currentForm": "work closely with product managers, support staff, and localization experts"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，深入理解用户需求和常见痛点。消息内容应清晰、具体，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "provide guidance on how to resolve the problem",
+                    "termId": "c2_t16",
+                    "meaning": "提供解决问题的指导",
+                    "sentence": "Messages should be clear, specific, and provide guidance on how to resolve the problem.",
+                    "currentForm": "provide guidance on how to resolve the problem"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Designing useful error messages for file uploads is a complex task that requires careful thought and user empathy. Developers should work closely with product managers, support staff, and localization experts to understand user needs and common pain points. Messages should be clear, specific, and provide guidance on how to resolve the problem."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": ""
+                  },
+                  {
+                    "type": "term",
+                    "text": "Accessibility and localization should be considered from the start",
+                    "termId": "c2_t17",
+                    "meaning": "无障碍和本地化应从一开始就考虑",
+                    "sentence": "Accessibility and localization should be considered from the start, not as an afterthought.",
+                    "currentForm": "Accessibility and localization should be considered from the start"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而不是事后补充。用真实用户测试消息有助于发现意外问题并优化设计。最后，开发者应牢记错误信息不仅是技术细节，更是用户体验的重要组成部分。投入时间优化错误信息，能降低支持成本、提升用户满意度，并打造更友好的产品。"
+                  }
+                ],
+                "original": "Accessibility and localization should be considered from the start, not as an afterthought. Testing messages with real users can reveal unexpected issues and help refine the design. Finally, developers should remember that error messages are not just technical details, but an important part of the user experience. By investing time in designing better error messages, teams can reduce support costs, improve user satisfaction, and build more user-friendly products."
+              },
+              {
+                "id": "p0031",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-18T01:08:24.792Z",
+            "completionIds": [
+              "chatcmpl-EwGj08OcZLqgCYOKdEaiuCLuhH3kc",
+              "chatcmpl-EwGjG0eQScgPMxuWH3l6mHJqHPH5F",
+              "chatcmpl-EwGjW31nOSqzcY2rILrKNWxEcAMQ6",
+              "chatcmpl-EwGjyfkPrF6TUiByq4zXnEQVozYTn",
+              "chatcmpl-EwGjzowsrrMt7BsBS9TxitJQLCiA0",
+              "chatcmpl-EwGkKt5LYxdkFfByI6PzGKQoDprj1"
+            ],
+            "inputTokens": 27906,
+            "outputTokens": 15711
+          }
+        },
+        "high": {
+          "content": {
+            "title": "延伸阅读",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "user experience",
+                "partOfSpeech": "noun",
+                "meaning": "用户在使用产品或服务时的整体体验和感受",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户在与产品交互过程中获得的感受和满意度，常用于产品设计和改进讨论。",
+                "example": "The product team recently decided to improve the user experience of their web-based document management system.",
+                "exampleTranslation": "产品团队最近决定提升他们基于网页的文档管理系统的用户体验。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "redesign the error messages",
+                "partOfSpeech": "phrase",
+                "meaning": "重新设计错误提示信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指对现有的错误提示内容和表现方式进行改进，以提升用户理解和体验。",
+                "example": "The product manager, Lila, asked the development team to investigate and redesign the error messages for file uploads.",
+                "exampleTranslation": "产品经理Lila要求开发团队调查并重新设计文件上传的错误提示信息。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "support tickets",
+                "partOfSpeech": "noun",
+                "meaning": "用户提交的技术支持请求单",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户向技术支持团队提交的问题或故障报告，常用于分析用户遇到的问题。",
+                "example": "The developers, led by Anil, reviewed support tickets and feedback logs.",
+                "exampleTranslation": "Anil带领的开发者们回顾了支持工单和反馈日志。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "unsupported file types",
+                "partOfSpeech": "noun",
+                "meaning": "不被系统支持的文件类型",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统无法识别或处理的文件格式，通常会导致上传失败。",
+                "example": "Users did not know if their file was too large, if the file type was unsupported, or if there was a network problem.",
+                "exampleTranslation": "用户不知道他们的文件是否过大、文件类型是否不被支持，或者是否存在网络问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "server responses",
+                "partOfSpeech": "noun",
+                "meaning": "服务器返回的信息或数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指服务器对客户端请求的回应内容，可能包括状态码、错误信息等。",
+                "example": "Anil realized that the current error messages were mostly copied from server responses or default browser alerts.",
+                "exampleTranslation": "Anil意识到当前的错误提示大多是从服务器响应或浏览器默认警告中直接复制的。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "reduce support calls",
+                "partOfSpeech": "phrase",
+                "meaning": "减少用户向技术支持部门的求助电话",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过优化产品或服务，降低用户遇到问题时需要寻求帮助的频率。",
+                "example": "better error messages could reduce support calls and make the product easier to use.",
+                "exampleTranslation": "更好的错误提示可以减少支持电话，让产品更易用。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "file size limits",
+                "partOfSpeech": "noun",
+                "meaning": "文件大小限制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统对可上传文件的最大允许大小的规定。",
+                "example": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                "exampleTranslation": "这些包括文件大小限制、不支持的文件类型、网络中断、服务器错误和权限问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "network interruptions",
+                "partOfSpeech": "noun",
+                "meaning": "网络中断",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指网络连接在操作过程中被意外中断，导致操作失败。",
+                "example": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                "exampleTranslation": "这些包括文件大小限制、不支持的文件类型、网络中断、服务器错误和权限问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "Web Content Accessibility Guidelines (WCAG)",
+                "partOfSpeech": "noun",
+                "meaning": "网页内容无障碍指南",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "国际上广泛采用的无障碍网页设计标准，旨在帮助残障人士更好地访问网页内容。",
+                "example": "They checked the Web Content Accessibility Guidelines (WCAG) and realized that error messages should be easy to read, should not rely only on color, and should be announced by screen readers.",
+                "exampleTranslation": "他们查阅了网页内容无障碍指南（WCAG），意识到错误提示应易于阅读，不应仅依赖颜色，并能被屏幕阅读器朗读。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "localization manager",
+                "partOfSpeech": "noun",
+                "meaning": "负责产品或内容多语言翻译和本地化工作的管理者",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指专门负责协调和管理产品本地化流程的职位，常见于跨国公司。",
+                "example": "The team worked with the localization manager, Mei, to review their draft messages.",
+                "exampleTranslation": "团队与本地化经理梅一起审核了他们的消息草稿。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "did not translate well",
+                "partOfSpeech": "phrase",
+                "meaning": "（某些表达）难以准确翻译到其他语言",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述某些词语或短语在翻译成其他语言时无法保留原意或表达效果。",
+                "example": "or “Something went wrong,” did not translate well.",
+                "exampleTranslation": "或者“Something went wrong”这样的表达难以准确翻译。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "avoiding idioms",
+                "partOfSpeech": "phrase",
+                "meaning": "避免使用成语或习惯用语",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "建议在国际化内容中不用难以直译的英语习语，以便更好地被非母语者理解。",
+                "example": "She recommended using simple, direct sentences and avoiding idioms.",
+                "exampleTranslation": "她建议使用简单直接的句子，并避免使用习语。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "simulated errors",
+                "partOfSpeech": "phrase",
+                "meaning": "人为制造的错误情景，用于测试系统反应",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在测试阶段故意设置错误，以检验系统的错误处理和用户反馈。",
+                "example": "the team created a prototype upload form with simulated errors.",
+                "exampleTranslation": "团队创建了一个带有模拟错误的上传表单原型。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "retry the upload",
+                "partOfSpeech": "phrase",
+                "meaning": "重新尝试上传操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户在上传失败后再次发起上传的操作，常见于文件上传场景。",
+                "example": "Another asked if there was a way to retry the upload without starting over.",
+                "exampleTranslation": "另一位用户问是否有办法在不重新开始的情况下重试上传。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "help article",
+                "partOfSpeech": "noun",
+                "meaning": "为用户提供帮助和指导的文章",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通常指在产品帮助中心或支持页面发布的说明性文档。",
+                "example": "They added a link to a help article on checking file sizes",
+                "exampleTranslation": "他们添加了一个关于检查文件大小的帮助文章链接",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "monitor support tickets",
+                "partOfSpeech": "phrase",
+                "meaning": "持续关注用户提交的支持请求",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队通过跟踪用户反馈和工单，了解产品问题和用户需求。",
+                "example": "The team decided to monitor support tickets and feedback after the new messages were released.",
+                "exampleTranslation": "团队决定在新消息发布后监控支持工单和反馈。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "update the upload form",
+                "partOfSpeech": "phrase",
+                "meaning": "更新上传表单",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指开发团队对前端上传表单进行修改或优化，以提升用户体验或功能。",
+                "example": "Once the team agreed on the new messages, they worked with the frontend developers to update the upload form.",
+                "exampleTranslation": "一旦团队达成了新消息的共识，他们便与前端开发者合作，更新了上传表单。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "error messages were shown in a consistent place",
+                "partOfSpeech": "phrase",
+                "meaning": "错误信息显示在统一的位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调界面设计中错误提示应始终出现在同一位置，便于用户识别。",
+                "example": "They made sure that error messages were shown in a consistent place, with clear formatting and accessible markup.",
+                "exampleTranslation": "他们确保错误信息显示在统一的位置，格式清晰且易于访问。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "provide more useful information",
+                "partOfSpeech": "phrase",
+                "meaning": "提供更有用的信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指后端返回的信息应尽量详细和实用，帮助前端展示合适的提示。",
+                "example": "They also updated the server responses to provide more useful information when possible, so that the frontend could show the right message.",
+                "exampleTranslation": "他们还更新了服务器响应，在可能的情况下提供更有用的信息，以便前端能显示正确的消息。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "adding short animations or highlighting the error message",
+                "partOfSpeech": "phrase",
+                "meaning": "添加简短动画或突出显示错误信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过动画或视觉效果增强错误信息的可见性和注意力。",
+                "example": "This led the team to consider adding short animations or highlighting the error message more clearly.",
+                "exampleTranslation": "这促使团队考虑添加简短动画或更清晰地突出显示错误信息。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t10",
+                "lemma": "add a short delay before dismissing the message",
+                "partOfSpeech": "phrase",
+                "meaning": "在关闭消息前添加短暂延迟",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指为确保用户有时间阅读错误提示，延迟其自动消失。",
+                "example": "They discussed whether to add a short delay before dismissing the message, so users would have time to read it.",
+                "exampleTranslation": "他们讨论是否在关闭消息前添加短暂延迟，以便用户有时间阅读。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t11",
+                "lemma": "clear, specific, and actionable",
+                "partOfSpeech": "phrase",
+                "meaning": "清晰、具体且可操作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述理想的错误信息应具备的三大特征：易懂、明确、能指导用户解决问题。",
+                "example": "First, error messages should be clear, specific, and actionable.",
+                "exampleTranslation": "首先，错误信息应当清晰、具体且可操作。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t12",
+                "lemma": "accessible and easy to translate",
+                "partOfSpeech": "phrase",
+                "meaning": "易于访问且便于翻译",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指错误信息应符合无障碍标准，并便于多语言本地化。",
+                "example": "Second, messages should be accessible and easy to translate.",
+                "exampleTranslation": "其次，消息应易于访问且便于翻译。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t13",
+                "lemma": "test error messages with real users",
+                "partOfSpeech": "phrase",
+                "meaning": "用真实用户测试错误信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调应通过实际用户测试，发现潜在理解障碍或信息缺失。",
+                "example": "Third, it is important to test error messages with real users, not just developers.",
+                "exampleTranslation": "第三，重要的是要用真实用户而不仅仅是开发者来测试错误信息。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t15",
+                "lemma": "work closely with product managers, support staff, and localization experts",
+                "partOfSpeech": "phrase",
+                "meaning": "与产品经理、支持人员和本地化专家紧密合作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调开发者需跨部门协作，深入理解用户需求和常见问题。",
+                "example": "Developers should work closely with product managers, support staff, and localization experts to understand user needs and common pain points.",
+                "exampleTranslation": "开发者应与产品经理、支持人员和本地化专家紧密合作，以了解用户需求和常见痛点。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t16",
+                "lemma": "provide guidance on how to resolve the problem",
+                "partOfSpeech": "phrase",
+                "meaning": "提供解决问题的指导",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指错误信息不仅说明问题，还应告诉用户如何修复。",
+                "example": "Messages should be clear, specific, and provide guidance on how to resolve the problem.",
+                "exampleTranslation": "消息应清晰、具体，并提供解决问题的指导。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t17",
+                "lemma": "Accessibility and localization should be considered from the start",
+                "partOfSpeech": "phrase",
+                "meaning": "无障碍和本地化应从一开始就考虑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调产品设计初期就要重视无障碍和多语言支持，而不是事后补充。",
+                "example": "Accessibility and localization should be considered from the start, not as an afterthought.",
+                "exampleTranslation": "无障碍和本地化应从一开始就考虑，而不是事后补充。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "recurring problem",
+                "partOfSpeech": "noun",
+                "meaning": "反复出现的问题",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指同一个问题多次发生，通常需要系统性解决。",
+                "example": "the support team noticed a recurring problem: users were often confused or frustrated by the error messages shown during file uploads.",
+                "exampleTranslation": "支持团队注意到一个反复出现的问题：用户在文件上传过程中经常被错误信息搞糊涂或感到沮丧。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "actionable",
+                "partOfSpeech": "adjective",
+                "meaning": "可操作的、能让用户采取行动的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指信息或建议具体明确，用户可以据此采取下一步措施。",
+                "example": "Lila suggested that the message should always be clear and actionable, but not hide all technical details.",
+                "exampleTranslation": "Lila建议提示信息应始终清晰且可操作，但不应完全隐藏技术细节。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "在多种选择之间权衡利弊",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在设计或决策过程中，不同方案各有优缺点，需要做出取舍。",
+                "example": "As the team refined their messages, they faced some trade-offs.",
+                "exampleTranslation": "在优化消息时，团队面临了一些权衡。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "overwhelm others",
+                "partOfSpeech": "phrase",
+                "meaning": "让其他人感到负担过重或难以应对",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述信息量过大或复杂度过高时，用户可能会感到困惑或压力。",
+                "example": "Making messages more detailed could help some users, but might overwhelm others.",
+                "exampleTranslation": "更详细的消息可能对部分用户有帮助，但也可能让其他用户感到负担。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "kept an eye on support tickets and user feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "密切关注支持工单和用户反馈",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示团队持续监控用户提交的问题和反馈，以评估改动效果。",
+                "example": "After the changes went live, the team kept an eye on support tickets and user feedback.",
+                "exampleTranslation": "改动上线后，团队密切关注支持工单和用户反馈。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "a small drop in upload-related support calls",
+                "partOfSpeech": "phrase",
+                "meaning": "与上传相关的支持电话略有减少",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指由于改进，用户因上传问题而寻求帮助的次数有所下降。",
+                "example": "In the first few weeks, they saw a small drop in upload-related support calls.",
+                "exampleTranslation": "在最初几周，他们观察到与上传相关的支持电话略有减少。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "struggled with file size limits or network problems",
+                "partOfSpeech": "phrase",
+                "meaning": "在文件大小限制或网络问题上遇到困难",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述用户在上传过程中仍然因文件过大或网络不佳而遇到障碍。",
+                "example": "However, a few users still struggled with file size limits or network problems.",
+                "exampleTranslation": "然而，仍有一些用户在文件大小限制或网络问题上遇到困难。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "better error messages helped",
+                "partOfSpeech": "phrase",
+                "meaning": "更好的错误信息起到了帮助作用",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调改进后的错误提示对用户体验有积极影响。",
+                "example": "The team realized that while better error messages helped, some issues required better documentation or even changes to the upload process itself.",
+                "exampleTranslation": "团队意识到，虽然更好的错误信息起到了帮助作用，但有些问题还需要更好的文档或对上传流程本身的改进。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "ignored error messages altogether",
+                "partOfSpeech": "phrase",
+                "meaning": "完全忽略错误信息",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某些用户在操作时直接无视了界面上的错误提示。",
+                "example": "They also discovered that some users ignored error messages altogether, especially if they were in a hurry.",
+                "exampleTranslation": "他们还发现，有些用户完全忽略了错误信息，尤其是在赶时间的时候。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t14",
+                "lemma": "monitor user feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "持续监控用户反馈",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队应定期收集和分析用户意见，以便及时调整产品。",
+                "example": "Trade-offs are always necessary, and it is important to monitor user feedback and be ready to make changes.",
+                "exampleTranslation": "权衡总是必要的，持续监控用户反馈并做好调整准备也很重要。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 在 ByteSpring 迎接新挑战"
+                  }
+                ],
+                "original": "## A New Challenge at ByteSpring"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在中型软件公司 ByteSpring，产品团队最近决定提升他们基于网页的文档管理系统的 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "user experience",
+                    "termId": "c0_t1",
+                    "meaning": "用户在使用产品或服务时的整体体验和感受",
+                    "sentence": "At ByteSpring, a mid-sized software company, the product team recently decided to improve the user experience of their web-based document management system.",
+                    "currentForm": "user experience"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。该系统允许用户上传文件进行存储和共享。但支持团队注意到一个 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "recurring problem",
+                    "termId": "c0_t2",
+                    "meaning": "反复出现的问题",
+                    "sentence": "However, the support team noticed a recurring problem: users were often confused or frustrated by the error messages shown during file uploads.",
+                    "currentForm": "recurring problem"
+                  },
+                  {
+                    "type": "text",
+                    "text": "：用户在文件上传过程中经常被错误提示搞糊涂或感到沮丧。有些人不明白上传失败的原因，另一些则直接放弃并致电支持部门寻求帮助。产品经理 Lila 要求开发团队调查并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "redesign the error messages",
+                    "termId": "c0_t3",
+                    "meaning": "重新设计错误提示信息",
+                    "sentence": "The product manager, Lila, asked the development team to investigate and redesign the error messages for file uploads.",
+                    "currentForm": "redesign the error messages"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以改善文件上传体验。"
+                  }
+                ],
+                "original": "At ByteSpring, a mid-sized software company, the product team recently decided to improve the user experience of their web-based document management system. The system allows users to upload files for storage and sharing. However, the support team noticed a recurring problem: users were often confused or frustrated by the error messages shown during file uploads. Some users did not understand why their upload failed, while others gave up and called support for help. The product manager, Lila, asked the development team to investigate and redesign the error messages for file uploads."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解问题领域"
+                  }
+                ],
+                "original": "## Understanding the Problem Space"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第一步是收集数据。Anil 带领的开发者们回顾了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "support tickets",
+                    "termId": "c0_t4",
+                    "meaning": "用户提交的技术支持请求单",
+                    "sentence": "The developers, led by Anil, reviewed support tickets and feedback logs.",
+                    "currentForm": "support tickets"
+                  },
+                  {
+                    "type": "text",
+                    "text": "和反馈日志。他们发现大多数投诉集中在几个类别：用户不知道文件是否过大、文件类型是否为 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "the file type was unsupported",
+                    "termId": "c0_t5",
+                    "meaning": "不被系统支持的文件类型",
+                    "sentence": "Users did not know if their file was too large, if the file type was unsupported, or if there was a network problem.",
+                    "currentForm": "unsupported file types"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，或者是否存在网络问题。有时，错误提示过于技术化，比如“HTTP 413: Payload Too Large”；有时又太模糊，例如“Upload failed”。"
+                  }
+                ],
+                "original": "The first step was to gather data. The developers, led by Anil, reviewed support tickets and feedback logs. They found that most complaints fell into a few categories. Users did not know if their file was too large, if the file type was unsupported, or if there was a network problem. Sometimes, the error messages were too technical, such as “HTTP 413: Payload Too Large,” or too vague, like “Upload failed.”"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anil 发现，当前的错误提示大多直接复制自 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "server responses",
+                    "termId": "c0_t6",
+                    "meaning": "服务器返回的信息或数据",
+                    "sentence": "Anil realized that the current error messages were mostly copied from server responses or default browser alerts.",
+                    "currentForm": "server responses"
+                  },
+                  {
+                    "type": "text",
+                    "text": "或浏览器默认警告，这些内容并未考虑终端用户的实际需求。团队一致认为，更好的错误提示可以 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "reduce support calls",
+                    "termId": "c0_t7",
+                    "meaning": "减少用户向技术支持部门的求助电话",
+                    "sentence": "The team agreed that better error messages could reduce support calls and make the product easier to use.",
+                    "currentForm": "reduce support calls"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让产品更易用。但他们也清楚，设计好的错误信息并不只是把技术术语换成友好语言那么简单。"
+                  }
+                ],
+                "original": "Anil realized that the current error messages were mostly copied from server responses or default browser alerts. These messages were not written with the end user in mind. The team agreed that better error messages could reduce support calls and make the product easier to use. However, they also knew that designing good error messages was not as simple as replacing technical terms with friendlier language."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 平衡清晰度与细节"
+                  }
+                ],
+                "original": "## Balancing Clarity and Detail"
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队首先列出了文件上传失败的常见原因，包括 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "file size limits",
+                    "termId": "c0_t8",
+                    "meaning": "文件大小限制",
+                    "sentence": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                    "currentForm": "file size limits"
+                  },
+                  {
+                    "type": "text",
+                    "text": "、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "unsupported file types",
+                    "termId": "c0_t5",
+                    "meaning": "不被系统支持的文件类型",
+                    "sentence": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                    "currentForm": "unsupported file types"
+                  },
+                  {
+                    "type": "text",
+                    "text": "、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "network interruptions",
+                    "termId": "c0_t9",
+                    "meaning": "网络中断",
+                    "sentence": "These included file size limits, unsupported file types, network interruptions, server errors, and permission issues.",
+                    "currentForm": "network interruptions"
+                  },
+                  {
+                    "type": "text",
+                    "text": "、服务器错误和权限问题。针对每种情况，他们讨论了用户需要哪些信息才能自行解决。例如，若文件过大，提示是否应明确指出实际大小和上限，还是会让用户信息过载？"
+                  }
+                ],
+                "original": "The team started by listing the most common reasons why a file upload might fail. These included file size limits, unsupported file types, network interruptions, server errors, and permission issues. For each case, they discussed what information the user needed to solve the problem themselves. For example, if a file was too large, should the message say exactly how big the file was and what the limit was? Or would that overwhelm the user?"
+              },
+              {
+                "id": "p0008",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还讨论了应包含多少 technical detail。有些用户，特别是 IT 专业人士，可能希望了解具体的 error code 或 server response；其他用户则可能会被这些内容困扰或吓到。Lila 建议消息应始终清晰且 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "actionable",
+                    "termId": "c0_t10",
+                    "meaning": "可操作的、能让用户采取行动的",
+                    "sentence": "Lila suggested that the message should always be clear and actionable, but not hide all technical details.",
+                    "currentForm": "actionable"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但不应完全隐藏 technical details。团队考虑仅在用户点击“Show details”时再展示更多内容。"
+                  }
+                ],
+                "original": "They also debated how much technical detail to include. Some users might appreciate knowing the exact error code or server response, especially if they were IT professionals. Others might find this confusing or alarming. Lila suggested that the message should always be clear and actionable, but not hide all technical details. The team considered showing more details only if the user clicked a “Show details” link."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 考虑无障碍与本地化"
+                  }
+                ],
+                "original": "## Considering Accessibility and Localization"
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个重要因素是 accessibility。团队希望确保不同能力的用户都能理解 error messages。他们查阅了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "Web Content Accessibility Guidelines (WCAG)",
+                    "termId": "c0_t11",
+                    "meaning": "网页内容无障碍指南",
+                    "sentence": "They checked the Web Content Accessibility Guidelines (WCAG) and realized that error messages should be easy to read, should not rely only on color, and should be announced by screen readers.",
+                    "currentForm": "Web Content Accessibility Guidelines (WCAG)"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，意识到 error messages 应易于阅读，不应仅依赖颜色，并能被 screen readers 朗读。这意味着不能只用红色文本提示错误，还要确保所有信息都用 plain language 表达。"
+                  }
+                ],
+                "original": "Another important factor was accessibility. The team wanted to make sure that error messages could be understood by users with different abilities. They checked the Web Content Accessibility Guidelines (WCAG) and realized that error messages should be easy to read, should not rely only on color, and should be announced by screen readers. This meant avoiding red text alone to signal errors, and making sure all messages were written in plain language."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "本地化也是团队关注的问题。ByteSpring 在多个国家有客户，因此错误信息需要翻译。团队与 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "localization manager",
+                    "termId": "c1_t1",
+                    "meaning": "负责产品或内容多语言翻译和本地化工作的管理者",
+                    "sentence": "The team worked with the localization manager, Mei, to review their draft messages.",
+                    "currentForm": "localization manager"
+                  },
+                  {
+                    "type": "text",
+                    "text": "梅一起审核了草稿。梅指出，某些英文短语如“Ooops!”或“Something went wrong”"
+                  },
+                  {
+                    "type": "term",
+                    "text": "did not translate well",
+                    "termId": "c1_t2",
+                    "meaning": "（某些表达）难以准确翻译到其他语言",
+                    "sentence": "or “Something went wrong,” did not translate well.",
+                    "currentForm": "did not translate well"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。她建议使用简单直接的句子，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "avoiding idioms",
+                    "termId": "c1_t3",
+                    "meaning": "避免使用成语或习惯用语",
+                    "sentence": "She recommended using simple, direct sentences and avoiding idioms.",
+                    "currentForm": "avoiding idioms"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，这样更易于翻译，也能减少非母语用户的困惑。"
+                  }
+                ],
+                "original": "Localization was also a concern. ByteSpring had customers in several countries, and the error messages needed to be translated. The team worked with the localization manager, Mei, to review their draft messages. Mei pointed out that some English phrases, like “Oops!” or “Something went wrong,” did not translate well. She recommended using simple, direct sentences and avoiding idioms. This would make translation easier and reduce confusion for non-native speakers."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 原型设计与消息测试"
+                  }
+                ],
+                "original": "## Prototyping and Testing Messages"
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "考虑到这些因素，团队为每种错误情况编写了消息草稿。例如，他们没有直接显示“HTTP 413: Payload Too Large”，而是写成“您的文件太大，最大文件大小为10MB”。对于不支持的文件类型，他们写道：“此文件类型不受支持，请上传 PDF、DOCX 或 JPG 文件。”遇到网络错误时，建议的消息是：“上传被中断，请检查您的网络连接并重试。”"
+                  }
+                ],
+                "original": "With these considerations in mind, the team wrote draft messages for each error case. For example, instead of “HTTP 413: Payload Too Large,” they wrote, “Your file is too large. The maximum file size is 10 MB.” For unsupported file types, they wrote, “This file type is not supported. Please upload a PDF, DOCX, or JPG file.” For network errors, they suggested, “The upload was interrupted. Please check your internet connection and try again.”"
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了测试这些 messages，团队创建了一个带有 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "simulated errors",
+                    "termId": "c1_t4",
+                    "meaning": "人为制造的错误情景，用于测试系统反应",
+                    "sentence": "To test these messages, the team created a prototype upload form with simulated errors.",
+                    "currentForm": "simulated errors"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的 prototype upload form。他们邀请其他部门同事尝试 uploading files，并反馈对 error messages 的理解。有些 testers 表示新消息更清晰，但仍有疑问。例如，有人问“如何查看文件大小？”，还有人询问是否可以 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "retry the upload",
+                    "termId": "c1_t5",
+                    "meaning": "重新尝试上传操作",
+                    "sentence": "Another asked if there was a way to retry the upload without starting over.",
+                    "currentForm": "retry the upload"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 而无需重新开始。"
+                  }
+                ],
+                "original": "To test these messages, the team created a prototype upload form with simulated errors. They asked colleagues from other departments to try uploading files and report how well they understood the error messages. Some testers said the new messages were much clearer, but a few still had questions. For example, one user asked, “How do I check the size of my file?” Another asked if there was a way to retry the upload without starting over."
+              },
+              {
+                "id": "p0015",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队意识到，即使 clear error messages 也无法解决所有问题。有时 users 还需要更多 guidance 或更好的 tools。他们添加了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "help article",
+                    "termId": "c1_t6",
+                    "meaning": "为用户提供帮助和指导的文章",
+                    "sentence": "They added a link to a help article on checking file sizes and considered adding a “Retry” button for failed uploads.",
+                    "currentForm": "help article"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 链接，帮助用户了解如何 checking file sizes，并考虑为上传失败增加“Retry”按钮。团队还讨论是否要在 upload button 附近直接展示 allowed file types，让用户提前知晓要求。"
+                  }
+                ],
+                "original": "The team realized that even clear error messages could not solve every problem. Sometimes, users needed more guidance or better tools. They added a link to a help article on checking file sizes and considered adding a “Retry” button for failed uploads. They also discussed whether to show the allowed file types near the upload button, so users would know before they tried to upload."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 权衡与不确定性"
+                  }
+                ],
+                "original": "## Trade-offs and Uncertainties"
+              },
+              {
+                "id": "p0017",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在不断完善 messages 内容的过程中，团队遇到了一些 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c1_t7",
+                    "meaning": "在多种选择之间权衡利弊",
+                    "sentence": "As the team refined their messages, they faced some trade-offs.",
+                    "currentForm": "trade-offs"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。消息越详细，对部分用户越有帮助，但也可能 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "overwhelm others",
+                    "termId": "c1_t8",
+                    "meaning": "让其他人感到负担过重或难以应对",
+                    "sentence": "Making messages more detailed could help some users, but might overwhelm others.",
+                    "currentForm": "overwhelm others"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。例如，showing the exact file size and limit 对部分人有用，但也可能让只关心下一步的用户分心。团队决定 main message 保持简洁，同时允许用户在需要时查看更多 details。"
+                  }
+                ],
+                "original": "As the team refined their messages, they faced some trade-offs. Making messages more detailed could help some users, but might overwhelm others. For example, showing the exact file size and limit could be useful, but might also distract users who just wanted to know what to do next. The team decided to keep the main message simple, but allow users to see more details if they wanted."
+              },
+              {
+                "id": "p0018",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个 trade-off 是一次性展示所有 possible errors，还是只显示一个。如果用户上传了一个既太大又格式错误的文件，系统应该同时提示两个问题，还是只显示第一个？虽然 showing all errors 可能更全面，但也可能让用户困惑。团队最终选择先显示最重要的 error，并在用户修正后及时更新提示。"
+                  }
+                ],
+                "original": "Another trade-off was between showing all possible errors at once or one at a time. If a user tried to upload a large file of the wrong type, should the system show both errors, or just the first one it found? Showing all errors might be more helpful, but could also be confusing. The team chose to show the most important error first, but to update the message if the user fixed one problem and tried again."
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队也不确定 users 对新 messages 的反应——他们是否觉得有帮助，还是仍然需要 support？因此，团队决定在新消息上线后持续 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor support tickets",
+                    "termId": "c1_t9",
+                    "meaning": "持续关注用户提交的支持请求",
+                    "sentence": "The team decided to monitor support tickets and feedback after the new messages were released.",
+                    "currentForm": "monitor support tickets"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 和 feedback，并计划通过 short survey 调查用户对 error messages 的理解情况。"
+                  }
+                ],
+                "original": "There were also uncertainties about how users would react to the new messages. Would they find them helpful, or would they still need support? The team decided to monitor support tickets and feedback after the new messages were released. They also planned to run a short survey asking users if the error messages were clear."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 实施与监控"
+                  }
+                ],
+                "original": "## Implementation and Monitoring"
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队在达成新错误信息方案后，与前端开发者合作，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "update the upload form",
+                    "termId": "c2_t1",
+                    "meaning": "更新上传表单",
+                    "sentence": "Once the team agreed on the new messages, they worked with the frontend developers to update the upload form.",
+                    "currentForm": "update the upload form"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们确保 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "error messages were shown in a consistent place",
+                    "termId": "c2_t2",
+                    "meaning": "错误信息显示在统一的位置",
+                    "sentence": "They made sure that error messages were shown in a consistent place, with clear formatting and accessible markup.",
+                    "currentForm": "error messages were shown in a consistent place"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，采用清晰的格式和无障碍标记。此外，团队还更新了服务器响应内容，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "provide more useful information",
+                    "termId": "c2_t3",
+                    "meaning": "提供更有用的信息",
+                    "sentence": "They also updated the server responses to provide more useful information when possible, so that the frontend could show the right message.",
+                    "currentForm": "provide more useful information"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以便前端能够准确展示合适的提示。"
+                  }
+                ],
+                "original": "Once the team agreed on the new messages, they worked with the frontend developers to update the upload form. They made sure that error messages were shown in a consistent place, with clear formatting and accessible markup. They also updated the server responses to provide more useful information when possible, so that the frontend could show the right message."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "上线后，团队 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "kept an eye on support tickets and user feedback",
+                    "termId": "c2_t4",
+                    "meaning": "密切关注支持工单和用户反馈",
+                    "sentence": "After the changes went live, the team kept an eye on support tickets and user feedback.",
+                    "currentForm": "kept an eye on support tickets and user feedback"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。头几周内，他们注意到 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "a small drop in upload-related support calls",
+                    "termId": "c2_t5",
+                    "meaning": "与上传相关的支持电话略有减少",
+                    "sentence": "In the first few weeks, they saw a small drop in upload-related support calls.",
+                    "currentForm": "a small drop in upload-related support calls"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。有用户表示新消息更易理解，但仍有一部分用户 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "struggled with file size limits or network problems",
+                    "termId": "c2_t6",
+                    "meaning": "在文件大小限制或网络问题上遇到困难",
+                    "sentence": "However, a few users still struggled with file size limits or network problems.",
+                    "currentForm": "struggled with file size limits or network problems"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队认识到，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "better error messages helped",
+                    "termId": "c2_t7",
+                    "meaning": "更好的错误信息起到了帮助作用",
+                    "sentence": "The team realized that while better error messages helped, some issues required better documentation or even changes to the upload process itself.",
+                    "currentForm": "better error messages helped"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但有些问题还需要更完善的文档或对上传流程本身的优化。"
+                  }
+                ],
+                "original": "After the changes went live, the team kept an eye on support tickets and user feedback. In the first few weeks, they saw a small drop in upload-related support calls. Some users commented that the new messages were easier to understand. However, a few users still struggled with file size limits or network problems. The team realized that while better error messages helped, some issues required better documentation or even changes to the upload process itself."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还发现，有些用户 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "ignored error messages altogether",
+                    "termId": "c2_t8",
+                    "meaning": "完全忽略错误信息",
+                    "sentence": "They also discovered that some users ignored error messages altogether, especially if they were in a hurry.",
+                    "currentForm": "ignored error messages altogether"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，尤其在赶时间时。这促使他们考虑 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "adding short animations or highlighting the error message",
+                    "termId": "c2_t9",
+                    "meaning": "添加简短动画或突出显示错误信息",
+                    "sentence": "This led the team to consider adding short animations or highlighting the error message more clearly.",
+                    "currentForm": "adding short animations or highlighting the error message"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 来增强提示的可见性。他们还讨论是否 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "add a short delay before dismissing the message",
+                    "termId": "c2_t10",
+                    "meaning": "在关闭消息前添加短暂延迟",
+                    "sentence": "They discussed whether to add a short delay before dismissing the message, so users would have time to read it.",
+                    "currentForm": "add a short delay before dismissing the message"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让用户有充足时间阅读。"
+                  }
+                ],
+                "original": "They also discovered that some users ignored error messages altogether, especially if they were in a hurry. This led the team to consider adding short animations or highlighting the error message more clearly. They discussed whether to add a short delay before dismissing the message, so users would have time to read it."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 经验总结与最佳实践"
+                  }
+                ],
+                "original": "## Lessons Learned and Best Practices"
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过本项目，ByteSpring 团队总结了多个关于文件上传错误信息设计的经验。首先，错误信息应 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "clear, specific, and actionable",
+                    "termId": "c2_t11",
+                    "meaning": "清晰、具体且可操作",
+                    "sentence": "First, error messages should be clear, specific, and actionable.",
+                    "currentForm": "clear, specific, and actionable"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，帮助用户明确问题和解决方法。其次，提示内容要 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "accessible and easy to translate",
+                    "termId": "c2_t12",
+                    "meaning": "易于访问且便于翻译",
+                    "sentence": "Second, messages should be accessible and easy to translate.",
+                    "currentForm": "accessible and easy to translate"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即采用通俗语言、避免术语，并遵循无障碍标准。"
+                  }
+                ],
+                "original": "Through this project, the ByteSpring team learned several lessons about designing useful error messages for file uploads. First, error messages should be clear, specific, and actionable. Users need to know what went wrong and what they can do to fix it. Second, messages should be accessible and easy to translate. This means using plain language, avoiding jargon, and following accessibility guidelines."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "test error messages with real users",
+                    "termId": "c2_t13",
+                    "meaning": "用真实用户测试错误信息",
+                    "sentence": "Third, it is important to test error messages with real users, not just developers.",
+                    "currentForm": "test error messages with real users"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 很重要，因为用户的期望和技术水平各异，测试反馈有助于发现理解障碍或信息缺失。第四，错误信息只是用户体验的一部分，有时还需更完善的文档、清晰的操作指引或功能改进。"
+                  }
+                ],
+                "original": "Third, it is important to test error messages with real users, not just developers. Users may have different expectations or levels of technical knowledge. Feedback from testing can reveal gaps in understanding or missing information. Fourth, error messages are just one part of the user experience. Sometimes, better documentation, clearer instructions, or improved features are needed to help users succeed."
+              },
+              {
+                "id": "p0027",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，团队认识到不存在适用于所有用户和场景的 perfect error message。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor user feedback",
+                    "termId": "c2_t14",
+                    "meaning": "持续监控用户反馈",
+                    "sentence": "Trade-offs are always necessary, and it is important to monitor user feedback and be ready to make changes.",
+                    "currentForm": "monitor user feedback"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 并随时准备调整是必要的。以用户需求为中心并保持 willingness to adapt，团队才能持续优化 file upload experience。"
+                  }
+                ],
+                "original": "Finally, the team learned that there is no perfect error message for every user or situation. Trade-offs are always necessary, and it is important to monitor user feedback and be ready to make changes. By focusing on the needs of the user and being willing to adapt, the team was able to make meaningful improvements to the file upload experience."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 开发者的实践建议"
+                  }
+                ],
+                "original": "## Takeaways for Developers"
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "设计实用的文件上传错误信息是一项需要深思熟虑和用户同理心的复杂任务。开发者应 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "work closely with product managers, support staff, and localization experts",
+                    "termId": "c2_t15",
+                    "meaning": "与产品经理、支持人员和本地化专家紧密合作",
+                    "sentence": "Developers should work closely with product managers, support staff, and localization experts to understand user needs and common pain points.",
+                    "currentForm": "work closely with product managers, support staff, and localization experts"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，深入理解用户需求和常见痛点。消息内容应清晰、具体，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "provide guidance on how to resolve the problem",
+                    "termId": "c2_t16",
+                    "meaning": "提供解决问题的指导",
+                    "sentence": "Messages should be clear, specific, and provide guidance on how to resolve the problem.",
+                    "currentForm": "provide guidance on how to resolve the problem"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Designing useful error messages for file uploads is a complex task that requires careful thought and user empathy. Developers should work closely with product managers, support staff, and localization experts to understand user needs and common pain points. Messages should be clear, specific, and provide guidance on how to resolve the problem."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": ""
+                  },
+                  {
+                    "type": "term",
+                    "text": "Accessibility and localization should be considered from the start",
+                    "termId": "c2_t17",
+                    "meaning": "无障碍和本地化应从一开始就考虑",
+                    "sentence": "Accessibility and localization should be considered from the start, not as an afterthought.",
+                    "currentForm": "Accessibility and localization should be considered from the start"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而不是事后补充。用真实用户测试消息有助于发现意外问题并优化设计。最后，开发者应牢记错误信息不仅是技术细节，更是用户体验的重要组成部分。投入时间优化错误信息，能降低支持成本、提升用户满意度，并打造更友好的产品。"
+                  }
+                ],
+                "original": "Accessibility and localization should be considered from the start, not as an afterthought. Testing messages with real users can reveal unexpected issues and help refine the design. Finally, developers should remember that error messages are not just technical details, but an important part of the user experience. By investing time in designing better error messages, teams can reduce support costs, improve user satisfaction, and build more user-friendly products."
+              },
+              {
+                "id": "p0031",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/tutorials/forms/validation/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-18T01:09:33.193Z",
+            "completionIds": [
+              "chatcmpl-EwGkkZWps9H9G0EDkg08ZVWq1TQEf",
+              "chatcmpl-EwGlLWg94PbNBjXMrrcRZkfIsksdt"
+            ],
+            "inputTokens": 21806,
+            "outputTokens": 8006
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 5,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "openai",
+          "model": "gpt-4.1-2025-04-14",
+          "completedAt": "2026-12-18T01:09:34.360Z",
+          "completionIds": [
+            "chatcmpl-EwGlRX60fgR1EGNfKCKnHVRB55s4A"
+          ],
+          "inputTokens": 7014,
+          "outputTokens": 31
+        }
+      }
     }
   ]
 }
