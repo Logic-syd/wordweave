@@ -1,0 +1,2777 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-18",
+  "publishedAt": "2026-12-18T01:06:44.179Z",
+  "articles": [
+    {
+      "id": "sample-daily-2026-12-18-1",
+      "title": "为 React 状态寻找单一事实来源",
+      "topic": "Finding a single source of truth for React state",
+      "sourceText": "## The Challenge at Blueberry Apps\n\nBlueberry Apps is a small software company that builds web dashboards for logistics clients. Their main product is a React-based application that tracks shipments in real time. The team is made up of five developers, each responsible for different parts of the app. Recently, they have noticed that their codebase is becoming harder to maintain. Bugs often appear when data changes in one part of the app but not in another. The team suspects that the problem is related to how they manage state.\n\n## Multiple Sources of State\n\nIn the early days of the project, the developers used local state in each component. For example, the shipment list had its own state, and the shipment detail view kept a separate copy. At first, this was fast and easy. But as the app grew, the same data was needed in many places. Developers started copying data between components or fetching it again from the server. This led to inconsistent displays and confusing bugs.\n\nThe team tried to fix these problems by introducing a context provider. They moved some state up to a higher level and shared it using React Context. However, not all developers agreed on what should be global and what should stay local. Over time, some data was still duplicated, and it was not always clear where the true value lived.\n\n## What Is a Single Source of Truth?\n\nThe developers heard about the concept of a \"single source of truth\" in state management. This means that each piece of data should have one place where it is stored and updated. All components that need this data should read it from this source. This idea promises to reduce bugs and make the code easier to understand. However, the team is unsure how to apply this principle in practice.\n\nThey wonder if they should use a global state library like Redux or Zustand. Some team members worry that this will make the code more complex. Others think that moving everything to global state could hurt performance or make the app harder to test. The team decides to investigate their options before making a decision.\n\n## Investigating the Current State Structure\n\nTo better understand the problem, the developers map out how state flows in their app. They discover that shipment data is fetched in the main dashboard component and passed down to child components. However, some child components also fetch or update shipment data on their own. This causes mismatches when the data changes in one place but not in another.\n\nThey also notice that some UI state, like which shipment is selected, is kept in local state. This seems to work well because only one component needs this information. But for data that is used in many places, the lack of a single source is causing confusion.\n\nThe team decides to run a small experiment. They pick one type of data—shipment status—and try to store it in only one place. They choose to keep it in the top-level dashboard component and pass it down as props. All updates to shipment status go through this component. After a week, they find that related bugs are easier to track and fix.\n\n## Trade-offs and Uncertainties\n\nWhile the experiment is promising, the developers see some trade-offs. Passing data down many levels of components can make the code harder to read. Some components receive props they do not use, just to pass them further down. This \"prop drilling\" becomes a problem as the app grows.\n\nThey also worry about performance. If the top-level state changes, all components that receive the data as props will re-render. This could make the app slower, especially if the state is large or changes often.\n\nThe team considers using React Context to avoid prop drilling. Context allows any component to access shared state without passing it through every level. However, they learn that context updates can also cause unnecessary re-renders if not used carefully. They are unsure if this will solve their problems or create new ones.\n\n## Making a Decision\n\nAfter discussing the options, the team decides to use a mix of strategies. For data that is truly global, like the list of shipments, they use a context provider at a high level. They make sure that all updates go through this provider, so there is one source of truth. For UI state that is only needed in one component, they keep it local.\n\nThey also agree to avoid duplicating data in multiple places. If a component needs to update global data, it calls a function provided by the context. This keeps the logic in one place and makes it easier to debug.\n\nThe team writes documentation to explain where each piece of state should live. They review each other's code to make sure the rules are followed. Over time, they find that the codebase becomes easier to maintain, and bugs related to state are less common.\n\n## Takeaways for Other Teams\n\nFinding a single source of truth for React state is not always easy. It requires careful thinking about which data is global and which is local. There are trade-offs between simplicity, performance, and maintainability. Passing state down as props is simple but can lead to prop drilling. Using context can help, but it must be used carefully to avoid performance issues.\n\nTeams should start by mapping out how state flows in their app. They should try to store each piece of data in only one place and avoid duplicating it. For global data, a context provider or a state management library can help. For local data, keeping it in the component is often best.\n\nIt is important to review and document state management decisions. This helps new team members understand where to find and update data. Regular code reviews can catch mistakes before they become bugs.\n\nNo solution is perfect for every app. Teams should be ready to adjust their approach as the app grows and changes. By focusing on a single source of truth, developers can reduce bugs and make their code easier to understand and maintain.\n\nIn the end, the best state structure is the one that fits the team's needs and the app's complexity. Careful planning and clear rules are the keys to success.\n\nFurther reading: [Official documentation](https://react.dev/learn/choosing-the-state-structure).",
+      "references": [
+        "https://react.dev/learn/choosing-the-state-structure"
+      ],
+      "sourceProcessing": {
+        "provider": "openai",
+        "model": "gpt-4.1-2025-04-14",
+        "completedAt": "2026-12-18T01:04:35.616Z",
+        "completionIds": [
+          "chatcmpl-EwGgPyFRzFd0fvBEM8wctN304CyRR"
+        ],
+        "inputTokens": 367,
+        "outputTokens": 1257
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "React 状态管理的权衡与实践",
+            "terms": [
+              {
+                "id": "c0_t7",
+                "lemma": "context provider",
+                "partOfSpeech": "noun",
+                "meaning": "上下文提供器",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在 React 中用于跨组件共享状态的机制。",
+                "example": "The team tried to fix these problems by introducing a context provider.",
+                "exampleTranslation": "团队尝试通过引入上下文提供器来解决这些问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "React Context",
+                "partOfSpeech": "noun",
+                "meaning": "React 上下文",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "React 提供的用于组件树中传递数据的机制，避免多层传递 props。",
+                "example": "They moved some state up to a higher level and shared it using React Context.",
+                "exampleTranslation": "他们将部分状态提升到更高层级，并通过 React Context 共享。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t12",
+                "lemma": "global state library",
+                "partOfSpeech": "noun",
+                "meaning": "全局状态库",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "如 Redux、Zustand 等用于管理整个应用状态的库。",
+                "example": "They wonder if they should use a global state library like Redux or Zustand.",
+                "exampleTranslation": "他们在考虑是否应该使用 Redux 或 Zustand 这样的全局状态库。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t18",
+                "lemma": "pass it down as props",
+                "partOfSpeech": "phrase",
+                "meaning": "通过 props 向下传递",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指 React 中父组件将数据通过 props 传递给子组件。",
+                "example": "They choose to keep it in the top-level dashboard component and pass it down as props.",
+                "exampleTranslation": "他们选择将其保存在顶层仪表盘组件，并通过 props 向下传递。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "re-render",
+                "partOfSpeech": "verb",
+                "meaning": "重新渲染，指组件因数据变化而再次渲染",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在 React 等前端框架中，组件因状态或属性变化而重新执行渲染逻辑。",
+                "example": "If the top-level state changes, all components that receive the data as props will re-render.",
+                "exampleTranslation": "如果顶层状态发生变化，所有接收该数据的组件都会重新渲染。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "context provider",
+                "partOfSpeech": "noun",
+                "meaning": "上下文提供者，React 中用于共享全局状态的组件",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在 React 中，Context Provider 用于为组件树下的所有组件提供共享数据。",
+                "example": "For data that is truly global, like the list of shipments, they use a context provider at a high level.",
+                "exampleTranslation": "对于真正全局的数据，比如货运列表，他们在高层使用 context provider。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "single source of truth",
+                "partOfSpeech": "phrase",
+                "meaning": "唯一数据源，指所有数据只存储在一个地方",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在状态管理中，所有数据都应有唯一的存储位置，避免多处冗余和不一致。",
+                "example": "They make sure that all updates go through this provider, so there is one source of truth.",
+                "exampleTranslation": "他们确保所有更新都通过这个 provider，这样就有了唯一的数据源。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "state management",
+                "partOfSpeech": "noun",
+                "meaning": "状态管理，指应用中对数据状态的组织与维护",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在应用开发中，如何组织、存储和更新数据状态的整体方案。",
+                "example": "It is important to review and document state management decisions.",
+                "exampleTranslation": "对状态管理的决策进行回顾和文档记录非常重要。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t13",
+                "lemma": "hurt performance",
+                "partOfSpeech": "phrase",
+                "meaning": "影响性能",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某种做法可能导致应用运行速度变慢或资源消耗增加。",
+                "example": "Others think that moving everything to global state could hurt performance or make the app harder to test.",
+                "exampleTranslation": "其他成员认为将所有内容都放到全局状态可能影响性能或让应用更难测试。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## Blueberry Apps 面临的挑战"
+                  }
+                ],
+                "original": "## The Challenge at Blueberry Apps"
+              },
+              {
+                "id": "p0002",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Blueberry Apps 是一家小型软件公司，专门为物流客户开发网页仪表盘。他们的核心产品是一个基于 React 的应用，可实时追踪货运。团队由五名开发者组成，每个人负责不同的 app 部分。最近，他们发现代码库变得难以维护。当应用某一部分数据发生变化而另一部分未同步时，常常会出现 bug。团队怀疑这些问题与他们如何管理状态有关。"
+                  }
+                ],
+                "original": "Blueberry Apps is a small software company that builds web dashboards for logistics clients. Their main product is a React-based application that tracks shipments in real time. The team is made up of five developers, each responsible for different parts of the app. Recently, they have noticed that their codebase is becoming harder to maintain. Bugs often appear when data changes in one part of the app but not in another. The team suspects that the problem is related to how they manage state."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 多重状态来源"
+                  }
+                ],
+                "original": "## Multiple Sources of State"
+              },
+              {
+                "id": "p0004",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "项目初期，开发者在每个组件中都使用本地状态。比如货运列表和详情视图各自维护自己的状态。这样做一开始很简单高效。但随着应用扩展，相同数据在多个地方都需要用到。开发者开始在组件间复制数据，或重新从服务器获取数据。这导致显示不一致和难以排查的 bug。"
+                  }
+                ],
+                "original": "In the early days of the project, the developers used local state in each component. For example, the shipment list had its own state, and the shipment detail view kept a separate copy. At first, this was fast and easy. But as the app grew, the same data was needed in many places. Developers started copying data between components or fetching it again from the server. This led to inconsistent displays and confusing bugs."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队尝试通过引入 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "context provider",
+                    "termId": "c0_t7",
+                    "meaning": "上下文提供器",
+                    "sentence": "The team tried to fix these problems by introducing a context provider."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 解决这些问题。他们将部分状态提升到更高层，并利用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "React Context",
+                    "termId": "c0_t8",
+                    "meaning": "React 上下文",
+                    "sentence": "They moved some state up to a higher level and shared it using React Context."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 共享。但并非所有开发者都认同哪些数据应为全局、哪些应保持本地。结果，部分数据仍然被重复存储，真实数据源也变得模糊不清。"
+                  }
+                ],
+                "original": "The team tried to fix these problems by introducing a context provider. They moved some state up to a higher level and shared it using React Context. However, not all developers agreed on what should be global and what should stay local. Over time, some data was still duplicated, and it was not always clear where the true value lived."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 什么是唯一数据源？"
+                  }
+                ],
+                "original": "## What Is a Single Source of Truth?"
+              },
+              {
+                "id": "p0007",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发者们了解到状态管理中的唯一数据源概念。也就是说，每份数据应只在一个地方存储和更新，所有需要这些数据的组件都应从这个源读取。这个理念有望减少 bug，让代码更易理解。但团队还不确定如何在实践中应用这一原则。"
+                  }
+                ],
+                "original": "The developers heard about the concept of a \"single source of truth\" in state management. This means that each piece of data should have one place where it is stored and updated. All components that need this data should read it from this source. This idea promises to reduce bugs and make the code easier to understand. However, the team is unsure how to apply this principle in practice."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们在考虑是否要用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "global state library",
+                    "termId": "c0_t12",
+                    "meaning": "全局状态库",
+                    "sentence": "They wonder if they should use a global state library like Redux or Zustand."
+                  },
+                  {
+                    "type": "text",
+                    "text": "（如 Redux 或 Zustand）。有些成员担心这样会让代码更复杂。另一些人认为把所有内容都放到全局状态可能 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "hurt performance",
+                    "termId": "c0_t13",
+                    "meaning": "影响性能",
+                    "sentence": "Others think that moving everything to global state could hurt performance or make the app harder to test."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 或让应用更难测试。团队决定在做决定前先调研各种方案。"
+                  }
+                ],
+                "original": "They wonder if they should use a global state library like Redux or Zustand. Some team members worry that this will make the code more complex. Others think that moving everything to global state could hurt performance or make the app harder to test. The team decides to investigate their options before making a decision."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查当前状态结构"
+                  }
+                ],
+                "original": "## Investigating the Current State Structure"
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了更好地理解问题，开发者梳理了应用中的状态流动。他们发现，货运数据是在主仪表盘组件获取的，并传递给子组件。但有些子组件也会自己获取或更新货运数据，导致数据在某处变化但其他地方未同步时出现不一致。"
+                  }
+                ],
+                "original": "To better understand the problem, the developers map out how state flows in their app. They discover that shipment data is fetched in the main dashboard component and passed down to child components. However, some child components also fetch or update shipment data on their own. This causes mismatches when the data changes in one place but not in another."
+              },
+              {
+                "id": "p0011",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们还注意到，像选中哪个货运这样的 UI 状态被保存在本地状态中，因为只有一个组件需要这类信息，这样做效果不错。但对于多处使用的数据，缺乏唯一数据源就会导致混乱。"
+                  }
+                ],
+                "original": "They also notice that some UI state, like which shipment is selected, is kept in local state. This seems to work well because only one component needs this information. But for data that is used in many places, the lack of a single source is causing confusion."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队决定做一个小实验。他们选定“货运状态”这一类数据，尝试只存储在一个地方。他们选择将其保存在顶层仪表盘组件，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "pass it down as props",
+                    "termId": "c0_t18",
+                    "meaning": "通过 props 向下传递",
+                    "sentence": "They choose to keep it in the top-level dashboard component and pass it down as props."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。所有货运状态的更新都经过该组件。一周后，他们发现相关 bug 更容易追踪和修复。"
+                  }
+                ],
+                "original": "The team decides to run a small experiment. They pick one type of data—shipment status—and try to store it in only one place. They choose to keep it in the top-level dashboard component and pass it down as props. All updates to shipment status go through this component. After a week, they find that related bugs are easier to track and fix."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 权衡与不确定性"
+                  }
+                ],
+                "original": "## Trade-offs and Uncertainties"
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "虽然这个实验很有前景，但开发者们也发现了一些权衡。将数据逐层传递给多个组件会让代码更难阅读。有些组件仅仅是为了继续传递 props 而接收了自己并不需要的数据。随着应用规模扩大，这种属性穿透会成为问题。"
+                  }
+                ],
+                "original": "While the experiment is promising, the developers see some trade-offs. Passing data down many levels of components can make the code harder to read. Some components receive props they do not use, just to pass them further down. This \"prop drilling\" becomes a problem as the app grows."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们也担心性能问题。如果顶层状态发生变化，所有接收该数据的组件都会 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "re-render",
+                    "termId": "c1_t4",
+                    "meaning": "重新渲染，指组件因数据变化而再次渲染",
+                    "sentence": "If the top-level state changes, all components that receive the data as props will re-render.",
+                    "currentForm": "re-render",
+                    "grammarNote": "动词"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。尤其当状态很大或变化频繁时，这可能让应用变慢。"
+                  }
+                ],
+                "original": "They also worry about performance. If the top-level state changes, all components that receive the data as props will re-render. This could make the app slower, especially if the state is large or changes often."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队考虑使用 React Context 来避免 prop drilling。Context 允许任何组件访问共享状态，无需逐层传递。但他们了解到，如果使用不当，context 的更新也可能导致不必要的重新渲染。他们还不确定这是否能解决现有问题，还是会带来新的挑战。"
+                  }
+                ],
+                "original": "The team considers using React Context to avoid prop drilling. Context allows any component to access shared state without passing it through every level. However, they learn that context updates can also cause unnecessary re-renders if not used carefully. They are unsure if this will solve their problems or create new ones."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 做决策"
+                  }
+                ],
+                "original": "## Making a Decision"
+              },
+              {
+                "id": "p0018",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过讨论，团队决定采用多种策略结合的方式。对于真正全局的数据，比如货运列表，他们在高层使用 context provider。所有更新都通过这个 provider，这样就有了唯一数据源。对于只在单个组件中需要的 UI 状态，则保持本地管理。"
+                  }
+                ],
+                "original": "After discussing the options, the team decides to use a mix of strategies. For data that is truly global, like the list of shipments, they use a context provider at a high level. They make sure that all updates go through this provider, so there is one source of truth. For UI state that is only needed in one component, they keep it local."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们还一致同意避免在多个地方重复存储数据。如果某个组件需要更新全局数据，就调用 context 提供的函数。这样可以让逻辑集中，调试也更方便。"
+                  }
+                ],
+                "original": "They also agree to avoid duplicating data in multiple places. If a component needs to update global data, it calls a function provided by the context. This keeps the logic in one place and makes it easier to debug."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队编写了文档，说明每个状态应该存放在哪里。他们还会互相检查代码，确保大家都遵循这些规则。随着时间推移，他们发现代码库更易维护，状态相关的 bug 也变少了。"
+                  }
+                ],
+                "original": "The team writes documentation to explain where each piece of state should live. They review each other's code to make sure the rules are followed. Over time, they find that the codebase becomes easier to maintain, and bugs related to state are less common."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 给其他团队的启示"
+                  }
+                ],
+                "original": "## Takeaways for Other Teams"
+              },
+              {
+                "id": "p0022",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 React 中找到唯一数据源并不容易。需要仔细思考哪些数据是全局的，哪些是局部的。在简洁性、性能和可维护性之间存在权衡。通过 props 传递状态虽然简单，但容易导致属性穿透。使用 context 可以帮助，但必须注意避免性能问题。"
+                  }
+                ],
+                "original": "Finding a single source of truth for React state is not always easy. It requires careful thinking about which data is global and which is local. There are trade-offs between simplicity, performance, and maintainability. Passing state down as props is simple but can lead to prop drilling. Using context can help, but it must be used carefully to avoid performance issues."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队应首先梳理应用中状态的流向。每一份数据最好只存储在一个地方，避免重复。对于全局数据，可以用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "context provider",
+                    "termId": "c1_t5",
+                    "meaning": "上下文提供者，React 中用于共享全局状态的组件",
+                    "sentence": "For global data, a context provider or a state management library can help.",
+                    "currentForm": "context provider",
+                    "grammarNote": "名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 或状态管理库。局部数据则建议保留在组件内部。"
+                  }
+                ],
+                "original": "Teams should start by mapping out how state flows in their app. They should try to store each piece of data in only one place and avoid duplicating it. For global data, a context provider or a state management library can help. For local data, keeping it in the component is often best."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "回顾和记录 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "state management",
+                    "termId": "c1_t7",
+                    "meaning": "状态管理，指应用中对数据状态的组织与维护",
+                    "sentence": "It is important to review and document state management decisions.",
+                    "currentForm": "state management",
+                    "grammarNote": "名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 决策非常重要。这能帮助新成员理解数据的存放和更新位置。定期代码评审可以在 bug 出现前发现问题。"
+                  }
+                ],
+                "original": "It is important to review and document state management decisions. This helps new team members understand where to find and update data. Regular code reviews can catch mistakes before they become bugs."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "没有哪种方案适用于所有应用。团队应随着应用的发展随时调整方法。专注于 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "single source of truth",
+                    "termId": "c1_t6",
+                    "meaning": "唯一数据源，指所有数据只存储在一个地方",
+                    "sentence": "By focusing on a single source of truth, developers can reduce bugs and make their code easier to understand and maintain.",
+                    "currentForm": "single source of truth",
+                    "grammarNote": "短语"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，有助于减少 bug，让代码更易理解和维护。"
+                  }
+                ],
+                "original": "No solution is perfect for every app. Teams should be ready to adjust their approach as the app grows and changes. By focusing on a single source of truth, developers can reduce bugs and make their code easier to understand and maintain."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，最合适的状态结构是能满足团队需求和应用复杂度的那一种。细致的规划和明确的规则是成功的关键。"
+                  }
+                ],
+                "original": "In the end, the best state structure is the one that fits the team's needs and the app's complexity. Careful planning and clear rules are the keys to success."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://react.dev/learn/choosing-the-state-structure)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://react.dev/learn/choosing-the-state-structure)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-18T01:06:31.794Z",
+            "completionIds": [
+              "chatcmpl-EwGhlhDQQGrTLsxkvpBft9sM6M6lY",
+              "chatcmpl-EwGiQEHjjLh4G3UfHnNcXTozMp0tg"
+            ],
+            "inputTokens": 19093,
+            "outputTokens": 7070
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "React 状态管理的权衡与实践",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "web dashboards",
+                "partOfSpeech": "noun",
+                "meaning": "用于展示和监控数据的网页仪表盘",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在浏览器中为用户提供数据可视化和操作界面的应用页面，常用于企业管理。",
+                "example": "Blueberry Apps is a small software company that builds web dashboards for logistics clients.",
+                "exampleTranslation": "Blueberry Apps 是一家为物流客户开发网页仪表盘的小型软件公司。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "React-based application",
+                "partOfSpeech": "noun",
+                "meaning": "基于 React 框架开发的应用程序",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指使用 React 前端库构建的 web 应用，通常具有组件化和响应式特点。",
+                "example": "Their main product is a React-based application that tracks shipments in real time.",
+                "exampleTranslation": "他们的主要产品是一个基于 React 的实时跟踪货运的应用程序。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "codebase is becoming harder to maintain",
+                "partOfSpeech": "phrase",
+                "meaning": "代码库变得难以维护",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "形容随着项目发展，代码结构变复杂，修改和修复变得困难。",
+                "example": "Recently, they have noticed that their codebase is becoming harder to maintain.",
+                "exampleTranslation": "最近，他们注意到代码库变得越来越难维护。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "manage state",
+                "partOfSpeech": "verb",
+                "meaning": "管理应用中的状态数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在前端开发中，如何存储、更新和同步组件间的数据。",
+                "example": "The team suspects that the problem is related to how they manage state.",
+                "exampleTranslation": "团队怀疑问题与他们如何管理状态有关。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "local state",
+                "partOfSpeech": "noun",
+                "meaning": "组件内的本地状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在 React 等框架中，状态只在单个组件内部维护，不与其他组件共享。",
+                "example": "In the early days of the project, the developers used local state in each component.",
+                "exampleTranslation": "项目初期，开发者在每个组件中都使用本地状态。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "copying data between components",
+                "partOfSpeech": "phrase",
+                "meaning": "在组件之间复制数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指不同组件间手动传递或复制相同的数据，容易导致不一致。",
+                "example": "Developers started copying data between components or fetching it again from the server.",
+                "exampleTranslation": "开发者开始在组件间复制数据，或重新从服务器获取。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "context provider",
+                "partOfSpeech": "noun",
+                "meaning": "上下文提供器",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在 React 中用于跨组件共享状态的机制。",
+                "example": "The team tried to fix these problems by introducing a context provider.",
+                "exampleTranslation": "团队尝试通过引入上下文提供器来解决这些问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "React Context",
+                "partOfSpeech": "noun",
+                "meaning": "React 上下文",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "React 提供的用于组件树中传递数据的机制，避免多层传递 props。",
+                "example": "They moved some state up to a higher level and shared it using React Context.",
+                "exampleTranslation": "他们将部分状态提升到更高层级，并通过 React Context 共享。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "single source of truth",
+                "partOfSpeech": "noun",
+                "meaning": "唯一数据源",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指每份数据只在一个地方存储和更新，所有需要的地方都从这里读取。",
+                "example": "The developers heard about the concept of a \"single source of truth\" in state management.",
+                "exampleTranslation": "开发者听说了状态管理中的“唯一数据源”概念。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "read it from this source",
+                "partOfSpeech": "phrase",
+                "meaning": "从该数据源读取数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指所有组件都应从唯一的数据源获取需要的数据，避免冗余。",
+                "example": "All components that need this data should read it from this source.",
+                "exampleTranslation": "所有需要这些数据的组件都应从这个源读取。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t12",
+                "lemma": "global state library",
+                "partOfSpeech": "noun",
+                "meaning": "全局状态库",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "如 Redux、Zustand 等用于管理整个应用状态的库。",
+                "example": "They wonder if they should use a global state library like Redux or Zustand.",
+                "exampleTranslation": "他们在考虑是否应该使用 Redux 或 Zustand 这样的全局状态库。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t14",
+                "lemma": "map out how state flows",
+                "partOfSpeech": "phrase",
+                "meaning": "梳理状态流动路径",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指分析和记录应用中状态是如何传递和变化的。",
+                "example": "To better understand the problem, the developers map out how state flows in their app.",
+                "exampleTranslation": "为了更好地理解问题，开发者梳理了应用中状态的流动路径。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t15",
+                "lemma": "passed down to child components",
+                "partOfSpeech": "phrase",
+                "meaning": "传递给子组件",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指父组件通过 props 向下传递数据给子组件。",
+                "example": "They discover that shipment data is fetched in the main dashboard component and passed down to child components.",
+                "exampleTranslation": "他们发现货运数据是在主仪表盘组件中获取的，然后传递给子组件。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t16",
+                "lemma": "kept in local state",
+                "partOfSpeech": "phrase",
+                "meaning": "保存在本地状态中",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某些数据只在当前组件内部维护，不与外部共享。",
+                "example": "They also notice that some UI state, like which shipment is selected, is kept in local state.",
+                "exampleTranslation": "他们还注意到一些 UI 状态（如选中的货运）被保存在本地状态中。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t17",
+                "lemma": "lack of a single source",
+                "partOfSpeech": "phrase",
+                "meaning": "缺乏唯一数据源",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指同一份数据在多个地方分散存储，导致混乱和错误。",
+                "example": "But for data that is used in many places, the lack of a single source is causing confusion.",
+                "exampleTranslation": "但对于多处使用的数据，缺乏唯一数据源导致了混乱。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t18",
+                "lemma": "pass it down as props",
+                "partOfSpeech": "phrase",
+                "meaning": "通过 props 向下传递",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指 React 中父组件将数据通过 props 传递给子组件。",
+                "example": "They choose to keep it in the top-level dashboard component and pass it down as props.",
+                "exampleTranslation": "他们选择将其保存在顶层仪表盘组件，并通过 props 向下传递。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "Passing data down many levels of components",
+                "partOfSpeech": "phrase",
+                "meaning": "将数据逐层传递给多个组件",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述在组件树中，数据需要从父组件一层层传递到子组件的过程。",
+                "example": "Passing data down many levels of components can make the code harder to read.",
+                "exampleTranslation": "将数据逐层传递给多个组件会让代码更难阅读。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "prop drilling",
+                "partOfSpeech": "noun",
+                "meaning": "属性穿透，指为传递数据而在多层组件间不断传递 props 的现象",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在 React 中，为了让深层组件获得数据，不得不一层层传递 props，这种现象称为 prop drilling。",
+                "example": "This \"prop drilling\" becomes a problem as the app grows.",
+                "exampleTranslation": "随着应用规模扩大，这种“属性穿透”会成为问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "re-render",
+                "partOfSpeech": "verb",
+                "meaning": "重新渲染，指组件因数据变化而再次渲染",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在 React 等前端框架中，组件因状态或属性变化而重新执行渲染逻辑。",
+                "example": "If the top-level state changes, all components that receive the data as props will re-render.",
+                "exampleTranslation": "如果顶层状态发生变化，所有接收该数据的组件都会重新渲染。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "context provider",
+                "partOfSpeech": "noun",
+                "meaning": "上下文提供者，React 中用于共享全局状态的组件",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在 React 中，Context Provider 用于为组件树下的所有组件提供共享数据。",
+                "example": "For data that is truly global, like the list of shipments, they use a context provider at a high level.",
+                "exampleTranslation": "对于真正全局的数据，比如货运列表，他们在高层使用 context provider。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "single source of truth",
+                "partOfSpeech": "phrase",
+                "meaning": "唯一数据源，指所有数据只存储在一个地方",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在状态管理中，所有数据都应有唯一的存储位置，避免多处冗余和不一致。",
+                "example": "They make sure that all updates go through this provider, so there is one source of truth.",
+                "exampleTranslation": "他们确保所有更新都通过这个 provider，这样就有了唯一的数据源。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "state management",
+                "partOfSpeech": "noun",
+                "meaning": "状态管理，指应用中对数据状态的组织与维护",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在应用开发中，如何组织、存储和更新数据状态的整体方案。",
+                "example": "It is important to review and document state management decisions.",
+                "exampleTranslation": "对状态管理的决策进行回顾和文档记录非常重要。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "apply this principle in practice",
+                "partOfSpeech": "phrase",
+                "meaning": "在实际中应用这一原则",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指将理论上的最佳实践真正落地到项目开发中。",
+                "example": "However, the team is unsure how to apply this principle in practice.",
+                "exampleTranslation": "然而，团队不确定如何在实践中应用这一原则。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t13",
+                "lemma": "hurt performance",
+                "partOfSpeech": "phrase",
+                "meaning": "影响性能",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某种做法可能导致应用运行速度变慢或资源消耗增加。",
+                "example": "Others think that moving everything to global state could hurt performance or make the app harder to test.",
+                "exampleTranslation": "其他成员认为将所有内容都放到全局状态可能影响性能或让应用更难测试。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "权衡，指在多个目标之间需要做出取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述在实现方案时，不同目标之间需要做出取舍的情况。",
+                "example": "While the experiment is promising, the developers see some trade-offs.",
+                "exampleTranslation": "虽然实验很有前景，但开发者们看到了一些权衡。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## Blueberry Apps 面临的挑战"
+                  }
+                ],
+                "original": "## The Challenge at Blueberry Apps"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Blueberry Apps 是一家小型软件公司，专门为物流客户开发 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "web dashboards",
+                    "termId": "c0_t1",
+                    "meaning": "用于展示和监控数据的网页仪表盘",
+                    "sentence": "Blueberry Apps is a small software company that builds web dashboards for logistics clients."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们的核心产品是一个 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "React-based application",
+                    "termId": "c0_t2",
+                    "meaning": "基于 React 框架开发的应用程序",
+                    "sentence": "Their main product is a React-based application that tracks shipments in real time."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，可实时追踪货运。团队由五名开发者组成，每个人负责不同的 app 部分。最近，他们发现 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "codebase is becoming harder to maintain",
+                    "termId": "c0_t3",
+                    "meaning": "代码库变得难以维护",
+                    "sentence": "Recently, they have noticed that their codebase is becoming harder to maintain."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。当应用某一部分数据发生变化而另一部分未同步时，常常会出现 bug。团队怀疑这些问题与他们如何 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "manage state",
+                    "termId": "c0_t4",
+                    "meaning": "管理应用中的状态数据",
+                    "sentence": "The team suspects that the problem is related to how they manage state."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 有关。"
+                  }
+                ],
+                "original": "Blueberry Apps is a small software company that builds web dashboards for logistics clients. Their main product is a React-based application that tracks shipments in real time. The team is made up of five developers, each responsible for different parts of the app. Recently, they have noticed that their codebase is becoming harder to maintain. Bugs often appear when data changes in one part of the app but not in another. The team suspects that the problem is related to how they manage state."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 多重状态来源"
+                  }
+                ],
+                "original": "## Multiple Sources of State"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "项目初期，开发者在每个组件中都使用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "local state",
+                    "termId": "c0_t5",
+                    "meaning": "组件内的本地状态",
+                    "sentence": "In the early days of the project, the developers used local state in each component."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。比如货运列表和详情视图各自维护自己的状态。这样做一开始很简单高效。但随着应用扩展，相同数据在多个地方都需要用到。开发者开始 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "copying data between components",
+                    "termId": "c0_t6",
+                    "meaning": "在组件之间复制数据",
+                    "sentence": "Developers started copying data between components or fetching it again from the server."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，或重新从服务器获取数据。这导致显示不一致和难以排查的 bug。"
+                  }
+                ],
+                "original": "In the early days of the project, the developers used local state in each component. For example, the shipment list had its own state, and the shipment detail view kept a separate copy. At first, this was fast and easy. But as the app grew, the same data was needed in many places. Developers started copying data between components or fetching it again from the server. This led to inconsistent displays and confusing bugs."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队尝试通过引入 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "context provider",
+                    "termId": "c0_t7",
+                    "meaning": "上下文提供器",
+                    "sentence": "The team tried to fix these problems by introducing a context provider."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 解决这些问题。他们将部分状态提升到更高层，并利用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "React Context",
+                    "termId": "c0_t8",
+                    "meaning": "React 上下文",
+                    "sentence": "They moved some state up to a higher level and shared it using React Context."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 共享。但并非所有开发者都认同哪些数据应为全局、哪些应保持本地。结果，部分数据仍然被重复存储，真实数据源也变得模糊不清。"
+                  }
+                ],
+                "original": "The team tried to fix these problems by introducing a context provider. They moved some state up to a higher level and shared it using React Context. However, not all developers agreed on what should be global and what should stay local. Over time, some data was still duplicated, and it was not always clear where the true value lived."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 什么是唯一数据源？"
+                  }
+                ],
+                "original": "## What Is a Single Source of Truth?"
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发者们了解到状态管理中的 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "single source of truth",
+                    "termId": "c0_t9",
+                    "meaning": "唯一数据源",
+                    "sentence": "The developers heard about the concept of a \"single source of truth\" in state management."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 概念。也就是说，每份数据应只在一个地方存储和更新，所有需要这些数据的组件都应 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "read it from this source",
+                    "termId": "c0_t10",
+                    "meaning": "从该数据源读取数据",
+                    "sentence": "All components that need this data should read it from this source."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这个理念有望减少 bug，让代码更易理解。但团队还不确定如何 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "apply this principle in practice",
+                    "termId": "c0_t11",
+                    "meaning": "在实际中应用这一原则",
+                    "sentence": "However, the team is unsure how to apply this principle in practice."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The developers heard about the concept of a \"single source of truth\" in state management. This means that each piece of data should have one place where it is stored and updated. All components that need this data should read it from this source. This idea promises to reduce bugs and make the code easier to understand. However, the team is unsure how to apply this principle in practice."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们在考虑是否要用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "global state library",
+                    "termId": "c0_t12",
+                    "meaning": "全局状态库",
+                    "sentence": "They wonder if they should use a global state library like Redux or Zustand."
+                  },
+                  {
+                    "type": "text",
+                    "text": "（如 Redux 或 Zustand）。有些成员担心这样会让代码更复杂。另一些人认为把所有内容都放到全局状态可能 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "hurt performance",
+                    "termId": "c0_t13",
+                    "meaning": "影响性能",
+                    "sentence": "Others think that moving everything to global state could hurt performance or make the app harder to test."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 或让应用更难测试。团队决定在做决定前先调研各种方案。"
+                  }
+                ],
+                "original": "They wonder if they should use a global state library like Redux or Zustand. Some team members worry that this will make the code more complex. Others think that moving everything to global state could hurt performance or make the app harder to test. The team decides to investigate their options before making a decision."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查当前状态结构"
+                  }
+                ],
+                "original": "## Investigating the Current State Structure"
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了更好地理解问题，开发者 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "map out how state flows",
+                    "termId": "c0_t14",
+                    "meaning": "梳理状态流动路径",
+                    "sentence": "To better understand the problem, the developers map out how state flows in their app."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 应用中的状态流动。他们发现，货运数据是在主仪表盘组件获取的，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "passed down to child components",
+                    "termId": "c0_t15",
+                    "meaning": "传递给子组件",
+                    "sentence": "They discover that shipment data is fetched in the main dashboard component and passed down to child components."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但有些子组件也会自己获取或更新货运数据，导致数据在某处变化但其他地方未同步时出现不一致。"
+                  }
+                ],
+                "original": "To better understand the problem, the developers map out how state flows in their app. They discover that shipment data is fetched in the main dashboard component and passed down to child components. However, some child components also fetch or update shipment data on their own. This causes mismatches when the data changes in one place but not in another."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们还注意到，像选中哪个货运这样的 UI 状态被 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "kept in local state",
+                    "termId": "c0_t16",
+                    "meaning": "保存在本地状态中",
+                    "sentence": "They also notice that some UI state, like which shipment is selected, is kept in local state."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，因为只有一个组件需要这类信息，这样做效果不错。但对于多处使用的数据，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "lack of a single source",
+                    "termId": "c0_t17",
+                    "meaning": "缺乏唯一数据源",
+                    "sentence": "But for data that is used in many places, the lack of a single source is causing confusion."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 就会导致混乱。"
+                  }
+                ],
+                "original": "They also notice that some UI state, like which shipment is selected, is kept in local state. This seems to work well because only one component needs this information. But for data that is used in many places, the lack of a single source is causing confusion."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队决定做一个小实验。他们选定“货运状态”这一类数据，尝试只存储在一个地方。他们选择将其保存在顶层仪表盘组件，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "pass it down as props",
+                    "termId": "c0_t18",
+                    "meaning": "通过 props 向下传递",
+                    "sentence": "They choose to keep it in the top-level dashboard component and pass it down as props."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。所有货运状态的更新都经过该组件。一周后，他们发现相关 bug 更容易追踪和修复。"
+                  }
+                ],
+                "original": "The team decides to run a small experiment. They pick one type of data—shipment status—and try to store it in only one place. They choose to keep it in the top-level dashboard component and pass it down as props. All updates to shipment status go through this component. After a week, they find that related bugs are easier to track and fix."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 权衡与不确定性"
+                  }
+                ],
+                "original": "## Trade-offs and Uncertainties"
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "虽然这个实验很有前景，但开发者们也发现了一些 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c1_t1",
+                    "meaning": "权衡，指在多个目标之间需要做出取舍",
+                    "sentence": "While the experiment is promising, the developers see some trade-offs.",
+                    "currentForm": "trade-offs",
+                    "grammarNote": "复数名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Passing data down many levels of components",
+                    "termId": "c1_t2",
+                    "meaning": "将数据逐层传递给多个组件",
+                    "sentence": "Passing data down many levels of components can make the code harder to read.",
+                    "currentForm": "Passing data down many levels of components",
+                    "grammarNote": "动名词短语"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 会让代码更难阅读。有些组件仅仅是为了继续传递 props 而接收了自己并不需要的数据。随着应用规模扩大，这种 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "prop drilling",
+                    "termId": "c1_t3",
+                    "meaning": "属性穿透，指为传递数据而在多层组件间不断传递 props 的现象",
+                    "sentence": "This \"prop drilling\" becomes a problem as the app grows.",
+                    "currentForm": "prop drilling",
+                    "grammarNote": "名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 会成为问题。"
+                  }
+                ],
+                "original": "While the experiment is promising, the developers see some trade-offs. Passing data down many levels of components can make the code harder to read. Some components receive props they do not use, just to pass them further down. This \"prop drilling\" becomes a problem as the app grows."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们也担心性能问题。如果顶层状态发生变化，所有接收该数据的组件都会 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "re-render",
+                    "termId": "c1_t4",
+                    "meaning": "重新渲染，指组件因数据变化而再次渲染",
+                    "sentence": "If the top-level state changes, all components that receive the data as props will re-render.",
+                    "currentForm": "re-render",
+                    "grammarNote": "动词"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。尤其当状态很大或变化频繁时，这可能让应用变慢。"
+                  }
+                ],
+                "original": "They also worry about performance. If the top-level state changes, all components that receive the data as props will re-render. This could make the app slower, especially if the state is large or changes often."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队考虑使用 React Context 来避免 prop drilling。Context 允许任何组件访问共享状态，无需逐层传递。但他们了解到，如果使用不当，context 的更新也可能导致不必要的重新渲染。他们还不确定这是否能解决现有问题，还是会带来新的挑战。"
+                  }
+                ],
+                "original": "The team considers using React Context to avoid prop drilling. Context allows any component to access shared state without passing it through every level. However, they learn that context updates can also cause unnecessary re-renders if not used carefully. They are unsure if this will solve their problems or create new ones."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 做决策"
+                  }
+                ],
+                "original": "## Making a Decision"
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过讨论，团队决定采用多种策略结合的方式。对于真正全局的数据，比如货运列表，他们在高层使用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "context provider",
+                    "termId": "c1_t5",
+                    "meaning": "上下文提供者，React 中用于共享全局状态的组件",
+                    "sentence": "For data that is truly global, like the list of shipments, they use a context provider at a high level.",
+                    "currentForm": "context provider",
+                    "grammarNote": "名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。所有更新都通过这个 provider，这样就有了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "one source of truth",
+                    "termId": "c1_t6",
+                    "meaning": "唯一数据源，指所有数据只存储在一个地方",
+                    "sentence": "They make sure that all updates go through this provider, so there is one source of truth.",
+                    "currentForm": "one source of truth",
+                    "grammarNote": "短语"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。对于只在单个组件中需要的 UI 状态，则保持本地管理。"
+                  }
+                ],
+                "original": "After discussing the options, the team decides to use a mix of strategies. For data that is truly global, like the list of shipments, they use a context provider at a high level. They make sure that all updates go through this provider, so there is one source of truth. For UI state that is only needed in one component, they keep it local."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们还一致同意避免在多个地方重复存储数据。如果某个组件需要更新全局数据，就调用 context 提供的函数。这样可以让逻辑集中，调试也更方便。"
+                  }
+                ],
+                "original": "They also agree to avoid duplicating data in multiple places. If a component needs to update global data, it calls a function provided by the context. This keeps the logic in one place and makes it easier to debug."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队编写了文档，说明每个状态应该存放在哪里。他们还会互相检查代码，确保大家都遵循这些规则。随着时间推移，他们发现代码库更易维护，状态相关的 bug 也变少了。"
+                  }
+                ],
+                "original": "The team writes documentation to explain where each piece of state should live. They review each other's code to make sure the rules are followed. Over time, they find that the codebase becomes easier to maintain, and bugs related to state are less common."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 给其他团队的启示"
+                  }
+                ],
+                "original": "## Takeaways for Other Teams"
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 React 中找到 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "single source of truth",
+                    "termId": "c1_t6",
+                    "meaning": "唯一数据源，指所有数据只存储在一个地方",
+                    "sentence": "Finding a single source of truth for React state is not always easy.",
+                    "currentForm": "single source of truth",
+                    "grammarNote": "短语"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 并不容易。需要仔细思考哪些数据是全局的，哪些是局部的。在简洁性、性能和可维护性之间存在 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c1_t1",
+                    "meaning": "权衡，指在多个目标之间需要做出取舍",
+                    "sentence": "There are trade-offs between simplicity, performance, and maintainability.",
+                    "currentForm": "trade-offs",
+                    "grammarNote": "复数名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。通过 props 传递状态虽然简单，但容易导致 prop drilling。使用 context 可以帮助，但必须注意避免性能问题。"
+                  }
+                ],
+                "original": "Finding a single source of truth for React state is not always easy. It requires careful thinking about which data is global and which is local. There are trade-offs between simplicity, performance, and maintainability. Passing state down as props is simple but can lead to prop drilling. Using context can help, but it must be used carefully to avoid performance issues."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队应首先梳理应用中状态的流向。每一份数据最好只存储在一个地方，避免重复。对于全局数据，可以用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "context provider",
+                    "termId": "c1_t5",
+                    "meaning": "上下文提供者，React 中用于共享全局状态的组件",
+                    "sentence": "For global data, a context provider or a state management library can help.",
+                    "currentForm": "context provider",
+                    "grammarNote": "名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 或状态管理库。局部数据则建议保留在组件内部。"
+                  }
+                ],
+                "original": "Teams should start by mapping out how state flows in their app. They should try to store each piece of data in only one place and avoid duplicating it. For global data, a context provider or a state management library can help. For local data, keeping it in the component is often best."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "回顾和记录 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "state management",
+                    "termId": "c1_t7",
+                    "meaning": "状态管理，指应用中对数据状态的组织与维护",
+                    "sentence": "It is important to review and document state management decisions.",
+                    "currentForm": "state management",
+                    "grammarNote": "名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 决策非常重要。这能帮助新成员理解数据的存放和更新位置。定期代码评审可以在 bug 出现前发现问题。"
+                  }
+                ],
+                "original": "It is important to review and document state management decisions. This helps new team members understand where to find and update data. Regular code reviews can catch mistakes before they become bugs."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "没有哪种方案适用于所有应用。团队应随着应用的发展随时调整方法。专注于 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "single source of truth",
+                    "termId": "c1_t6",
+                    "meaning": "唯一数据源，指所有数据只存储在一个地方",
+                    "sentence": "By focusing on a single source of truth, developers can reduce bugs and make their code easier to understand and maintain.",
+                    "currentForm": "single source of truth",
+                    "grammarNote": "短语"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，有助于减少 bug，让代码更易理解和维护。"
+                  }
+                ],
+                "original": "No solution is perfect for every app. Teams should be ready to adjust their approach as the app grows and changes. By focusing on a single source of truth, developers can reduce bugs and make their code easier to understand and maintain."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，最合适的状态结构是能满足团队需求和应用复杂度的那一种。细致的规划和明确的规则是成功的关键。"
+                  }
+                ],
+                "original": "In the end, the best state structure is the one that fits the team's needs and the app's complexity. Careful planning and clear rules are the keys to success."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://react.dev/learn/choosing-the-state-structure)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://react.dev/learn/choosing-the-state-structure)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-18T01:05:44.245Z",
+            "completionIds": [
+              "chatcmpl-EwGgeADGvpz9StBY4ZROemGw5WQCl",
+              "chatcmpl-EwGhAwwmVlItV0yVYmbLeNXu6ceux",
+              "chatcmpl-EwGhUgB8c1rZKTBB4xTrEtkva6mqO",
+              "chatcmpl-EwGhjxlHCc9YSxl5u3IlTJDdeTiYB"
+            ],
+            "inputTokens": 18952,
+            "outputTokens": 11230
+          }
+        },
+        "high": {
+          "content": {
+            "title": "React 状态管理的权衡与实践",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "web dashboards",
+                "partOfSpeech": "noun",
+                "meaning": "用于展示和监控数据的网页仪表盘",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在浏览器中为用户提供数据可视化和操作界面的应用页面，常用于企业管理。",
+                "example": "Blueberry Apps is a small software company that builds web dashboards for logistics clients.",
+                "exampleTranslation": "Blueberry Apps 是一家为物流客户开发网页仪表盘的小型软件公司。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "React-based application",
+                "partOfSpeech": "noun",
+                "meaning": "基于 React 框架开发的应用程序",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指使用 React 前端库构建的 web 应用，通常具有组件化和响应式特点。",
+                "example": "Their main product is a React-based application that tracks shipments in real time.",
+                "exampleTranslation": "他们的主要产品是一个基于 React 的实时跟踪货运的应用程序。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "codebase is becoming harder to maintain",
+                "partOfSpeech": "phrase",
+                "meaning": "代码库变得难以维护",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "形容随着项目发展，代码结构变复杂，修改和修复变得困难。",
+                "example": "Recently, they have noticed that their codebase is becoming harder to maintain.",
+                "exampleTranslation": "最近，他们注意到代码库变得越来越难维护。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "manage state",
+                "partOfSpeech": "verb",
+                "meaning": "管理应用中的状态数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在前端开发中，如何存储、更新和同步组件间的数据。",
+                "example": "The team suspects that the problem is related to how they manage state.",
+                "exampleTranslation": "团队怀疑问题与他们如何管理状态有关。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "local state",
+                "partOfSpeech": "noun",
+                "meaning": "组件内的本地状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在 React 等框架中，状态只在单个组件内部维护，不与其他组件共享。",
+                "example": "In the early days of the project, the developers used local state in each component.",
+                "exampleTranslation": "项目初期，开发者在每个组件中都使用本地状态。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "copying data between components",
+                "partOfSpeech": "phrase",
+                "meaning": "在组件之间复制数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指不同组件间手动传递或复制相同的数据，容易导致不一致。",
+                "example": "Developers started copying data between components or fetching it again from the server.",
+                "exampleTranslation": "开发者开始在组件间复制数据，或重新从服务器获取。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "context provider",
+                "partOfSpeech": "noun",
+                "meaning": "上下文提供器",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在 React 中用于跨组件共享状态的机制。",
+                "example": "The team tried to fix these problems by introducing a context provider.",
+                "exampleTranslation": "团队尝试通过引入上下文提供器来解决这些问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "React Context",
+                "partOfSpeech": "noun",
+                "meaning": "React 上下文",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "React 提供的用于组件树中传递数据的机制，避免多层传递 props。",
+                "example": "They moved some state up to a higher level and shared it using React Context.",
+                "exampleTranslation": "他们将部分状态提升到更高层级，并通过 React Context 共享。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "single source of truth",
+                "partOfSpeech": "noun",
+                "meaning": "唯一数据源",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指每份数据只在一个地方存储和更新，所有需要的地方都从这里读取。",
+                "example": "The developers heard about the concept of a \"single source of truth\" in state management.",
+                "exampleTranslation": "开发者听说了状态管理中的“唯一数据源”概念。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "read it from this source",
+                "partOfSpeech": "phrase",
+                "meaning": "从该数据源读取数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指所有组件都应从唯一的数据源获取需要的数据，避免冗余。",
+                "example": "All components that need this data should read it from this source.",
+                "exampleTranslation": "所有需要这些数据的组件都应从这个源读取。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t12",
+                "lemma": "global state library",
+                "partOfSpeech": "noun",
+                "meaning": "全局状态库",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "如 Redux、Zustand 等用于管理整个应用状态的库。",
+                "example": "They wonder if they should use a global state library like Redux or Zustand.",
+                "exampleTranslation": "他们在考虑是否应该使用 Redux 或 Zustand 这样的全局状态库。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t14",
+                "lemma": "map out how state flows",
+                "partOfSpeech": "phrase",
+                "meaning": "梳理状态流动路径",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指分析和记录应用中状态是如何传递和变化的。",
+                "example": "To better understand the problem, the developers map out how state flows in their app.",
+                "exampleTranslation": "为了更好地理解问题，开发者梳理了应用中状态的流动路径。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t15",
+                "lemma": "passed down to child components",
+                "partOfSpeech": "phrase",
+                "meaning": "传递给子组件",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指父组件通过 props 向下传递数据给子组件。",
+                "example": "They discover that shipment data is fetched in the main dashboard component and passed down to child components.",
+                "exampleTranslation": "他们发现货运数据是在主仪表盘组件中获取的，然后传递给子组件。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t16",
+                "lemma": "kept in local state",
+                "partOfSpeech": "phrase",
+                "meaning": "保存在本地状态中",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某些数据只在当前组件内部维护，不与外部共享。",
+                "example": "They also notice that some UI state, like which shipment is selected, is kept in local state.",
+                "exampleTranslation": "他们还注意到一些 UI 状态（如选中的货运）被保存在本地状态中。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t17",
+                "lemma": "lack of a single source",
+                "partOfSpeech": "phrase",
+                "meaning": "缺乏唯一数据源",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指同一份数据在多个地方分散存储，导致混乱和错误。",
+                "example": "But for data that is used in many places, the lack of a single source is causing confusion.",
+                "exampleTranslation": "但对于多处使用的数据，缺乏唯一数据源导致了混乱。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t18",
+                "lemma": "pass it down as props",
+                "partOfSpeech": "phrase",
+                "meaning": "通过 props 向下传递",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指 React 中父组件将数据通过 props 传递给子组件。",
+                "example": "They choose to keep it in the top-level dashboard component and pass it down as props.",
+                "exampleTranslation": "他们选择将其保存在顶层仪表盘组件，并通过 props 向下传递。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "Passing data down many levels of components",
+                "partOfSpeech": "phrase",
+                "meaning": "将数据逐层传递给多个组件",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述在组件树中，数据需要从父组件一层层传递到子组件的过程。",
+                "example": "Passing data down many levels of components can make the code harder to read.",
+                "exampleTranslation": "将数据逐层传递给多个组件会让代码更难阅读。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "prop drilling",
+                "partOfSpeech": "noun",
+                "meaning": "属性穿透，指为传递数据而在多层组件间不断传递 props 的现象",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在 React 中，为了让深层组件获得数据，不得不一层层传递 props，这种现象称为 prop drilling。",
+                "example": "This \"prop drilling\" becomes a problem as the app grows.",
+                "exampleTranslation": "随着应用规模扩大，这种“属性穿透”会成为问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "re-render",
+                "partOfSpeech": "verb",
+                "meaning": "重新渲染，指组件因数据变化而再次渲染",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在 React 等前端框架中，组件因状态或属性变化而重新执行渲染逻辑。",
+                "example": "If the top-level state changes, all components that receive the data as props will re-render.",
+                "exampleTranslation": "如果顶层状态发生变化，所有接收该数据的组件都会重新渲染。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "context provider",
+                "partOfSpeech": "noun",
+                "meaning": "上下文提供者，React 中用于共享全局状态的组件",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在 React 中，Context Provider 用于为组件树下的所有组件提供共享数据。",
+                "example": "For data that is truly global, like the list of shipments, they use a context provider at a high level.",
+                "exampleTranslation": "对于真正全局的数据，比如货运列表，他们在高层使用 context provider。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "single source of truth",
+                "partOfSpeech": "phrase",
+                "meaning": "唯一数据源，指所有数据只存储在一个地方",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在状态管理中，所有数据都应有唯一的存储位置，避免多处冗余和不一致。",
+                "example": "They make sure that all updates go through this provider, so there is one source of truth.",
+                "exampleTranslation": "他们确保所有更新都通过这个 provider，这样就有了唯一的数据源。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "state management",
+                "partOfSpeech": "noun",
+                "meaning": "状态管理，指应用中对数据状态的组织与维护",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在应用开发中，如何组织、存储和更新数据状态的整体方案。",
+                "example": "It is important to review and document state management decisions.",
+                "exampleTranslation": "对状态管理的决策进行回顾和文档记录非常重要。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "apply this principle in practice",
+                "partOfSpeech": "phrase",
+                "meaning": "在实际中应用这一原则",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指将理论上的最佳实践真正落地到项目开发中。",
+                "example": "However, the team is unsure how to apply this principle in practice.",
+                "exampleTranslation": "然而，团队不确定如何在实践中应用这一原则。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t13",
+                "lemma": "hurt performance",
+                "partOfSpeech": "phrase",
+                "meaning": "影响性能",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某种做法可能导致应用运行速度变慢或资源消耗增加。",
+                "example": "Others think that moving everything to global state could hurt performance or make the app harder to test.",
+                "exampleTranslation": "其他成员认为将所有内容都放到全局状态可能影响性能或让应用更难测试。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "权衡，指在多个目标之间需要做出取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述在实现方案时，不同目标之间需要做出取舍的情况。",
+                "example": "While the experiment is promising, the developers see some trade-offs.",
+                "exampleTranslation": "虽然实验很有前景，但开发者们看到了一些权衡。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## Blueberry Apps 面临的挑战"
+                  }
+                ],
+                "original": "## The Challenge at Blueberry Apps"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Blueberry Apps 是一家小型软件公司，专为物流客户开发 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "web dashboards",
+                    "termId": "c0_t1",
+                    "meaning": "用于展示和监控数据的网页仪表盘",
+                    "sentence": "Blueberry Apps is a small software company that builds web dashboards for logistics clients."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们的核心产品是一个 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "React-based application",
+                    "termId": "c0_t2",
+                    "meaning": "基于 React 框架开发的应用程序",
+                    "sentence": "Their main product is a React-based application that tracks shipments in real time."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，可实时追踪货运。团队由五名开发者组成，每个人负责 app 的不同部分。最近，他们发现 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "codebase is becoming harder to maintain",
+                    "termId": "c0_t3",
+                    "meaning": "代码库变得难以维护",
+                    "sentence": "Recently, they have noticed that their codebase is becoming harder to maintain."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。当应用某一部分数据发生变化而另一部分未同步时，常常会出现 bug。团队怀疑这些问题与他们如何 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "manage state",
+                    "termId": "c0_t4",
+                    "meaning": "管理应用中的状态数据",
+                    "sentence": "The team suspects that the problem is related to how they manage state."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 有关。"
+                  }
+                ],
+                "original": "Blueberry Apps is a small software company that builds web dashboards for logistics clients. Their main product is a React-based application that tracks shipments in real time. The team is made up of five developers, each responsible for different parts of the app. Recently, they have noticed that their codebase is becoming harder to maintain. Bugs often appear when data changes in one part of the app but not in another. The team suspects that the problem is related to how they manage state."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 多重状态来源"
+                  }
+                ],
+                "original": "## Multiple Sources of State"
+              },
+              {
+                "id": "p0004",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "项目初期，开发者在每个组件中都使用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "local state",
+                    "termId": "c0_t5",
+                    "meaning": "组件内的本地状态",
+                    "sentence": "In the early days of the project, the developers used local state in each component."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。For example，货运列表和详情视图各自维护自己的状态。这样做一开始很简单高效。但随着应用扩展，the same data was needed in many places。于是开发者们开始 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "copying data between components",
+                    "termId": "c0_t6",
+                    "meaning": "在组件之间复制数据",
+                    "sentence": "Developers started copying data between components or fetching it again from the server."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，或者重新从服务器获取数据。这导致显示不一致和难以排查的 bug。"
+                  }
+                ],
+                "original": "In the early days of the project, the developers used local state in each component. For example, the shipment list had its own state, and the shipment detail view kept a separate copy. At first, this was fast and easy. But as the app grew, the same data was needed in many places. Developers started copying data between components or fetching it again from the server. This led to inconsistent displays and confusing bugs."
+              },
+              {
+                "id": "p0005",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队尝试通过引入 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "context provider",
+                    "termId": "c0_t7",
+                    "meaning": "上下文提供器",
+                    "sentence": "The team tried to fix these problems by introducing a context provider."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 解决这些问题。他们将部分状态提升到更高层，并用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "React Context",
+                    "termId": "c0_t8",
+                    "meaning": "React 上下文",
+                    "sentence": "They moved some state up to a higher level and shared it using React Context."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 共享。然而，并非所有开发者都认同哪些数据应为全局、哪些应保持本地。Over time, some data was still duplicated, and it was not always clear where the true value lived。"
+                  }
+                ],
+                "original": "The team tried to fix these problems by introducing a context provider. They moved some state up to a higher level and shared it using React Context. However, not all developers agreed on what should be global and what should stay local. Over time, some data was still duplicated, and it was not always clear where the true value lived."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 什么是唯一数据源？"
+                  }
+                ],
+                "original": "## What Is a Single Source of Truth?"
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发者们了解到状态管理中的 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "single source of truth",
+                    "termId": "c0_t9",
+                    "meaning": "唯一数据源",
+                    "sentence": "The developers heard about the concept of a \"single source of truth\" in state management."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 概念。也就是说，每份数据应只在一个地方存储和更新，所有需要这些数据的组件都应 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "read it from this source",
+                    "termId": "c0_t10",
+                    "meaning": "从该数据源读取数据",
+                    "sentence": "All components that need this data should read it from this source."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这个理念有望减少 bug，让代码更易理解。但团队还不确定如何 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "apply this principle in practice",
+                    "termId": "c0_t11",
+                    "meaning": "在实际中应用这一原则",
+                    "sentence": "However, the team is unsure how to apply this principle in practice."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "The developers heard about the concept of a \"single source of truth\" in state management. This means that each piece of data should have one place where it is stored and updated. All components that need this data should read it from this source. This idea promises to reduce bugs and make the code easier to understand. However, the team is unsure how to apply this principle in practice."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们在考虑是否要用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "global state library",
+                    "termId": "c0_t12",
+                    "meaning": "全局状态库",
+                    "sentence": "They wonder if they should use a global state library like Redux or Zustand."
+                  },
+                  {
+                    "type": "text",
+                    "text": "（如 Redux 或 Zustand）。有些成员担心这样会让代码更复杂。另一些人认为把所有内容都放到全局状态可能 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "hurt performance",
+                    "termId": "c0_t13",
+                    "meaning": "影响性能",
+                    "sentence": "Others think that moving everything to global state could hurt performance or make the app harder to test."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 或让应用更难测试。团队决定在做决定前先调研各种方案。"
+                  }
+                ],
+                "original": "They wonder if they should use a global state library like Redux or Zustand. Some team members worry that this will make the code more complex. Others think that moving everything to global state could hurt performance or make the app harder to test. The team decides to investigate their options before making a decision."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查当前状态结构"
+                  }
+                ],
+                "original": "## Investigating the Current State Structure"
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了更好地理解问题，开发者 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "map out how state flows",
+                    "termId": "c0_t14",
+                    "meaning": "梳理状态流动路径",
+                    "sentence": "To better understand the problem, the developers map out how state flows in their app."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 应用中的状态流动。他们发现，货运数据是在主仪表盘组件获取的，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "passed down to child components",
+                    "termId": "c0_t15",
+                    "meaning": "传递给子组件",
+                    "sentence": "They discover that shipment data is fetched in the main dashboard component and passed down to child components."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但有些子组件也会自己获取或更新货运数据，导致数据在某处变化但其他地方未同步时出现不一致。"
+                  }
+                ],
+                "original": "To better understand the problem, the developers map out how state flows in their app. They discover that shipment data is fetched in the main dashboard component and passed down to child components. However, some child components also fetch or update shipment data on their own. This causes mismatches when the data changes in one place but not in another."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们还注意到，像选中哪个货运这样的 UI 状态被 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "kept in local state",
+                    "termId": "c0_t16",
+                    "meaning": "保存在本地状态中",
+                    "sentence": "They also notice that some UI state, like which shipment is selected, is kept in local state."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，因为只有一个组件需要这类信息，这样做效果不错。但对于多处使用的数据，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "lack of a single source",
+                    "termId": "c0_t17",
+                    "meaning": "缺乏唯一数据源",
+                    "sentence": "But for data that is used in many places, the lack of a single source is causing confusion."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 就会导致混乱。"
+                  }
+                ],
+                "original": "They also notice that some UI state, like which shipment is selected, is kept in local state. This seems to work well because only one component needs this information. But for data that is used in many places, the lack of a single source is causing confusion."
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队决定做一个小实验。他们选定“货运状态”这一类数据，尝试只存储在一个地方。他们选择将其保存在顶层仪表盘组件，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "pass it down as props",
+                    "termId": "c0_t18",
+                    "meaning": "通过 props 向下传递",
+                    "sentence": "They choose to keep it in the top-level dashboard component and pass it down as props."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。所有货运状态的更新都经过该组件。After a week, they find that related bugs are easier to track and fix。"
+                  }
+                ],
+                "original": "The team decides to run a small experiment. They pick one type of data—shipment status—and try to store it in only one place. They choose to keep it in the top-level dashboard component and pass it down as props. All updates to shipment status go through this component. After a week, they find that related bugs are easier to track and fix."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 权衡与不确定性"
+                  }
+                ],
+                "original": "## Trade-offs and Uncertainties"
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "虽然这个实验很有前景，但开发者们也发现了一些 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c1_t1",
+                    "meaning": "权衡，指在多个目标之间需要做出取舍",
+                    "sentence": "While the experiment is promising, the developers see some trade-offs.",
+                    "currentForm": "trade-offs",
+                    "grammarNote": "复数名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Passing data down many levels of components",
+                    "termId": "c1_t2",
+                    "meaning": "将数据逐层传递给多个组件",
+                    "sentence": "Passing data down many levels of components can make the code harder to read.",
+                    "currentForm": "Passing data down many levels of components",
+                    "grammarNote": "动名词短语"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 会让代码更难阅读。有些组件仅仅是为了继续传递 props 而接收了自己并不需要的数据。随着应用规模扩大，这种 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "prop drilling",
+                    "termId": "c1_t3",
+                    "meaning": "属性穿透，指为传递数据而在多层组件间不断传递 props 的现象",
+                    "sentence": "This \"prop drilling\" becomes a problem as the app grows.",
+                    "currentForm": "prop drilling",
+                    "grammarNote": "名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 会成为问题。"
+                  }
+                ],
+                "original": "While the experiment is promising, the developers see some trade-offs. Passing data down many levels of components can make the code harder to read. Some components receive props they do not use, just to pass them further down. This \"prop drilling\" becomes a problem as the app grows."
+              },
+              {
+                "id": "p0015",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们也担心性能问题。如果顶层状态发生变化，all components that receive the data as props will "
+                  },
+                  {
+                    "type": "term",
+                    "text": "re-render",
+                    "termId": "c1_t4",
+                    "meaning": "重新渲染，指组件因数据变化而再次渲染",
+                    "sentence": "If the top-level state changes, all components that receive the data as props will re-render.",
+                    "currentForm": "re-render",
+                    "grammarNote": "动词"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。尤其当状态很大或变化频繁时，这可能让应用变慢。"
+                  }
+                ],
+                "original": "They also worry about performance. If the top-level state changes, all components that receive the data as props will re-render. This could make the app slower, especially if the state is large or changes often."
+              },
+              {
+                "id": "p0016",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队考虑使用 React Context 来避免 prop drilling。Context allows any component to access shared state without passing it through every level。But they learn that context updates can also cause unnecessary re-renders if not used carefully。他们还不确定这是否能解决现有问题，还是会带来新的挑战。"
+                  }
+                ],
+                "original": "The team considers using React Context to avoid prop drilling. Context allows any component to access shared state without passing it through every level. However, they learn that context updates can also cause unnecessary re-renders if not used carefully. They are unsure if this will solve their problems or create new ones."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 做决策"
+                  }
+                ],
+                "original": "## Making a Decision"
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过讨论，团队决定采用多种策略结合的方式。对于真正全局的数据，比如货运列表，他们在高层使用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "context provider",
+                    "termId": "c1_t5",
+                    "meaning": "上下文提供者，React 中用于共享全局状态的组件",
+                    "sentence": "For data that is truly global, like the list of shipments, they use a context provider at a high level.",
+                    "currentForm": "context provider",
+                    "grammarNote": "名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。所有更新都通过这个 provider，这样就有了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "one source of truth",
+                    "termId": "c1_t6",
+                    "meaning": "唯一数据源，指所有数据只存储在一个地方",
+                    "sentence": "They make sure that all updates go through this provider, so there is one source of truth.",
+                    "currentForm": "one source of truth",
+                    "grammarNote": "短语"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。对于只在单个组件中需要的 UI 状态，则保持本地管理。"
+                  }
+                ],
+                "original": "After discussing the options, the team decides to use a mix of strategies. For data that is truly global, like the list of shipments, they use a context provider at a high level. They make sure that all updates go through this provider, so there is one source of truth. For UI state that is only needed in one component, they keep it local."
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们还一致同意避免在多个地方重复存储数据。如果某个组件需要更新全局数据，it calls a function provided by the context。这样可以让逻辑集中，调试也更方便。"
+                  }
+                ],
+                "original": "They also agree to avoid duplicating data in multiple places. If a component needs to update global data, it calls a function provided by the context. This keeps the logic in one place and makes it easier to debug."
+              },
+              {
+                "id": "p0020",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队编写了文档，说明每个状态应该存放在哪里。他们还会 review each other's code to make sure the rules are followed。随着时间推移，他们发现代码库更易维护，状态相关的 bug 也变少了。"
+                  }
+                ],
+                "original": "The team writes documentation to explain where each piece of state should live. They review each other's code to make sure the rules are followed. Over time, they find that the codebase becomes easier to maintain, and bugs related to state are less common."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 给其他团队的启示"
+                  }
+                ],
+                "original": "## Takeaways for Other Teams"
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 React 中找到 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "single source of truth",
+                    "termId": "c1_t6",
+                    "meaning": "唯一数据源，指所有数据只存储在一个地方",
+                    "sentence": "Finding a single source of truth for React state is not always easy.",
+                    "currentForm": "single source of truth",
+                    "grammarNote": "短语"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 并不容易。需要仔细思考哪些数据是全局的，哪些是局部的。在简洁性、性能和可维护性之间存在 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c1_t1",
+                    "meaning": "权衡，指在多个目标之间需要做出取舍",
+                    "sentence": "There are trade-offs between simplicity, performance, and maintainability.",
+                    "currentForm": "trade-offs",
+                    "grammarNote": "复数名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。通过 props 传递状态虽然简单，但容易导致 prop drilling。使用 context 可以帮助，但必须注意避免性能问题。"
+                  }
+                ],
+                "original": "Finding a single source of truth for React state is not always easy. It requires careful thinking about which data is global and which is local. There are trade-offs between simplicity, performance, and maintainability. Passing state down as props is simple but can lead to prop drilling. Using context can help, but it must be used carefully to avoid performance issues."
+              },
+              {
+                "id": "p0023",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Teams should start by mapping out how state flows in their app。每一份数据最好只存储在一个地方，避免重复。对于全局数据，可以用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "context provider",
+                    "termId": "c1_t5",
+                    "meaning": "上下文提供者，React 中用于共享全局状态的组件",
+                    "sentence": "For global data, a context provider or a state management library can help.",
+                    "currentForm": "context provider",
+                    "grammarNote": "名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": " or a state management library。For local data, keeping it in the component is often best。"
+                  }
+                ],
+                "original": "Teams should start by mapping out how state flows in their app. They should try to store each piece of data in only one place and avoid duplicating it. For global data, a context provider or a state management library can help. For local data, keeping it in the component is often best."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "回顾和记录 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "state management",
+                    "termId": "c1_t7",
+                    "meaning": "状态管理，指应用中对数据状态的组织与维护",
+                    "sentence": "It is important to review and document state management decisions.",
+                    "currentForm": "state management",
+                    "grammarNote": "名词"
+                  },
+                  {
+                    "type": "text",
+                    "text": " 决策非常重要。这能帮助新成员理解数据的存放和更新位置。定期代码评审可以在 bug 出现前发现问题。"
+                  }
+                ],
+                "original": "It is important to review and document state management decisions. This helps new team members understand where to find and update data. Regular code reviews can catch mistakes before they become bugs."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "没有哪种方案适用于所有应用。团队应随着应用的发展随时调整方法。专注于 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "single source of truth",
+                    "termId": "c1_t6",
+                    "meaning": "唯一数据源，指所有数据只存储在一个地方",
+                    "sentence": "By focusing on a single source of truth, developers can reduce bugs and make their code easier to understand and maintain.",
+                    "currentForm": "single source of truth",
+                    "grammarNote": "短语"
+                  },
+                  {
+                    "type": "text",
+                    "text": "，有助于减少 bug，让代码更易理解和维护。"
+                  }
+                ],
+                "original": "No solution is perfect for every app. Teams should be ready to adjust their approach as the app grows and changes. By focusing on a single source of truth, developers can reduce bugs and make their code easier to understand and maintain."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，最合适的状态结构是能满足团队需求和应用复杂度的那一种。细致的规划和明确的规则是成功的关键。"
+                  }
+                ],
+                "original": "In the end, the best state structure is the one that fits the team's needs and the app's complexity. Careful planning and clear rules are the keys to success."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://react.dev/learn/choosing-the-state-structure)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://react.dev/learn/choosing-the-state-structure)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-18T01:06:43.022Z",
+            "completionIds": [
+              "chatcmpl-EwGiAFfSWMea1535vWbFyQsXvycbE",
+              "chatcmpl-EwGiWiGBA6xMchxDd3oYGEKB8HEO0",
+              "chatcmpl-EwGicD4igDzPZUsL1sGa4HeQYPOHi"
+            ],
+            "inputTokens": 22078,
+            "outputTokens": 5660
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 5,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "openai",
+          "model": "gpt-4.1-2025-04-14",
+          "completedAt": "2026-12-18T01:06:44.108Z",
+          "completionIds": [
+            "chatcmpl-EwGihYBLFZq8eUvyi154wZKMsUrpi"
+          ],
+          "inputTokens": 5696,
+          "outputTokens": 23
+        }
+      }
+    }
+  ]
+}
