@@ -24,6 +24,7 @@ export type ExtractedBlock = {
   markdown: string;
   element: HTMLElement;
   snapshot: string;
+  openingEnd?: ChildNode;
   heading: boolean;
   presentation: "replace" | "parallel";
   preserveInlineWidgets?: boolean;
@@ -100,6 +101,51 @@ export function extractionSnapshot(
   return preserveInlineWidgets
     ? Array.from(element.childNodes, inlineMarkdown).join("").trim()
     : element.innerHTML;
+}
+
+// HN puts the first paragraph directly inside .commtext. Stop at the
+// first block (including our own translation), leaving later <p>s independent.
+function hnOpening(
+  element: HTMLElement,
+  intersects?: (node: Node) => boolean,
+) {
+  if (
+    element.closest(EXCLUDED) ||
+    !element.getClientRects().length ||
+    getComputedStyle(element).visibility === "hidden"
+  )
+    return;
+  const nodes: ChildNode[] = [];
+  for (const node of element.childNodes) {
+    if (node instanceof Element) {
+      if (!node.matches("a,b,i,em,strong,s,code,br,span")) break;
+      if (
+        node.matches(EXCLUDED) ||
+        node.querySelector(`${EXCLUDED},${INTERACTIVE},${BLOCK_SELECTOR}`) ||
+        !node.getClientRects().length ||
+        getComputedStyle(node).visibility === "hidden"
+      )
+        continue;
+      if (node.matches("code") && /[\r\n]/.test(node.textContent ?? ""))
+        return;
+    } else if (node.nodeType !== Node.TEXT_NODE) continue;
+    nodes.push(node);
+  }
+  const end = nodes.at(-1);
+  if (!end || (intersects && !nodes.some(intersects))) return;
+  const text = nodes.map((node) => node.textContent).join("");
+  const latin = (text.match(/\p{Script=Latin}/gu) ?? []).length;
+  if (latin < 3 || latin <= (text.match(/[\u3400-\u9fff]/g) ?? []).length)
+    return;
+  return { end, markdown: nodes.map(inlineMarkdown).join("").trim() };
+}
+
+export function blockSnapshot(block: ExtractedBlock) {
+  if (block.openingEnd) {
+    const current = hnOpening(block.element);
+    return current?.end === block.openingEnd ? current.markdown : "";
+  }
+  return extractionSnapshot(block.element, block.preserveInlineWidgets);
 }
 
 function proseText(element: HTMLElement) {
@@ -252,6 +298,7 @@ export function extractPage(
           ? scored[0].elements
           : candidates(document.body);
   }
+  let intersects: ((node: Node) => boolean) | undefined;
   if (scope === "selection") {
     if (!selection || selection.isCollapsed || !selection.rangeCount)
       throw new Error(
@@ -260,8 +307,24 @@ export function extractPage(
     const ranges = Array.from({ length: selection.rangeCount }, (_, i) =>
       selection.getRangeAt(i).cloneRange(),
     );
-    elements = elements.filter((element) =>
-      ranges.some((range) => range.intersectsNode(element)),
+    intersects = (node) => ranges.some((range) => range.intersectsNode(node));
+    elements = elements.filter(intersects);
+  }
+  const hnItem =
+    location.hostname === "news.ycombinator.com" &&
+    location.pathname === "/item";
+  const openings = new Map<HTMLElement, { end: ChildNode; markdown: string }>();
+  if (hnItem) {
+    for (const comment of document.querySelectorAll<HTMLElement>(".commtext")) {
+      const opening = hnOpening(comment, intersects);
+      if (!opening) continue;
+      const next = opening.end.nextSibling;
+      if (next instanceof Element && next.matches("[data-wordweave-post]"))
+        continue;
+      openings.set(comment, opening);
+    }
+    elements = [...new Set([...elements, ...openings.keys()])].sort((a, b) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
     );
   }
   if (!elements.length)
@@ -270,6 +333,7 @@ export function extractPage(
     );
   const safeElements = elements.filter(
     (element) =>
+      openings.has(element) ||
       !Array.from(element.querySelectorAll("code")).some((code) =>
         /[\r\n]/.test(code.textContent ?? ""),
       ),
@@ -281,6 +345,17 @@ export function extractPage(
     );
   const blocks = safeElements
     .map((element, index) => {
+      const opening = openings.get(element);
+      if (opening)
+        return {
+          id: `b${index}`,
+          markdown: opening.markdown,
+          element,
+          openingEnd: opening.end,
+          snapshot: opening.markdown,
+          heading: false,
+          presentation: "parallel" as const,
+        };
       const content = Array.from(element.childNodes, inlineMarkdown)
         .join("")
         .trim();
@@ -305,7 +380,8 @@ export function extractPage(
     (sum, block) => sum + block.markdown.length,
     0,
   );
-  const longArticle = contentType === "x-article" && scope === "article";
+  const longArticle =
+    (contentType === "x-article" || hnItem) && scope === "article";
   const maxBlocks = longArticle ? MAX_ARTICLE_BLOCKS : MAX_BLOCKS;
   const maxCharacters = longArticle ? MAX_ARTICLE_CHARACTERS : MAX_CHARACTERS;
   if (blocks.length > maxBlocks || characters > maxCharacters)
@@ -323,7 +399,7 @@ export function extractPage(
   };
 }
 
-/** Provider limits stay unchanged. Long X articles are sent in ordered batches. */
+/** Provider limits stay unchanged. Long discussions and X articles are sent in ordered batches. */
 export function splitExtraction(extraction: Extraction): Extraction[] {
   const batches: Extraction[] = [];
   let blocks: ExtractedBlock[] = [],

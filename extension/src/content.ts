@@ -1,4 +1,4 @@
-import { extractPage, splitExtraction, type Extraction } from "./extract";
+import { blockSnapshot, extractPage, splitExtraction, type Extraction } from "./extract";
 import { translationLanguages, type LanguagePair } from "./languages";
 import { ReadingReplacement } from "./render";
 import { WordCard } from "./word-card";
@@ -586,7 +586,9 @@ class ContentController {
         "p",
         blocks
           .slice(0, 2)
-          .map((block) => block.element.textContent)
+          .map((block) =>
+            block.openingEnd ? block.markdown : block.element.textContent,
+          )
           .join("\n")
           .slice(0, 280),
         "preview",
@@ -660,7 +662,7 @@ class ContentController {
       this.extraction.blocks.some(
         (block) =>
           !block.element.isConnected ||
-          block.element.innerHTML !== block.snapshot,
+          blockSnapshot(block) !== block.snapshot,
       )
     ) {
       this.autoContinue = false;
