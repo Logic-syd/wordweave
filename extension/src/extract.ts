@@ -121,11 +121,48 @@ function translated(element: Element) {
   );
 }
 
+// Screen-reader labels can have a real layout box and visibility:visible.
+// Only reject fully clipped, tiny boxes. A class name or screen position
+// alone is not evidence that the reader cannot see the text.
+function clippedLabel(element: Element) {
+  const style = getComputedStyle(element);
+  if (style.clip === "auto" && style.clipPath === "none") return false;
+  if (style.overflow !== "hidden" && style.overflow !== "clip") return false;
+  const { width, height } = element.getBoundingClientRect();
+  if (width > 1 || height > 1) return false;
+
+  if (style.position === "absolute" || style.position === "fixed") {
+    const rect = /^rect\((.+)\)$/.exec(style.clip);
+    if (rect) {
+      const [top, right, bottom, left] = rect[1].split(",").map(parseFloat);
+      if (bottom <= top || right <= left) return true;
+    }
+  }
+  const inset = /^inset\(([\d.%px ]+)\)$/.exec(style.clipPath);
+  if (!inset) return false;
+  const [top, right = top, bottom = top, left = right] = inset[1].split(" ");
+  const percent = (s: string) => (s.endsWith("%") ? parseFloat(s) : 0);
+  return (
+    percent(top) + percent(bottom) >= 100 ||
+    percent(left) + percent(right) >= 100
+  );
+}
+
 function candidates(
   root: Element,
   selector = BLOCK_SELECTOR,
   includeTranslated = false,
 ) {
+  // Scope the cache to this scan so a later style change can reveal text.
+  const clipped = new Map<Element, boolean>();
+  function insideClip(node: Element | null): boolean {
+    if (!node) return false;
+    const known = clipped.get(node);
+    if (known !== undefined) return known;
+    const result = clippedLabel(node) || insideClip(node.parentElement);
+    clipped.set(node, result);
+    return result;
+  }
   return Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
     (element) => {
       if (element.closest(EXCLUDED) || element.querySelector(INTERACTIVE))
@@ -142,6 +179,7 @@ function candidates(
         getComputedStyle(element).visibility === "hidden"
       )
         return false;
+      if (selector === BLOCK_SELECTOR && insideClip(element)) return false;
       // Button labels and SVG titles are UI, not article prose. Their presence
       // must not veto an otherwise complete paragraph or qualify a controls row.
       const text = proseText(element);
