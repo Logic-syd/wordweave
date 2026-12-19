@@ -10,7 +10,7 @@ const bundle = join(temporary, "dom.js");
 await build({
   stdin: {
     contents:
-      'export { translateArticle } from "./extension/src/translation"; export { extractPage } from "./extension/src/extract"; export { ReadingReplacement } from "./extension/src/render"; export { WordCard } from "./extension/src/word-card"; export { parseSource } from "./src/lib/markdown";',
+      'export { translateArticle } from "./extension/src/translation"; export { extractPage, splitExtraction } from "./extension/src/extract"; export { ReadingReplacement } from "./extension/src/render"; export { WordCard } from "./extension/src/word-card"; export { parseSource } from "./src/lib/markdown";',
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -706,6 +706,191 @@ try {
     assert.deepEqual(await page.evaluate(() => window.spoken), { text: "Zuverlässigkeit", lang: "de-DE" });
     await page.close();
   });
+
+  await check(
+    "WW-FORUM-002: comment openings render once before later paragraphs and restore in place",
+    async () => {
+      const page = await fixture(
+        '<div class="commtext">Read <a href="/item?id=1">more</a> using <code>map()</code><p>Detail</p></div>' +
+          '<div class="commtext">Yes</div><div class="commtext" hidden>Collapsed text</div>' +
+          '<div class="commtext" contenteditable="true">Private draft</div><div class="reply">Reply</div>',
+        "https://news.ycombinator.com",
+      );
+      const result = await page.evaluate(async () => {
+        history.replaceState(null, "", "/item?id=8863");
+        const comment = document.querySelector(".commtext");
+        const link = comment.querySelector("a");
+        let clicked = false;
+        link.onclick = (event) => {
+          event.preventDefault();
+          clicked = true;
+        };
+        const before = document.body.innerHTML;
+        const select = (node) => {
+          const selection = getSelection();
+          selection.selectAllChildren(node);
+          return WWDom.extractPage("selection").blocks.map((b) => b.markdown);
+        };
+        const later = select(comment.querySelector("p"));
+        const { blocks } = WWDom.extractPage("article");
+        const view = new WWDom.ReadingReplacement(
+          blocks,
+          {
+            version: {
+              occurrences: [],
+              paragraphs: blocks.map(({ id }) => ({
+                sourceId: id,
+                segments: [{ type: "text", text: "Translation " + id }],
+              })),
+            },
+          },
+          "click",
+          () => {},
+        );
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const order = Array.from(
+          document.querySelectorAll("[data-wordweave-learning]"),
+          (node) => node.dataset.wordweaveLearning,
+        );
+        const placed = comment
+          .querySelector("code")
+          .nextElementSibling?.hasAttribute("data-wordweave-post");
+        let second;
+        try {
+          second = WWDom.extractPage("article").blocks.length;
+        } catch (err) {
+          if (!err.message.includes("没有找到尚未翻译")) throw err;
+          second = 0;
+        }
+        view.setView("original");
+        const hidden = comment.querySelector(
+          "[data-wordweave-post] [data-wordweave-learning]",
+        )?.hidden;
+        view.setView("learning");
+        const skipped = view.restore();
+        comment.querySelector("a").click();
+        return {
+          inputs: blocks.map((b) => b.markdown),
+          later,
+          order,
+          placed,
+          hidden,
+          clicked,
+          second,
+          skipped,
+          restored: document.body.innerHTML === before,
+        };
+      });
+      assert.deepEqual(result, {
+        inputs: [
+          "Read [more](<https://news.ycombinator.com/item?id=1>) using `map()`",
+          "Detail",
+          "Yes",
+        ],
+        later: ["Detail"],
+        order: ["b0", "b1", "b2"],
+        placed: true,
+        hidden: true,
+        clicked: true,
+        second: 0,
+        skipped: 0,
+        restored: true,
+      });
+      await page.close();
+    },
+  );
+
+  await check(
+    "WW-FORUM-002: similar hosts and non-discussion paths keep normal extraction",
+    async () => {
+      for (const host of ["news.ycombinator.com", "news.ycombinator.com.example.org"]) {
+        const page = await fixture(
+          '<div class="commtext">Unrelated interface text</div><p>Visible article</p>',
+          "https://" + host,
+        );
+        const result = await page.evaluate(() => {
+          if (location.hostname.endsWith(".org"))
+            history.replaceState(null, "", "/item?id=8863");
+          return WWDom.extractPage("article").blocks.map((b) => b.markdown);
+        });
+        assert.deepEqual(result, ["Visible article"]);
+        await page.close();
+      }
+    },
+  );
+
+  await check(
+    "WW-FORUM-002: a stale opening never attaches to a changed link or comment",
+    async () => {
+      const page = await fixture(
+        '<div class="commtext">Read the <a href="/first">source</a><p>Later</p></div>',
+        "https://news.ycombinator.com",
+      );
+      const result = await page.evaluate(() => {
+        history.replaceState(null, "", "/item?id=1");
+        getSelection().selectAllChildren(document.querySelector("a"));
+        const { blocks } = WWDom.extractPage("selection");
+        document.querySelector("a").href = "/edited";
+        const view = new WWDom.ReadingReplacement(
+          blocks,
+          {
+            version: {
+              occurrences: [],
+              paragraphs: [
+                {
+                  sourceId: blocks[0].id,
+                  segments: [{ type: "text", text: "Stale" }],
+                },
+              ],
+            },
+          },
+          "click",
+          () => {},
+        );
+        return [
+          blocks.length,
+          view.skipped,
+          document.querySelectorAll("[data-wordweave-post]").length,
+        ];
+      });
+      assert.deepEqual(result, [1, 1, 0]);
+      await page.close();
+    },
+  );
+
+  await check(
+    "WW-FORUM-002: 71 HN openings plus 69 paragraphs keep their order across batches",
+    async () => {
+      const thread = Array.from({ length: 71 }, (_, i) => [
+        "Opening " + i,
+        ...Array.from(
+          { length: i < 40 ? 0 : i < 47 ? 3 : 2 },
+          (_, j) => `Detail ${i} part ${j}`,
+        ),
+      ]);
+      const page = await fixture(
+        thread
+          .map(
+            ([lead, ...rest]) =>
+              `<div class="commtext">${lead}${rest.map((text) => `<p>${text}</p>`).join("")}</div>`,
+          )
+          .join(""),
+        "https://news.ycombinator.com",
+      );
+      const batches = await page.evaluate(() => {
+        history.replaceState(null, "", "/item?id=8863");
+        return WWDom.splitExtraction(WWDom.extractPage("article")).map((batch) =>
+          batch.blocks.map((b) => b.markdown),
+        );
+      });
+      assert.deepEqual(
+        batches.map((batch) => batch.length),
+        [80, 60],
+      );
+      assert.deepEqual(batches.flat(), thread.flat());
+      await page.close();
+    },
+  );
 
   console.log(`${passed} extension DOM browser checks passed.`);
 } finally {

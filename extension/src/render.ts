@@ -4,7 +4,7 @@ import type { RootContent, PhrasingContent } from "mdast";
 import type { OccurrenceView } from "../../src/lib/types";
 import {
   POST_SELECTOR,
-  extractionSnapshot,
+  blockSnapshot,
   type ExtractedBlock,
 } from "./extract";
 import type { ArticleDetail, GlossMode } from "./protocol";
@@ -197,11 +197,7 @@ export class ReadingReplacement {
         const paragraph = paragraphs.get(block.id);
         if (!paragraph || this.processed.has(block.id)) continue;
         this.processed.add(block.id);
-        if (
-          !block.element.isConnected ||
-          extractionSnapshot(block.element, block.preserveInlineWidgets) !==
-            block.snapshot
-        ) {
+        if (!block.element.isConnected || blockSnapshot(block) !== block.snapshot) {
           this.skipped++;
           continue;
         }
@@ -245,7 +241,7 @@ export class ReadingReplacement {
           postHost.style.font = style.font;
           postHost.style.color = style.color;
           postHost.style.lineHeight = style.lineHeight;
-          block.element.after(postHost);
+          (block.openingEnd ?? block.element).after(postHost);
           toggle.textContent = "隐藏翻译";
         } else {
           while (block.element.firstChild)
@@ -269,10 +265,7 @@ export class ReadingReplacement {
         toggleShadow.append(element("style", textStyle), toggle);
         toggleHost.dataset.wordweaveToggle = block.id;
         parent.append(toggleHost);
-        record.currentSnapshot = extractionSnapshot(
-          block.element,
-          block.preserveInlineWidgets,
-        );
+        record.currentSnapshot = blockSnapshot(block);
         toggle.addEventListener("click", () =>
           preservePosition(this.blocks, () =>
             this.swap(
@@ -368,11 +361,10 @@ export class ReadingReplacement {
       record.block.element.isConnected &&
       (!record.postHost ||
         (record.postHost.isConnected &&
-          record.postHost.previousElementSibling === record.block.element)) &&
-      extractionSnapshot(
-        record.block.element,
-        record.block.preserveInlineWidgets,
-      ) === record.currentSnapshot
+          (record.block.openingEnd
+            ? record.postHost.previousSibling === record.block.openingEnd
+            : record.postHost.previousElementSibling === record.block.element))) &&
+      blockSnapshot(record.block) === record.currentSnapshot
     );
   }
   private swap(record: DomRecord, target: "learning" | "original") {
@@ -396,10 +388,7 @@ export class ReadingReplacement {
     );
     record.showing = target;
     record.toggle.textContent = target === "learning" ? "查看原文" : "查看译文";
-    record.currentSnapshot = extractionSnapshot(
-      parent,
-      record.block.preserveInlineWidgets,
-    );
+    record.currentSnapshot = blockSnapshot(record.block);
   }
   setView(view: "learning" | "original") {
     this.view = view;
