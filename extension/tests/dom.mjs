@@ -54,6 +54,30 @@ async function check(name, action) {
   console.log(`✓ ${name}`);
 }
 try {
+  await check("WW-FORUM-001: clipped Discourse headings stay out of public replies", async () => {
+    const page = await fixture(`<main>
+      <style>
+        .clipped { position:absolute; width:1px; height:1px; overflow:hidden }
+        .inset { clip-path:inset(0 100% 100% 0) }
+      </style>
+      <h2 class="sr-only clipped inset" aria-hidden="false">Post by a reader</h2>
+      <p>Visible reply</p>
+      <div class="clipped" style="clip:rect(0,0,0,0)"><h2>Reader announcement</h2></div>
+      <h2 class="sr-only">Visible topic</h2>
+      <p style="font-size:10px">Small print</p>
+      <p style="margin-top:4000px">Later reply</p>
+    </main>`);
+    try {
+      const blocks = await page.evaluate(() =>
+        WWDom.extractPage("article").blocks.map((b) => b.markdown),
+      );
+      assert.deepEqual(blocks, ["Visible reply", "## Visible topic", "Small print", "Later reply"]);
+      assert.equal(await page.locator(".clipped").count(), 2);
+    } finally {
+      await page.close();
+    }
+  });
+
   await check(
     "a trusted popup action starts translation once without a second confirmation; spoofed senders cannot start it",
     async () => {
