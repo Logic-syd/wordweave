@@ -1,0 +1,2836 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-19",
+  "publishedAt": "2026-12-19T00:58:33.957Z",
+  "articles": [
+    {
+      "id": "sample-daily-2026-12-19-1",
+      "title": "缓存与正确性的区别：软件团队的真实抉择",
+      "topic": "Understanding the difference between caching and correctness",
+      "sourceText": "## The Setting: A Team Faces Slow Performance\n\nAt a mid-sized e-commerce company, the software development team is responsible for the product catalog service. This service is critical: it provides product details to the website, mobile app, and internal tools. As the product database has grown, the team has noticed that response times are getting slower, especially during peak shopping hours. Customers sometimes see loading spinners for several seconds, and internal users have reported delays when updating product information.\n\nThe team gathers for a meeting to discuss possible solutions. One idea quickly emerges: introduce caching to reduce database load and speed up responses. However, some team members raise concerns about how caching might affect the correctness of the data. The discussion becomes a real-world exploration of the trade-offs between caching and correctness.\n\n## Understanding Caching: Speed Versus Freshness\n\nCaching is a well-known technique in software engineering. It involves storing copies of data in a fast-access location, such as memory, so that future requests can be served quickly without always querying the slower original source, like a database. In theory, caching can dramatically improve performance and reduce costs by lowering the number of expensive operations.\n\nHowever, caching introduces a new challenge: the data in the cache can become stale. If the original data changes but the cache is not updated, users may see outdated information. This is sometimes acceptable, but in other cases, it can cause confusion or even business problems. The team realizes that the key question is not just how to cache, but when and where caching is appropriate.\n\n## Correctness: What Does It Really Mean?\n\nCorrectness in software systems usually means that the system behaves as expected and provides accurate, up-to-date information. For the product catalog, correctness means that when a product’s price or availability changes, all users should see the new information as soon as possible. If a customer sees an old price, they might be disappointed or angry if the price changes at checkout.\n\nBut correctness has different levels. Sometimes, a small delay in showing the latest data is acceptable. For example, if a product description update takes a few seconds to appear, it may not be a big problem. However, for inventory counts or prices, even a short delay can lead to overselling or customer complaints. The team discusses which parts of the product data require strict correctness, and which can tolerate some delay.\n\n## The Investigation: Testing Caching Strategies\n\nTo make an informed decision, the team decides to run an experiment. They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes. This means that once a product is loaded into the cache, it will not be refreshed from the database for five minutes. They deploy this change to a test environment and simulate both customer and admin activity.\n\nAt first, the results are promising. The average response time drops from 800 milliseconds to under 100 milliseconds. The database load decreases significantly. However, during testing, an admin updates the price of a popular product. For the next five minutes, customers still see the old price. Some team members argue that this is unacceptable, while others point out that the improvement in speed is substantial.\n\nThe team tries a shorter TTL of 30 seconds. This reduces the window of stale data but increases database queries. Performance improves less, and the database load is higher than before. The team realizes that there is no perfect answer: shorter TTLs mean fresher data but less benefit from caching; longer TTLs mean better performance but more risk of incorrect data.\n\n## Trade-Offs and Uncertainty: No One-Size-Fits-All\n\nThe team discusses other caching strategies. One idea is to use cache invalidation: whenever an admin updates a product, the cache for that product is cleared immediately. This requires extra logic and careful tracking of changes. It also introduces complexity, as updates from different parts of the system must be coordinated.\n\nAnother idea is to cache only certain fields, such as product descriptions or images, which rarely change, and always fetch prices and inventory counts directly from the database. This hybrid approach could balance performance and correctness, but it requires careful analysis of how different data is used and updated.\n\nThe team also considers the uncertainty of real-world usage. What if there are bugs in the cache invalidation logic? What if the system scales to more servers, and caches are not synchronized? These questions do not have simple answers. The team realizes that every caching strategy has risks, and that correctness is not always black and white.\n\n## Making a Decision: Balancing Needs\n\nAfter several days of testing and discussion, the team decides on a mixed approach. They will cache product descriptions and images for five minutes, as these are rarely updated and not critical for correctness. Prices and inventory counts will not be cached; these will always be fetched from the database to ensure accuracy.\n\nThey also implement a basic cache invalidation mechanism for product updates. When an admin changes a product, the cache for that product is cleared. This adds some complexity, but the team agrees that it is manageable. They document the caching rules clearly so that future developers understand the reasoning.\n\nThe team knows that this solution is not perfect. There is still a small risk that a cache invalidation might fail, or that a rare update to a product description could be delayed. However, they believe that the trade-offs are reasonable for their business needs. They plan to monitor the system closely and adjust the caching strategy if problems arise.\n\n## Takeaways: Lessons for Software Teams\n\nThis scenario highlights that caching and correctness are not simply technical issues, but involve understanding business needs, user expectations, and system complexity. Caching can provide major performance benefits, but always introduces some risk of serving stale or incorrect data. The right balance depends on which data is most critical, how often it changes, and how much delay is acceptable.\n\nTeams should be careful not to assume that caching is a free improvement. Every caching strategy has trade-offs, and even simple caching can introduce subtle bugs or user confusion. It is important to test caching strategies in realistic scenarios, involve both technical and business stakeholders, and document decisions clearly.\n\nFinally, uncertainty is a normal part of software engineering. There is rarely a perfect answer, and systems must be monitored and adjusted over time. By understanding the difference between caching and correctness, and by making thoughtful, informed decisions, teams can build systems that are both fast and reliable.\n\nFurther reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching).",
+      "references": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching"
+      ],
+      "sourceProcessing": {
+        "provider": "openai",
+        "model": "gpt-4.1-2025-04-14",
+        "completedAt": "2026-12-19T00:57:13.868Z",
+        "completionIds": [
+          "chatcmpl-Ewd2q6oD6CVPJDVdBmP2LosUigrUv",
+          "chatcmpl-Ewd2wHSEfFupAdfDLSrWqzHoUbuL2"
+        ],
+        "inputTokens": 769,
+        "outputTokens": 2413
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "缓存与正确性：技术与业务的平衡",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "product catalog service",
+                "partOfSpeech": "noun",
+                "meaning": "产品目录服务，负责提供产品详细信息的后端服务。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于电商或平台型系统，指集中管理和分发产品信息的服务。",
+                "example": "The software development team is responsible for the product catalog service.",
+                "exampleTranslation": "软件开发团队负责产品目录服务。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "response times are getting slower",
+                "partOfSpeech": "phrase",
+                "meaning": "响应时间变慢，系统处理请求的速度降低。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述系统性能下降，用户等待时间变长。",
+                "example": "the team has noticed that response times are getting slower, especially during peak shopping hours.",
+                "exampleTranslation": "团队注意到响应时间变慢，尤其是在购物高峰时段。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "introduce caching",
+                "partOfSpeech": "verb",
+                "meaning": "引入缓存机制，通过临时存储数据以减少数据库压力。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在系统中增加缓存层，优化访问速度和性能。",
+                "example": "One idea quickly emerges: introduce caching to reduce database load and speed up responses.",
+                "exampleTranslation": "一个想法很快浮现：引入缓存以减少数据库负载并加快响应速度。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "trade-offs between caching and correctness",
+                "partOfSpeech": "phrase",
+                "meaning": "缓存与数据正确性之间的权衡，需要在性能和准确性之间做出选择。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在提升性能和保证数据实时准确之间需要权衡和选择。",
+                "example": "The discussion becomes a real-world exploration of the trade-offs between caching and correctness.",
+                "exampleTranslation": "讨论变成了对缓存与正确性权衡的现实探索。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "storing copies of data in a fast-access location",
+                "partOfSpeech": "phrase",
+                "meaning": "将数据副本存储在快速访问的位置，如内存中。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述缓存的基本原理，通过将数据放在更快的存储介质中以加速访问。",
+                "example": "It involves storing copies of data in a fast-access location, such as memory, so that future requests can be served quickly without always querying the slower original source, like a database.",
+                "exampleTranslation": "它涉及将数据副本存储在快速访问的位置，如内存中，这样后续请求可以更快地响应，而不必每次都访问较慢的原始数据源。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "dramatically improve performance",
+                "partOfSpeech": "phrase",
+                "meaning": "显著提升系统性能。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述通过某种技术手段大幅度提升系统响应速度或效率。",
+                "example": "In theory, caching can dramatically improve performance and reduce costs by lowering the number of expensive operations.",
+                "exampleTranslation": "理论上，缓存可以通过减少昂贵操作的次数显著提升性能并降低成本。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "behaves as expected and provides accurate, up-to-date information",
+                "partOfSpeech": "phrase",
+                "meaning": "系统按预期运行并提供准确、最新的信息。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于定义软件系统的正确性标准。",
+                "example": "Correctness in software systems usually means that the system behaves as expected and provides accurate, up-to-date information.",
+                "exampleTranslation": "软件系统的正确性通常意味着系统按预期运行并提供准确、最新的信息。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "require strict correctness",
+                "partOfSpeech": "verb",
+                "meaning": "需要严格的数据正确性，不能容忍延迟或错误。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述对数据实时性和准确性要求极高的场景。",
+                "example": "The team discusses which parts of the product data require strict correctness, and which can tolerate some delay.",
+                "exampleTranslation": "团队讨论哪些产品数据部分需要严格的正确性，哪些可以容忍一定的延迟。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "in-memory cache",
+                "partOfSpeech": "noun",
+                "meaning": "内存缓存，将数据存储在内存中以加快访问速度。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常见于高性能系统，用于减少对数据库的频繁访问。",
+                "example": "They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes.",
+                "exampleTranslation": "他们为产品详情实现了一个简单的内存缓存，存活时间为五分钟。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t12",
+                "lemma": "time-to-live (TTL)",
+                "partOfSpeech": "noun",
+                "meaning": "存活时间，指缓存数据在失效前可保留的时长。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "TTL常用于缓存系统，控制数据的有效期。",
+                "example": "They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes.",
+                "exampleTranslation": "他们为产品详情实现了一个简单的内存缓存，存活时间为五分钟。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "average response time",
+                "partOfSpeech": "noun",
+                "meaning": "平均响应时间，指系统处理请求所需的平均时间。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于衡量系统性能的关键指标，常用于评估优化效果。",
+                "example": "The average response time drops from 800 milliseconds to under 100 milliseconds.",
+                "exampleTranslation": "平均响应时间从800毫秒降至100毫秒以下。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "database load",
+                "partOfSpeech": "noun",
+                "meaning": "数据库负载，指数据库当前处理的请求量和资源消耗情况。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "衡量数据库压力和性能瓶颈的重要指标。",
+                "example": "The database load decreases significantly.",
+                "exampleTranslation": "数据库负载显著降低。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "cache invalidation",
+                "partOfSpeech": "noun",
+                "meaning": "缓存失效，指在数据更新时主动清除相关缓存以保证数据一致性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于缓存策略中，确保用户获取到最新数据。",
+                "example": "One idea is to use cache invalidation: whenever an admin updates a product, the cache for that product is cleared immediately.",
+                "exampleTranslation": "有一种想法是使用缓存失效：每当管理员更新产品时，立即清除该产品的缓存。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "hybrid approach",
+                "partOfSpeech": "noun",
+                "meaning": "混合方法，结合多种策略以兼顾性能与正确性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在技术方案中常用来平衡不同需求或权衡利弊。",
+                "example": "This hybrid approach could balance performance and correctness, but it requires careful analysis of how different data is used and updated.",
+                "exampleTranslation": "这种混合方法可以在性能和正确性之间取得平衡，但需要仔细分析不同数据的使用和更新方式。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "cache invalidation mechanism",
+                "partOfSpeech": "noun",
+                "meaning": "缓存失效机制，指用于自动或手动清除缓存的具体实现方式。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "实现缓存一致性的重要技术手段，通常与数据更新操作结合使用。",
+                "example": "They also implement a basic cache invalidation mechanism for product updates.",
+                "exampleTranslation": "他们还为产品更新实现了基本的缓存失效机制。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "monitor the system closely",
+                "partOfSpeech": "phrase",
+                "meaning": "密切监控系统，指持续关注系统运行状态以便及时发现和处理问题。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于系统上线或变更后，确保稳定性和及时响应异常。",
+                "example": "They plan to monitor the system closely and adjust the caching strategy if problems arise.",
+                "exampleTranslation": "他们计划密切监控系统，并在出现问题时调整缓存策略。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "has trade-offs",
+                "partOfSpeech": "phrase",
+                "meaning": "存在权衡",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "说明每种方案都有优缺点，需要在不同目标之间做出取舍。",
+                "example": "Every caching strategy has trade-offs, and even simple caching can introduce subtle bugs or user confusion.",
+                "exampleTranslation": "每种缓存策略都有权衡，即使是简单的缓存也可能引入隐蔽的 bug 或让用户困惑。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "involve both technical and business stakeholders",
+                "partOfSpeech": "phrase",
+                "meaning": "让技术和业务相关方都参与进来",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调在决策或测试时需要技术和业务团队共同参与。",
+                "example": "It is important to test caching strategies in realistic scenarios, involve both technical and business stakeholders, and document decisions clearly.",
+                "exampleTranslation": "在真实场景下测试缓存策略，让技术和业务相关方都参与进来，并清晰记录决策，这一点很重要。",
+                "category": "technical"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 场景设定：团队面临性能变慢的问题"
+                  }
+                ],
+                "original": "## The Setting: A Team Faces Slow Performance"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在一家中型电商公司，软件开发团队负责维护"
+                  },
+                  {
+                    "type": "term",
+                    "text": "product catalog service",
+                    "termId": "c0_t1",
+                    "meaning": "产品目录服务，负责提供产品详细信息的后端服务。",
+                    "sentence": "At a mid-sized e-commerce company, the software development team is responsible for the product catalog service."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这个服务至关重要：它为网站、移动应用和内部工具提供产品详情。随着产品数据库不断扩展，团队注意到"
+                  },
+                  {
+                    "type": "term",
+                    "text": "response times are getting slower",
+                    "termId": "c0_t2",
+                    "meaning": "响应时间变慢，系统处理请求的速度降低。",
+                    "sentence": "As the product database has grown, the team has noticed that response times are getting slower, especially during peak shopping hours."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，特别是在购物高峰时段。客户有时会看到加载动画持续几秒，内部用户在更新产品信息时也反馈有延迟。"
+                  }
+                ],
+                "original": "At a mid-sized e-commerce company, the software development team is responsible for the product catalog service. This service is critical: it provides product details to the website, mobile app, and internal tools. As the product database has grown, the team has noticed that response times are getting slower, especially during peak shopping hours. Customers sometimes see loading spinners for several seconds, and internal users have reported delays when updating product information."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队聚在一起讨论可能的解决方案。很快有成员提出要"
+                  },
+                  {
+                    "type": "term",
+                    "text": "introduce caching",
+                    "termId": "c0_t3",
+                    "meaning": "引入缓存机制，通过临时存储数据以减少数据库压力。",
+                    "sentence": "One idea quickly emerges: introduce caching to reduce database load and speed up responses."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以降低数据库负载并加快响应速度。但有些成员担心缓存会影响数据的正确性。讨论逐渐变成一次关于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs between caching and correctness",
+                    "termId": "c0_t4",
+                    "meaning": "缓存与数据正确性之间的权衡，需要在性能和准确性之间做出选择。",
+                    "sentence": "The discussion becomes a real-world exploration of the trade-offs between caching and correctness."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的现实探索。"
+                  }
+                ],
+                "original": "The team gathers for a meeting to discuss possible solutions. One idea quickly emerges: introduce caching to reduce database load and speed up responses. However, some team members raise concerns about how caching might affect the correctness of the data. The discussion becomes a real-world exploration of the trade-offs between caching and correctness."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解缓存：速度与新鲜度的权衡"
+                  }
+                ],
+                "original": "## Understanding Caching: Speed Versus Freshness"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "缓存是软件工程领域广为人知的技术。它的核心做法是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "storing copies of data in a fast-access location",
+                    "termId": "c0_t5",
+                    "meaning": "将数据副本存储在快速访问的位置，如内存中。",
+                    "sentence": "It involves storing copies of data in a fast-access location, such as memory, so that future requests can be served quickly without always querying the slower original source, like a database."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如内存，这样后续请求可以更快响应，无需每次都访问较慢的原始数据源如数据库。从理论上说，缓存可以"
+                  },
+                  {
+                    "type": "term",
+                    "text": "dramatically improve performance",
+                    "termId": "c0_t6",
+                    "meaning": "显著提升系统性能。",
+                    "sentence": "In theory, caching can dramatically improve performance and reduce costs by lowering the number of expensive operations."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并通过减少昂贵操作的次数来降低成本。"
+                  }
+                ],
+                "original": "Caching is a well-known technique in software engineering. It involves storing copies of data in a fast-access location, such as memory, so that future requests can be served quickly without always querying the slower original source, like a database. In theory, caching can dramatically improve performance and reduce costs by lowering the number of expensive operations."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "然而，缓存带来了新的挑战：缓存中的数据可能会变得过时。如果原始数据发生变化但缓存未及时更新，用户可能会看到过时的信息。有时这种延迟可以接受，但有时会造成混淆甚至业务问题。团队意识到，关键问题不仅在于如何缓存，更要考虑何时何地适合使用缓存。"
+                  }
+                ],
+                "original": "However, caching introduces a new challenge: the data in the cache can become stale. If the original data changes but the cache is not updated, users may see outdated information. This is sometimes acceptable, but in other cases, it can cause confusion or even business problems. The team realizes that the key question is not just how to cache, but when and where caching is appropriate."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 正确性：它究竟意味着什么？"
+                  }
+                ],
+                "original": "## Correctness: What Does It Really Mean?"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在软件系统中，正确性通常意味着系统"
+                  },
+                  {
+                    "type": "term",
+                    "text": "behaves as expected and provides accurate, up-to-date information",
+                    "termId": "c0_t9",
+                    "meaning": "系统按预期运行并提供准确、最新的信息。",
+                    "sentence": "Correctness in software systems usually means that the system behaves as expected and provides accurate, up-to-date information."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。对于产品目录来说，正确性就是当商品价格或库存发生变化时，所有用户都应尽快看到最新信息。如果客户在结账时看到旧价格，价格变动可能会让他们失望甚至生气。"
+                  }
+                ],
+                "original": "Correctness in software systems usually means that the system behaves as expected and provides accurate, up-to-date information. For the product catalog, correctness means that when a product’s price or availability changes, all users should see the new information as soon as possible. If a customer sees an old price, they might be disappointed or angry if the price changes at checkout."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "但正确性有不同的层级。有时，显示最新数据有轻微延迟是可以接受的。例如，产品描述的更新延迟几秒钟可能无关紧要。但对于库存数量或价格，即使短暂延迟也可能导致超卖或客户投诉。团队讨论了哪些产品数据部分"
+                  },
+                  {
+                    "type": "term",
+                    "text": "require strict correctness",
+                    "termId": "c0_t10",
+                    "meaning": "需要严格的数据正确性，不能容忍延迟或错误。",
+                    "sentence": "The team discusses which parts of the product data require strict correctness, and which can tolerate some delay."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，哪些则可以容忍一定的延迟。"
+                  }
+                ],
+                "original": "But correctness has different levels. Sometimes, a small delay in showing the latest data is acceptable. For example, if a product description update takes a few seconds to appear, it may not be a big problem. However, for inventory counts or prices, even a short delay can lead to overselling or customer complaints. The team discusses which parts of the product data require strict correctness, and which can tolerate some delay."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查：测试缓存策略"
+                  }
+                ],
+                "original": "## The Investigation: Testing Caching Strategies"
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了做出明智的决策，团队决定进行实验。他们为产品详情实现了一个简单的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "in-memory cache",
+                    "termId": "c0_t11",
+                    "meaning": "内存缓存，将数据存储在内存中以加快访问速度。",
+                    "sentence": "They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并设置"
+                  },
+                  {
+                    "type": "term",
+                    "text": "time-to-live (TTL)",
+                    "termId": "c0_t12",
+                    "meaning": "存活时间，指缓存数据在失效前可保留的时长。",
+                    "sentence": "They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "为五分钟。这意味着产品一旦被加载进缓存，五分钟内都不会从数据库刷新。他们将这个改动部署到测试环境，并模拟了客户和管理员的操作。"
+                  }
+                ],
+                "original": "To make an informed decision, the team decides to run an experiment. They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes. This means that once a product is loaded into the cache, it will not be refreshed from the database for five minutes. They deploy this change to a test environment and simulate both customer and admin activity."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一开始，实验结果非常理想。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "average response time",
+                    "termId": "c1_t1",
+                    "meaning": "平均响应时间，指系统处理请求所需的平均时间。",
+                    "sentence": "The average response time drops from 800 milliseconds to under 100 milliseconds."
+                  },
+                  {
+                    "type": "text",
+                    "text": "从800毫秒降至100毫秒以下，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "database load",
+                    "termId": "c1_t2",
+                    "meaning": "数据库负载，指数据库当前处理的请求量和资源消耗情况。",
+                    "sentence": "The database load decreases significantly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "也显著降低。但在测试中，管理员更新了某热门产品的价格，接下来五分钟内客户仍然看到旧价格。部分团队成员认为这种情况不可接受，另一些人则强调速度提升非常明显。"
+                  }
+                ],
+                "original": "At first, the results are promising. The average response time drops from 800 milliseconds to under 100 milliseconds. The database load decreases significantly. However, during testing, an admin updates the price of a popular product. For the next five minutes, customers still see the old price. Some team members argue that this is unacceptable, while others point out that the improvement in speed is substantial."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队尝试将TTL缩短到30秒。这样虽然减少了过时数据的窗口，但数据库查询次数随之增加，性能提升幅度减小，数据库负载反而比之前更高。团队意识到没有完美的答案：TTL越短，数据越新鲜，但缓存带来的好处越少；TTL越长，性能提升越大，但出现不准确数据的风险也更高。"
+                  }
+                ],
+                "original": "The team tries a shorter TTL of 30 seconds. This reduces the window of stale data but increases database queries. Performance improves less, and the database load is higher than before. The team realizes that there is no perfect answer: shorter TTLs mean fresher data but less benefit from caching; longer TTLs mean better performance but more risk of incorrect data."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 权衡与不确定性：没有通用方案"
+                  }
+                ],
+                "original": "## Trade-Offs and Uncertainty: No One-Size-Fits-All"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还讨论了其他缓存策略。其中一个想法是采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cache invalidation",
+                    "termId": "c1_t3",
+                    "meaning": "缓存失效，指在数据更新时主动清除相关缓存以保证数据一致性。",
+                    "sentence": "One idea is to use cache invalidation: whenever an admin updates a product, the cache for that product is cleared immediately."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即每当管理员更新产品时，立即清除该产品的缓存。这需要额外的逻辑和对变更的仔细追踪，同时也带来复杂性，因为系统不同部分的更新必须协调一致。"
+                  }
+                ],
+                "original": "The team discusses other caching strategies. One idea is to use cache invalidation: whenever an admin updates a product, the cache for that product is cleared immediately. This requires extra logic and careful tracking of changes. It also introduces complexity, as updates from different parts of the system must be coordinated."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种想法是只缓存某些字段，比如产品描述或图片（这些内容很少变动），而价格和库存数量始终直接从数据库获取。这种"
+                  },
+                  {
+                    "type": "term",
+                    "text": "hybrid approach",
+                    "termId": "c1_t4",
+                    "meaning": "混合方法，结合多种策略以兼顾性能与正确性。",
+                    "sentence": "This hybrid approach could balance performance and correctness, but it requires careful analysis of how different data is used and updated."
+                  },
+                  {
+                    "type": "text",
+                    "text": "有望在性能和正确性之间取得平衡，但需要仔细分析不同数据的使用和更新方式。"
+                  }
+                ],
+                "original": "Another idea is to cache only certain fields, such as product descriptions or images, which rarely change, and always fetch prices and inventory counts directly from the database. This hybrid approach could balance performance and correctness, but it requires careful analysis of how different data is used and updated."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑到实际使用中的不确定性。如果缓存失效逻辑存在bug怎么办？如果系统扩展到更多服务器，缓存之间不同步又该如何？这些问题没有简单答案。团队意识到，每种缓存策略都存在风险，正确性并非绝对黑白分明。"
+                  }
+                ],
+                "original": "The team also considers the uncertainty of real-world usage. What if there are bugs in the cache invalidation logic? What if the system scales to more servers, and caches are not synchronized? These questions do not have simple answers. The team realizes that every caching strategy has risks, and that correctness is not always black and white."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 做决策：平衡多方需求"
+                  }
+                ],
+                "original": "## Making a Decision: Balancing Needs"
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过几天的测试和讨论，团队最终决定采用混合方案。他们将产品描述和图片缓存五分钟，因为这些内容很少更新且对正确性影响不大。价格和库存数量则不缓存，每次都从数据库获取，以确保数据准确。"
+                  }
+                ],
+                "original": "After several days of testing and discussion, the team decides on a mixed approach. They will cache product descriptions and images for five minutes, as these are rarely updated and not critical for correctness. Prices and inventory counts will not be cached; these will always be fetched from the database to ensure accuracy."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们还为产品更新实现了基本的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cache invalidation mechanism",
+                    "termId": "c1_t5",
+                    "meaning": "缓存失效机制，指用于自动或手动清除缓存的具体实现方式。",
+                    "sentence": "They also implement a basic cache invalidation mechanism for product updates."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。当管理员更改产品时，相应的缓存会被清除。虽然这增加了一些复杂性，但团队认为可以接受。他们还清晰地记录了缓存规则，方便后续开发者理解背后的原因。"
+                  }
+                ],
+                "original": "They also implement a basic cache invalidation mechanism for product updates. When an admin changes a product, the cache for that product is cleared. This adds some complexity, but the team agrees that it is manageable. They document the caching rules clearly so that future developers understand the reasoning."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队明白，这一方案并不完美。缓存失效可能偶尔失败，或者极少数产品描述的更新会有延迟。但他们认为，这些权衡对于当前业务需求来说是合理的。团队计划"
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor the system closely",
+                    "termId": "c1_t6",
+                    "meaning": "密切监控系统，指持续关注系统运行状态以便及时发现和处理问题。",
+                    "sentence": "They plan to monitor the system closely and adjust the caching strategy if problems arise."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，如果出现问题就及时调整缓存策略。"
+                  }
+                ],
+                "original": "The team knows that this solution is not perfect. There is still a small risk that a cache invalidation might fail, or that a rare update to a product description could be delayed. However, they believe that the trade-offs are reasonable for their business needs. They plan to monitor the system closely and adjust the caching strategy if problems arise."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 总结：给软件团队的经验教训"
+                  }
+                ],
+                "original": "## Takeaways: Lessons for Software Teams"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这个场景强调，缓存与正确性不仅仅是技术问题，还涉及理解业务需求、用户期望和系统复杂性。缓存虽然能带来显著的性能提升，但也总是存在提供过时或错误数据的风险。如何平衡，取决于哪些数据最关键、变化频率以及可接受的延迟。"
+                  }
+                ],
+                "original": "This scenario highlights that caching and correctness are not simply technical issues, but involve understanding business needs, user expectations, and system complexity. Caching can provide major performance benefits, but always introduces some risk of serving stale or incorrect data. The right balance depends on which data is most critical, how often it changes, and how much delay is acceptable."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队不能简单地认为缓存就是免费的提升。每种缓存策略都"
+                  },
+                  {
+                    "type": "term",
+                    "text": "has trade-offs",
+                    "termId": "c2_t4",
+                    "meaning": "存在权衡",
+                    "sentence": "Every caching strategy has trade-offs, and even simple caching can introduce subtle bugs or user confusion."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即使是简单的缓存也可能引入隐蔽的 bug 或让用户困惑。需要在真实场景下测试缓存策略，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "involve both technical and business stakeholders",
+                    "termId": "c2_t5",
+                    "meaning": "让技术和业务相关方都参与进来",
+                    "sentence": "It is important to test caching strategies in realistic scenarios, involve both technical and business stakeholders, and document decisions clearly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并清晰记录决策。"
+                  }
+                ],
+                "original": "Teams should be careful not to assume that caching is a free improvement. Every caching strategy has trade-offs, and even simple caching can introduce subtle bugs or user confusion. It is important to test caching strategies in realistic scenarios, involve both technical and business stakeholders, and document decisions clearly."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，不确定性是软件工程的常态。很少有完美的答案，系统必须持续监控和调整。通过理解缓存与正确性的区别，并做出有思考和信息支撑的决策，团队可以构建既快速又可靠的系统。"
+                  }
+                ],
+                "original": "Finally, uncertainty is a normal part of software engineering. There is rarely a perfect answer, and systems must be monitored and adjusted over time. By understanding the difference between caching and correctness, and by making thoughtful, informed decisions, teams can build systems that are both fast and reliable."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-19T00:58:28.233Z",
+            "completionIds": [
+              "chatcmpl-Ewd3oKPdpeAciL7FVDubmnQT6NQop",
+              "chatcmpl-Ewd4DGjeLVrhW3oqErtASuWkFLsTI"
+            ],
+            "inputTokens": 11284,
+            "outputTokens": 3649
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "缓存与正确性：技术与业务的平衡",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "product catalog service",
+                "partOfSpeech": "noun",
+                "meaning": "产品目录服务，负责提供产品详细信息的后端服务。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于电商或平台型系统，指集中管理和分发产品信息的服务。",
+                "example": "The software development team is responsible for the product catalog service.",
+                "exampleTranslation": "软件开发团队负责产品目录服务。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "response times are getting slower",
+                "partOfSpeech": "phrase",
+                "meaning": "响应时间变慢，系统处理请求的速度降低。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述系统性能下降，用户等待时间变长。",
+                "example": "the team has noticed that response times are getting slower, especially during peak shopping hours.",
+                "exampleTranslation": "团队注意到响应时间变慢，尤其是在购物高峰时段。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "introduce caching",
+                "partOfSpeech": "verb",
+                "meaning": "引入缓存机制，通过临时存储数据以减少数据库压力。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在系统中增加缓存层，优化访问速度和性能。",
+                "example": "One idea quickly emerges: introduce caching to reduce database load and speed up responses.",
+                "exampleTranslation": "一个想法很快浮现：引入缓存以减少数据库负载并加快响应速度。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "trade-offs between caching and correctness",
+                "partOfSpeech": "phrase",
+                "meaning": "缓存与数据正确性之间的权衡，需要在性能和准确性之间做出选择。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在提升性能和保证数据实时准确之间需要权衡和选择。",
+                "example": "The discussion becomes a real-world exploration of the trade-offs between caching and correctness.",
+                "exampleTranslation": "讨论变成了对缓存与正确性权衡的现实探索。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "storing copies of data in a fast-access location",
+                "partOfSpeech": "phrase",
+                "meaning": "将数据副本存储在快速访问的位置，如内存中。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述缓存的基本原理，通过将数据放在更快的存储介质中以加速访问。",
+                "example": "It involves storing copies of data in a fast-access location, such as memory, so that future requests can be served quickly without always querying the slower original source, like a database.",
+                "exampleTranslation": "它涉及将数据副本存储在快速访问的位置，如内存中，这样后续请求可以更快地响应，而不必每次都访问较慢的原始数据源。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "dramatically improve performance",
+                "partOfSpeech": "phrase",
+                "meaning": "显著提升系统性能。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述通过某种技术手段大幅度提升系统响应速度或效率。",
+                "example": "In theory, caching can dramatically improve performance and reduce costs by lowering the number of expensive operations.",
+                "exampleTranslation": "理论上，缓存可以通过减少昂贵操作的次数显著提升性能并降低成本。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "the data in the cache can become stale",
+                "partOfSpeech": "phrase",
+                "meaning": "缓存中的数据可能变得过时。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指缓存未及时更新导致数据与实际不符的现象。",
+                "example": "However, caching introduces a new challenge: the data in the cache can become stale.",
+                "exampleTranslation": "然而，缓存带来了新的挑战：缓存中的数据可能会变得过时。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "not just how to cache, but when and where caching is appropriate",
+                "partOfSpeech": "phrase",
+                "meaning": "不仅要考虑如何缓存，更要考虑何时何地适合使用缓存。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调缓存策略需要结合实际场景权衡，而非一味追求技术实现。",
+                "example": "The team realizes that the key question is not just how to cache, but when and where caching is appropriate.",
+                "exampleTranslation": "团队意识到，关键问题不仅是如何缓存，还包括何时何地适合使用缓存。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "behaves as expected and provides accurate, up-to-date information",
+                "partOfSpeech": "phrase",
+                "meaning": "系统按预期运行并提供准确、最新的信息。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于定义软件系统的正确性标准。",
+                "example": "Correctness in software systems usually means that the system behaves as expected and provides accurate, up-to-date information.",
+                "exampleTranslation": "软件系统的正确性通常意味着系统按预期运行并提供准确、最新的信息。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "require strict correctness",
+                "partOfSpeech": "verb",
+                "meaning": "需要严格的数据正确性，不能容忍延迟或错误。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述对数据实时性和准确性要求极高的场景。",
+                "example": "The team discusses which parts of the product data require strict correctness, and which can tolerate some delay.",
+                "exampleTranslation": "团队讨论哪些产品数据部分需要严格的正确性，哪些可以容忍一定的延迟。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "in-memory cache",
+                "partOfSpeech": "noun",
+                "meaning": "内存缓存，将数据存储在内存中以加快访问速度。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常见于高性能系统，用于减少对数据库的频繁访问。",
+                "example": "They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes.",
+                "exampleTranslation": "他们为产品详情实现了一个简单的内存缓存，存活时间为五分钟。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t12",
+                "lemma": "time-to-live (TTL)",
+                "partOfSpeech": "noun",
+                "meaning": "存活时间，指缓存数据在失效前可保留的时长。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "TTL常用于缓存系统，控制数据的有效期。",
+                "example": "They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes.",
+                "exampleTranslation": "他们为产品详情实现了一个简单的内存缓存，存活时间为五分钟。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "average response time",
+                "partOfSpeech": "noun",
+                "meaning": "平均响应时间，指系统处理请求所需的平均时间。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于衡量系统性能的关键指标，常用于评估优化效果。",
+                "example": "The average response time drops from 800 milliseconds to under 100 milliseconds.",
+                "exampleTranslation": "平均响应时间从800毫秒降至100毫秒以下。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "database load",
+                "partOfSpeech": "noun",
+                "meaning": "数据库负载，指数据库当前处理的请求量和资源消耗情况。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "衡量数据库压力和性能瓶颈的重要指标。",
+                "example": "The database load decreases significantly.",
+                "exampleTranslation": "数据库负载显著降低。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "cache invalidation",
+                "partOfSpeech": "noun",
+                "meaning": "缓存失效，指在数据更新时主动清除相关缓存以保证数据一致性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于缓存策略中，确保用户获取到最新数据。",
+                "example": "One idea is to use cache invalidation: whenever an admin updates a product, the cache for that product is cleared immediately.",
+                "exampleTranslation": "有一种想法是使用缓存失效：每当管理员更新产品时，立即清除该产品的缓存。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "hybrid approach",
+                "partOfSpeech": "noun",
+                "meaning": "混合方法，结合多种策略以兼顾性能与正确性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在技术方案中常用来平衡不同需求或权衡利弊。",
+                "example": "This hybrid approach could balance performance and correctness, but it requires careful analysis of how different data is used and updated.",
+                "exampleTranslation": "这种混合方法可以在性能和正确性之间取得平衡，但需要仔细分析不同数据的使用和更新方式。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "cache invalidation mechanism",
+                "partOfSpeech": "noun",
+                "meaning": "缓存失效机制，指用于自动或手动清除缓存的具体实现方式。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "实现缓存一致性的重要技术手段，通常与数据更新操作结合使用。",
+                "example": "They also implement a basic cache invalidation mechanism for product updates.",
+                "exampleTranslation": "他们还为产品更新实现了基本的缓存失效机制。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "monitor the system closely",
+                "partOfSpeech": "phrase",
+                "meaning": "密切监控系统，指持续关注系统运行状态以便及时发现和处理问题。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于系统上线或变更后，确保稳定性和及时响应异常。",
+                "example": "They plan to monitor the system closely and adjust the caching strategy if problems arise.",
+                "exampleTranslation": "他们计划密切监控系统，并在出现问题时调整缓存策略。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "caching and correctness are not simply technical issues",
+                "partOfSpeech": "phrase",
+                "meaning": "缓存与正确性不仅仅是技术问题",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调缓存和正确性涉及的不只是技术，还包括业务和用户等多方面因素。",
+                "example": "This scenario highlights that caching and correctness are not simply technical issues, but involve understanding business needs, user expectations, and system complexity.",
+                "exampleTranslation": "这个场景强调，缓存与正确性不仅仅是技术问题，还涉及理解业务需求、用户期望和系统复杂性。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "performance benefits",
+                "partOfSpeech": "noun",
+                "meaning": "性能提升",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过某种措施带来的系统速度或效率上的提升。",
+                "example": "Caching can provide major performance benefits, but always introduces some risk of serving stale or incorrect data.",
+                "exampleTranslation": "缓存可以带来显著的性能提升，但总是会引入一些提供过时或错误数据的风险。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "serving stale or incorrect data",
+                "partOfSpeech": "phrase",
+                "meaning": "提供过时或错误的数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指缓存机制可能导致用户获取到不准确或已经失效的数据。",
+                "example": "Caching can provide major performance benefits, but always introduces some risk of serving stale or incorrect data.",
+                "exampleTranslation": "缓存可以带来显著的性能提升，但总是会引入一些提供过时或错误数据的风险。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "has trade-offs",
+                "partOfSpeech": "phrase",
+                "meaning": "存在权衡",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "说明每种方案都有优缺点，需要在不同目标之间做出取舍。",
+                "example": "Every caching strategy has trade-offs, and even simple caching can introduce subtle bugs or user confusion.",
+                "exampleTranslation": "每种缓存策略都有权衡，即使是简单的缓存也可能引入隐蔽的 bug 或让用户困惑。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "involve both technical and business stakeholders",
+                "partOfSpeech": "phrase",
+                "meaning": "让技术和业务相关方都参与进来",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调在决策或测试时需要技术和业务团队共同参与。",
+                "example": "It is important to test caching strategies in realistic scenarios, involve both technical and business stakeholders, and document decisions clearly.",
+                "exampleTranslation": "在真实场景下测试缓存策略，让技术和业务相关方都参与进来，并清晰记录决策，这一点很重要。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "uncertainty is a normal part of software engineering",
+                "partOfSpeech": "phrase",
+                "meaning": "不确定性是软件工程的常态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指出在软件工程中，面对不确定性是很常见的现象。",
+                "example": "Finally, uncertainty is a normal part of software engineering.",
+                "exampleTranslation": "最后，不确定性是软件工程的常态。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "systems must be monitored and adjusted over time",
+                "partOfSpeech": "phrase",
+                "meaning": "系统必须持续监控和调整",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调系统上线后需要不断监控和根据实际情况进行调整。",
+                "example": "There is rarely a perfect answer, and systems must be monitored and adjusted over time.",
+                "exampleTranslation": "很少有完美的答案，系统必须持续监控和调整。",
+                "category": "technical"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 场景设定：团队面临性能变慢的问题"
+                  }
+                ],
+                "original": "## The Setting: A Team Faces Slow Performance"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在一家中型电商公司，软件开发团队负责维护"
+                  },
+                  {
+                    "type": "term",
+                    "text": "product catalog service",
+                    "termId": "c0_t1",
+                    "meaning": "产品目录服务，负责提供产品详细信息的后端服务。",
+                    "sentence": "At a mid-sized e-commerce company, the software development team is responsible for the product catalog service."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这个服务至关重要：它为网站、移动应用和内部工具提供产品详情。随着产品数据库不断扩展，团队注意到"
+                  },
+                  {
+                    "type": "term",
+                    "text": "response times are getting slower",
+                    "termId": "c0_t2",
+                    "meaning": "响应时间变慢，系统处理请求的速度降低。",
+                    "sentence": "As the product database has grown, the team has noticed that response times are getting slower, especially during peak shopping hours."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，特别是在购物高峰时段。客户有时会看到加载动画持续几秒，内部用户在更新产品信息时也反馈有延迟。"
+                  }
+                ],
+                "original": "At a mid-sized e-commerce company, the software development team is responsible for the product catalog service. This service is critical: it provides product details to the website, mobile app, and internal tools. As the product database has grown, the team has noticed that response times are getting slower, especially during peak shopping hours. Customers sometimes see loading spinners for several seconds, and internal users have reported delays when updating product information."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队聚在一起讨论可能的解决方案。很快有成员提出要"
+                  },
+                  {
+                    "type": "term",
+                    "text": "introduce caching",
+                    "termId": "c0_t3",
+                    "meaning": "引入缓存机制，通过临时存储数据以减少数据库压力。",
+                    "sentence": "One idea quickly emerges: introduce caching to reduce database load and speed up responses."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以降低数据库负载并加快响应速度。但有些成员担心缓存会影响数据的正确性。讨论逐渐变成一次关于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs between caching and correctness",
+                    "termId": "c0_t4",
+                    "meaning": "缓存与数据正确性之间的权衡，需要在性能和准确性之间做出选择。",
+                    "sentence": "The discussion becomes a real-world exploration of the trade-offs between caching and correctness."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的现实探索。"
+                  }
+                ],
+                "original": "The team gathers for a meeting to discuss possible solutions. One idea quickly emerges: introduce caching to reduce database load and speed up responses. However, some team members raise concerns about how caching might affect the correctness of the data. The discussion becomes a real-world exploration of the trade-offs between caching and correctness."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解缓存：速度与新鲜度的权衡"
+                  }
+                ],
+                "original": "## Understanding Caching: Speed Versus Freshness"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "缓存是软件工程领域广为人知的技术。它的核心做法是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "storing copies of data in a fast-access location",
+                    "termId": "c0_t5",
+                    "meaning": "将数据副本存储在快速访问的位置，如内存中。",
+                    "sentence": "It involves storing copies of data in a fast-access location, such as memory, so that future requests can be served quickly without always querying the slower original source, like a database."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如内存，这样后续请求可以更快响应，无需每次都访问较慢的原始数据源如数据库。从理论上说，缓存可以"
+                  },
+                  {
+                    "type": "term",
+                    "text": "dramatically improve performance",
+                    "termId": "c0_t6",
+                    "meaning": "显著提升系统性能。",
+                    "sentence": "In theory, caching can dramatically improve performance and reduce costs by lowering the number of expensive operations."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并通过减少昂贵操作的次数来降低成本。"
+                  }
+                ],
+                "original": "Caching is a well-known technique in software engineering. It involves storing copies of data in a fast-access location, such as memory, so that future requests can be served quickly without always querying the slower original source, like a database. In theory, caching can dramatically improve performance and reduce costs by lowering the number of expensive operations."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "然而，缓存带来了新的挑战："
+                  },
+                  {
+                    "type": "term",
+                    "text": "the data in the cache can become stale",
+                    "termId": "c0_t7",
+                    "meaning": "缓存中的数据可能变得过时。",
+                    "sentence": "However, caching introduces a new challenge: the data in the cache can become stale."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果原始数据发生变化但缓存未及时更新，用户可能会看到过时的信息。有时这种延迟可以接受，但有时会造成混淆甚至业务问题。团队意识到，关键问题不仅在于如何缓存，更要考虑"
+                  },
+                  {
+                    "type": "term",
+                    "text": "not just how to cache, but when and where caching is appropriate",
+                    "termId": "c0_t8",
+                    "meaning": "不仅要考虑如何缓存，更要考虑何时何地适合使用缓存。",
+                    "sentence": "The team realizes that the key question is not just how to cache, but when and where caching is appropriate."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "However, caching introduces a new challenge: the data in the cache can become stale. If the original data changes but the cache is not updated, users may see outdated information. This is sometimes acceptable, but in other cases, it can cause confusion or even business problems. The team realizes that the key question is not just how to cache, but when and where caching is appropriate."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 正确性：它究竟意味着什么？"
+                  }
+                ],
+                "original": "## Correctness: What Does It Really Mean?"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在软件系统中，正确性通常意味着系统"
+                  },
+                  {
+                    "type": "term",
+                    "text": "behaves as expected and provides accurate, up-to-date information",
+                    "termId": "c0_t9",
+                    "meaning": "系统按预期运行并提供准确、最新的信息。",
+                    "sentence": "Correctness in software systems usually means that the system behaves as expected and provides accurate, up-to-date information."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。对于产品目录来说，正确性就是当商品价格或库存发生变化时，所有用户都应尽快看到最新信息。如果客户在结账时看到旧价格，价格变动可能会让他们失望甚至生气。"
+                  }
+                ],
+                "original": "Correctness in software systems usually means that the system behaves as expected and provides accurate, up-to-date information. For the product catalog, correctness means that when a product’s price or availability changes, all users should see the new information as soon as possible. If a customer sees an old price, they might be disappointed or angry if the price changes at checkout."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "但正确性有不同的层级。有时，显示最新数据有轻微延迟是可以接受的。例如，产品描述的更新延迟几秒钟可能无关紧要。但对于库存数量或价格，即使短暂延迟也可能导致超卖或客户投诉。团队讨论了哪些产品数据部分"
+                  },
+                  {
+                    "type": "term",
+                    "text": "require strict correctness",
+                    "termId": "c0_t10",
+                    "meaning": "需要严格的数据正确性，不能容忍延迟或错误。",
+                    "sentence": "The team discusses which parts of the product data require strict correctness, and which can tolerate some delay."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，哪些则可以容忍一定的延迟。"
+                  }
+                ],
+                "original": "But correctness has different levels. Sometimes, a small delay in showing the latest data is acceptable. For example, if a product description update takes a few seconds to appear, it may not be a big problem. However, for inventory counts or prices, even a short delay can lead to overselling or customer complaints. The team discusses which parts of the product data require strict correctness, and which can tolerate some delay."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查：测试缓存策略"
+                  }
+                ],
+                "original": "## The Investigation: Testing Caching Strategies"
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了做出明智的决策，团队决定进行实验。他们为产品详情实现了一个简单的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "in-memory cache",
+                    "termId": "c0_t11",
+                    "meaning": "内存缓存，将数据存储在内存中以加快访问速度。",
+                    "sentence": "They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并设置"
+                  },
+                  {
+                    "type": "term",
+                    "text": "time-to-live (TTL)",
+                    "termId": "c0_t12",
+                    "meaning": "存活时间，指缓存数据在失效前可保留的时长。",
+                    "sentence": "They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "为五分钟。这意味着产品一旦被加载进缓存，五分钟内都不会从数据库刷新。他们将这个改动部署到测试环境，并模拟了客户和管理员的操作。"
+                  }
+                ],
+                "original": "To make an informed decision, the team decides to run an experiment. They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes. This means that once a product is loaded into the cache, it will not be refreshed from the database for five minutes. They deploy this change to a test environment and simulate both customer and admin activity."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一开始，实验结果非常理想。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "average response time",
+                    "termId": "c1_t1",
+                    "meaning": "平均响应时间，指系统处理请求所需的平均时间。",
+                    "sentence": "The average response time drops from 800 milliseconds to under 100 milliseconds."
+                  },
+                  {
+                    "type": "text",
+                    "text": "从800毫秒降至100毫秒以下，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "database load",
+                    "termId": "c1_t2",
+                    "meaning": "数据库负载，指数据库当前处理的请求量和资源消耗情况。",
+                    "sentence": "The database load decreases significantly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "也显著降低。但在测试中，管理员更新了某热门产品的价格，接下来五分钟内客户仍然看到旧价格。部分团队成员认为这种情况不可接受，另一些人则强调速度提升非常明显。"
+                  }
+                ],
+                "original": "At first, the results are promising. The average response time drops from 800 milliseconds to under 100 milliseconds. The database load decreases significantly. However, during testing, an admin updates the price of a popular product. For the next five minutes, customers still see the old price. Some team members argue that this is unacceptable, while others point out that the improvement in speed is substantial."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队尝试将TTL缩短到30秒。这样虽然减少了过时数据的窗口，但数据库查询次数随之增加，性能提升幅度减小，数据库负载反而比之前更高。团队意识到没有完美的答案：TTL越短，数据越新鲜，但缓存带来的好处越少；TTL越长，性能提升越大，但出现不准确数据的风险也更高。"
+                  }
+                ],
+                "original": "The team tries a shorter TTL of 30 seconds. This reduces the window of stale data but increases database queries. Performance improves less, and the database load is higher than before. The team realizes that there is no perfect answer: shorter TTLs mean fresher data but less benefit from caching; longer TTLs mean better performance but more risk of incorrect data."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 权衡与不确定性：没有通用方案"
+                  }
+                ],
+                "original": "## Trade-Offs and Uncertainty: No One-Size-Fits-All"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还讨论了其他缓存策略。其中一个想法是采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cache invalidation",
+                    "termId": "c1_t3",
+                    "meaning": "缓存失效，指在数据更新时主动清除相关缓存以保证数据一致性。",
+                    "sentence": "One idea is to use cache invalidation: whenever an admin updates a product, the cache for that product is cleared immediately."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即每当管理员更新产品时，立即清除该产品的缓存。这需要额外的逻辑和对变更的仔细追踪，同时也带来复杂性，因为系统不同部分的更新必须协调一致。"
+                  }
+                ],
+                "original": "The team discusses other caching strategies. One idea is to use cache invalidation: whenever an admin updates a product, the cache for that product is cleared immediately. This requires extra logic and careful tracking of changes. It also introduces complexity, as updates from different parts of the system must be coordinated."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种想法是只缓存某些字段，比如产品描述或图片（这些内容很少变动），而价格和库存数量始终直接从数据库获取。这种"
+                  },
+                  {
+                    "type": "term",
+                    "text": "hybrid approach",
+                    "termId": "c1_t4",
+                    "meaning": "混合方法，结合多种策略以兼顾性能与正确性。",
+                    "sentence": "This hybrid approach could balance performance and correctness, but it requires careful analysis of how different data is used and updated."
+                  },
+                  {
+                    "type": "text",
+                    "text": "有望在性能和正确性之间取得平衡，但需要仔细分析不同数据的使用和更新方式。"
+                  }
+                ],
+                "original": "Another idea is to cache only certain fields, such as product descriptions or images, which rarely change, and always fetch prices and inventory counts directly from the database. This hybrid approach could balance performance and correctness, but it requires careful analysis of how different data is used and updated."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑到实际使用中的不确定性。如果缓存失效逻辑存在bug怎么办？如果系统扩展到更多服务器，缓存之间不同步又该如何？这些问题没有简单答案。团队意识到，每种缓存策略都存在风险，正确性并非绝对黑白分明。"
+                  }
+                ],
+                "original": "The team also considers the uncertainty of real-world usage. What if there are bugs in the cache invalidation logic? What if the system scales to more servers, and caches are not synchronized? These questions do not have simple answers. The team realizes that every caching strategy has risks, and that correctness is not always black and white."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 做决策：平衡多方需求"
+                  }
+                ],
+                "original": "## Making a Decision: Balancing Needs"
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过几天的测试和讨论，团队最终决定采用混合方案。他们将产品描述和图片缓存五分钟，因为这些内容很少更新且对正确性影响不大。价格和库存数量则不缓存，每次都从数据库获取，以确保数据准确。"
+                  }
+                ],
+                "original": "After several days of testing and discussion, the team decides on a mixed approach. They will cache product descriptions and images for five minutes, as these are rarely updated and not critical for correctness. Prices and inventory counts will not be cached; these will always be fetched from the database to ensure accuracy."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们还为产品更新实现了基本的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cache invalidation mechanism",
+                    "termId": "c1_t5",
+                    "meaning": "缓存失效机制，指用于自动或手动清除缓存的具体实现方式。",
+                    "sentence": "They also implement a basic cache invalidation mechanism for product updates."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。当管理员更改产品时，相应的缓存会被清除。虽然这增加了一些复杂性，但团队认为可以接受。他们还清晰地记录了缓存规则，方便后续开发者理解背后的原因。"
+                  }
+                ],
+                "original": "They also implement a basic cache invalidation mechanism for product updates. When an admin changes a product, the cache for that product is cleared. This adds some complexity, but the team agrees that it is manageable. They document the caching rules clearly so that future developers understand the reasoning."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队明白，这一方案并不完美。缓存失效可能偶尔失败，或者极少数产品描述的更新会有延迟。但他们认为，这些权衡对于当前业务需求来说是合理的。团队计划"
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor the system closely",
+                    "termId": "c1_t6",
+                    "meaning": "密切监控系统，指持续关注系统运行状态以便及时发现和处理问题。",
+                    "sentence": "They plan to monitor the system closely and adjust the caching strategy if problems arise."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，如果出现问题就及时调整缓存策略。"
+                  }
+                ],
+                "original": "The team knows that this solution is not perfect. There is still a small risk that a cache invalidation might fail, or that a rare update to a product description could be delayed. However, they believe that the trade-offs are reasonable for their business needs. They plan to monitor the system closely and adjust the caching strategy if problems arise."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 总结：给软件团队的经验教训"
+                  }
+                ],
+                "original": "## Takeaways: Lessons for Software Teams"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这个场景强调，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "caching and correctness are not simply technical issues",
+                    "termId": "c2_t1",
+                    "meaning": "缓存与正确性不仅仅是技术问题",
+                    "sentence": "This scenario highlights that caching and correctness are not simply technical issues, but involve understanding business needs, user expectations, and system complexity."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，还涉及理解业务需求、用户期望和系统复杂性。缓存虽然能带来显著的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "performance benefits",
+                    "termId": "c2_t2",
+                    "meaning": "性能提升",
+                    "sentence": "Caching can provide major performance benefits, but always introduces some risk of serving stale or incorrect data."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但也总是存在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "serving stale or incorrect data",
+                    "termId": "c2_t3",
+                    "meaning": "提供过时或错误的数据",
+                    "sentence": "Caching can provide major performance benefits, but always introduces some risk of serving stale or incorrect data."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的风险。如何平衡，取决于哪些数据最关键、变化频率以及可接受的延迟。"
+                  }
+                ],
+                "original": "This scenario highlights that caching and correctness are not simply technical issues, but involve understanding business needs, user expectations, and system complexity. Caching can provide major performance benefits, but always introduces some risk of serving stale or incorrect data. The right balance depends on which data is most critical, how often it changes, and how much delay is acceptable."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队不能简单地认为缓存就是免费的提升。每种缓存策略都"
+                  },
+                  {
+                    "type": "term",
+                    "text": "has trade-offs",
+                    "termId": "c2_t4",
+                    "meaning": "存在权衡",
+                    "sentence": "Every caching strategy has trade-offs, and even simple caching can introduce subtle bugs or user confusion."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即使是简单的缓存也可能引入隐蔽的 bug 或让用户困惑。需要在真实场景下测试缓存策略，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "involve both technical and business stakeholders",
+                    "termId": "c2_t5",
+                    "meaning": "让技术和业务相关方都参与进来",
+                    "sentence": "It is important to test caching strategies in realistic scenarios, involve both technical and business stakeholders, and document decisions clearly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并清晰记录决策。"
+                  }
+                ],
+                "original": "Teams should be careful not to assume that caching is a free improvement. Every caching strategy has trade-offs, and even simple caching can introduce subtle bugs or user confusion. It is important to test caching strategies in realistic scenarios, involve both technical and business stakeholders, and document decisions clearly."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "uncertainty is a normal part of software engineering",
+                    "termId": "c2_t6",
+                    "meaning": "不确定性是软件工程的常态",
+                    "sentence": "Finally, uncertainty is a normal part of software engineering."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。很少有完美的答案，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "systems must be monitored and adjusted over time",
+                    "termId": "c2_t7",
+                    "meaning": "系统必须持续监控和调整",
+                    "sentence": "There is rarely a perfect answer, and systems must be monitored and adjusted over time."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。通过理解缓存与正确性的区别，并做出有思考和信息支撑的决策，团队可以构建既快速又可靠的系统。"
+                  }
+                ],
+                "original": "Finally, uncertainty is a normal part of software engineering. There is rarely a perfect answer, and systems must be monitored and adjusted over time. By understanding the difference between caching and correctness, and by making thoughtful, informed decisions, teams can build systems that are both fast and reliable."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-19T00:57:59.320Z",
+            "completionIds": [
+              "chatcmpl-Ewd348IfPGgP2A9pISpSl1dttDux5",
+              "chatcmpl-Ewd3KmibugweEq9ucSaqt8xloCFsX",
+              "chatcmpl-Ewd3UY0LGSExY4TEMqPTymkAljf7f",
+              "chatcmpl-Ewd3bO3yO0ZFz90jXPCHBNuav3QwL"
+            ],
+            "inputTokens": 16254,
+            "outputTokens": 11277
+          }
+        },
+        "high": {
+          "content": {
+            "title": "缓存与正确性：技术与业务的平衡",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "product catalog service",
+                "partOfSpeech": "noun",
+                "meaning": "产品目录服务，负责提供产品详细信息的后端服务。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于电商或平台型系统，指集中管理和分发产品信息的服务。",
+                "example": "The software development team is responsible for the product catalog service.",
+                "exampleTranslation": "软件开发团队负责产品目录服务。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "response times are getting slower",
+                "partOfSpeech": "phrase",
+                "meaning": "响应时间变慢，系统处理请求的速度降低。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述系统性能下降，用户等待时间变长。",
+                "example": "the team has noticed that response times are getting slower, especially during peak shopping hours.",
+                "exampleTranslation": "团队注意到响应时间变慢，尤其是在购物高峰时段。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "introduce caching",
+                "partOfSpeech": "verb",
+                "meaning": "引入缓存机制，通过临时存储数据以减少数据库压力。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在系统中增加缓存层，优化访问速度和性能。",
+                "example": "One idea quickly emerges: introduce caching to reduce database load and speed up responses.",
+                "exampleTranslation": "一个想法很快浮现：引入缓存以减少数据库负载并加快响应速度。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "trade-offs between caching and correctness",
+                "partOfSpeech": "phrase",
+                "meaning": "缓存与数据正确性之间的权衡，需要在性能和准确性之间做出选择。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在提升性能和保证数据实时准确之间需要权衡和选择。",
+                "example": "The discussion becomes a real-world exploration of the trade-offs between caching and correctness.",
+                "exampleTranslation": "讨论变成了对缓存与正确性权衡的现实探索。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "storing copies of data in a fast-access location",
+                "partOfSpeech": "phrase",
+                "meaning": "将数据副本存储在快速访问的位置，如内存中。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述缓存的基本原理，通过将数据放在更快的存储介质中以加速访问。",
+                "example": "It involves storing copies of data in a fast-access location, such as memory, so that future requests can be served quickly without always querying the slower original source, like a database.",
+                "exampleTranslation": "它涉及将数据副本存储在快速访问的位置，如内存中，这样后续请求可以更快地响应，而不必每次都访问较慢的原始数据源。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "dramatically improve performance",
+                "partOfSpeech": "phrase",
+                "meaning": "显著提升系统性能。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述通过某种技术手段大幅度提升系统响应速度或效率。",
+                "example": "In theory, caching can dramatically improve performance and reduce costs by lowering the number of expensive operations.",
+                "exampleTranslation": "理论上，缓存可以通过减少昂贵操作的次数显著提升性能并降低成本。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "the data in the cache can become stale",
+                "partOfSpeech": "phrase",
+                "meaning": "缓存中的数据可能变得过时。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指缓存未及时更新导致数据与实际不符的现象。",
+                "example": "However, caching introduces a new challenge: the data in the cache can become stale.",
+                "exampleTranslation": "然而，缓存带来了新的挑战：缓存中的数据可能会变得过时。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "not just how to cache, but when and where caching is appropriate",
+                "partOfSpeech": "phrase",
+                "meaning": "不仅要考虑如何缓存，更要考虑何时何地适合使用缓存。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调缓存策略需要结合实际场景权衡，而非一味追求技术实现。",
+                "example": "The team realizes that the key question is not just how to cache, but when and where caching is appropriate.",
+                "exampleTranslation": "团队意识到，关键问题不仅是如何缓存，还包括何时何地适合使用缓存。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "behaves as expected and provides accurate, up-to-date information",
+                "partOfSpeech": "phrase",
+                "meaning": "系统按预期运行并提供准确、最新的信息。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于定义软件系统的正确性标准。",
+                "example": "Correctness in software systems usually means that the system behaves as expected and provides accurate, up-to-date information.",
+                "exampleTranslation": "软件系统的正确性通常意味着系统按预期运行并提供准确、最新的信息。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "require strict correctness",
+                "partOfSpeech": "verb",
+                "meaning": "需要严格的数据正确性，不能容忍延迟或错误。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述对数据实时性和准确性要求极高的场景。",
+                "example": "The team discusses which parts of the product data require strict correctness, and which can tolerate some delay.",
+                "exampleTranslation": "团队讨论哪些产品数据部分需要严格的正确性，哪些可以容忍一定的延迟。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "in-memory cache",
+                "partOfSpeech": "noun",
+                "meaning": "内存缓存，将数据存储在内存中以加快访问速度。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常见于高性能系统，用于减少对数据库的频繁访问。",
+                "example": "They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes.",
+                "exampleTranslation": "他们为产品详情实现了一个简单的内存缓存，存活时间为五分钟。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t12",
+                "lemma": "time-to-live (TTL)",
+                "partOfSpeech": "noun",
+                "meaning": "存活时间，指缓存数据在失效前可保留的时长。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "TTL常用于缓存系统，控制数据的有效期。",
+                "example": "They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes.",
+                "exampleTranslation": "他们为产品详情实现了一个简单的内存缓存，存活时间为五分钟。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "average response time",
+                "partOfSpeech": "noun",
+                "meaning": "平均响应时间，指系统处理请求所需的平均时间。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于衡量系统性能的关键指标，常用于评估优化效果。",
+                "example": "The average response time drops from 800 milliseconds to under 100 milliseconds.",
+                "exampleTranslation": "平均响应时间从800毫秒降至100毫秒以下。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "database load",
+                "partOfSpeech": "noun",
+                "meaning": "数据库负载，指数据库当前处理的请求量和资源消耗情况。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "衡量数据库压力和性能瓶颈的重要指标。",
+                "example": "The database load decreases significantly.",
+                "exampleTranslation": "数据库负载显著降低。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "cache invalidation",
+                "partOfSpeech": "noun",
+                "meaning": "缓存失效，指在数据更新时主动清除相关缓存以保证数据一致性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于缓存策略中，确保用户获取到最新数据。",
+                "example": "One idea is to use cache invalidation: whenever an admin updates a product, the cache for that product is cleared immediately.",
+                "exampleTranslation": "有一种想法是使用缓存失效：每当管理员更新产品时，立即清除该产品的缓存。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "hybrid approach",
+                "partOfSpeech": "noun",
+                "meaning": "混合方法，结合多种策略以兼顾性能与正确性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在技术方案中常用来平衡不同需求或权衡利弊。",
+                "example": "This hybrid approach could balance performance and correctness, but it requires careful analysis of how different data is used and updated.",
+                "exampleTranslation": "这种混合方法可以在性能和正确性之间取得平衡，但需要仔细分析不同数据的使用和更新方式。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "monitor the system closely",
+                "partOfSpeech": "phrase",
+                "meaning": "密切监控系统，指持续关注系统运行状态以便及时发现和处理问题。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于系统上线或变更后，确保稳定性和及时响应异常。",
+                "example": "They plan to monitor the system closely and adjust the caching strategy if problems arise.",
+                "exampleTranslation": "他们计划密切监控系统，并在出现问题时调整缓存策略。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "caching and correctness are not simply technical issues",
+                "partOfSpeech": "phrase",
+                "meaning": "缓存与正确性不仅仅是技术问题",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调缓存和正确性涉及的不只是技术，还包括业务和用户等多方面因素。",
+                "example": "This scenario highlights that caching and correctness are not simply technical issues, but involve understanding business needs, user expectations, and system complexity.",
+                "exampleTranslation": "这个场景强调，缓存与正确性不仅仅是技术问题，还涉及理解业务需求、用户期望和系统复杂性。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "performance benefits",
+                "partOfSpeech": "noun",
+                "meaning": "性能提升",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过某种措施带来的系统速度或效率上的提升。",
+                "example": "Caching can provide major performance benefits, but always introduces some risk of serving stale or incorrect data.",
+                "exampleTranslation": "缓存可以带来显著的性能提升，但总是会引入一些提供过时或错误数据的风险。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "serving stale or incorrect data",
+                "partOfSpeech": "phrase",
+                "meaning": "提供过时或错误的数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指缓存机制可能导致用户获取到不准确或已经失效的数据。",
+                "example": "Caching can provide major performance benefits, but always introduces some risk of serving stale or incorrect data.",
+                "exampleTranslation": "缓存可以带来显著的性能提升，但总是会引入一些提供过时或错误数据的风险。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "has trade-offs",
+                "partOfSpeech": "phrase",
+                "meaning": "存在权衡",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "说明每种方案都有优缺点，需要在不同目标之间做出取舍。",
+                "example": "Every caching strategy has trade-offs, and even simple caching can introduce subtle bugs or user confusion.",
+                "exampleTranslation": "每种缓存策略都有权衡，即使是简单的缓存也可能引入隐蔽的 bug 或让用户困惑。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "involve both technical and business stakeholders",
+                "partOfSpeech": "phrase",
+                "meaning": "让技术和业务相关方都参与进来",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调在决策或测试时需要技术和业务团队共同参与。",
+                "example": "It is important to test caching strategies in realistic scenarios, involve both technical and business stakeholders, and document decisions clearly.",
+                "exampleTranslation": "在真实场景下测试缓存策略，让技术和业务相关方都参与进来，并清晰记录决策，这一点很重要。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "uncertainty is a normal part of software engineering",
+                "partOfSpeech": "phrase",
+                "meaning": "不确定性是软件工程的常态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指出在软件工程中，面对不确定性是很常见的现象。",
+                "example": "Finally, uncertainty is a normal part of software engineering.",
+                "exampleTranslation": "最后，不确定性是软件工程的常态。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "systems must be monitored and adjusted over time",
+                "partOfSpeech": "phrase",
+                "meaning": "系统必须持续监控和调整",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调系统上线后需要不断监控和根据实际情况进行调整。",
+                "example": "There is rarely a perfect answer, and systems must be monitored and adjusted over time.",
+                "exampleTranslation": "很少有完美的答案，系统必须持续监控和调整。",
+                "category": "technical"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 场景设定：团队面临性能变慢的问题"
+                  }
+                ],
+                "original": "## The Setting: A Team Faces Slow Performance"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在一家中型电商公司，软件开发团队负责维护"
+                  },
+                  {
+                    "type": "term",
+                    "text": "product catalog service",
+                    "termId": "c0_t1",
+                    "meaning": "产品目录服务，负责提供产品详细信息的后端服务。",
+                    "sentence": "At a mid-sized e-commerce company, the software development team is responsible for the product catalog service."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这个服务非常关键：它为网站、移动应用和内部工具提供产品详情。随着产品数据库的扩展，团队发现"
+                  },
+                  {
+                    "type": "term",
+                    "text": "response times are getting slower",
+                    "termId": "c0_t2",
+                    "meaning": "响应时间变慢，系统处理请求的速度降低。",
+                    "sentence": "As the product database has grown, the team has noticed that response times are getting slower, especially during peak shopping hours."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，尤其是在购物高峰期。客户有时会看到加载动画持续几秒钟，内部用户在更新产品信息时也报告有延迟。"
+                  }
+                ],
+                "original": "At a mid-sized e-commerce company, the software development team is responsible for the product catalog service. This service is critical: it provides product details to the website, mobile app, and internal tools. As the product database has grown, the team has noticed that response times are getting slower, especially during peak shopping hours. Customers sometimes see loading spinners for several seconds, and internal users have reported delays when updating product information."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队召开会议讨论可能的解决方案。很快有成员提出可以"
+                  },
+                  {
+                    "type": "term",
+                    "text": "introduce caching",
+                    "termId": "c0_t3",
+                    "meaning": "引入缓存机制，通过临时存储数据以减少数据库压力。",
+                    "sentence": "One idea quickly emerges: introduce caching to reduce database load and speed up responses."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以降低数据库负载并加快响应速度。然而，有些成员担心缓存会影响数据的正确性。讨论很快转向了现实中"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs between caching and correctness",
+                    "termId": "c0_t4",
+                    "meaning": "缓存与数据正确性之间的权衡，需要在性能和准确性之间做出选择。",
+                    "sentence": "The discussion becomes a real-world exploration of the trade-offs between caching and correctness."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的问题。"
+                  }
+                ],
+                "original": "The team gathers for a meeting to discuss possible solutions. One idea quickly emerges: introduce caching to reduce database load and speed up responses. However, some team members raise concerns about how caching might affect the correctness of the data. The discussion becomes a real-world exploration of the trade-offs between caching and correctness."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解缓存：速度与新鲜度的权衡"
+                  }
+                ],
+                "original": "## Understanding Caching: Speed Versus Freshness"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "缓存是软件工程中广为人知的技术。它的核心做法是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "storing copies of data in a fast-access location",
+                    "termId": "c0_t5",
+                    "meaning": "将数据副本存储在快速访问的位置，如内存中。",
+                    "sentence": "It involves storing copies of data in a fast-access location, such as memory, so that future requests can be served quickly without always querying the slower original source, like a database."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如内存，这样后续请求可以更快响应，无需每次都访问较慢的原始数据源如数据库。从理论上讲，缓存能够"
+                  },
+                  {
+                    "type": "term",
+                    "text": "dramatically improve performance",
+                    "termId": "c0_t6",
+                    "meaning": "显著提升系统性能。",
+                    "sentence": "In theory, caching can dramatically improve performance and reduce costs by lowering the number of expensive operations."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并通过减少昂贵操作的次数来降低成本。"
+                  }
+                ],
+                "original": "Caching is a well-known technique in software engineering. It involves storing copies of data in a fast-access location, such as memory, so that future requests can be served quickly without always querying the slower original source, like a database. In theory, caching can dramatically improve performance and reduce costs by lowering the number of expensive operations."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "但缓存也带来新的挑战："
+                  },
+                  {
+                    "type": "term",
+                    "text": "the data in the cache can become stale",
+                    "termId": "c0_t7",
+                    "meaning": "缓存中的数据可能变得过时。",
+                    "sentence": "However, caching introduces a new challenge: the data in the cache can become stale."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果原始数据发生变化但缓存未及时更新，用户可能会看到过时的信息。有时这种延迟可以接受，但有时会造成混淆甚至业务问题。团队意识到，关键问题不仅在于如何缓存，更要考虑"
+                  },
+                  {
+                    "type": "term",
+                    "text": "not just how to cache, but when and where caching is appropriate",
+                    "termId": "c0_t8",
+                    "meaning": "不仅要考虑如何缓存，更要考虑何时何地适合使用缓存。",
+                    "sentence": "The team realizes that the key question is not just how to cache, but when and where caching is appropriate."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "However, caching introduces a new challenge: the data in the cache can become stale. If the original data changes but the cache is not updated, users may see outdated information. This is sometimes acceptable, but in other cases, it can cause confusion or even business problems. The team realizes that the key question is not just how to cache, but when and where caching is appropriate."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 正确性：它究竟意味着什么？"
+                  }
+                ],
+                "original": "## Correctness: What Does It Really Mean?"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在软件系统中，正确性通常意味着系统"
+                  },
+                  {
+                    "type": "term",
+                    "text": "behaves as expected and provides accurate, up-to-date information",
+                    "termId": "c0_t9",
+                    "meaning": "系统按预期运行并提供准确、最新的信息。",
+                    "sentence": "Correctness in software systems usually means that the system behaves as expected and provides accurate, up-to-date information."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。对于产品目录来说，正确性要求商品价格或库存变化时，所有用户都应尽快看到最新信息。如果客户在结账时看到旧价格，价格变动可能会让他们失望甚至生气。"
+                  }
+                ],
+                "original": "Correctness in software systems usually means that the system behaves as expected and provides accurate, up-to-date information. For the product catalog, correctness means that when a product’s price or availability changes, all users should see the new information as soon as possible. If a customer sees an old price, they might be disappointed or angry if the price changes at checkout."
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "不过，correctness 有不同的层级。有时，显示最新数据的 small delay 是可以接受的。例如，产品描述的更新延迟几秒钟可能无关紧要。但对于库存数量或价格，即使短暂延迟也可能导致 overselling 或 customer complaints。团队讨论了哪些产品数据部分"
+                  },
+                  {
+                    "type": "term",
+                    "text": "require strict correctness",
+                    "termId": "c0_t10",
+                    "meaning": "需要严格的数据正确性，不能容忍延迟或错误。",
+                    "sentence": "The team discusses which parts of the product data require strict correctness, and which can tolerate some delay."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，哪些则可以容忍一定的延迟。"
+                  }
+                ],
+                "original": "But correctness has different levels. Sometimes, a small delay in showing the latest data is acceptable. For example, if a product description update takes a few seconds to appear, it may not be a big problem. However, for inventory counts or prices, even a short delay can lead to overselling or customer complaints. The team discusses which parts of the product data require strict correctness, and which can tolerate some delay."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查：测试缓存策略"
+                  }
+                ],
+                "original": "## The Investigation: Testing Caching Strategies"
+              },
+              {
+                "id": "p0011",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了做出明智的决策，the team decides to run an experiment。他们为产品详情实现了一个简单的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "in-memory cache",
+                    "termId": "c0_t11",
+                    "meaning": "内存缓存，将数据存储在内存中以加快访问速度。",
+                    "sentence": "They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并设置"
+                  },
+                  {
+                    "type": "term",
+                    "text": "time-to-live (TTL)",
+                    "termId": "c0_t12",
+                    "meaning": "存活时间，指缓存数据在失效前可保留的时长。",
+                    "sentence": "They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "为五分钟。这意味着产品一旦被加载进缓存，it will not be refreshed from the database for five minutes。他们将这个改动部署到测试环境，并 simulate both customer and admin activity。"
+                  }
+                ],
+                "original": "To make an informed decision, the team decides to run an experiment. They implement a simple in-memory cache for product details, with a time-to-live (TTL) of five minutes. This means that once a product is loaded into the cache, it will not be refreshed from the database for five minutes. They deploy this change to a test environment and simulate both customer and admin activity."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一开始，实验结果非常理想。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "average response time",
+                    "termId": "c1_t1",
+                    "meaning": "平均响应时间，指系统处理请求所需的平均时间。",
+                    "sentence": "The average response time drops from 800 milliseconds to under 100 milliseconds."
+                  },
+                  {
+                    "type": "text",
+                    "text": "从800毫秒降至100毫秒以下，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "database load",
+                    "termId": "c1_t2",
+                    "meaning": "数据库负载，指数据库当前处理的请求量和资源消耗情况。",
+                    "sentence": "The database load decreases significantly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "也显著降低。但在测试中，管理员更新了某热门产品的价格，接下来五分钟内客户仍然看到旧价格。部分团队成员认为这种情况不可接受，另一些人则强调速度提升非常明显。"
+                  }
+                ],
+                "original": "At first, the results are promising. The average response time drops from 800 milliseconds to under 100 milliseconds. The database load decreases significantly. However, during testing, an admin updates the price of a popular product. For the next five minutes, customers still see the old price. Some team members argue that this is unacceptable, while others point out that the improvement in speed is substantial."
+              },
+              {
+                "id": "p0013",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队尝试将 TTL 缩短到 30 seconds。这样虽然 reduces the window of stale data，但数据库查询次数随之增加，性能提升幅度减小，数据库负载反而比之前更高。团队意识到没有 perfect answer：TTL 越短，数据越新鲜，但缓存带来的好处越少；TTL 越长，性能提升越大，但出现不准确数据的风险也更高。"
+                  }
+                ],
+                "original": "The team tries a shorter TTL of 30 seconds. This reduces the window of stale data but increases database queries. Performance improves less, and the database load is higher than before. The team realizes that there is no perfect answer: shorter TTLs mean fresher data but less benefit from caching; longer TTLs mean better performance but more risk of incorrect data."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 权衡与不确定性：没有通用方案"
+                  }
+                ],
+                "original": "## Trade-Offs and Uncertainty: No One-Size-Fits-All"
+              },
+              {
+                "id": "p0015",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还讨论了其他 caching strategies。其中一个想法是采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cache invalidation",
+                    "termId": "c1_t3",
+                    "meaning": "缓存失效，指在数据更新时主动清除相关缓存以保证数据一致性。",
+                    "sentence": "One idea is to use cache invalidation: whenever an admin updates a product, the cache for that product is cleared immediately."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即每当管理员更新产品时，the cache for that product is cleared immediately。这需要额外的逻辑和对变更的仔细追踪，同时也带来复杂性，因为系统不同部分的更新必须协调一致。"
+                  }
+                ],
+                "original": "The team discusses other caching strategies. One idea is to use cache invalidation: whenever an admin updates a product, the cache for that product is cleared immediately. This requires extra logic and careful tracking of changes. It also introduces complexity, as updates from different parts of the system must be coordinated."
+              },
+              {
+                "id": "p0016",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种想法是只缓存某些字段，比如产品描述或图片（这些内容很少变动），而价格和库存数量始终直接从数据库获取。这种"
+                  },
+                  {
+                    "type": "term",
+                    "text": "hybrid approach",
+                    "termId": "c1_t4",
+                    "meaning": "混合方法，结合多种策略以兼顾性能与正确性。",
+                    "sentence": "This hybrid approach could balance performance and correctness, but it requires careful analysis of how different data is used and updated."
+                  },
+                  {
+                    "type": "text",
+                    "text": "有望在 performance and correctness 之间取得平衡，但需要仔细分析不同数据的使用和更新方式。"
+                  }
+                ],
+                "original": "Another idea is to cache only certain fields, such as product descriptions or images, which rarely change, and always fetch prices and inventory counts directly from the database. This hybrid approach could balance performance and correctness, but it requires careful analysis of how different data is used and updated."
+              },
+              {
+                "id": "p0017",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑到 real-world usage 的不确定性。如果缓存失效逻辑存在 bugs 怎么办？如果系统扩展到更多服务器，caches are not synchronized 又该如何？这些问题 do not have simple answers。团队意识到，每种 caching strategy 都存在风险，correctness is not always black and white。"
+                  }
+                ],
+                "original": "The team also considers the uncertainty of real-world usage. What if there are bugs in the cache invalidation logic? What if the system scales to more servers, and caches are not synchronized? These questions do not have simple answers. The team realizes that every caching strategy has risks, and that correctness is not always black and white."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 做决策：平衡多方需求"
+                  }
+                ],
+                "original": "## Making a Decision: Balancing Needs"
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过几天的 testing and discussion，团队最终决定采用 mixed approach。他们将产品描述和图片 cache 五分钟，因为这些内容很少更新且 not critical for correctness。价格和库存数量则不缓存，每次都从数据库获取，以 ensure accuracy。"
+                  }
+                ],
+                "original": "After several days of testing and discussion, the team decides on a mixed approach. They will cache product descriptions and images for five minutes, as these are rarely updated and not critical for correctness. Prices and inventory counts will not be cached; these will always be fetched from the database to ensure accuracy."
+              },
+              {
+                "id": "p0020",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们还为产品更新 implement a basic cache invalidation mechanism。当管理员更改产品时，the cache for that product is cleared。虽然这增加了一些复杂性，但团队认为可以接受。他们还 document the caching rules clearly，方便后续开发者理解背后的原因。"
+                  }
+                ],
+                "original": "They also implement a basic cache invalidation mechanism for product updates. When an admin changes a product, the cache for that product is cleared. This adds some complexity, but the team agrees that it is manageable. They document the caching rules clearly so that future developers understand the reasoning."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队明白，这一方案并不完美。缓存失效可能偶尔失败，或者极少数产品描述的更新会有延迟。但他们认为，这些权衡对于当前业务需求来说是合理的。团队计划"
+                  },
+                  {
+                    "type": "term",
+                    "text": "monitor the system closely",
+                    "termId": "c1_t6",
+                    "meaning": "密切监控系统，指持续关注系统运行状态以便及时发现和处理问题。",
+                    "sentence": "They plan to monitor the system closely and adjust the caching strategy if problems arise."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，如果出现问题就及时调整缓存策略。"
+                  }
+                ],
+                "original": "The team knows that this solution is not perfect. There is still a small risk that a cache invalidation might fail, or that a rare update to a product description could be delayed. However, they believe that the trade-offs are reasonable for their business needs. They plan to monitor the system closely and adjust the caching strategy if problems arise."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 总结：给软件团队的经验教训"
+                  }
+                ],
+                "original": "## Takeaways: Lessons for Software Teams"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "这个场景强调，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "caching and correctness are not simply technical issues",
+                    "termId": "c2_t1",
+                    "meaning": "缓存与正确性不仅仅是技术问题",
+                    "sentence": "This scenario highlights that caching and correctness are not simply technical issues, but involve understanding business needs, user expectations, and system complexity."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，还涉及理解业务需求、用户期望和系统复杂性。缓存虽然能带来显著的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "performance benefits",
+                    "termId": "c2_t2",
+                    "meaning": "性能提升",
+                    "sentence": "Caching can provide major performance benefits, but always introduces some risk of serving stale or incorrect data."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但也总是存在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "serving stale or incorrect data",
+                    "termId": "c2_t3",
+                    "meaning": "提供过时或错误的数据",
+                    "sentence": "Caching can provide major performance benefits, but always introduces some risk of serving stale or incorrect data."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的风险。如何平衡，取决于哪些数据最关键、变化频率以及可接受的延迟。"
+                  }
+                ],
+                "original": "This scenario highlights that caching and correctness are not simply technical issues, but involve understanding business needs, user expectations, and system complexity. Caching can provide major performance benefits, but always introduces some risk of serving stale or incorrect data. The right balance depends on which data is most critical, how often it changes, and how much delay is acceptable."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队不能简单地认为缓存就是免费的提升。每种缓存策略都"
+                  },
+                  {
+                    "type": "term",
+                    "text": "has trade-offs",
+                    "termId": "c2_t4",
+                    "meaning": "存在权衡",
+                    "sentence": "Every caching strategy has trade-offs, and even simple caching can introduce subtle bugs or user confusion."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即使是简单的缓存也可能引入隐蔽的bug或让用户困惑。需要在真实场景下测试缓存策略，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "involve both technical and business stakeholders",
+                    "termId": "c2_t5",
+                    "meaning": "让技术和业务相关方都参与进来",
+                    "sentence": "It is important to test caching strategies in realistic scenarios, involve both technical and business stakeholders, and document decisions clearly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并清晰记录决策。"
+                  }
+                ],
+                "original": "Teams should be careful not to assume that caching is a free improvement. Every caching strategy has trade-offs, and even simple caching can introduce subtle bugs or user confusion. It is important to test caching strategies in realistic scenarios, involve both technical and business stakeholders, and document decisions clearly."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "uncertainty is a normal part of software engineering",
+                    "termId": "c2_t6",
+                    "meaning": "不确定性是软件工程的常态",
+                    "sentence": "Finally, uncertainty is a normal part of software engineering."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。很少有完美的答案，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "systems must be monitored and adjusted over time",
+                    "termId": "c2_t7",
+                    "meaning": "系统必须持续监控和调整",
+                    "sentence": "There is rarely a perfect answer, and systems must be monitored and adjusted over time."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。通过理解缓存与正确性的区别，并做出有思考和信息支撑的决策，团队可以构建既快速又可靠的系统。"
+                  }
+                ],
+                "original": "Finally, uncertainty is a normal part of software engineering. There is rarely a perfect answer, and systems must be monitored and adjusted over time. By understanding the difference between caching and correctness, and by making thoughtful, informed decisions, teams can build systems that are both fast and reliable."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-19T00:58:32.954Z",
+            "completionIds": [
+              "chatcmpl-Ewd40GGraTz2r2eqNzyoEHEZx6o0j",
+              "chatcmpl-Ewd4GA4RHP00NLXJt2EMT8ZLtGHyJ"
+            ],
+            "inputTokens": 12774,
+            "outputTokens": 4194
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 5,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "openai",
+          "model": "gpt-4.1-2025-04-14",
+          "completedAt": "2026-12-19T00:58:33.884Z",
+          "completionIds": [
+            "chatcmpl-Ewd4LPmLYnsSRtjW2KRMXMgNoBFNH"
+          ],
+          "inputTokens": 6262,
+          "outputTokens": 23
+        }
+      }
+    }
+  ]
+}
