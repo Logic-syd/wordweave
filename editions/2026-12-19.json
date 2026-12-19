@@ -2831,6 +2831,3407 @@
           "outputTokens": 23
         }
       }
+    },
+    {
+      "id": "sample-daily-2026-12-19-2",
+      "title": "如何编写清晰且无责备的事故时间线",
+      "topic": "Writing a clear incident timeline without assigning blame",
+      "sourceText": "## The Incident at CloudPeak: A Timeline Challenge\n\nCloudPeak Solutions is a mid-sized software company that provides cloud-based document storage for small businesses. On a quiet Tuesday morning, several customers began reporting that they could not access their stored files. The support team quickly escalated the issue, and within an hour, the engineering team realized that a major outage was underway. The company’s leadership wanted a detailed incident report, including a timeline of events, but they also emphasized the need to avoid blaming individuals. This scenario set the stage for a careful investigation into how to write a clear, objective timeline that helps the team learn, without creating a culture of fear or finger-pointing.\n\n## Why Timelines Matter in Incident Reports\n\nA timeline is a key part of any incident report. It helps everyone understand what happened, when it happened, and how the situation unfolded. By laying out the sequence of events, a timeline can reveal patterns, gaps, and opportunities for improvement. However, writing a timeline is not just about listing times and actions. The way information is presented can influence how people feel about the incident and about each other.\n\nIn the CloudPeak case, the engineering manager, Priya, knew that a clear timeline would help the team see the big picture. She also understood that if the timeline was written carelessly, it might seem like it was blaming certain people for mistakes. This could make team members less willing to share information in the future, which would make it harder to learn from incidents.\n\n## The Causes of Blame in Timelines\n\nBlame can sneak into a timeline in subtle ways. Sometimes, the language used can suggest that someone made a bad decision or failed to act. For example, writing “Alex failed to restart the server at 10:45” puts the focus on Alex’s action, rather than on what was happening in the system. Even neutral statements like “The alert was missed” can imply that someone was not paying attention.\n\nIn other cases, the order of events can make it look like one person’s action directly caused a problem, even if the situation was more complex. If the timeline jumps from “Jordan deployed a new version” to “Outage began,” readers might assume that Jordan’s deployment caused the outage, even if there were other contributing factors.\n\nPriya wanted to avoid these problems. She wanted the timeline to show what happened, not who was at fault. She also wanted to make sure that the report would help the team improve their processes, rather than just pointing fingers.\n\n## Trade-Offs in Writing Objective Timelines\n\nWriting an objective, blame-free timeline is not always easy. There are trade-offs to consider. On one hand, being too vague can make the timeline useless. If the report only says, “An event happened,” without details, it will not help anyone understand what went wrong or how to fix it. On the other hand, including too much detail about individual actions can make it seem like the report is blaming people.\n\nPriya discussed these trade-offs with her team. They agreed that the timeline should focus on observable facts, such as system events, alerts, and actions taken, without making judgments about whether those actions were right or wrong. They also decided to use passive voice where possible, to keep the focus on what happened, rather than on who did it.\n\nFor example, instead of writing “Sam ignored the error message,” they wrote “An error message was displayed at 10:30. No action was taken at that time.” This way, the timeline records the facts, but does not assign blame.\n\n## Investigating the Incident: Gathering Data\n\nTo build an accurate timeline, the CloudPeak team needed data from many sources. They collected system logs, alert notifications, chat messages, and emails. They also interviewed team members who were involved in the incident. During these interviews, Priya reminded everyone that the goal was to understand what happened, not to find someone to blame.\n\nThe team found that the outage began shortly after a new version of the storage service was deployed. However, the deployment itself did not immediately cause problems. Instead, a configuration change made earlier in the week created a situation where the new version could not connect to the database under certain conditions. The alerting system sent a warning, but it was not noticed right away because the team was dealing with another unrelated issue at the same time.\n\nBy carefully piecing together these details, the team created a timeline that showed the sequence of events, including the deployment, the configuration change, the alert, and the response. They avoided language that suggested anyone had made a mistake, and instead focused on what was observed and when.\n\n## Limitations and Uncertainty in Timelines\n\nEven with careful investigation, there are always uncertainties in an incident timeline. Logs may be incomplete, timestamps may be inconsistent, and people’s memories may differ. In the CloudPeak case, there was some disagreement about when the alert was first noticed. Some team members remembered seeing it earlier, while others did not recall it until later.\n\nPriya decided to include these uncertainties in the timeline. She wrote, “The alert was generated at 10:32. According to system logs, it was acknowledged at 10:48. Some team members recall noticing the alert earlier, but this could not be confirmed.” By being transparent about what was known and what was uncertain, the timeline remained honest and useful.\n\nAnother limitation is that a timeline cannot capture all the context around decisions. For example, the team had been under pressure to deploy the new version quickly because of a customer request. This context was important for understanding why certain choices were made, but it was not always clear from the logs or chat messages. Priya added a short section after the timeline to explain some of this context, without blaming anyone for the decisions made under pressure.\n\n## Making Decisions Based on the Timeline\n\nOnce the timeline was complete, the CloudPeak team used it to identify areas for improvement. They noticed that the alerting system did not escalate the warning quickly enough, and that the process for reviewing configuration changes could be improved. They also saw that communication during the incident was sometimes unclear, leading to delays in response.\n\nImportantly, the team did not use the timeline to punish anyone. Instead, they focused on changing processes and tools to make similar incidents less likely in the future. For example, they decided to add a second layer of review for configuration changes, and to improve their alert escalation procedures.\n\nThe team also held a meeting to discuss the incident and the timeline. Priya encouraged everyone to share their thoughts and suggestions, and reminded them that the goal was to learn, not to assign blame. As a result, team members felt comfortable speaking up about what they had seen and done during the incident, which led to more useful insights.\n\n## Takeaways for Writing Better Timelines\n\nThe CloudPeak incident showed that writing a clear, blame-free timeline is both challenging and valuable. By focusing on observable facts, using neutral language, and being honest about uncertainties, the team created a report that helped everyone learn from the incident. They avoided creating a culture of fear, and instead built trust and openness.\n\nWhen writing an incident timeline, it is important to remember that the goal is to understand what happened, not to find someone to blame. By being careful with language and presentation, teams can create reports that support learning and improvement. Including context and acknowledging limitations makes the timeline more accurate and useful.\n\nFinally, a good timeline is only the beginning. Teams should use the information to make changes that reduce the risk of future incidents. By focusing on processes and systems, rather than individuals, teams can build a culture of continuous improvement and shared responsibility.\n\nFurther reading: [Official documentation](https://sre.google/sre-book/postmortem-culture/).",
+      "references": [
+        "https://sre.google/sre-book/postmortem-culture/"
+      ],
+      "sourceProcessing": {
+        "provider": "openai",
+        "model": "gpt-4.1-2025-04-14",
+        "completedAt": "2026-12-19T00:58:50.907Z",
+        "completionIds": [
+          "chatcmpl-Ewd4NzWDKoUsUupO5Er07rUnjxC1J",
+          "chatcmpl-Ewd4UNncr7Srbt3jcmD1TKVtD40Zj"
+        ],
+        "inputTokens": 765,
+        "outputTokens": 2893
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "撰写更优时间线的经验与团队改进实践",
+            "terms": [
+              {
+                "id": "c0_t3",
+                "lemma": "incident report",
+                "partOfSpeech": "noun",
+                "meaning": "事故报告",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "记录和分析突发事件经过、原因及影响的正式文档。",
+                "example": "The company’s leadership wanted a detailed incident report, including a timeline of events, but they also emphasized the need to avoid blaming individuals.",
+                "exampleTranslation": "公司领导层希望有一份详细的事故报告，包括事件时间线，并强调不要归咎于个人。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "sequence of events",
+                "partOfSpeech": "phrase",
+                "meaning": "事件的顺序或流程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指一系列事件按时间或逻辑顺序排列的过程。",
+                "example": "By laying out the sequence of events, a timeline can reveal patterns, gaps, and opportunities for improvement.",
+                "exampleTranslation": "通过梳理事件的顺序，时间线可以揭示模式、漏洞和改进机会。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "contributing factors",
+                "partOfSpeech": "noun",
+                "meaning": "促成因素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指导致某一事件发生的多个相关原因。",
+                "example": "If the timeline jumps from “Jordan deployed a new version” to “Outage began,” readers might assume that Jordan’s deployment caused the outage, even if there were other contributing factors.",
+                "exampleTranslation": "如果时间线直接从“Jordan部署新版本”跳到“故障开始”，读者可能会认为是Jordan的部署导致了故障，即使还有其他促成因素。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "observable facts",
+                "partOfSpeech": "noun",
+                "meaning": "可被直接观测和验证的事实",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指那些能够通过证据、记录或直接观察得到的客观事实，常用于分析和报告中。",
+                "example": "The timeline should focus on observable facts, such as system events, alerts, and actions taken.",
+                "exampleTranslation": "时间线应关注可观测的事实，比如系统事件、警报和采取的操作。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "system logs",
+                "partOfSpeech": "noun",
+                "meaning": "系统日志",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指自动记录系统活动、事件和错误的文件或数据，常用于排查和分析问题。",
+                "example": "They collected system logs, alert notifications, chat messages, and emails.",
+                "exampleTranslation": "他们收集了系统日志、警报通知、聊天消息和邮件。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "configuration change",
+                "partOfSpeech": "noun",
+                "meaning": "配置更改",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指对系统或软件设置的修改，可能影响其行为或性能。",
+                "example": "Instead, a configuration change made earlier in the week created a situation where the new version could not connect to the database under certain conditions.",
+                "exampleTranslation": "相反，早些时候做的配置更改导致新版本在特定条件下无法连接数据库。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "sequence of events",
+                "partOfSpeech": "noun",
+                "meaning": "事件顺序",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指按照时间或因果关系排列的一系列事件，常用于事故调查和报告。",
+                "example": "The team created a timeline that showed the sequence of events, including the deployment, the configuration change, the alert, and the response.",
+                "exampleTranslation": "团队创建了一个展示事件顺序的时间线，包括部署、配置更改、警报和响应。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "uncertainties in an incident timeline",
+                "partOfSpeech": "noun",
+                "meaning": "事件时间线中的不确定性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在事故时间线中，由于信息不完整或记忆差异导致的模糊或未知部分。",
+                "example": "Even with careful investigation, there are always uncertainties in an incident timeline.",
+                "exampleTranslation": "即使经过仔细调查，事件时间线中总会存在不确定性。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "add a second layer of review",
+                "partOfSpeech": "phrase",
+                "meaning": "增加第二层审核",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在原有流程基础上，新增一道审核环节以提升变更的安全性和准确性。",
+                "example": "For example, they decided to add a second layer of review for configuration changes, and to improve their alert escalation procedures.",
+                "exampleTranslation": "例如，他们决定为配置变更增加第二层审核，并改进告警升级流程。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "focus on changing processes and tools",
+                "partOfSpeech": "phrase",
+                "meaning": "专注于改进流程和工具",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调团队将注意力放在优化工作流程和工具上，而不是归咎于个人。",
+                "example": "Instead, they focused on changing processes and tools to make similar incidents less likely in the future.",
+                "exampleTranslation": "相反，他们专注于改进流程和工具，以降低未来类似事件的发生概率。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "blame-free timeline",
+                "partOfSpeech": "phrase",
+                "meaning": "无责时间线",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在事件回顾中，时间线描述不带指责，注重事实和改进。",
+                "example": "The CloudPeak incident showed that writing a clear, blame-free timeline is both challenging and valuable.",
+                "exampleTranslation": "CloudPeak事件表明，撰写清晰、无责的时间线既具挑战性又很有价值。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "focus on observable facts",
+                "partOfSpeech": "phrase",
+                "meaning": "聚焦可观察到的事实",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调时间线应以实际发生、可验证的事实为依据，避免主观推测。",
+                "example": "By focusing on observable facts, using neutral language, and being honest about uncertainties, the team created a report that helped everyone learn from the incident.",
+                "exampleTranslation": "通过聚焦可观察到的事实、使用中性语言并坦诚不确定性，团队制作了有助于大家学习的报告。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t10",
+                "lemma": "acknowledging limitations",
+                "partOfSpeech": "phrase",
+                "meaning": "承认局限性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在报告或复盘中坦率说明信息或分析的不足，有助于提高透明度和准确性。",
+                "example": "Including context and acknowledging limitations makes the timeline more accurate and useful.",
+                "exampleTranslation": "补充背景并承认局限性，让时间线更准确、更有用。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t11",
+                "lemma": "continuous improvement",
+                "partOfSpeech": "phrase",
+                "meaning": "持续改进",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述团队不断优化流程、系统和文化，以提升整体表现。",
+                "example": "By focusing on processes and systems, rather than individuals, teams can build a culture of continuous improvement and shared responsibility.",
+                "exampleTranslation": "通过关注流程和系统而非个人，团队能建立持续改进和共同负责的文化。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "see the big picture",
+                "partOfSpeech": "phrase",
+                "meaning": "看到整体情况",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指理解事情的全貌，而不仅仅是细节。",
+                "example": "In the CloudPeak case, the engineering manager, Priya, knew that a clear timeline would help the team see the big picture.",
+                "exampleTranslation": "在CloudPeak案例中，工程经理Priya知道清晰的时间线有助于团队看到整体情况。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "pointing fingers",
+                "partOfSpeech": "phrase",
+                "meaning": "相互指责",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队成员互相归咎责任，推卸过错。",
+                "example": "She also wanted to make sure that the report would help the team improve their processes, rather than just pointing fingers.",
+                "exampleTranslation": "她还希望报告能帮助团队改进流程，而不是仅仅相互指责。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "trade-offs to consider",
+                "partOfSpeech": "phrase",
+                "meaning": "需要权衡的取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在做决策或编写文档时需要在不同目标间进行平衡。",
+                "example": "There are trade-offs to consider.",
+                "exampleTranslation": "这里有一些需要权衡的取舍。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "passive voice",
+                "partOfSpeech": "noun",
+                "meaning": "被动语态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在英语中，强调动作本身而非执行者的语法结构，常用于客观描述。",
+                "example": "They also decided to use passive voice where possible, to keep the focus on what happened, rather than on who did it.",
+                "exampleTranslation": "他们还决定尽可能使用被动语态，以便关注发生了什么，而不是谁做的。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "assign blame",
+                "partOfSpeech": "phrase",
+                "meaning": "归咎于某人",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在分析或讨论中将责任归于某个人或群体，常用于事故或错误调查。",
+                "example": "This way, the timeline records the facts, but does not assign blame.",
+                "exampleTranslation": "这样，时间线只记录事实，而不归咎于任何人。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "under pressure",
+                "partOfSpeech": "phrase",
+                "meaning": "在压力下",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述个体或团队在外部或内部压力影响下做出决策或采取行动的状态。",
+                "example": "The team had been under pressure to deploy the new version quickly because of a customer request.",
+                "exampleTranslation": "由于客户请求，团队一直承受着尽快部署新版本的压力。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "assign blame",
+                "partOfSpeech": "phrase",
+                "meaning": "归咎于某人",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通常用于强调团队文化不应追究个人责任，而应以学习和改进为目标。",
+                "example": "Priya encouraged everyone to share their thoughts and suggestions, and reminded them that the goal was to learn, not to assign blame.",
+                "exampleTranslation": "Priya鼓励大家分享想法和建议，并提醒大家目标是学习，而不是归咎于某人。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "create a culture of fear",
+                "partOfSpeech": "phrase",
+                "meaning": "营造恐惧氛围",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述一种负面的团队文化，成员因担心被指责而不敢坦诚沟通。",
+                "example": "They avoided creating a culture of fear, and instead built trust and openness.",
+                "exampleTranslation": "他们避免了营造恐惧氛围，反而建立了信任与开放。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## CloudPeak事件：时间线挑战"
+                  }
+                ],
+                "original": "## The Incident at CloudPeak: A Timeline Challenge"
+              },
+              {
+                "id": "p0002",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "CloudPeak Solutions是一家中型软件公司，专为小企业提供基于云的文档存储服务。在一个平静的星期二早晨，几位客户报告无法访问自己存储的文件。支持团队迅速将问题上报，不到一小时，工程团队就发现发生了重大故障。公司高层要求提交详细的事故报告，其中要包含事件时间线，并特别强调不能归咎于个人。这样的情境促使大家思考，如何编写一份既清晰客观、又能帮助团队学习，同时避免形成恐惧或相互指责的文化氛围的时间线。"
+                  }
+                ],
+                "original": "CloudPeak Solutions is a mid-sized software company that provides cloud-based document storage for small businesses. On a quiet Tuesday morning, several customers began reporting that they could not access their stored files. The support team quickly escalated the issue, and within an hour, the engineering team realized that a major outage was underway. The company’s leadership wanted a detailed incident report, including a timeline of events, but they also emphasized the need to avoid blaming individuals. This scenario set the stage for a careful investigation into how to write a clear, objective timeline that helps the team learn, without creating a culture of fear or finger-pointing."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 为什么时间线在事故报告中重要"
+                  }
+                ],
+                "original": "## Why Timelines Matter in Incident Reports"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "时间线是任何"
+                  },
+                  {
+                    "type": "term",
+                    "text": "incident report",
+                    "termId": "c0_t3",
+                    "meaning": "事故报告",
+                    "sentence": "A timeline is a key part of any incident report."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的核心部分。它帮助所有人了解事情是如何、何时发生，以及整个过程如何展开。通过梳理"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sequence of events",
+                    "termId": "c0_t5",
+                    "meaning": "事件的顺序或流程",
+                    "sentence": "By laying out the sequence of events, a timeline can reveal patterns, gaps, and opportunities for improvement."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，时间线能够揭示模式、漏洞和改进空间。然而，编写时间线不仅仅是简单列出时间和动作。信息的呈现方式会影响人们对事故和彼此的感受。"
+                  }
+                ],
+                "original": "A timeline is a key part of any incident report. It helps everyone understand what happened, when it happened, and how the situation unfolded. By laying out the sequence of events, a timeline can reveal patterns, gaps, and opportunities for improvement. However, writing a timeline is not just about listing times and actions. The way information is presented can influence how people feel about the incident and about each other."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在CloudPeak案例中，工程经理Priya深知，一份清晰的时间线有助于团队"
+                  },
+                  {
+                    "type": "term",
+                    "text": "see the big picture",
+                    "termId": "c0_t6",
+                    "meaning": "看到整体情况",
+                    "sentence": "In the CloudPeak case, the engineering manager, Priya, knew that a clear timeline would help the team see the big picture."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但她也明白，如果时间线写得不够谨慎，可能会让人觉得是在指责某些人犯了错误。这种情况会让团队成员今后不愿意分享信息，进而影响大家从事故中学习。"
+                  }
+                ],
+                "original": "In the CloudPeak case, the engineering manager, Priya, knew that a clear timeline would help the team see the big picture. She also understood that if the timeline was written carelessly, it might seem like it was blaming certain people for mistakes. This could make team members less willing to share information in the future, which would make it harder to learn from incidents."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 时间线中指责产生的原因"
+                  }
+                ],
+                "original": "## The Causes of Blame in Timelines"
+              },
+              {
+                "id": "p0007",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "指责可能以微妙的方式出现在时间线中。有时，所用的语言会让人觉得某个人做了错误决定或没有采取行动。例如，“Alex未能在10:45重启服务器”这种表述，会让关注点集中在Alex的行为上，而不是系统本身的问题。即使像“警报被忽略”这样看似中性的陈述，也可能暗示有人没有注意。"
+                  }
+                ],
+                "original": "Blame can sneak into a timeline in subtle ways. Sometimes, the language used can suggest that someone made a bad decision or failed to act. For example, writing “Alex failed to restart the server at 10:45” puts the focus on Alex’s action, rather than on what was happening in the system. Even neutral statements like “The alert was missed” can imply that someone was not paying attention."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在其他情况下，事件顺序的安排也可能让人误以为某个人的行为直接导致了问题，即使实际情况更复杂。例如，如果时间线直接从“Jordan部署新版本”跳到“故障开始”，读者可能会认为是Jordan的部署引起了故障，尽管实际上还有其他"
+                  },
+                  {
+                    "type": "term",
+                    "text": "contributing factors",
+                    "termId": "c0_t9",
+                    "meaning": "促成因素",
+                    "sentence": "If the timeline jumps from “Jordan deployed a new version” to “Outage began,” readers might assume that Jordan’s deployment caused the outage, even if there were other contributing factors."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "In other cases, the order of events can make it look like one person’s action directly caused a problem, even if the situation was more complex. If the timeline jumps from “Jordan deployed a new version” to “Outage began,” readers might assume that Jordan’s deployment caused the outage, even if there were other contributing factors."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya希望避免这些问题。她希望时间线呈现的是事情经过，而不是谁的责任。同时，她也希望报告能帮助团队改进流程，而不是仅仅"
+                  },
+                  {
+                    "type": "term",
+                    "text": "pointing fingers",
+                    "termId": "c0_t10",
+                    "meaning": "相互指责",
+                    "sentence": "She also wanted to make sure that the report would help the team improve their processes, rather than just pointing fingers."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Priya wanted to avoid these problems. She wanted the timeline to show what happened, not who was at fault. She also wanted to make sure that the report would help the team improve their processes, rather than just pointing fingers."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 编写客观时间线的权衡"
+                  }
+                ],
+                "original": "## Trade-Offs in Writing Objective Timelines"
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "要写出客观且无责的时间线并不容易。这里有一些"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs to consider",
+                    "termId": "c0_t11",
+                    "meaning": "需要权衡的取舍",
+                    "sentence": "There are trade-offs to consider."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。一方面，过于模糊会让时间线失去意义；如果报告只写“发生了某个事件”而没有细节，大家就无法理解问题或找到解决办法。另一方面，过多涉及个人行为的细节又可能让报告看起来像是在指责某人。"
+                  }
+                ],
+                "original": "Writing an objective, blame-free timeline is not always easy. There are trade-offs to consider. On one hand, being too vague can make the timeline useless. If the report only says, “An event happened,” without details, it will not help anyone understand what went wrong or how to fix it. On the other hand, including too much detail about individual actions can make it seem like the report is blaming people."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya与团队讨论了这些权衡后，他们一致认为时间线应聚焦于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "observable facts",
+                    "termId": "c1_t1",
+                    "meaning": "可被直接观测和验证的事实",
+                    "sentence": "They agreed that the timeline should focus on observable facts, such as system events, alerts, and actions taken, without making judgments about whether those actions were right or wrong."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如系统事件、警报和采取的操作，不对这些行为的对错进行判断。同时，他们还决定尽可能采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "passive voice",
+                    "termId": "c1_t2",
+                    "meaning": "被动语态",
+                    "sentence": "They also decided to use passive voice where possible, to keep the focus on what happened, rather than on who did it."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以便关注发生了什么，而不是关注执行者是谁。"
+                  }
+                ],
+                "original": "Priya discussed these trade-offs with her team. They agreed that the timeline should focus on observable facts, such as system events, alerts, and actions taken, without making judgments about whether those actions were right or wrong. They also decided to use passive voice where possible, to keep the focus on what happened, rather than on who did it."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "例如，他们没有写“Sam忽略了错误信息”，而是写成“10:30出现了错误信息，当时未采取任何行动”。这种做法让时间线只记录事实，而不会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "assign blame",
+                    "termId": "c1_t3",
+                    "meaning": "归咎于某人",
+                    "sentence": "This way, the timeline records the facts, but does not assign blame."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "For example, instead of writing “Sam ignored the error message,” they wrote “An error message was displayed at 10:30. No action was taken at that time.” This way, the timeline records the facts, but does not assign blame."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查事件：收集数据"
+                  }
+                ],
+                "original": "## Investigating the Incident: Gathering Data"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了构建准确的时间线，CloudPeak团队需要从多个渠道获取数据。他们收集了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "system logs",
+                    "termId": "c1_t4",
+                    "meaning": "系统日志",
+                    "sentence": "They collected system logs, alert notifications, chat messages, and emails."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、警报通知、聊天消息和邮件，还采访了参与事件的团队成员。在访谈过程中，Priya提醒大家，目标是了解事件经过，而不是寻找责任人。"
+                  }
+                ],
+                "original": "To build an accurate timeline, the CloudPeak team needed data from many sources. They collected system logs, alert notifications, chat messages, and emails. They also interviewed team members who were involved in the incident. During these interviews, Priya reminded everyone that the goal was to understand what happened, not to find someone to blame."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队发现，故障发生在存储服务新版本部署后不久。然而，部署本身并未立刻引发问题。相反，早些时候做的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "configuration change",
+                    "termId": "c1_t5",
+                    "meaning": "配置更改",
+                    "sentence": "Instead, a configuration change made earlier in the week created a situation where the new version could not connect to the database under certain conditions."
+                  },
+                  {
+                    "type": "text",
+                    "text": "导致新版本在特定条件下无法连接数据库。虽然警报系统发出了警告，但由于团队当时还在处理其他无关问题，这一警报并未被及时注意到。"
+                  }
+                ],
+                "original": "The team found that the outage began shortly after a new version of the storage service was deployed. However, the deployment itself did not immediately cause problems. Instead, a configuration change made earlier in the week created a situation where the new version could not connect to the database under certain conditions. The alerting system sent a warning, but it was not noticed right away because the team was dealing with another unrelated issue at the same time."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过仔细梳理这些细节，团队制作了展示"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sequence of events",
+                    "termId": "c1_t6",
+                    "meaning": "事件顺序",
+                    "sentence": "By carefully piecing together these details, the team created a timeline that showed the sequence of events, including the deployment, the configuration change, the alert, and the response."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的时间线，包括部署、配置更改、警报和响应。他们避免使用暗示有人犯错的表述，而是专注于记录观察到的事实及其发生时间。"
+                  }
+                ],
+                "original": "By carefully piecing together these details, the team created a timeline that showed the sequence of events, including the deployment, the configuration change, the alert, and the response. They avoided language that suggested anyone had made a mistake, and instead focused on what was observed and when."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 时间线的局限性与不确定性"
+                  }
+                ],
+                "original": "## Limitations and Uncertainty in Timelines"
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "即使经过细致调查，事件时间线中总会存在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "uncertainties in an incident timeline",
+                    "termId": "c1_t7",
+                    "meaning": "事件时间线中的不确定性",
+                    "sentence": "Even with careful investigation, there are always uncertainties in an incident timeline."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。日志可能不完整，时间戳可能不一致，团队成员的记忆也可能有出入。在CloudPeak案例中，关于何时首次注意到警报，团队内部就存在分歧，有的人记得较早看到，有的人直到后来才回忆起来。"
+                  }
+                ],
+                "original": "Even with careful investigation, there are always uncertainties in an incident timeline. Logs may be incomplete, timestamps may be inconsistent, and people’s memories may differ. In the CloudPeak case, there was some disagreement about when the alert was first noticed. Some team members remembered seeing it earlier, while others did not recall it until later."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya决定在时间线中如实反映这些不确定性。她写道：“警报在10:32生成。根据系统日志，10:48被确认。有些团队成员记得更早注意到警报，但无法证实。”通过对已知和未知内容保持透明，时间线依然保持了诚实和实用性。"
+                  }
+                ],
+                "original": "Priya decided to include these uncertainties in the timeline. She wrote, “The alert was generated at 10:32. According to system logs, it was acknowledged at 10:48. Some team members recall noticing the alert earlier, but this could not be confirmed.” By being transparent about what was known and what was uncertain, the timeline remained honest and useful."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个局限是，时间线无法完整呈现决策背后的所有背景。例如，团队由于客户请求一直"
+                  },
+                  {
+                    "type": "term",
+                    "text": "under pressure",
+                    "termId": "c1_t8",
+                    "meaning": "在压力下",
+                    "sentence": "For example, the team had been under pressure to deploy the new version quickly because of a customer request."
+                  },
+                  {
+                    "type": "text",
+                    "text": "需要尽快部署新版本。这些背景对于理解决策原因非常重要，但在日志或聊天记录中未必清楚体现。Priya在时间线后增加了简短说明，解释部分背景，但没有因压力下的决策而指责任何人。"
+                  }
+                ],
+                "original": "Another limitation is that a timeline cannot capture all the context around decisions. For example, the team had been under pressure to deploy the new version quickly because of a customer request. This context was important for understanding why certain choices were made, but it was not always clear from the logs or chat messages. Priya added a short section after the timeline to explain some of this context, without blaming anyone for the decisions made under pressure."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 基于时间线做决策"
+                  }
+                ],
+                "original": "## Making Decisions Based on the Timeline"
+              },
+              {
+                "id": "p0023",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "时间线完成后，CloudPeak团队利用它来找出可以改进的地方。他们发现告警系统未能及时升级警报，而且配置变更的审核流程也有待提升。他们还注意到，事件期间的沟通有时不够清晰，导致响应出现延迟。"
+                  }
+                ],
+                "original": "Once the timeline was complete, the CloudPeak team used it to identify areas for improvement. They noticed that the alerting system did not escalate the warning quickly enough, and that the process for reviewing configuration changes could be improved. They also saw that communication during the incident was sometimes unclear, leading to delays in response."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "值得注意的是，团队并没有用时间线来惩罚任何人，而是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "focused on changing processes and tools",
+                    "termId": "c2_t5",
+                    "meaning": "专注于改进流程和工具",
+                    "sentence": "Instead, they focused on changing processes and tools to make similar incidents less likely in the future."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以降低未来类似事件的发生概率。例如，他们决定为配置变更"
+                  },
+                  {
+                    "type": "term",
+                    "text": "add a second layer of review",
+                    "termId": "c2_t4",
+                    "meaning": "增加第二层审核",
+                    "sentence": "For example, they decided to add a second layer of review for configuration changes, and to improve their alert escalation procedures."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并改进告警升级流程。"
+                  }
+                ],
+                "original": "Importantly, the team did not use the timeline to punish anyone. Instead, they focused on changing processes and tools to make similar incidents less likely in the future. For example, they decided to add a second layer of review for configuration changes, and to improve their alert escalation procedures."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还召开了会议，讨论此次事件和时间线。Priya鼓励大家分享自己的想法和建议，并提醒大家目标是学习，而不是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "assign blame",
+                    "termId": "c2_t6",
+                    "meaning": "归咎于某人",
+                    "sentence": "Priya encouraged everyone to share their thoughts and suggestions, and reminded them that the goal was to learn, not to assign blame."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。因此，团队成员在谈论事件中所见所为时感到更自在，这也带来了更多有价值的见解。"
+                  }
+                ],
+                "original": "The team also held a meeting to discuss the incident and the timeline. Priya encouraged everyone to share their thoughts and suggestions, and reminded them that the goal was to learn, not to assign blame. As a result, team members felt comfortable speaking up about what they had seen and done during the incident, which led to more useful insights."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 撰写更优时间线的经验总结"
+                  }
+                ],
+                "original": "## Takeaways for Writing Better Timelines"
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "CloudPeak事件表明，撰写清晰、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "blame-free timeline",
+                    "termId": "c2_t7",
+                    "meaning": "无责时间线",
+                    "sentence": "The CloudPeak incident showed that writing a clear, blame-free timeline is both challenging and valuable."
+                  },
+                  {
+                    "type": "text",
+                    "text": "既具挑战性又很有价值。团队通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "focusing on observable facts",
+                    "termId": "c2_t8",
+                    "meaning": "聚焦可观察到的事实",
+                    "sentence": "By focusing on observable facts, using neutral language, and being honest about uncertainties, the team created a report that helped everyone learn from the incident."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、使用中性语言并坦诚不确定性，制作了有助于大家学习的报告。他们避免了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "creating a culture of fear",
+                    "termId": "c2_t9",
+                    "meaning": "营造恐惧氛围",
+                    "sentence": "They avoided creating a culture of fear, and instead built trust and openness."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，反而建立了信任与开放。"
+                  }
+                ],
+                "original": "The CloudPeak incident showed that writing a clear, blame-free timeline is both challenging and valuable. By focusing on observable facts, using neutral language, and being honest about uncertainties, the team created a report that helped everyone learn from the incident. They avoided creating a culture of fear, and instead built trust and openness."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "撰写事件时间线时，重要的是要记住目标是了解发生了什么，而不是寻找责任人。通过谨慎用语和呈现方式，团队可以制作支持学习和改进的报告。补充背景并"
+                  },
+                  {
+                    "type": "term",
+                    "text": "acknowledging limitations",
+                    "termId": "c2_t10",
+                    "meaning": "承认局限性",
+                    "sentence": "Including context and acknowledging limitations makes the timeline more accurate and useful."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让时间线更准确、更有用。"
+                  }
+                ],
+                "original": "When writing an incident timeline, it is important to remember that the goal is to understand what happened, not to find someone to blame. By being careful with language and presentation, teams can create reports that support learning and improvement. Including context and acknowledging limitations makes the timeline more accurate and useful."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，一份好的时间线只是开始。团队应利用这些信息，推动变革，降低未来事件风险。通过关注流程和系统而非个人，团队能建立"
+                  },
+                  {
+                    "type": "term",
+                    "text": "continuous improvement",
+                    "termId": "c2_t11",
+                    "meaning": "持续改进",
+                    "sentence": "By focusing on processes and systems, rather than individuals, teams can build a culture of continuous improvement and shared responsibility."
+                  },
+                  {
+                    "type": "text",
+                    "text": "和共同负责的文化。"
+                  }
+                ],
+                "original": "Finally, a good timeline is only the beginning. Teams should use the information to make changes that reduce the risk of future incidents. By focusing on processes and systems, rather than individuals, teams can build a culture of continuous improvement and shared responsibility."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://sre.google/sre-book/postmortem-culture/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://sre.google/sre-book/postmortem-culture/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-19T01:00:13.696Z",
+            "completionIds": [
+              "chatcmpl-Ewd5SZ203uT7NnZYz03dhIaBIt2Rd",
+              "chatcmpl-Ewd5vf0jXHxikwPQGiMdeGoFKHNkI"
+            ],
+            "inputTokens": 12643,
+            "outputTokens": 3993
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "撰写更优时间线的经验与团队改进实践",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "cloud-based document storage",
+                "partOfSpeech": "noun",
+                "meaning": "基于云的文档存储服务",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过云计算平台为用户提供文档存储和访问的服务。",
+                "example": "CloudPeak Solutions is a mid-sized software company that provides cloud-based document storage for small businesses.",
+                "exampleTranslation": "CloudPeak Solutions是一家为小企业提供基于云的文档存储的中型软件公司。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "escalated the issue",
+                "partOfSpeech": "phrase",
+                "meaning": "将问题上报或升级处理",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指客服或支持团队将无法解决的问题提交给更高级别的技术团队或管理层。",
+                "example": "The support team quickly escalated the issue, and within an hour, the engineering team realized that a major outage was underway.",
+                "exampleTranslation": "支持团队迅速将问题上报，不到一小时工程团队就发现发生了重大故障。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "incident report",
+                "partOfSpeech": "noun",
+                "meaning": "事故报告",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "记录和分析突发事件经过、原因及影响的正式文档。",
+                "example": "The company’s leadership wanted a detailed incident report, including a timeline of events, but they also emphasized the need to avoid blaming individuals.",
+                "exampleTranslation": "公司领导层希望有一份详细的事故报告，包括事件时间线，并强调不要归咎于个人。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "sequence of events",
+                "partOfSpeech": "phrase",
+                "meaning": "事件的顺序或流程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指一系列事件按时间或逻辑顺序排列的过程。",
+                "example": "By laying out the sequence of events, a timeline can reveal patterns, gaps, and opportunities for improvement.",
+                "exampleTranslation": "通过梳理事件的顺序，时间线可以揭示模式、漏洞和改进机会。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "contributing factors",
+                "partOfSpeech": "noun",
+                "meaning": "促成因素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指导致某一事件发生的多个相关原因。",
+                "example": "If the timeline jumps from “Jordan deployed a new version” to “Outage began,” readers might assume that Jordan’s deployment caused the outage, even if there were other contributing factors.",
+                "exampleTranslation": "如果时间线直接从“Jordan部署新版本”跳到“故障开始”，读者可能会认为是Jordan的部署导致了故障，即使还有其他促成因素。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "observable facts",
+                "partOfSpeech": "noun",
+                "meaning": "可被直接观测和验证的事实",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指那些能够通过证据、记录或直接观察得到的客观事实，常用于分析和报告中。",
+                "example": "The timeline should focus on observable facts, such as system events, alerts, and actions taken.",
+                "exampleTranslation": "时间线应关注可观测的事实，比如系统事件、警报和采取的操作。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "system logs",
+                "partOfSpeech": "noun",
+                "meaning": "系统日志",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指自动记录系统活动、事件和错误的文件或数据，常用于排查和分析问题。",
+                "example": "They collected system logs, alert notifications, chat messages, and emails.",
+                "exampleTranslation": "他们收集了系统日志、警报通知、聊天消息和邮件。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "configuration change",
+                "partOfSpeech": "noun",
+                "meaning": "配置更改",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指对系统或软件设置的修改，可能影响其行为或性能。",
+                "example": "Instead, a configuration change made earlier in the week created a situation where the new version could not connect to the database under certain conditions.",
+                "exampleTranslation": "相反，早些时候做的配置更改导致新版本在特定条件下无法连接数据库。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "sequence of events",
+                "partOfSpeech": "noun",
+                "meaning": "事件顺序",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指按照时间或因果关系排列的一系列事件，常用于事故调查和报告。",
+                "example": "The team created a timeline that showed the sequence of events, including the deployment, the configuration change, the alert, and the response.",
+                "exampleTranslation": "团队创建了一个展示事件顺序的时间线，包括部署、配置更改、警报和响应。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "uncertainties in an incident timeline",
+                "partOfSpeech": "noun",
+                "meaning": "事件时间线中的不确定性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在事故时间线中，由于信息不完整或记忆差异导致的模糊或未知部分。",
+                "example": "Even with careful investigation, there are always uncertainties in an incident timeline.",
+                "exampleTranslation": "即使经过仔细调查，事件时间线中总会存在不确定性。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "identify areas for improvement",
+                "partOfSpeech": "phrase",
+                "meaning": "找出可以改进的地方",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述团队分析流程或结果，发现流程、系统等存在的不足之处。",
+                "example": "Once the timeline was complete, the CloudPeak team used it to identify areas for improvement.",
+                "exampleTranslation": "时间线完成后，CloudPeak团队用它来找出可以改进的地方。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "alerting system did not escalate the warning quickly enough",
+                "partOfSpeech": "phrase",
+                "meaning": "告警系统未能及时升级警报",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述系统在检测到问题时，未能迅速将警报上报或升级，导致响应延迟。",
+                "example": "They noticed that the alerting system did not escalate the warning quickly enough, and that the process for reviewing configuration changes could be improved.",
+                "exampleTranslation": "他们注意到告警系统未能及时升级警报，配置变更审核流程也有提升空间。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "add a second layer of review",
+                "partOfSpeech": "phrase",
+                "meaning": "增加第二层审核",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在原有流程基础上，新增一道审核环节以提升变更的安全性和准确性。",
+                "example": "For example, they decided to add a second layer of review for configuration changes, and to improve their alert escalation procedures.",
+                "exampleTranslation": "例如，他们决定为配置变更增加第二层审核，并改进告警升级流程。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "focus on changing processes and tools",
+                "partOfSpeech": "phrase",
+                "meaning": "专注于改进流程和工具",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调团队将注意力放在优化工作流程和工具上，而不是归咎于个人。",
+                "example": "Instead, they focused on changing processes and tools to make similar incidents less likely in the future.",
+                "exampleTranslation": "相反，他们专注于改进流程和工具，以降低未来类似事件的发生概率。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "blame-free timeline",
+                "partOfSpeech": "phrase",
+                "meaning": "无责时间线",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在事件回顾中，时间线描述不带指责，注重事实和改进。",
+                "example": "The CloudPeak incident showed that writing a clear, blame-free timeline is both challenging and valuable.",
+                "exampleTranslation": "CloudPeak事件表明，撰写清晰、无责的时间线既具挑战性又很有价值。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "focus on observable facts",
+                "partOfSpeech": "phrase",
+                "meaning": "聚焦可观察到的事实",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调时间线应以实际发生、可验证的事实为依据，避免主观推测。",
+                "example": "By focusing on observable facts, using neutral language, and being honest about uncertainties, the team created a report that helped everyone learn from the incident.",
+                "exampleTranslation": "通过聚焦可观察到的事实、使用中性语言并坦诚不确定性，团队制作了有助于大家学习的报告。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t10",
+                "lemma": "acknowledging limitations",
+                "partOfSpeech": "phrase",
+                "meaning": "承认局限性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在报告或复盘中坦率说明信息或分析的不足，有助于提高透明度和准确性。",
+                "example": "Including context and acknowledging limitations makes the timeline more accurate and useful.",
+                "exampleTranslation": "补充背景并承认局限性，让时间线更准确、更有用。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t11",
+                "lemma": "continuous improvement",
+                "partOfSpeech": "phrase",
+                "meaning": "持续改进",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述团队不断优化流程、系统和文化，以提升整体表现。",
+                "example": "By focusing on processes and systems, rather than individuals, teams can build a culture of continuous improvement and shared responsibility.",
+                "exampleTranslation": "通过关注流程和系统而非个人，团队能建立持续改进和共同负责的文化。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "a culture of fear or finger-pointing",
+                "partOfSpeech": "phrase",
+                "meaning": "恐惧或相互指责的文化氛围",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在团队或组织中因担心被指责而不敢坦诚交流的氛围。",
+                "example": "This scenario set the stage for a careful investigation into how to write a clear, objective timeline that helps the team learn, without creating a culture of fear or finger-pointing.",
+                "exampleTranslation": "这种情境促使大家思考如何编写清晰客观的时间线，既帮助团队学习，又避免形成恐惧或相互指责的文化。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "see the big picture",
+                "partOfSpeech": "phrase",
+                "meaning": "看到整体情况",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指理解事情的全貌，而不仅仅是细节。",
+                "example": "In the CloudPeak case, the engineering manager, Priya, knew that a clear timeline would help the team see the big picture.",
+                "exampleTranslation": "在CloudPeak案例中，工程经理Priya知道清晰的时间线有助于团队看到整体情况。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "blame can sneak into a timeline",
+                "partOfSpeech": "phrase",
+                "meaning": "指责可能悄然出现在时间线中",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述在编写时间线时，指责他人的倾向可能不经意地渗透进表述中。",
+                "example": "Blame can sneak into a timeline in subtle ways.",
+                "exampleTranslation": "指责可能以微妙的方式悄然出现在时间线中。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "the focus on Alex’s action",
+                "partOfSpeech": "phrase",
+                "meaning": "关注点集中在Alex的行为上",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指描述方式使读者将注意力放在个人行为上，而非系统或流程。",
+                "example": "For example, writing “Alex failed to restart the server at 10:45” puts the focus on Alex’s action, rather than on what was happening in the system.",
+                "exampleTranslation": "例如，“Alex未能在10:45重启服务器”会让人关注Alex的行为，而不是系统发生了什么。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "pointing fingers",
+                "partOfSpeech": "phrase",
+                "meaning": "相互指责",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队成员互相归咎责任，推卸过错。",
+                "example": "She also wanted to make sure that the report would help the team improve their processes, rather than just pointing fingers.",
+                "exampleTranslation": "她还希望报告能帮助团队改进流程，而不是仅仅相互指责。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "trade-offs to consider",
+                "partOfSpeech": "phrase",
+                "meaning": "需要权衡的取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在做决策或编写文档时需要在不同目标间进行平衡。",
+                "example": "There are trade-offs to consider.",
+                "exampleTranslation": "这里有一些需要权衡的取舍。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "passive voice",
+                "partOfSpeech": "noun",
+                "meaning": "被动语态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在英语中，强调动作本身而非执行者的语法结构，常用于客观描述。",
+                "example": "They also decided to use passive voice where possible, to keep the focus on what happened, rather than on who did it.",
+                "exampleTranslation": "他们还决定尽可能使用被动语态，以便关注发生了什么，而不是谁做的。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "assign blame",
+                "partOfSpeech": "phrase",
+                "meaning": "归咎于某人",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在分析或讨论中将责任归于某个人或群体，常用于事故或错误调查。",
+                "example": "This way, the timeline records the facts, but does not assign blame.",
+                "exampleTranslation": "这样，时间线只记录事实，而不归咎于任何人。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "under pressure",
+                "partOfSpeech": "phrase",
+                "meaning": "在压力下",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述个体或团队在外部或内部压力影响下做出决策或采取行动的状态。",
+                "example": "The team had been under pressure to deploy the new version quickly because of a customer request.",
+                "exampleTranslation": "由于客户请求，团队一直承受着尽快部署新版本的压力。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "communication during the incident was sometimes unclear",
+                "partOfSpeech": "phrase",
+                "meaning": "事件期间的沟通有时不够清晰",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述团队在应对事件时沟通不畅，影响了处理效率。",
+                "example": "They also saw that communication during the incident was sometimes unclear, leading to delays in response.",
+                "exampleTranslation": "他们还发现，事件期间的沟通有时不够清晰，导致响应延迟。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "assign blame",
+                "partOfSpeech": "phrase",
+                "meaning": "归咎于某人",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通常用于强调团队文化不应追究个人责任，而应以学习和改进为目标。",
+                "example": "Priya encouraged everyone to share their thoughts and suggestions, and reminded them that the goal was to learn, not to assign blame.",
+                "exampleTranslation": "Priya鼓励大家分享想法和建议，并提醒大家目标是学习，而不是归咎于某人。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "create a culture of fear",
+                "partOfSpeech": "phrase",
+                "meaning": "营造恐惧氛围",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述一种负面的团队文化，成员因担心被指责而不敢坦诚沟通。",
+                "example": "They avoided creating a culture of fear, and instead built trust and openness.",
+                "exampleTranslation": "他们避免了营造恐惧氛围，反而建立了信任与开放。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## CloudPeak事件：时间线挑战"
+                  }
+                ],
+                "original": "## The Incident at CloudPeak: A Timeline Challenge"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "CloudPeak Solutions是一家中型软件公司，专为小企业提供"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cloud-based document storage",
+                    "termId": "c0_t1",
+                    "meaning": "基于云的文档存储服务",
+                    "sentence": "CloudPeak Solutions is a mid-sized software company that provides cloud-based document storage for small businesses."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。在某个平静的星期二早晨，几位客户陆续报告无法访问自己存储的文件。支持团队很快"
+                  },
+                  {
+                    "type": "term",
+                    "text": "escalated the issue",
+                    "termId": "c0_t2",
+                    "meaning": "将问题上报或升级处理",
+                    "sentence": "The support team quickly escalated the issue, and within an hour, the engineering team realized that a major outage was underway."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，不到一小时，工程团队就发现公司出现了重大故障。公司高层要求提交详细的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "incident report",
+                    "termId": "c0_t3",
+                    "meaning": "事故报告",
+                    "sentence": "The company’s leadership wanted a detailed incident report, including a timeline of events, but they also emphasized the need to avoid blaming individuals."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，其中要包含事件时间线，并特别强调不能归咎于个人。这样的情境促使大家思考，如何编写一份既清晰客观、又能帮助团队学习，同时避免形成"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a culture of fear or finger-pointing",
+                    "termId": "c0_t4",
+                    "meaning": "恐惧或相互指责的文化氛围",
+                    "sentence": "This scenario set the stage for a careful investigation into how to write a clear, objective timeline that helps the team learn, without creating a culture of fear or finger-pointing."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的时间线。"
+                  }
+                ],
+                "original": "CloudPeak Solutions is a mid-sized software company that provides cloud-based document storage for small businesses. On a quiet Tuesday morning, several customers began reporting that they could not access their stored files. The support team quickly escalated the issue, and within an hour, the engineering team realized that a major outage was underway. The company’s leadership wanted a detailed incident report, including a timeline of events, but they also emphasized the need to avoid blaming individuals. This scenario set the stage for a careful investigation into how to write a clear, objective timeline that helps the team learn, without creating a culture of fear or finger-pointing."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 为什么时间线在事故报告中重要"
+                  }
+                ],
+                "original": "## Why Timelines Matter in Incident Reports"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "时间线是任何"
+                  },
+                  {
+                    "type": "term",
+                    "text": "incident report",
+                    "termId": "c0_t3",
+                    "meaning": "事故报告",
+                    "sentence": "A timeline is a key part of any incident report."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的核心部分。它让所有人明白事情是如何发生、何时发生，以及整个过程如何展开。通过梳理"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sequence of events",
+                    "termId": "c0_t5",
+                    "meaning": "事件的顺序或流程",
+                    "sentence": "By laying out the sequence of events, a timeline can reveal patterns, gaps, and opportunities for improvement."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，时间线能够揭示模式、漏洞和改进空间。然而，编写时间线不仅仅是简单列出时间和动作。信息的呈现方式会影响人们对事故和彼此的感受。"
+                  }
+                ],
+                "original": "A timeline is a key part of any incident report. It helps everyone understand what happened, when it happened, and how the situation unfolded. By laying out the sequence of events, a timeline can reveal patterns, gaps, and opportunities for improvement. However, writing a timeline is not just about listing times and actions. The way information is presented can influence how people feel about the incident and about each other."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在CloudPeak案例中，工程经理Priya深知，一份清晰的时间线有助于团队"
+                  },
+                  {
+                    "type": "term",
+                    "text": "see the big picture",
+                    "termId": "c0_t6",
+                    "meaning": "看到整体情况",
+                    "sentence": "In the CloudPeak case, the engineering manager, Priya, knew that a clear timeline would help the team see the big picture."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但她也明白，如果时间线写得不够谨慎，可能会让人觉得是在指责某些人犯了错误。这种情况会让团队成员今后不愿意分享信息，进而影响大家从事故中学习。"
+                  }
+                ],
+                "original": "In the CloudPeak case, the engineering manager, Priya, knew that a clear timeline would help the team see the big picture. She also understood that if the timeline was written carelessly, it might seem like it was blaming certain people for mistakes. This could make team members less willing to share information in the future, which would make it harder to learn from incidents."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 时间线中指责产生的原因"
+                  }
+                ],
+                "original": "## The Causes of Blame in Timelines"
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "blame can sneak into a timeline",
+                    "termId": "c0_t7",
+                    "meaning": "指责可能悄然出现在时间线中",
+                    "sentence": "Blame can sneak into a timeline in subtle ways."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。有时，所用的语言会让人觉得某个人做了错误决定或没有采取行动。例如，“Alex未能在10:45重启服务器”这种表述，会让"
+                  },
+                  {
+                    "type": "term",
+                    "text": "the focus on Alex’s action",
+                    "termId": "c0_t8",
+                    "meaning": "关注点集中在Alex的行为上",
+                    "sentence": "For example, writing “Alex failed to restart the server at 10:45” puts the focus on Alex’s action, rather than on what was happening in the system."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而不是系统本身的问题。即使像“警报被忽略”这样看似中性的陈述，也可能暗示有人没有注意。"
+                  }
+                ],
+                "original": "Blame can sneak into a timeline in subtle ways. Sometimes, the language used can suggest that someone made a bad decision or failed to act. For example, writing “Alex failed to restart the server at 10:45” puts the focus on Alex’s action, rather than on what was happening in the system. Even neutral statements like “The alert was missed” can imply that someone was not paying attention."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在其他情况下，事件顺序的安排也可能让人误以为某个人的行为直接导致了问题，即使实际情况更复杂。例如，如果时间线直接从“Jordan部署新版本”跳到“故障开始”，读者可能会认为是Jordan的部署引起了故障，尽管实际上还有其他"
+                  },
+                  {
+                    "type": "term",
+                    "text": "contributing factors",
+                    "termId": "c0_t9",
+                    "meaning": "促成因素",
+                    "sentence": "If the timeline jumps from “Jordan deployed a new version” to “Outage began,” readers might assume that Jordan’s deployment caused the outage, even if there were other contributing factors."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "In other cases, the order of events can make it look like one person’s action directly caused a problem, even if the situation was more complex. If the timeline jumps from “Jordan deployed a new version” to “Outage began,” readers might assume that Jordan’s deployment caused the outage, even if there were other contributing factors."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya希望避免这些问题。她想让时间线呈现的是事情经过，而不是谁的责任。同时，她也希望报告能帮助团队改进流程，而不是仅仅"
+                  },
+                  {
+                    "type": "term",
+                    "text": "pointing fingers",
+                    "termId": "c0_t10",
+                    "meaning": "相互指责",
+                    "sentence": "She also wanted to make sure that the report would help the team improve their processes, rather than just pointing fingers."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Priya wanted to avoid these problems. She wanted the timeline to show what happened, not who was at fault. She also wanted to make sure that the report would help the team improve their processes, rather than just pointing fingers."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 编写客观时间线的权衡"
+                  }
+                ],
+                "original": "## Trade-Offs in Writing Objective Timelines"
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "要写出客观且无责的时间线并不容易。这里有一些"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs to consider",
+                    "termId": "c0_t11",
+                    "meaning": "需要权衡的取舍",
+                    "sentence": "There are trade-offs to consider."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。一方面，过于模糊会让时间线失去意义；如果报告只写“发生了某个事件”而没有细节，大家就无法理解问题或找到解决办法。另一方面，过多涉及个人行为的细节又可能让报告看起来像是在指责某人。"
+                  }
+                ],
+                "original": "Writing an objective, blame-free timeline is not always easy. There are trade-offs to consider. On one hand, being too vague can make the timeline useless. If the report only says, “An event happened,” without details, it will not help anyone understand what went wrong or how to fix it. On the other hand, including too much detail about individual actions can make it seem like the report is blaming people."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya与团队讨论了这些权衡后，他们一致认为时间线应聚焦于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "observable facts",
+                    "termId": "c1_t1",
+                    "meaning": "可被直接观测和验证的事实",
+                    "sentence": "They agreed that the timeline should focus on observable facts, such as system events, alerts, and actions taken, without making judgments about whether those actions were right or wrong."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如系统事件、警报和采取的操作，不对这些行为的对错进行判断。同时，他们还决定尽可能采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "passive voice",
+                    "termId": "c1_t2",
+                    "meaning": "被动语态",
+                    "sentence": "They also decided to use passive voice where possible, to keep the focus on what happened, rather than on who did it."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以便关注发生了什么，而不是关注执行者是谁。"
+                  }
+                ],
+                "original": "Priya discussed these trade-offs with her team. They agreed that the timeline should focus on observable facts, such as system events, alerts, and actions taken, without making judgments about whether those actions were right or wrong. They also decided to use passive voice where possible, to keep the focus on what happened, rather than on who did it."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "例如，他们没有写“Sam忽略了错误信息”，而是写成“10:30出现了错误信息，当时未采取任何行动”。这种做法让时间线只记录事实，而不会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "assign blame",
+                    "termId": "c1_t3",
+                    "meaning": "归咎于某人",
+                    "sentence": "This way, the timeline records the facts, but does not assign blame."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "For example, instead of writing “Sam ignored the error message,” they wrote “An error message was displayed at 10:30. No action was taken at that time.” This way, the timeline records the facts, but does not assign blame."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查事件：收集数据"
+                  }
+                ],
+                "original": "## Investigating the Incident: Gathering Data"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了构建准确的时间线，CloudPeak团队需要从多个渠道获取数据。他们收集了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "system logs",
+                    "termId": "c1_t4",
+                    "meaning": "系统日志",
+                    "sentence": "They collected system logs, alert notifications, chat messages, and emails."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、警报通知、聊天消息和邮件，还采访了参与事件的团队成员。在访谈过程中，Priya提醒大家，目标是了解事件经过，而不是寻找责任人。"
+                  }
+                ],
+                "original": "To build an accurate timeline, the CloudPeak team needed data from many sources. They collected system logs, alert notifications, chat messages, and emails. They also interviewed team members who were involved in the incident. During these interviews, Priya reminded everyone that the goal was to understand what happened, not to find someone to blame."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队发现，故障发生在存储服务新版本部署后不久。然而，部署本身并未立刻引发问题。相反，早些时候做的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "configuration change",
+                    "termId": "c1_t5",
+                    "meaning": "配置更改",
+                    "sentence": "Instead, a configuration change made earlier in the week created a situation where the new version could not connect to the database under certain conditions."
+                  },
+                  {
+                    "type": "text",
+                    "text": "导致新版本在特定条件下无法连接数据库。虽然警报系统发出了警告，但由于团队当时还在处理其他无关问题，这一警报并未被及时注意到。"
+                  }
+                ],
+                "original": "The team found that the outage began shortly after a new version of the storage service was deployed. However, the deployment itself did not immediately cause problems. Instead, a configuration change made earlier in the week created a situation where the new version could not connect to the database under certain conditions. The alerting system sent a warning, but it was not noticed right away because the team was dealing with another unrelated issue at the same time."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过仔细梳理这些细节，团队制作了展示"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sequence of events",
+                    "termId": "c1_t6",
+                    "meaning": "事件顺序",
+                    "sentence": "By carefully piecing together these details, the team created a timeline that showed the sequence of events, including the deployment, the configuration change, the alert, and the response."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的时间线，包括部署、配置更改、警报和响应。他们避免使用暗示有人犯错的表述，而是专注于记录观察到的事实及其发生时间。"
+                  }
+                ],
+                "original": "By carefully piecing together these details, the team created a timeline that showed the sequence of events, including the deployment, the configuration change, the alert, and the response. They avoided language that suggested anyone had made a mistake, and instead focused on what was observed and when."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 时间线的局限性与不确定性"
+                  }
+                ],
+                "original": "## Limitations and Uncertainty in Timelines"
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "即使经过细致调查，事件时间线中总会存在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "uncertainties in an incident timeline",
+                    "termId": "c1_t7",
+                    "meaning": "事件时间线中的不确定性",
+                    "sentence": "Even with careful investigation, there are always uncertainties in an incident timeline."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。日志可能不完整，时间戳可能不一致，团队成员的记忆也可能有出入。在CloudPeak案例中，关于何时首次注意到警报，团队内部就存在分歧，有的人记得较早看到，有的人直到后来才回忆起来。"
+                  }
+                ],
+                "original": "Even with careful investigation, there are always uncertainties in an incident timeline. Logs may be incomplete, timestamps may be inconsistent, and people’s memories may differ. In the CloudPeak case, there was some disagreement about when the alert was first noticed. Some team members remembered seeing it earlier, while others did not recall it until later."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya决定在时间线中如实反映这些不确定性。她写道：“警报在10:32生成。根据系统日志，10:48被确认。有些团队成员记得更早注意到警报，但无法证实。”通过对已知和未知内容保持透明，时间线依然保持了诚实和实用性。"
+                  }
+                ],
+                "original": "Priya decided to include these uncertainties in the timeline. She wrote, “The alert was generated at 10:32. According to system logs, it was acknowledged at 10:48. Some team members recall noticing the alert earlier, but this could not be confirmed.” By being transparent about what was known and what was uncertain, the timeline remained honest and useful."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个局限是，时间线无法完整呈现决策背后的所有背景。例如，团队由于客户请求一直"
+                  },
+                  {
+                    "type": "term",
+                    "text": "under pressure",
+                    "termId": "c1_t8",
+                    "meaning": "在压力下",
+                    "sentence": "For example, the team had been under pressure to deploy the new version quickly because of a customer request."
+                  },
+                  {
+                    "type": "text",
+                    "text": "需要尽快部署新版本。这些背景对于理解决策原因非常重要，但在日志或聊天记录中未必清楚体现。Priya在时间线后增加了简短说明，解释部分背景，但没有因压力下的决策而指责任何人。"
+                  }
+                ],
+                "original": "Another limitation is that a timeline cannot capture all the context around decisions. For example, the team had been under pressure to deploy the new version quickly because of a customer request. This context was important for understanding why certain choices were made, but it was not always clear from the logs or chat messages. Priya added a short section after the timeline to explain some of this context, without blaming anyone for the decisions made under pressure."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 基于时间线做决策"
+                  }
+                ],
+                "original": "## Making Decisions Based on the Timeline"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "时间线完成后，CloudPeak团队利用它来"
+                  },
+                  {
+                    "type": "term",
+                    "text": "identify areas for improvement",
+                    "termId": "c2_t1",
+                    "meaning": "找出可以改进的地方",
+                    "sentence": "Once the timeline was complete, the CloudPeak team used it to identify areas for improvement."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们发现"
+                  },
+                  {
+                    "type": "term",
+                    "text": "alerting system did not escalate the warning quickly enough",
+                    "termId": "c2_t2",
+                    "meaning": "告警系统未能及时升级警报",
+                    "sentence": "They noticed that the alerting system did not escalate the warning quickly enough, and that the process for reviewing configuration changes could be improved."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而且配置变更的审核流程也有待提升。他们还注意到，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "communication during the incident was sometimes unclear",
+                    "termId": "c2_t3",
+                    "meaning": "事件期间的沟通有时不够清晰",
+                    "sentence": "They also saw that communication during the incident was sometimes unclear, leading to delays in response."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，导致响应出现延迟。"
+                  }
+                ],
+                "original": "Once the timeline was complete, the CloudPeak team used it to identify areas for improvement. They noticed that the alerting system did not escalate the warning quickly enough, and that the process for reviewing configuration changes could be improved. They also saw that communication during the incident was sometimes unclear, leading to delays in response."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "值得注意的是，团队并没有用时间线来惩罚任何人，而是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "focused on changing processes and tools",
+                    "termId": "c2_t5",
+                    "meaning": "专注于改进流程和工具",
+                    "sentence": "Instead, they focused on changing processes and tools to make similar incidents less likely in the future."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以降低未来类似事件的发生概率。例如，他们决定为配置变更"
+                  },
+                  {
+                    "type": "term",
+                    "text": "add a second layer of review",
+                    "termId": "c2_t4",
+                    "meaning": "增加第二层审核",
+                    "sentence": "For example, they decided to add a second layer of review for configuration changes, and to improve their alert escalation procedures."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并改进告警升级流程。"
+                  }
+                ],
+                "original": "Importantly, the team did not use the timeline to punish anyone. Instead, they focused on changing processes and tools to make similar incidents less likely in the future. For example, they decided to add a second layer of review for configuration changes, and to improve their alert escalation procedures."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还召开了会议，讨论此次事件和时间线。Priya鼓励大家分享自己的想法和建议，并提醒大家目标是学习，而不是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "assign blame",
+                    "termId": "c2_t6",
+                    "meaning": "归咎于某人",
+                    "sentence": "Priya encouraged everyone to share their thoughts and suggestions, and reminded them that the goal was to learn, not to assign blame."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。因此，团队成员在谈论事件中所见所为时感到更自在，这也带来了更多有价值的见解。"
+                  }
+                ],
+                "original": "The team also held a meeting to discuss the incident and the timeline. Priya encouraged everyone to share their thoughts and suggestions, and reminded them that the goal was to learn, not to assign blame. As a result, team members felt comfortable speaking up about what they had seen and done during the incident, which led to more useful insights."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 撰写更优时间线的经验总结"
+                  }
+                ],
+                "original": "## Takeaways for Writing Better Timelines"
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "CloudPeak事件表明，撰写清晰、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "blame-free timeline",
+                    "termId": "c2_t7",
+                    "meaning": "无责时间线",
+                    "sentence": "The CloudPeak incident showed that writing a clear, blame-free timeline is both challenging and valuable."
+                  },
+                  {
+                    "type": "text",
+                    "text": "既具挑战性又很有价值。团队通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "focusing on observable facts",
+                    "termId": "c2_t8",
+                    "meaning": "聚焦可观察到的事实",
+                    "sentence": "By focusing on observable facts, using neutral language, and being honest about uncertainties, the team created a report that helped everyone learn from the incident."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、使用中性语言并坦诚不确定性，制作了有助于大家学习的报告。他们避免了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "creating a culture of fear",
+                    "termId": "c2_t9",
+                    "meaning": "营造恐惧氛围",
+                    "sentence": "They avoided creating a culture of fear, and instead built trust and openness."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，反而建立了信任与开放。"
+                  }
+                ],
+                "original": "The CloudPeak incident showed that writing a clear, blame-free timeline is both challenging and valuable. By focusing on observable facts, using neutral language, and being honest about uncertainties, the team created a report that helped everyone learn from the incident. They avoided creating a culture of fear, and instead built trust and openness."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "撰写事件时间线时，重要的是要记住目标是了解发生了什么，而不是寻找责任人。通过谨慎用语和呈现方式，团队可以制作支持学习和改进的报告。补充背景并"
+                  },
+                  {
+                    "type": "term",
+                    "text": "acknowledging limitations",
+                    "termId": "c2_t10",
+                    "meaning": "承认局限性",
+                    "sentence": "Including context and acknowledging limitations makes the timeline more accurate and useful."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让时间线更准确、更有用。"
+                  }
+                ],
+                "original": "When writing an incident timeline, it is important to remember that the goal is to understand what happened, not to find someone to blame. By being careful with language and presentation, teams can create reports that support learning and improvement. Including context and acknowledging limitations makes the timeline more accurate and useful."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，一份好的时间线只是开始。团队应利用这些信息，推动变革，降低未来事件风险。通过关注流程和系统而非个人，团队能建立"
+                  },
+                  {
+                    "type": "term",
+                    "text": "continuous improvement",
+                    "termId": "c2_t11",
+                    "meaning": "持续改进",
+                    "sentence": "By focusing on processes and systems, rather than individuals, teams can build a culture of continuous improvement and shared responsibility."
+                  },
+                  {
+                    "type": "text",
+                    "text": "和共同负责的文化。"
+                  }
+                ],
+                "original": "Finally, a good timeline is only the beginning. Teams should use the information to make changes that reduce the risk of future incidents. By focusing on processes and systems, rather than individuals, teams can build a culture of continuous improvement and shared responsibility."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://sre.google/sre-book/postmortem-culture/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://sre.google/sre-book/postmortem-culture/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-19T00:59:41.897Z",
+            "completionIds": [
+              "chatcmpl-Ewd4dMNMtbOx1v5e5xkDz1upyoxHs",
+              "chatcmpl-Ewd4qAbeNGXrmWR7DTxyXDTsu7e3R",
+              "chatcmpl-Ewd50ZVCMbZQrLpBcwhRRasEjgbwg",
+              "chatcmpl-Ewd5DQabxCOLfEss2TN3wUJGT56cZ",
+              "chatcmpl-Ewd5QyVuOFfRi8C8oSYcIO4FKkMcA"
+            ],
+            "inputTokens": 18068,
+            "outputTokens": 13249
+          }
+        },
+        "high": {
+          "content": {
+            "title": "撰写更优时间线的经验与团队改进实践",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "cloud-based document storage",
+                "partOfSpeech": "noun",
+                "meaning": "基于云的文档存储服务",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过云计算平台为用户提供文档存储和访问的服务。",
+                "example": "CloudPeak Solutions is a mid-sized software company that provides cloud-based document storage for small businesses.",
+                "exampleTranslation": "CloudPeak Solutions是一家为小企业提供基于云的文档存储的中型软件公司。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "escalated the issue",
+                "partOfSpeech": "phrase",
+                "meaning": "将问题上报或升级处理",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指客服或支持团队将无法解决的问题提交给更高级别的技术团队或管理层。",
+                "example": "The support team quickly escalated the issue, and within an hour, the engineering team realized that a major outage was underway.",
+                "exampleTranslation": "支持团队迅速将问题上报，不到一小时工程团队就发现发生了重大故障。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "incident report",
+                "partOfSpeech": "noun",
+                "meaning": "事故报告",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "记录和分析突发事件经过、原因及影响的正式文档。",
+                "example": "The company’s leadership wanted a detailed incident report, including a timeline of events, but they also emphasized the need to avoid blaming individuals.",
+                "exampleTranslation": "公司领导层希望有一份详细的事故报告，包括事件时间线，并强调不要归咎于个人。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "sequence of events",
+                "partOfSpeech": "phrase",
+                "meaning": "事件的顺序或流程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指一系列事件按时间或逻辑顺序排列的过程。",
+                "example": "By laying out the sequence of events, a timeline can reveal patterns, gaps, and opportunities for improvement.",
+                "exampleTranslation": "通过梳理事件的顺序，时间线可以揭示模式、漏洞和改进机会。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "contributing factors",
+                "partOfSpeech": "noun",
+                "meaning": "促成因素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指导致某一事件发生的多个相关原因。",
+                "example": "If the timeline jumps from “Jordan deployed a new version” to “Outage began,” readers might assume that Jordan’s deployment caused the outage, even if there were other contributing factors.",
+                "exampleTranslation": "如果时间线直接从“Jordan部署新版本”跳到“故障开始”，读者可能会认为是Jordan的部署导致了故障，即使还有其他促成因素。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "observable facts",
+                "partOfSpeech": "noun",
+                "meaning": "可被直接观测和验证的事实",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指那些能够通过证据、记录或直接观察得到的客观事实，常用于分析和报告中。",
+                "example": "The timeline should focus on observable facts, such as system events, alerts, and actions taken.",
+                "exampleTranslation": "时间线应关注可观测的事实，比如系统事件、警报和采取的操作。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "system logs",
+                "partOfSpeech": "noun",
+                "meaning": "系统日志",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指自动记录系统活动、事件和错误的文件或数据，常用于排查和分析问题。",
+                "example": "They collected system logs, alert notifications, chat messages, and emails.",
+                "exampleTranslation": "他们收集了系统日志、警报通知、聊天消息和邮件。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "configuration change",
+                "partOfSpeech": "noun",
+                "meaning": "配置更改",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指对系统或软件设置的修改，可能影响其行为或性能。",
+                "example": "Instead, a configuration change made earlier in the week created a situation where the new version could not connect to the database under certain conditions.",
+                "exampleTranslation": "相反，早些时候做的配置更改导致新版本在特定条件下无法连接数据库。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "sequence of events",
+                "partOfSpeech": "noun",
+                "meaning": "事件顺序",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指按照时间或因果关系排列的一系列事件，常用于事故调查和报告。",
+                "example": "The team created a timeline that showed the sequence of events, including the deployment, the configuration change, the alert, and the response.",
+                "exampleTranslation": "团队创建了一个展示事件顺序的时间线，包括部署、配置更改、警报和响应。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "uncertainties in an incident timeline",
+                "partOfSpeech": "noun",
+                "meaning": "事件时间线中的不确定性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在事故时间线中，由于信息不完整或记忆差异导致的模糊或未知部分。",
+                "example": "Even with careful investigation, there are always uncertainties in an incident timeline.",
+                "exampleTranslation": "即使经过仔细调查，事件时间线中总会存在不确定性。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "identify areas for improvement",
+                "partOfSpeech": "phrase",
+                "meaning": "找出可以改进的地方",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述团队分析流程或结果，发现流程、系统等存在的不足之处。",
+                "example": "Once the timeline was complete, the CloudPeak team used it to identify areas for improvement.",
+                "exampleTranslation": "时间线完成后，CloudPeak团队用它来找出可以改进的地方。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "alerting system did not escalate the warning quickly enough",
+                "partOfSpeech": "phrase",
+                "meaning": "告警系统未能及时升级警报",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述系统在检测到问题时，未能迅速将警报上报或升级，导致响应延迟。",
+                "example": "They noticed that the alerting system did not escalate the warning quickly enough, and that the process for reviewing configuration changes could be improved.",
+                "exampleTranslation": "他们注意到告警系统未能及时升级警报，配置变更审核流程也有提升空间。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "add a second layer of review",
+                "partOfSpeech": "phrase",
+                "meaning": "增加第二层审核",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在原有流程基础上，新增一道审核环节以提升变更的安全性和准确性。",
+                "example": "For example, they decided to add a second layer of review for configuration changes, and to improve their alert escalation procedures.",
+                "exampleTranslation": "例如，他们决定为配置变更增加第二层审核，并改进告警升级流程。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "focus on changing processes and tools",
+                "partOfSpeech": "phrase",
+                "meaning": "专注于改进流程和工具",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调团队将注意力放在优化工作流程和工具上，而不是归咎于个人。",
+                "example": "Instead, they focused on changing processes and tools to make similar incidents less likely in the future.",
+                "exampleTranslation": "相反，他们专注于改进流程和工具，以降低未来类似事件的发生概率。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "blame-free timeline",
+                "partOfSpeech": "phrase",
+                "meaning": "无责时间线",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在事件回顾中，时间线描述不带指责，注重事实和改进。",
+                "example": "The CloudPeak incident showed that writing a clear, blame-free timeline is both challenging and valuable.",
+                "exampleTranslation": "CloudPeak事件表明，撰写清晰、无责的时间线既具挑战性又很有价值。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "focus on observable facts",
+                "partOfSpeech": "phrase",
+                "meaning": "聚焦可观察到的事实",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调时间线应以实际发生、可验证的事实为依据，避免主观推测。",
+                "example": "By focusing on observable facts, using neutral language, and being honest about uncertainties, the team created a report that helped everyone learn from the incident.",
+                "exampleTranslation": "通过聚焦可观察到的事实、使用中性语言并坦诚不确定性，团队制作了有助于大家学习的报告。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t10",
+                "lemma": "acknowledging limitations",
+                "partOfSpeech": "phrase",
+                "meaning": "承认局限性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在报告或复盘中坦率说明信息或分析的不足，有助于提高透明度和准确性。",
+                "example": "Including context and acknowledging limitations makes the timeline more accurate and useful.",
+                "exampleTranslation": "补充背景并承认局限性，让时间线更准确、更有用。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t11",
+                "lemma": "continuous improvement",
+                "partOfSpeech": "phrase",
+                "meaning": "持续改进",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述团队不断优化流程、系统和文化，以提升整体表现。",
+                "example": "By focusing on processes and systems, rather than individuals, teams can build a culture of continuous improvement and shared responsibility.",
+                "exampleTranslation": "通过关注流程和系统而非个人，团队能建立持续改进和共同负责的文化。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "a culture of fear or finger-pointing",
+                "partOfSpeech": "phrase",
+                "meaning": "恐惧或相互指责的文化氛围",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在团队或组织中因担心被指责而不敢坦诚交流的氛围。",
+                "example": "This scenario set the stage for a careful investigation into how to write a clear, objective timeline that helps the team learn, without creating a culture of fear or finger-pointing.",
+                "exampleTranslation": "这种情境促使大家思考如何编写清晰客观的时间线，既帮助团队学习，又避免形成恐惧或相互指责的文化。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "see the big picture",
+                "partOfSpeech": "phrase",
+                "meaning": "看到整体情况",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指理解事情的全貌，而不仅仅是细节。",
+                "example": "In the CloudPeak case, the engineering manager, Priya, knew that a clear timeline would help the team see the big picture.",
+                "exampleTranslation": "在CloudPeak案例中，工程经理Priya知道清晰的时间线有助于团队看到整体情况。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "blame can sneak into a timeline",
+                "partOfSpeech": "phrase",
+                "meaning": "指责可能悄然出现在时间线中",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述在编写时间线时，指责他人的倾向可能不经意地渗透进表述中。",
+                "example": "Blame can sneak into a timeline in subtle ways.",
+                "exampleTranslation": "指责可能以微妙的方式悄然出现在时间线中。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "the focus on Alex’s action",
+                "partOfSpeech": "phrase",
+                "meaning": "关注点集中在Alex的行为上",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指描述方式使读者将注意力放在个人行为上，而非系统或流程。",
+                "example": "For example, writing “Alex failed to restart the server at 10:45” puts the focus on Alex’s action, rather than on what was happening in the system.",
+                "exampleTranslation": "例如，“Alex未能在10:45重启服务器”会让人关注Alex的行为，而不是系统发生了什么。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "pointing fingers",
+                "partOfSpeech": "phrase",
+                "meaning": "相互指责",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队成员互相归咎责任，推卸过错。",
+                "example": "She also wanted to make sure that the report would help the team improve their processes, rather than just pointing fingers.",
+                "exampleTranslation": "她还希望报告能帮助团队改进流程，而不是仅仅相互指责。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t11",
+                "lemma": "trade-offs to consider",
+                "partOfSpeech": "phrase",
+                "meaning": "需要权衡的取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在做决策或编写文档时需要在不同目标间进行平衡。",
+                "example": "There are trade-offs to consider.",
+                "exampleTranslation": "这里有一些需要权衡的取舍。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "passive voice",
+                "partOfSpeech": "noun",
+                "meaning": "被动语态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在英语中，强调动作本身而非执行者的语法结构，常用于客观描述。",
+                "example": "They also decided to use passive voice where possible, to keep the focus on what happened, rather than on who did it.",
+                "exampleTranslation": "他们还决定尽可能使用被动语态，以便关注发生了什么，而不是谁做的。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "assign blame",
+                "partOfSpeech": "phrase",
+                "meaning": "归咎于某人",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在分析或讨论中将责任归于某个人或群体，常用于事故或错误调查。",
+                "example": "This way, the timeline records the facts, but does not assign blame.",
+                "exampleTranslation": "这样，时间线只记录事实，而不归咎于任何人。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "under pressure",
+                "partOfSpeech": "phrase",
+                "meaning": "在压力下",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述个体或团队在外部或内部压力影响下做出决策或采取行动的状态。",
+                "example": "The team had been under pressure to deploy the new version quickly because of a customer request.",
+                "exampleTranslation": "由于客户请求，团队一直承受着尽快部署新版本的压力。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "communication during the incident was sometimes unclear",
+                "partOfSpeech": "phrase",
+                "meaning": "事件期间的沟通有时不够清晰",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述团队在应对事件时沟通不畅，影响了处理效率。",
+                "example": "They also saw that communication during the incident was sometimes unclear, leading to delays in response.",
+                "exampleTranslation": "他们还发现，事件期间的沟通有时不够清晰，导致响应延迟。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "assign blame",
+                "partOfSpeech": "phrase",
+                "meaning": "归咎于某人",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通常用于强调团队文化不应追究个人责任，而应以学习和改进为目标。",
+                "example": "Priya encouraged everyone to share their thoughts and suggestions, and reminded them that the goal was to learn, not to assign blame.",
+                "exampleTranslation": "Priya鼓励大家分享想法和建议，并提醒大家目标是学习，而不是归咎于某人。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "create a culture of fear",
+                "partOfSpeech": "phrase",
+                "meaning": "营造恐惧氛围",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述一种负面的团队文化，成员因担心被指责而不敢坦诚沟通。",
+                "example": "They avoided creating a culture of fear, and instead built trust and openness.",
+                "exampleTranslation": "他们避免了营造恐惧氛围，反而建立了信任与开放。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## CloudPeak事件：时间线挑战"
+                  }
+                ],
+                "original": "## The Incident at CloudPeak: A Timeline Challenge"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "CloudPeak Solutions是一家中型软件公司，主要为小型企业提供"
+                  },
+                  {
+                    "type": "term",
+                    "text": "cloud-based document storage",
+                    "termId": "c0_t1",
+                    "meaning": "基于云的文档存储服务",
+                    "sentence": "CloudPeak Solutions is a mid-sized software company that provides cloud-based document storage for small businesses."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。某个平静的星期二早晨，数位客户陆续报告无法访问他们存储的文件。支持团队很快"
+                  },
+                  {
+                    "type": "term",
+                    "text": "escalated the issue",
+                    "termId": "c0_t2",
+                    "meaning": "将问题上报或升级处理",
+                    "sentence": "The support team quickly escalated the issue, and within an hour, the engineering team realized that a major outage was underway."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，不到一小时，工程团队就意识到公司正经历一次重大故障。公司高层要求提交详细的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "incident report",
+                    "termId": "c0_t3",
+                    "meaning": "事故报告",
+                    "sentence": "The company’s leadership wanted a detailed incident report, including a timeline of events, but they also emphasized the need to avoid blaming individuals."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，其中要包括事件的时间线，但也特别强调要避免归咎个人。这样的情境促使大家认真思考，如何编写一份既清晰客观、又能帮助团队学习，同时避免形成"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a culture of fear or finger-pointing",
+                    "termId": "c0_t4",
+                    "meaning": "恐惧或相互指责的文化氛围",
+                    "sentence": "This scenario set the stage for a careful investigation into how to write a clear, objective timeline that helps the team learn, without creating a culture of fear or finger-pointing."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的时间线。"
+                  }
+                ],
+                "original": "CloudPeak Solutions is a mid-sized software company that provides cloud-based document storage for small businesses. On a quiet Tuesday morning, several customers began reporting that they could not access their stored files. The support team quickly escalated the issue, and within an hour, the engineering team realized that a major outage was underway. The company’s leadership wanted a detailed incident report, including a timeline of events, but they also emphasized the need to avoid blaming individuals. This scenario set the stage for a careful investigation into how to write a clear, objective timeline that helps the team learn, without creating a culture of fear or finger-pointing."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 为什么时间线在事故报告中重要"
+                  }
+                ],
+                "original": "## Why Timelines Matter in Incident Reports"
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "时间线是任何"
+                  },
+                  {
+                    "type": "term",
+                    "text": "incident report",
+                    "termId": "c0_t3",
+                    "meaning": "事故报告",
+                    "sentence": "A timeline is a key part of any incident report."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的核心部分。它帮助所有人理解事情发生的经过、具体时间，以及整个过程如何展开。通过梳理"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sequence of events",
+                    "termId": "c0_t5",
+                    "meaning": "事件的顺序或流程",
+                    "sentence": "By laying out the sequence of events, a timeline can reveal patterns, gaps, and opportunities for improvement."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，时间线能够揭示模式、漏洞和改进的机会。然而，编写时间线并不仅仅是罗列时间和动作。信息的呈现方式会影响人们对事故及彼此的看法和感受。"
+                  }
+                ],
+                "original": "A timeline is a key part of any incident report. It helps everyone understand what happened, when it happened, and how the situation unfolded. By laying out the sequence of events, a timeline can reveal patterns, gaps, and opportunities for improvement. However, writing a timeline is not just about listing times and actions. The way information is presented can influence how people feel about the incident and about each other."
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在CloudPeak案例中，工程经理Priya明白，一份清晰的时间线能帮助团队"
+                  },
+                  {
+                    "type": "term",
+                    "text": "see the big picture",
+                    "termId": "c0_t6",
+                    "meaning": "看到整体情况",
+                    "sentence": "In the CloudPeak case, the engineering manager, Priya, knew that a clear timeline would help the team see the big picture."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但她也意识到，如果时间线写得不够谨慎，可能会让人觉得是在指责某些人犯了错误。这种情况会导致团队成员今后不愿意分享信息，从而影响大家从事故中学习。"
+                  }
+                ],
+                "original": "In the CloudPeak case, the engineering manager, Priya, knew that a clear timeline would help the team see the big picture. She also understood that if the timeline was written carelessly, it might seem like it was blaming certain people for mistakes. This could make team members less willing to share information in the future, which would make it harder to learn from incidents."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 时间线中指责产生的原因"
+                  }
+                ],
+                "original": "## The Causes of Blame in Timelines"
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "blame can sneak into a timeline",
+                    "termId": "c0_t7",
+                    "meaning": "指责可能悄然出现在时间线中",
+                    "sentence": "Blame can sneak into a timeline in subtle ways."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。有时，所用的语言会让人觉得某个人做了错误决定或未采取行动。例如，“Alex failed to restart the server at 10:45”这种写法，会让"
+                  },
+                  {
+                    "type": "term",
+                    "text": "the focus on Alex’s action",
+                    "termId": "c0_t8",
+                    "meaning": "关注点集中在Alex的行为上",
+                    "sentence": "For example, writing “Alex failed to restart the server at 10:45” puts the focus on Alex’s action, rather than on what was happening in the system."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而不是关注系统本身的问题。即使像“The alert was missed”这样中性的表述，也可能暗示有人没有注意。"
+                  }
+                ],
+                "original": "Blame can sneak into a timeline in subtle ways. Sometimes, the language used can suggest that someone made a bad decision or failed to act. For example, writing “Alex failed to restart the server at 10:45” puts the focus on Alex’s action, rather than on what was happening in the system. Even neutral statements like “The alert was missed” can imply that someone was not paying attention."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在其他情况下，事件顺序的安排也可能让人误以为某个人的行为直接导致了问题，即使实际情况更复杂。例如，如果时间线直接从“Jordan deployed a new version”跳到“Outage began”，读者可能会认为是Jordan的部署引起了故障，尽管实际上还有其他"
+                  },
+                  {
+                    "type": "term",
+                    "text": "contributing factors",
+                    "termId": "c0_t9",
+                    "meaning": "促成因素",
+                    "sentence": "If the timeline jumps from “Jordan deployed a new version” to “Outage began,” readers might assume that Jordan’s deployment caused the outage, even if there were other contributing factors."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "In other cases, the order of events can make it look like one person’s action directly caused a problem, even if the situation was more complex. If the timeline jumps from “Jordan deployed a new version” to “Outage began,” readers might assume that Jordan’s deployment caused the outage, even if there were other contributing factors."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya希望避免这些问题。她希望时间线展示的是事情经过，而不是谁的责任。同时，她也希望报告能帮助团队改进流程，而不是仅仅"
+                  },
+                  {
+                    "type": "term",
+                    "text": "pointing fingers",
+                    "termId": "c0_t10",
+                    "meaning": "相互指责",
+                    "sentence": "She also wanted to make sure that the report would help the team improve their processes, rather than just pointing fingers."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Priya wanted to avoid these problems. She wanted the timeline to show what happened, not who was at fault. She also wanted to make sure that the report would help the team improve their processes, rather than just pointing fingers."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 编写客观时间线的权衡"
+                  }
+                ],
+                "original": "## Trade-Offs in Writing Objective Timelines"
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "要写出客观且无责的时间线并不容易。这里有一些"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs to consider",
+                    "termId": "c0_t11",
+                    "meaning": "需要权衡的取舍",
+                    "sentence": "There are trade-offs to consider."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。一方面，过于模糊会让时间线失去意义；如果报告只写“An event happened”而没有细节，大家就无法理解问题或找到解决办法。另一方面，包含过多关于个人行为的细节又可能让报告看起来像是在指责某人。"
+                  }
+                ],
+                "original": "Writing an objective, blame-free timeline is not always easy. There are trade-offs to consider. On one hand, being too vague can make the timeline useless. If the report only says, “An event happened,” without details, it will not help anyone understand what went wrong or how to fix it. On the other hand, including too much detail about individual actions can make it seem like the report is blaming people."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya与团队讨论了这些权衡后，他们一致认为时间线应聚焦于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "observable facts",
+                    "termId": "c1_t1",
+                    "meaning": "可被直接观测和验证的事实",
+                    "sentence": "They agreed that the timeline should focus on observable facts, such as system events, alerts, and actions taken, without making judgments about whether those actions were right or wrong."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如系统事件、警报和采取的操作，不对这些行为的对错进行判断。同时，他们还决定尽可能采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "passive voice",
+                    "termId": "c1_t2",
+                    "meaning": "被动语态",
+                    "sentence": "They also decided to use passive voice where possible, to keep the focus on what happened, rather than on who did it."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以便关注发生了什么，而不是关注执行者是谁。"
+                  }
+                ],
+                "original": "Priya discussed these trade-offs with her team. They agreed that the timeline should focus on observable facts, such as system events, alerts, and actions taken, without making judgments about whether those actions were right or wrong. They also decided to use passive voice where possible, to keep the focus on what happened, rather than on who did it."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "例如，他们没有写“Sam ignored the error message”，而是写成“An error message was displayed at 10:30. No action was taken at that time.”这种方式让时间线只记录事实，而不会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "assign blame",
+                    "termId": "c1_t3",
+                    "meaning": "归咎于某人",
+                    "sentence": "This way, the timeline records the facts, but does not assign blame."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "For example, instead of writing “Sam ignored the error message,” they wrote “An error message was displayed at 10:30. No action was taken at that time.” This way, the timeline records the facts, but does not assign blame."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查事件：收集数据"
+                  }
+                ],
+                "original": "## Investigating the Incident: Gathering Data"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了构建准确的时间线，CloudPeak团队需要从多个渠道获取数据。他们收集了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "system logs",
+                    "termId": "c1_t4",
+                    "meaning": "系统日志",
+                    "sentence": "They collected system logs, alert notifications, chat messages, and emails."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、警报通知、聊天消息和邮件，还采访了参与事件的团队成员。在访谈过程中，Priya提醒大家，目标是了解事件经过，而不是寻找责任人。"
+                  }
+                ],
+                "original": "To build an accurate timeline, the CloudPeak team needed data from many sources. They collected system logs, alert notifications, chat messages, and emails. They also interviewed team members who were involved in the incident. During these interviews, Priya reminded everyone that the goal was to understand what happened, not to find someone to blame."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队发现，故障发生在存储服务新版本部署后不久。然而，部署本身并未立刻引发问题。相反，早些时候做的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "configuration change",
+                    "termId": "c1_t5",
+                    "meaning": "配置更改",
+                    "sentence": "Instead, a configuration change made earlier in the week created a situation where the new version could not connect to the database under certain conditions."
+                  },
+                  {
+                    "type": "text",
+                    "text": "导致新版本在特定条件下无法连接数据库。虽然警报系统发出了警告，但由于团队当时还在处理其他无关问题，这一警报并未被及时注意到。"
+                  }
+                ],
+                "original": "The team found that the outage began shortly after a new version of the storage service was deployed. However, the deployment itself did not immediately cause problems. Instead, a configuration change made earlier in the week created a situation where the new version could not connect to the database under certain conditions. The alerting system sent a warning, but it was not noticed right away because the team was dealing with another unrelated issue at the same time."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过仔细梳理这些细节，团队制作了展示"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sequence of events",
+                    "termId": "c1_t6",
+                    "meaning": "事件顺序",
+                    "sentence": "By carefully piecing together these details, the team created a timeline that showed the sequence of events, including the deployment, the configuration change, the alert, and the response."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的时间线，包括部署、配置更改、警报和响应。他们避免使用暗示有人犯错的表述，而是专注于记录观察到的事实及其发生时间。"
+                  }
+                ],
+                "original": "By carefully piecing together these details, the team created a timeline that showed the sequence of events, including the deployment, the configuration change, the alert, and the response. They avoided language that suggested anyone had made a mistake, and instead focused on what was observed and when."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 时间线的局限性与不确定性"
+                  }
+                ],
+                "original": "## Limitations and Uncertainty in Timelines"
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "即使经过细致调查，事件时间线中总会存在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "uncertainties in an incident timeline",
+                    "termId": "c1_t7",
+                    "meaning": "事件时间线中的不确定性",
+                    "sentence": "Even with careful investigation, there are always uncertainties in an incident timeline."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。日志可能不完整，时间戳可能不一致，团队成员的记忆也可能有出入。在CloudPeak案例中，关于何时首次注意到警报，团队内部就存在分歧，有的人记得较早看到，有的人直到后来才回忆起来。"
+                  }
+                ],
+                "original": "Even with careful investigation, there are always uncertainties in an incident timeline. Logs may be incomplete, timestamps may be inconsistent, and people’s memories may differ. In the CloudPeak case, there was some disagreement about when the alert was first noticed. Some team members remembered seeing it earlier, while others did not recall it until later."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya决定在时间线中如实反映这些不确定性。她写道：“The alert was generated at 10:32. According to system logs, it was acknowledged at 10:48. Some team members recall noticing the alert earlier, but this could not be confirmed.”通过对已知和未知内容保持透明，时间线依然保持了诚实和实用性。"
+                  }
+                ],
+                "original": "Priya decided to include these uncertainties in the timeline. She wrote, “The alert was generated at 10:32. According to system logs, it was acknowledged at 10:48. Some team members recall noticing the alert earlier, but this could not be confirmed.” By being transparent about what was known and what was uncertain, the timeline remained honest and useful."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个局限是，时间线无法完整呈现决策背后的所有背景。例如，团队一直"
+                  },
+                  {
+                    "type": "term",
+                    "text": "under pressure",
+                    "termId": "c1_t8",
+                    "meaning": "在压力下",
+                    "sentence": "For example, the team had been under pressure to deploy the new version quickly because of a customer request."
+                  },
+                  {
+                    "type": "text",
+                    "text": "需要尽快部署新版本以满足客户请求。这些背景对于理解决策原因很重要，但在日志或聊天记录中未必清楚体现。Priya在时间线后增加了简短说明，解释部分背景，但没有因压力下的决策而指责任何人。"
+                  }
+                ],
+                "original": "Another limitation is that a timeline cannot capture all the context around decisions. For example, the team had been under pressure to deploy the new version quickly because of a customer request. This context was important for understanding why certain choices were made, but it was not always clear from the logs or chat messages. Priya added a short section after the timeline to explain some of this context, without blaming anyone for the decisions made under pressure."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 基于时间线做决策"
+                  }
+                ],
+                "original": "## Making Decisions Based on the Timeline"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "时间线完成后，CloudPeak团队用它来"
+                  },
+                  {
+                    "type": "term",
+                    "text": "identify areas for improvement",
+                    "termId": "c2_t1",
+                    "meaning": "找出可以改进的地方",
+                    "sentence": "Once the timeline was complete, the CloudPeak team used it to identify areas for improvement."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们发现"
+                  },
+                  {
+                    "type": "term",
+                    "text": "alerting system did not escalate the warning quickly enough",
+                    "termId": "c2_t2",
+                    "meaning": "告警系统未能及时升级警报",
+                    "sentence": "They noticed that the alerting system did not escalate the warning quickly enough, and that the process for reviewing configuration changes could be improved."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而且配置变更的审核流程也有待提升。他们还注意到，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "communication during the incident was sometimes unclear",
+                    "termId": "c2_t3",
+                    "meaning": "事件期间的沟通有时不够清晰",
+                    "sentence": "They also saw that communication during the incident was sometimes unclear, leading to delays in response."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，导致响应出现延迟。"
+                  }
+                ],
+                "original": "Once the timeline was complete, the CloudPeak team used it to identify areas for improvement. They noticed that the alerting system did not escalate the warning quickly enough, and that the process for reviewing configuration changes could be improved. They also saw that communication during the incident was sometimes unclear, leading to delays in response."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "值得注意的是，团队并没有用时间线来惩罚任何人，而是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "focused on changing processes and tools",
+                    "termId": "c2_t5",
+                    "meaning": "专注于改进流程和工具",
+                    "sentence": "Instead, they focused on changing processes and tools to make similar incidents less likely in the future."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以降低未来类似事件的发生概率。例如，他们决定为配置变更"
+                  },
+                  {
+                    "type": "term",
+                    "text": "add a second layer of review",
+                    "termId": "c2_t4",
+                    "meaning": "增加第二层审核",
+                    "sentence": "For example, they decided to add a second layer of review for configuration changes, and to improve their alert escalation procedures."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并改进告警升级流程。"
+                  }
+                ],
+                "original": "Importantly, the team did not use the timeline to punish anyone. Instead, they focused on changing processes and tools to make similar incidents less likely in the future. For example, they decided to add a second layer of review for configuration changes, and to improve their alert escalation procedures."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还召开了会议，讨论此次事件和时间线。Priya鼓励大家分享自己的想法和建议，并提醒大家目标是学习，而不是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "assign blame",
+                    "termId": "c2_t6",
+                    "meaning": "归咎于某人",
+                    "sentence": "Priya encouraged everyone to share their thoughts and suggestions, and reminded them that the goal was to learn, not to assign blame."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。因此，团队成员在谈论事件中所见所为时感到更自在，这也带来了更多有价值的见解。"
+                  }
+                ],
+                "original": "The team also held a meeting to discuss the incident and the timeline. Priya encouraged everyone to share their thoughts and suggestions, and reminded them that the goal was to learn, not to assign blame. As a result, team members felt comfortable speaking up about what they had seen and done during the incident, which led to more useful insights."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 撰写更优时间线的经验总结"
+                  }
+                ],
+                "original": "## Takeaways for Writing Better Timelines"
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "CloudPeak事件表明，撰写清晰、"
+                  },
+                  {
+                    "type": "term",
+                    "text": "blame-free timeline",
+                    "termId": "c2_t7",
+                    "meaning": "无责时间线",
+                    "sentence": "The CloudPeak incident showed that writing a clear, blame-free timeline is both challenging and valuable."
+                  },
+                  {
+                    "type": "text",
+                    "text": "既具挑战性又很有价值。团队通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "focusing on observable facts",
+                    "termId": "c2_t8",
+                    "meaning": "聚焦可观察到的事实",
+                    "sentence": "By focusing on observable facts, using neutral language, and being honest about uncertainties, the team created a report that helped everyone learn from the incident."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、使用中性语言并坦诚不确定性，制作了有助于大家学习的报告。他们避免了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "creating a culture of fear",
+                    "termId": "c2_t9",
+                    "meaning": "营造恐惧氛围",
+                    "sentence": "They avoided creating a culture of fear, and instead built trust and openness."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，反而建立了信任与开放。"
+                  }
+                ],
+                "original": "The CloudPeak incident showed that writing a clear, blame-free timeline is both challenging and valuable. By focusing on observable facts, using neutral language, and being honest about uncertainties, the team created a report that helped everyone learn from the incident. They avoided creating a culture of fear, and instead built trust and openness."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "撰写事件时间线时，重要的是要记住目标是了解发生了什么，而不是寻找责任人。通过谨慎用语和呈现方式，团队可以制作支持学习和改进的报告。补充背景并"
+                  },
+                  {
+                    "type": "term",
+                    "text": "acknowledging limitations",
+                    "termId": "c2_t10",
+                    "meaning": "承认局限性",
+                    "sentence": "Including context and acknowledging limitations makes the timeline more accurate and useful."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让时间线更准确、更有用。"
+                  }
+                ],
+                "original": "When writing an incident timeline, it is important to remember that the goal is to understand what happened, not to find someone to blame. By being careful with language and presentation, teams can create reports that support learning and improvement. Including context and acknowledging limitations makes the timeline more accurate and useful."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，一份好的时间线只是开始。团队应利用这些信息推动变革，降低未来事件风险。通过关注流程和系统而非个人，团队能建立"
+                  },
+                  {
+                    "type": "term",
+                    "text": "continuous improvement",
+                    "termId": "c2_t11",
+                    "meaning": "持续改进",
+                    "sentence": "By focusing on processes and systems, rather than individuals, teams can build a culture of continuous improvement and shared responsibility."
+                  },
+                  {
+                    "type": "text",
+                    "text": "和共同负责的文化。"
+                  }
+                ],
+                "original": "Finally, a good timeline is only the beginning. Teams should use the information to make changes that reduce the risk of future incidents. By focusing on processes and systems, rather than individuals, teams can build a culture of continuous improvement and shared responsibility."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://sre.google/sre-book/postmortem-culture/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://sre.google/sre-book/postmortem-culture/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-19T01:00:09.972Z",
+            "completionIds": [
+              "chatcmpl-Ewd5fnh8CS9j6QZJSTywLsNadjiQt",
+              "chatcmpl-Ewd5sx60lDMliyZXAXzKygDS3R7Je"
+            ],
+            "inputTokens": 8624,
+            "outputTokens": 3821
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 5,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "openai",
+          "model": "gpt-4.1-2025-04-14",
+          "completedAt": "2026-12-19T01:00:14.739Z",
+          "completionIds": [
+            "chatcmpl-Ewd5yVRpziMB8JwaVDrl7EUVwqeZW"
+          ],
+          "inputTokens": 6783,
+          "outputTokens": 31
+        }
+      }
     }
   ]
 }
