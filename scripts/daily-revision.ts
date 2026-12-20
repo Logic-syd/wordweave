@@ -36,6 +36,7 @@ export function planRetentionParagraphs(
   additionalWordsNeeded: number,
   unprotectedOnly = false,
   removableWords = Infinity,
+  validationFeedback?: string,
 ) {
   if (!additionalWordsNeeded) return [];
   const reducing = additionalWordsNeeded < 0;
@@ -67,6 +68,21 @@ export function planRetentionParagraphs(
     .slice(0, 8)
     .map((p) => ({ ...p, additional: 0 }));
   let remaining = Math.ceil(Math.abs(additionalWordsNeeded) * 1.1);
+  // A bounded retry starts from the original draft. Allow for the English
+  // left above the ceiling on the previous attempt, within the same floor.
+  if (reducing && validationFeedback) {
+    const match =
+      /^The revised (\d+) English words must be within (\d+)–(\d+)\./.exec(
+        validationFeedback,
+      );
+    if (
+      match &&
+      Number(match[3]) - Number(match[2]) ===
+        removableWords + additionalWordsNeeded
+    ) {
+      remaining += Math.max(0, Number(match[1]) - Number(match[3]));
+    }
+  }
   // For large cuts, give the editor whole paragraphs to translate instead
   // of asking it to estimate fractional reductions across eight paragraphs.
   if (reducing) remaining = Math.min(remaining, removableWords);
@@ -301,6 +317,7 @@ export async function reviseDailyVersion(
         additionalWordsNeeded || -removedWordsNeeded,
         true,
         Math.max(0, currentWords - revision.minimum),
+        revision.densityOnly ? validationFeedback : undefined,
       ),
     };
     const named = revision.densityOnly
