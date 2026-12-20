@@ -1,0 +1,3156 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-20",
+  "publishedAt": "2026-12-20T00:17:44.306Z",
+  "articles": [
+    {
+      "id": "sample-daily-2026-12-20-2",
+      "title": "API演进：避免让现有调用者感到意外",
+      "topic": "Evolving an API without surprising its existing callers",
+      "sourceText": "## Introducing the Scenario\n\nAt BluePeak Technologies, a medium-sized software company, the team maintains a public API that supports hundreds of external clients. The API is used by partners to access inventory data, place orders, and receive notifications about changes. Over the past year, the business has grown, and new requirements have emerged. The product team wants to add new features, improve some responses, and deprecate a few outdated fields. However, the engineering team is concerned about making changes that might break existing clients or cause unexpected behaviors.\n\nThe team gathers in a meeting room to discuss how they can evolve the API to meet new needs without surprising or disrupting their current users. This is a common challenge for any company that offers an API as a service. The balance between progress and stability is delicate, and the team must consider both technical and business implications.\n\n## Understanding the Risks of API Changes\n\nThe lead engineer, Ming, starts the discussion by outlining the risks of changing an API that is already in use. When an API is public, its consumers may rely on many details, both documented and undocumented. Even small changes can have large effects. For example, removing a field from a response might cause a partner’s integration to fail. Changing the type of a parameter could break client code that expects a specific format.\n\nMing explains that there are different types of changes. Some are backward-compatible, meaning old clients will still work without modification. Others are breaking changes, which require clients to update their code. The team agrees that breaking changes should be avoided unless absolutely necessary. But even backward-compatible changes can sometimes cause issues if clients make assumptions beyond the official documentation.\n\nThe product manager, Sara, adds that partners have built business processes around the API. If something stops working, it could lead to lost revenue or damaged relationships. Therefore, the team must be careful and communicate clearly about any changes.\n\n## Trade-offs in API Evolution\n\nThe team discusses several options for evolving the API. One approach is to never change anything and only add new endpoints or fields. This ensures maximum stability, but over time, the API can become cluttered and confusing. Old fields may linger long after they are useful, and new features may be hard to integrate cleanly.\n\nAnother approach is to introduce versioning. By creating a new version of the API, the team can make larger changes without affecting existing clients. However, maintaining multiple versions increases the maintenance burden. Documentation, support, and bug fixes must be managed for each version. Clients may also be slow to migrate, leading to fragmentation.\n\nA third approach is to use feature flags or optional parameters. This allows clients to opt into new behaviors while keeping the default experience unchanged. However, this can make the API more complex, and it may be difficult to test all possible combinations.\n\nEach approach has trade-offs. The team must balance the need for progress with the responsibility to provide a stable and predictable service. There is no perfect solution, and the best choice may depend on the specific context and goals.\n\n## Investigating a Practical Change\n\nTo make the discussion concrete, the team considers a specific change: the product team wants to add a new field to the order response, showing the estimated delivery date. This seems simple, but Ming points out that some clients may use strict data models that reject unknown fields. If the API suddenly includes a new field, these clients could fail.\n\nThe team decides to investigate how their clients handle unknown fields. They review the documentation and see that the API is supposed to be extensible, and clients are advised to ignore extra fields. However, they know that not all clients follow best practices. To reduce uncertainty, they reach out to a few key partners and ask how their integrations work. Some partners confirm they use flexible parsers, but others admit they have strict checks.\n\nThe team considers using a feature flag, allowing clients to request the new field explicitly. This would avoid surprising anyone, but it adds complexity to the API. Another option is to announce the change in advance, giving clients time to update their code. The team debates how much notice is enough. Some partners may need weeks or even months to make changes.\n\nAfter weighing the options, the team decides to add the new field but mark it as optional and document it clearly. They will also send an announcement to all partners, explaining the change and offering support for any integration issues. This approach is not perfect, but it balances progress with caution.\n\n## Communicating and Managing Uncertainty\n\nThroughout the process, the team recognizes that uncertainty is unavoidable. They cannot know exactly how every client uses the API. Some may have undocumented dependencies or unusual behaviors. The best they can do is minimize surprises and provide clear communication.\n\nSara suggests creating a change log and a mailing list for API updates. This way, partners can stay informed about upcoming changes. The team also agrees to adopt a more formal process for deprecating fields. Instead of removing fields immediately, they will mark them as deprecated and provide a timeline for removal. This gives clients time to adjust.\n\nThe team also discusses adopting semantic versioning for the API. This would make it clear when breaking changes are introduced. However, they realize that versioning alone does not solve all problems. Clients may still be slow to migrate, and some may never upgrade. The team must continue to support old versions for a reasonable period.\n\n## Takeaways and Lessons Learned\n\nAs the meeting ends, the team reflects on what they have learned. Evolving an API is a complex task that requires technical skill, clear communication, and empathy for users. There is no single right answer, and every change involves trade-offs. The team agrees to document their decisions and review them regularly.\n\nThey also recognize the importance of building trust with their partners. By being transparent about changes and offering support, they can reduce the risk of surprises and build stronger relationships. The team commits to regular communication, clear documentation, and careful planning for future changes.\n\nIn the end, the team at BluePeak Technologies finds a path forward that balances innovation with stability. They know that uncertainty will always be part of the process, but by working together and listening to their users, they can evolve their API without causing unnecessary disruption. This experience will guide their decisions as the company continues to grow and their API evolves to meet new challenges.\n\nThe key takeaway is that evolving an API is not just a technical problem. It is also about understanding and managing the expectations of those who depend on your service. By considering the needs of both the business and its partners, and by communicating openly, teams can make changes that benefit everyone while minimizing surprises.\n\nFurther reading: [Official documentation](https://semver.org/).",
+      "references": [
+        "https://semver.org/"
+      ],
+      "sourceProcessing": {
+        "provider": "openai",
+        "model": "gpt-4.1-2025-04-14",
+        "completedAt": "2026-12-20T00:16:13.796Z",
+        "completionIds": [
+          "chatcmpl-EwysielwXrNxUCCQFc82sYtF0TmsF",
+          "chatcmpl-EwysooBgKkPRrQ2Z8Lfl8qzdiN327"
+        ],
+        "inputTokens": 753,
+        "outputTokens": 2514
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "API 演进中的信任与沟通",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "public API",
+                "partOfSpeech": "noun",
+                "meaning": "对外开放、供第三方系统调用的应用程序接口",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指公司对外提供的、允许外部开发者或合作伙伴访问的 API。",
+                "example": "The team maintains a public API that supports hundreds of external clients.",
+                "exampleTranslation": "团队维护着一个支持数百个外部客户的公共 API。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "breaking changes",
+                "partOfSpeech": "noun",
+                "meaning": "会导致现有客户端无法正常工作的重大变更",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指 API 的变更会导致依赖它的客户端必须修改代码才能继续工作。",
+                "example": "Others are breaking changes, which require clients to update their code.",
+                "exampleTranslation": "其他则是破坏性变更，需要客户端更新代码。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "backward-compatible",
+                "partOfSpeech": "adjective",
+                "meaning": "向后兼容的，不影响旧有客户端的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指 API 的变更不会影响现有客户端的正常使用。",
+                "example": "Some are backward-compatible, meaning old clients will still work without modification.",
+                "exampleTranslation": "有些是向后兼容的，意味着旧客户端无需修改仍能正常工作。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "maintenance burden",
+                "partOfSpeech": "noun",
+                "meaning": "维护负担，指因系统复杂性增加而带来的额外维护工作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指需要投入更多精力和资源来维护多个 API 版本或复杂系统。",
+                "example": "However, maintaining multiple versions increases the maintenance burden.",
+                "exampleTranslation": "然而，维护多个版本会增加维护负担。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "opt into new behaviors",
+                "partOfSpeech": "phrase",
+                "meaning": "选择启用新的行为或功能",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指客户端主动选择使用 API 的新特性，而不是默认启用。",
+                "example": "This allows clients to opt into new behaviors while keeping the default experience unchanged.",
+                "exampleTranslation": "这让客户端可以选择启用新行为，同时保持默认体验不变。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "strict data models that reject unknown fields",
+                "partOfSpeech": "phrase",
+                "meaning": "会拒绝未知字段的严格数据模型",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某些客户端的数据模型只接受已知字段，遇到新字段会报错",
+                "example": "some clients may use strict data models that reject unknown fields.",
+                "exampleTranslation": "有些客户端可能采用会拒绝未知字段的严格数据模型。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "review the documentation",
+                "partOfSpeech": "verb",
+                "meaning": "查阅文档",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队通过阅读相关文档了解API的设计和使用方式",
+                "example": "They review the documentation and see that the API is supposed to be extensible, and clients are advised to ignore extra fields.",
+                "exampleTranslation": "他们查阅文档，发现API本应具备可扩展性，并建议客户端忽略额外字段。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "feature flag",
+                "partOfSpeech": "noun",
+                "meaning": "功能开关",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种允许按需启用或禁用新功能的技术手段",
+                "example": "The team considers using a feature flag, allowing clients to request the new field explicitly.",
+                "exampleTranslation": "团队考虑使用功能开关，让客户端可以明确请求新字段。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "mark it as optional",
+                "partOfSpeech": "verb",
+                "meaning": "将其标记为可选项",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在API或数据结构中，新增字段不是必填项，客户端可选择是否处理",
+                "example": "the team decides to add the new field but mark it as optional and document it clearly.",
+                "exampleTranslation": "团队决定新增字段，但将其标记为可选，并清晰记录在文档中。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t10",
+                "lemma": "adopt a more formal process for deprecating fields",
+                "partOfSpeech": "phrase",
+                "meaning": "采用更正式的字段弃用流程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队建立规范的字段弃用、通知和移除机制",
+                "example": "The team also agrees to adopt a more formal process for deprecating fields.",
+                "exampleTranslation": "团队也同意采用更正式的字段弃用流程。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t11",
+                "lemma": "semantic versioning",
+                "partOfSpeech": "noun",
+                "meaning": "语义化版本控制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种通过版本号表达API变更性质（如兼容性）的标准方法",
+                "example": "The team also discusses adopting semantic versioning for the API.",
+                "exampleTranslation": "团队还讨论了为API采用语义化版本控制。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t12",
+                "lemma": "breaking changes",
+                "partOfSpeech": "noun",
+                "meaning": "破坏性变更",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指会导致现有客户端无法正常工作的API变更",
+                "example": "This would make it clear when breaking changes are introduced.",
+                "exampleTranslation": "这样可以明确何时引入了破坏性变更。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "权衡；在不同优缺点之间做出取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在不同方案间需要权衡利弊，无法同时获得所有好处",
+                "example": "Each approach has trade-offs.",
+                "exampleTranslation": "每种方法都有权衡之处。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "reach out to",
+                "partOfSpeech": "verb",
+                "meaning": "联系、主动沟通",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指主动与合作伙伴或相关方取得联系以获取信息",
+                "example": "To reduce uncertainty, they reach out to a few key partners and ask how their integrations work.",
+                "exampleTranslation": "为减少不确定性，他们主动联系了几位关键合作伙伴，询问他们的集成方式。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "announce the change in advance",
+                "partOfSpeech": "phrase",
+                "meaning": "提前宣布变更",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在变更正式生效前，提前通知相关方以便他们做好准备",
+                "example": "Another option is to announce the change in advance, giving clients time to update their code.",
+                "exampleTranslation": "另一种选择是提前宣布变更，给客户端留出更新代码的时间。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "minimize surprises",
+                "partOfSpeech": "verb",
+                "meaning": "尽量减少意外情况",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过沟通和预防措施，减少合作方遇到未预期问题的概率",
+                "example": "The best they can do is minimize surprises and provide clear communication.",
+                "exampleTranslation": "他们能做的就是尽量减少意外，并提供清晰的沟通。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t13",
+                "lemma": "document their decisions",
+                "partOfSpeech": "verb",
+                "meaning": "记录决策",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指将团队的决策过程和结果形成文档，便于回顾和沟通",
+                "example": "The team agrees to document their decisions and review them regularly.",
+                "exampleTranslation": "团队同意记录他们的决策并定期回顾。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "building trust",
+                "partOfSpeech": "phrase",
+                "meaning": "建立信任",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过持续的正面互动和透明沟通，让合作伙伴或用户对团队产生信任。",
+                "example": "They also recognize the importance of building trust with their partners.",
+                "exampleTranslation": "他们也意识到与合作伙伴建立信任的重要性。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "being transparent about changes",
+                "partOfSpeech": "phrase",
+                "meaning": "对变更保持透明",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在发生变化时，主动、清晰地向相关方说明情况，避免信息不对称。",
+                "example": "By being transparent about changes and offering support, they can reduce the risk of surprises and build stronger relationships.",
+                "exampleTranslation": "通过对变更保持透明并提供支持，他们可以减少意外风险并建立更牢固的关系。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "regular communication",
+                "partOfSpeech": "noun",
+                "meaning": "定期沟通",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队与合作方或用户之间有规律地进行信息交流，以保持同步。",
+                "example": "The team commits to regular communication, clear documentation, and careful planning for future changes.",
+                "exampleTranslation": "团队承诺定期沟通、清晰文档和对未来变更的周密规划。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "key takeaway",
+                "partOfSpeech": "noun",
+                "meaning": "主要收获；关键结论",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指从一段经历或讨论中总结出的最重要的信息或经验。",
+                "example": "The key takeaway is that evolving an API is not just a technical problem.",
+                "exampleTranslation": "主要收获是，API 的演进不仅仅是一个技术问题。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "understanding and managing the expectations",
+                "partOfSpeech": "phrase",
+                "meaning": "理解并管理期望",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队需要了解并合理引导用户或合作伙伴对产品或服务的期望。",
+                "example": "It is also about understanding and managing the expectations of those who depend on your service.",
+                "exampleTranslation": "这也关乎理解并管理依赖你服务的人的期望。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 场景介绍"
+                  }
+                ],
+                "original": "## Introducing the Scenario"
+              },
+              {
+                "id": "p0002",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 BluePeak Technologies 这家中型软件公司，团队负责维护一个对外开放、供第三方系统调用的应用程序接口，为数百个外部客户提供支持。合作伙伴利用该接口获取库存数据、下订单并接收变更通知。过去一年，随着业务增长，出现了新的需求。产品团队希望添加新功能、优化部分响应，并弃用一些过时的字段。然而，工程团队担心这些变更可能会破坏现有客户端或导致意外行为。"
+                  }
+                ],
+                "original": "At BluePeak Technologies, a medium-sized software company, the team maintains a public API that supports hundreds of external clients. The API is used by partners to access inventory data, place orders, and receive notifications about changes. Over the past year, the business has grown, and new requirements have emerged. The product team wants to add new features, improve some responses, and deprecate a few outdated fields. However, the engineering team is concerned about making changes that might break existing clients or cause unexpected behaviors."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队聚集在会议室，讨论如何在不让现有用户感到意外或中断的情况下，演进 API 以满足新需求。对于任何提供 API 服务的公司来说，这都是常见挑战。团队必须在进步与稳定之间取得微妙的平衡，综合考虑技术和业务影响。"
+                  }
+                ],
+                "original": "The team gathers in a meeting room to discuss how they can evolve the API to meet new needs without surprising or disrupting their current users. This is a common challenge for any company that offers an API as a service. The balance between progress and stability is delicate, and the team must consider both technical and business implications."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解 API 变更的风险"
+                  }
+                ],
+                "original": "## Understanding the Risks of API Changes"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "首席工程师明首先阐述了对已投入使用的 API 进行变更的风险。当一个"
+                  },
+                  {
+                    "type": "term",
+                    "text": "an API is public",
+                    "termId": "c0_t1",
+                    "meaning": "对外开放、供第三方系统调用的应用程序接口",
+                    "sentence": "When an API is public, its consumers may rely on many details, both documented and undocumented."
+                  },
+                  {
+                    "type": "text",
+                    "text": "对外开放时，用户可能依赖于许多文档内外的细节。即使是很小的调整也可能产生巨大影响。例如，移除响应中的某个字段可能导致合作伙伴的集成失败，修改参数类型也可能让依赖特定格式的客户端代码出错。"
+                  }
+                ],
+                "original": "The lead engineer, Ming, starts the discussion by outlining the risks of changing an API that is already in use. When an API is public, its consumers may rely on many details, both documented and undocumented. Even small changes can have large effects. For example, removing a field from a response might cause a partner’s integration to fail. Changing the type of a parameter could break client code that expects a specific format."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "明解释说，API 变更有不同类型。有些属于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "backward-compatible",
+                    "termId": "c0_t4",
+                    "meaning": "向后兼容的，不影响旧有客户端的",
+                    "sentence": "Some are backward-compatible, meaning old clients will still work without modification."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即老客户端无需修改仍能正常工作。另一些则是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "breaking changes",
+                    "termId": "c0_t3",
+                    "meaning": "会导致现有客户端无法正常工作的重大变更",
+                    "sentence": "Others are breaking changes, which require clients to update their code."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，需要客户端更新代码。团队一致认为，除非万不得已，应避免破坏性变更。但即使是向后兼容的调整，如果客户端假设超出了官方文档，也可能引发问题。"
+                  }
+                ],
+                "original": "Ming explains that there are different types of changes. Some are backward-compatible, meaning old clients will still work without modification. Others are breaking changes, which require clients to update their code. The team agrees that breaking changes should be avoided unless absolutely necessary. But even backward-compatible changes can sometimes cause issues if clients make assumptions beyond the official documentation."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "产品经理 Sara 补充道，合作伙伴的业务流程已经围绕 API 构建。如果某些功能失效，可能导致收入损失或合作关系受损。因此，团队必须谨慎操作，并就任何变更进行清晰沟通。"
+                  }
+                ],
+                "original": "The product manager, Sara, adds that partners have built business processes around the API. If something stops working, it could lead to lost revenue or damaged relationships. Therefore, the team must be careful and communicate clearly about any changes."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## API 演进的权衡"
+                  }
+                ],
+                "original": "## Trade-offs in API Evolution"
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队讨论了多种 API 演进方案。一种做法是永远不修改现有内容，只添加新端点或字段，这样可以最大程度保证稳定性。但随着时间推移，API 会变得冗余混乱，许多旧字段长期存在，新功能也难以整洁地集成。"
+                  }
+                ],
+                "original": "The team discusses several options for evolving the API. One approach is to never change anything and only add new endpoints or fields. This ensures maximum stability, but over time, the API can become cluttered and confusing. Old fields may linger long after they are useful, and new features may be hard to integrate cleanly."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种方案是引入版本管理。通过创建 API 新版本，团队可以进行较大幅度的调整而不影响现有客户。但维护多个版本会显著增加"
+                  },
+                  {
+                    "type": "term",
+                    "text": "maintenance burden",
+                    "termId": "c0_t5",
+                    "meaning": "维护负担，指因系统复杂性增加而带来的额外维护工作",
+                    "sentence": "However, maintaining multiple versions increases the maintenance burden."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，每个版本都需要单独管理文档、支持和修复。客户迁移速度可能较慢，导致系统分裂。"
+                  }
+                ],
+                "original": "Another approach is to introduce versioning. By creating a new version of the API, the team can make larger changes without affecting existing clients. However, maintaining multiple versions increases the maintenance burden. Documentation, support, and bug fixes must be managed for each version. Clients may also be slow to migrate, leading to fragmentation."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三种方案是使用功能开关或可选参数，让客户端"
+                  },
+                  {
+                    "type": "term",
+                    "text": "opt into new behaviors",
+                    "termId": "c0_t6",
+                    "meaning": "选择启用新的行为或功能",
+                    "sentence": "This allows clients to opt into new behaviors while keeping the default experience unchanged."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而默认体验保持不变。但这样会增加 API 的复杂性，也难以覆盖所有组合情况的测试。"
+                  }
+                ],
+                "original": "A third approach is to use feature flags or optional parameters. This allows clients to opt into new behaviors while keeping the default experience unchanged. However, this can make the API more complex, and it may be difficult to test all possible combinations."
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "每种方案都有其权衡。团队必须在推动进步与保持服务稳定可预期之间取得平衡。没有完美的解决方案，最合适的选择往往取决于具体情境和目标。"
+                  }
+                ],
+                "original": "Each approach has trade-offs. The team must balance the need for progress with the responsibility to provide a stable and predictable service. There is no perfect solution, and the best choice may depend on the specific context and goals."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索一个实际变更"
+                  }
+                ],
+                "original": "## Investigating a Practical Change"
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了让讨论更具体，团队考虑了一个实际变更：产品团队希望在订单响应中新增一个字段，用于显示预计送达日期。这个看似简单，但明指出，有些客户端可能采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "strict data models that reject unknown fields",
+                    "termId": "c1_t3",
+                    "meaning": "会拒绝未知字段的严格数据模型",
+                    "sentence": "This seems simple, but Ming points out that some clients may use strict data models that reject unknown fields."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果 API 突然多出一个新字段，这些客户端可能会出错。"
+                  }
+                ],
+                "original": "To make the discussion concrete, the team considers a specific change: the product team wants to add a new field to the order response, showing the estimated delivery date. This seems simple, but Ming points out that some clients may use strict data models that reject unknown fields. If the API suddenly includes a new field, these clients could fail."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队决定调查他们的客户端如何处理未知字段。他们"
+                  },
+                  {
+                    "type": "term",
+                    "text": "review the documentation",
+                    "termId": "c1_t4",
+                    "meaning": "查阅文档",
+                    "sentence": "They review the documentation and see that the API is supposed to be extensible, and clients are advised to ignore extra fields."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，发现 API 本应具备可扩展性，并建议客户端忽略额外字段。然而，他们也清楚，并非所有客户端都遵循最佳实践。为减少不确定性，他们"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reach out to",
+                    "termId": "c1_t5",
+                    "meaning": "联系、主动沟通",
+                    "sentence": "To reduce uncertainty, they reach out to a few key partners and ask how their integrations work."
+                  },
+                  {
+                    "type": "text",
+                    "text": "几位关键合作伙伴，询问他们的集成方式。一些合作方确认他们使用灵活的解析器，但也有合作方坦言他们有严格检查。"
+                  }
+                ],
+                "original": "The team decides to investigate how their clients handle unknown fields. They review the documentation and see that the API is supposed to be extensible, and clients are advised to ignore extra fields. However, they know that not all clients follow best practices. To reduce uncertainty, they reach out to a few key partners and ask how their integrations work. Some partners confirm they use flexible parsers, but others admit they have strict checks."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队考虑使用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "feature flag",
+                    "termId": "c1_t6",
+                    "meaning": "功能开关",
+                    "sentence": "The team considers using a feature flag, allowing clients to request the new field explicitly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让客户端可以明确请求新字段。这样可以避免让任何人感到意外，但也会让 API 变得更复杂。另一种选择是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "announce the change in advance",
+                    "termId": "c1_t7",
+                    "meaning": "提前宣布变更",
+                    "sentence": "Another option is to announce the change in advance, giving clients time to update their code."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，给客户端留出更新代码的时间。团队讨论了需要提前多久通知才合适。有些合作方可能需要数周甚至数月才能完成更改。"
+                  }
+                ],
+                "original": "The team considers using a feature flag, allowing clients to request the new field explicitly. This would avoid surprising anyone, but it adds complexity to the API. Another option is to announce the change in advance, giving clients time to update their code. The team debates how much notice is enough. Some partners may need weeks or even months to make changes."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "权衡各种方案后，团队决定新增字段，但"
+                  },
+                  {
+                    "type": "term",
+                    "text": "mark it as optional",
+                    "termId": "c1_t8",
+                    "meaning": "将其标记为可选项",
+                    "sentence": "After weighing the options, the team decides to add the new field but mark it as optional and document it clearly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并在文档中清晰说明。他们还会向所有合作方发送公告，解释此次变更并为集成问题提供支持。这个做法虽然不完美，但在进步与谨慎之间取得了平衡。"
+                  }
+                ],
+                "original": "After weighing the options, the team decides to add the new field but mark it as optional and document it clearly. They will also send an announcement to all partners, explaining the change and offering support for any integration issues. This approach is not perfect, but it balances progress with caution."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 沟通与不确定性管理"
+                  }
+                ],
+                "original": "## Communicating and Managing Uncertainty"
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在整个过程中，团队认识到不确定性是无法完全避免的。他们无法准确了解每个客户端如何使用 API，有些客户端可能存在未记录的依赖或异常行为。他们能做的就是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "minimize surprises",
+                    "termId": "c1_t9",
+                    "meaning": "尽量减少意外情况",
+                    "sentence": "The best they can do is minimize surprises and provide clear communication."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并提供清晰的沟通。"
+                  }
+                ],
+                "original": "Throughout the process, the team recognizes that uncertainty is unavoidable. They cannot know exactly how every client uses the API. Some may have undocumented dependencies or unusual behaviors. The best they can do is minimize surprises and provide clear communication."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Sara 建议建立变更日志和 API 更新邮件列表，这样合作方可以及时了解即将发生的变更。团队还同意"
+                  },
+                  {
+                    "type": "term",
+                    "text": "adopt a more formal process for deprecating fields",
+                    "termId": "c1_t10",
+                    "meaning": "采用更正式的字段弃用流程",
+                    "sentence": "The team also agrees to adopt a more formal process for deprecating fields."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。字段不会立刻移除，而是先标记为弃用，并提供移除时间表，让客户端有时间调整。"
+                  }
+                ],
+                "original": "Sara suggests creating a change log and a mailing list for API updates. This way, partners can stay informed about upcoming changes. The team also agrees to adopt a more formal process for deprecating fields. Instead of removing fields immediately, they will mark them as deprecated and provide a timeline for removal. This gives clients time to adjust."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还讨论了为 API 采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "semantic versioning",
+                    "termId": "c1_t11",
+                    "meaning": "语义化版本控制",
+                    "sentence": "The team also discusses adopting semantic versioning for the API."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，这样可以明确何时引入了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "breaking changes",
+                    "termId": "c1_t12",
+                    "meaning": "破坏性变更",
+                    "sentence": "This would make it clear when breaking changes are introduced."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但他们也意识到，仅靠版本控制无法解决所有问题。有些客户端升级很慢，甚至可能永远不会升级。团队必须在合理时间内继续支持旧版本。"
+                  }
+                ],
+                "original": "The team also discusses adopting semantic versioning for the API. This would make it clear when breaking changes are introduced. However, they realize that versioning alone does not solve all problems. Clients may still be slow to migrate, and some may never upgrade. The team must continue to support old versions for a reasonable period."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 总结与经验教训"
+                  }
+                ],
+                "original": "## Takeaways and Lessons Learned"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "会议结束时，团队反思了他们的收获。API 的演进是一项需要技术能力、清晰沟通和用户同理心的复杂任务。没有唯一的正确答案，每一次变更都涉及"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c1_t1",
+                    "meaning": "权衡；在不同优缺点之间做出取舍",
+                    "sentence": "There is no single right answer, and every change involves trade-offs."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队一致同意要"
+                  },
+                  {
+                    "type": "term",
+                    "text": "document their decisions",
+                    "termId": "c1_t13",
+                    "meaning": "记录决策",
+                    "sentence": "The team agrees to document their decisions and review them regularly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "并定期回顾。"
+                  }
+                ],
+                "original": "As the meeting ends, the team reflects on what they have learned. Evolving an API is a complex task that requires technical skill, clear communication, and empathy for users. There is no single right answer, and every change involves trade-offs. The team agrees to document their decisions and review them regularly."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们也意识到"
+                  },
+                  {
+                    "type": "term",
+                    "text": "building trust",
+                    "termId": "c2_t1",
+                    "meaning": "建立信任",
+                    "sentence": "They also recognize the importance of building trust with their partners."
+                  },
+                  {
+                    "type": "text",
+                    "text": "与合作伙伴的重要性。通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "being transparent about changes",
+                    "termId": "c2_t2",
+                    "meaning": "对变更保持透明",
+                    "sentence": "By being transparent about changes and offering support, they can reduce the risk of surprises and build stronger relationships."
+                  },
+                  {
+                    "type": "text",
+                    "text": "并提供支持，可以减少意外风险并促进关系更加稳固。团队承诺"
+                  },
+                  {
+                    "type": "term",
+                    "text": "regular communication",
+                    "termId": "c2_t3",
+                    "meaning": "定期沟通",
+                    "sentence": "The team commits to regular communication, clear documentation, and careful planning for future changes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、清晰文档，并对未来的变更进行周密规划。"
+                  }
+                ],
+                "original": "They also recognize the importance of building trust with their partners. By being transparent about changes and offering support, they can reduce the risk of surprises and build stronger relationships. The team commits to regular communication, clear documentation, and careful planning for future changes."
+              },
+              {
+                "id": "p0025",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，BluePeak Technologies 团队找到兼顾创新与稳定的发展道路。他们明白，不确定性始终是过程的一部分，但通过合作和倾听用户意见，可以在不造成不必要干扰的情况下改进接口。这段经历将指导公司未来的决策，帮助他们的接口持续应对新挑战。"
+                  }
+                ],
+                "original": "In the end, the team at BluePeak Technologies finds a path forward that balances innovation with stability. They know that uncertainty will always be part of the process, but by working together and listening to their users, they can evolve their API without causing unnecessary disruption. This experience will guide their decisions as the company continues to grow and their API evolves to meet new challenges."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "key takeaway",
+                    "termId": "c2_t7",
+                    "meaning": "主要收获；关键结论",
+                    "sentence": "The key takeaway is that evolving an API is not just a technical problem."
+                  },
+                  {
+                    "type": "text",
+                    "text": "是，API 的演进不仅仅是一个技术问题。这同样关乎"
+                  },
+                  {
+                    "type": "term",
+                    "text": "understanding and managing the expectations",
+                    "termId": "c2_t8",
+                    "meaning": "理解并管理期望",
+                    "sentence": "It is also about understanding and managing the expectations of those who depend on your service."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。通过兼顾企业和合作伙伴的需求，并保持开放沟通，团队可以在让所有人受益的同时，最大程度减少意外。"
+                  }
+                ],
+                "original": "The key takeaway is that evolving an API is not just a technical problem. It is also about understanding and managing the expectations of those who depend on your service. By considering the needs of both the business and its partners, and by communicating openly, teams can make changes that benefit everyone while minimizing surprises."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://semver.org/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://semver.org/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-20T00:17:37.193Z",
+            "completionIds": [
+              "chatcmpl-EwytqI88eZLD6OXCcVlLTVNaPnnYy",
+              "chatcmpl-EwyuFxYX1jeCg4aJQlDw2HYKQAOEB"
+            ],
+            "inputTokens": 11604,
+            "outputTokens": 3554
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "API 演进中的信任与沟通",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "public API",
+                "partOfSpeech": "noun",
+                "meaning": "对外开放、供第三方系统调用的应用程序接口",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指公司对外提供的、允许外部开发者或合作伙伴访问的 API。",
+                "example": "The team maintains a public API that supports hundreds of external clients.",
+                "exampleTranslation": "团队维护着一个支持数百个外部客户的公共 API。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "deprecate a few outdated fields",
+                "partOfSpeech": "phrase",
+                "meaning": "弃用一些过时的字段",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在 API 中标记某些字段为不推荐使用，未来可能删除。",
+                "example": "The product team wants to add new features, improve some responses, and deprecate a few outdated fields.",
+                "exampleTranslation": "产品团队希望添加新功能、改进部分响应，并弃用一些过时的字段。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "breaking changes",
+                "partOfSpeech": "noun",
+                "meaning": "会导致现有客户端无法正常工作的重大变更",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指 API 的变更会导致依赖它的客户端必须修改代码才能继续工作。",
+                "example": "Others are breaking changes, which require clients to update their code.",
+                "exampleTranslation": "其他则是破坏性变更，需要客户端更新代码。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "backward-compatible",
+                "partOfSpeech": "adjective",
+                "meaning": "向后兼容的，不影响旧有客户端的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指 API 的变更不会影响现有客户端的正常使用。",
+                "example": "Some are backward-compatible, meaning old clients will still work without modification.",
+                "exampleTranslation": "有些是向后兼容的，意味着旧客户端无需修改仍能正常工作。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "maintenance burden",
+                "partOfSpeech": "noun",
+                "meaning": "维护负担，指因系统复杂性增加而带来的额外维护工作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指需要投入更多精力和资源来维护多个 API 版本或复杂系统。",
+                "example": "However, maintaining multiple versions increases the maintenance burden.",
+                "exampleTranslation": "然而，维护多个版本会增加维护负担。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "opt into new behaviors",
+                "partOfSpeech": "phrase",
+                "meaning": "选择启用新的行为或功能",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指客户端主动选择使用 API 的新特性，而不是默认启用。",
+                "example": "This allows clients to opt into new behaviors while keeping the default experience unchanged.",
+                "exampleTranslation": "这让客户端可以选择启用新行为，同时保持默认体验不变。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "strict data models that reject unknown fields",
+                "partOfSpeech": "phrase",
+                "meaning": "会拒绝未知字段的严格数据模型",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某些客户端的数据模型只接受已知字段，遇到新字段会报错",
+                "example": "some clients may use strict data models that reject unknown fields.",
+                "exampleTranslation": "有些客户端可能采用会拒绝未知字段的严格数据模型。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "review the documentation",
+                "partOfSpeech": "verb",
+                "meaning": "查阅文档",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队通过阅读相关文档了解API的设计和使用方式",
+                "example": "They review the documentation and see that the API is supposed to be extensible, and clients are advised to ignore extra fields.",
+                "exampleTranslation": "他们查阅文档，发现API本应具备可扩展性，并建议客户端忽略额外字段。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "feature flag",
+                "partOfSpeech": "noun",
+                "meaning": "功能开关",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种允许按需启用或禁用新功能的技术手段",
+                "example": "The team considers using a feature flag, allowing clients to request the new field explicitly.",
+                "exampleTranslation": "团队考虑使用功能开关，让客户端可以明确请求新字段。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "mark it as optional",
+                "partOfSpeech": "verb",
+                "meaning": "将其标记为可选项",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在API或数据结构中，新增字段不是必填项，客户端可选择是否处理",
+                "example": "the team decides to add the new field but mark it as optional and document it clearly.",
+                "exampleTranslation": "团队决定新增字段，但将其标记为可选，并清晰记录在文档中。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t10",
+                "lemma": "adopt a more formal process for deprecating fields",
+                "partOfSpeech": "phrase",
+                "meaning": "采用更正式的字段弃用流程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队建立规范的字段弃用、通知和移除机制",
+                "example": "The team also agrees to adopt a more formal process for deprecating fields.",
+                "exampleTranslation": "团队也同意采用更正式的字段弃用流程。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t11",
+                "lemma": "semantic versioning",
+                "partOfSpeech": "noun",
+                "meaning": "语义化版本控制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种通过版本号表达API变更性质（如兼容性）的标准方法",
+                "example": "The team also discusses adopting semantic versioning for the API.",
+                "exampleTranslation": "团队还讨论了为API采用语义化版本控制。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t12",
+                "lemma": "breaking changes",
+                "partOfSpeech": "noun",
+                "meaning": "破坏性变更",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指会导致现有客户端无法正常工作的API变更",
+                "example": "This would make it clear when breaking changes are introduced.",
+                "exampleTranslation": "这样可以明确何时引入了破坏性变更。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "evolve their API without causing unnecessary disruption",
+                "partOfSpeech": "phrase",
+                "meaning": "在不造成不必要干扰的情况下演进 API",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在升级或调整 API 时，尽量减少对现有用户或系统的负面影响。",
+                "example": "They know that uncertainty will always be part of the process, but by working together and listening to their users, they can evolve their API without causing unnecessary disruption.",
+                "exampleTranslation": "他们知道不确定性始终是过程的一部分，但通过合作并倾听用户意见，可以在不造成不必要干扰的情况下改进 API。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "权衡；在不同优缺点之间做出取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在不同方案间需要权衡利弊，无法同时获得所有好处",
+                "example": "Each approach has trade-offs.",
+                "exampleTranslation": "每种方法都有权衡之处。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "balance the need for progress with the responsibility to provide a stable and predictable service",
+                "partOfSpeech": "phrase",
+                "meaning": "在推动进步与保持服务稳定可预期之间取得平衡",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述团队在创新与保障服务质量之间需要兼顾",
+                "example": "The team must balance the need for progress with the responsibility to provide a stable and predictable service.",
+                "exampleTranslation": "团队必须在推动进步和保障服务稳定可预期之间取得平衡。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "reach out to",
+                "partOfSpeech": "verb",
+                "meaning": "联系、主动沟通",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指主动与合作伙伴或相关方取得联系以获取信息",
+                "example": "To reduce uncertainty, they reach out to a few key partners and ask how their integrations work.",
+                "exampleTranslation": "为减少不确定性，他们主动联系了几位关键合作伙伴，询问他们的集成方式。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "announce the change in advance",
+                "partOfSpeech": "phrase",
+                "meaning": "提前宣布变更",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在变更正式生效前，提前通知相关方以便他们做好准备",
+                "example": "Another option is to announce the change in advance, giving clients time to update their code.",
+                "exampleTranslation": "另一种选择是提前宣布变更，给客户端留出更新代码的时间。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "minimize surprises",
+                "partOfSpeech": "verb",
+                "meaning": "尽量减少意外情况",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过沟通和预防措施，减少合作方遇到未预期问题的概率",
+                "example": "The best they can do is minimize surprises and provide clear communication.",
+                "exampleTranslation": "他们能做的就是尽量减少意外，并提供清晰的沟通。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t13",
+                "lemma": "document their decisions",
+                "partOfSpeech": "verb",
+                "meaning": "记录决策",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指将团队的决策过程和结果形成文档，便于回顾和沟通",
+                "example": "The team agrees to document their decisions and review them regularly.",
+                "exampleTranslation": "团队同意记录他们的决策并定期回顾。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "building trust",
+                "partOfSpeech": "phrase",
+                "meaning": "建立信任",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过持续的正面互动和透明沟通，让合作伙伴或用户对团队产生信任。",
+                "example": "They also recognize the importance of building trust with their partners.",
+                "exampleTranslation": "他们也意识到与合作伙伴建立信任的重要性。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "being transparent about changes",
+                "partOfSpeech": "phrase",
+                "meaning": "对变更保持透明",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在发生变化时，主动、清晰地向相关方说明情况，避免信息不对称。",
+                "example": "By being transparent about changes and offering support, they can reduce the risk of surprises and build stronger relationships.",
+                "exampleTranslation": "通过对变更保持透明并提供支持，他们可以减少意外风险并建立更牢固的关系。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "regular communication",
+                "partOfSpeech": "noun",
+                "meaning": "定期沟通",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队与合作方或用户之间有规律地进行信息交流，以保持同步。",
+                "example": "The team commits to regular communication, clear documentation, and careful planning for future changes.",
+                "exampleTranslation": "团队承诺定期沟通、清晰文档和对未来变更的周密规划。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "finds a path forward that balances innovation with stability",
+                "partOfSpeech": "phrase",
+                "meaning": "找到兼顾创新与稳定的发展道路",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在推动技术进步的同时，确保系统或服务的稳定性不受影响。",
+                "example": "In the end, the team at BluePeak Technologies finds a path forward that balances innovation with stability.",
+                "exampleTranslation": "最终，BluePeak Technologies 团队找到了一条兼顾创新与稳定的发展道路。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "uncertainty will always be part of the process",
+                "partOfSpeech": "phrase",
+                "meaning": "不确定性始终是过程的一部分",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调在项目或产品演进过程中，总会存在一些无法预知的因素。",
+                "example": "They know that uncertainty will always be part of the process, but by working together and listening to their users, they can evolve their API without causing unnecessary disruption.",
+                "exampleTranslation": "他们知道不确定性始终是过程的一部分，但通过合作并倾听用户意见，可以在不造成不必要干扰的情况下改进 API。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "key takeaway",
+                "partOfSpeech": "noun",
+                "meaning": "主要收获；关键结论",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指从一段经历或讨论中总结出的最重要的信息或经验。",
+                "example": "The key takeaway is that evolving an API is not just a technical problem.",
+                "exampleTranslation": "主要收获是，API 的演进不仅仅是一个技术问题。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "understanding and managing the expectations",
+                "partOfSpeech": "phrase",
+                "meaning": "理解并管理期望",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队需要了解并合理引导用户或合作伙伴对产品或服务的期望。",
+                "example": "It is also about understanding and managing the expectations of those who depend on your service.",
+                "exampleTranslation": "这也关乎理解并管理依赖你服务的人的期望。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 场景介绍"
+                  }
+                ],
+                "original": "## Introducing the Scenario"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 BluePeak Technologies 这家中型软件公司，团队负责维护一个"
+                  },
+                  {
+                    "type": "term",
+                    "text": "public API",
+                    "termId": "c0_t1",
+                    "meaning": "对外开放、供第三方系统调用的应用程序接口",
+                    "sentence": "At BluePeak Technologies, a medium-sized software company, the team maintains a public API that supports hundreds of external clients."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，为数百个外部客户提供支持。合作伙伴利用该 API 获取库存数据、下订单并接收变更通知。过去一年，随着业务增长，出现了新的需求。产品团队希望添加新功能、优化部分响应，并"
+                  },
+                  {
+                    "type": "term",
+                    "text": "deprecate a few outdated fields",
+                    "termId": "c0_t2",
+                    "meaning": "弃用一些过时的字段",
+                    "sentence": "The product team wants to add new features, improve some responses, and deprecate a few outdated fields."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。然而，工程团队担心这些变更可能会破坏现有客户端或导致意外行为。"
+                  }
+                ],
+                "original": "At BluePeak Technologies, a medium-sized software company, the team maintains a public API that supports hundreds of external clients. The API is used by partners to access inventory data, place orders, and receive notifications about changes. Over the past year, the business has grown, and new requirements have emerged. The product team wants to add new features, improve some responses, and deprecate a few outdated fields. However, the engineering team is concerned about making changes that might break existing clients or cause unexpected behaviors."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队聚集在会议室，讨论如何在不让现有用户感到意外或中断的情况下，演进 API 以满足新需求。对于任何提供 API 服务的公司来说，这都是常见挑战。团队必须在进步与稳定之间取得微妙的平衡，综合考虑技术和业务影响。"
+                  }
+                ],
+                "original": "The team gathers in a meeting room to discuss how they can evolve the API to meet new needs without surprising or disrupting their current users. This is a common challenge for any company that offers an API as a service. The balance between progress and stability is delicate, and the team must consider both technical and business implications."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解 API 变更的风险"
+                  }
+                ],
+                "original": "## Understanding the Risks of API Changes"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "首席工程师明首先阐述了对已投入使用的 API 进行变更的风险。当一个"
+                  },
+                  {
+                    "type": "term",
+                    "text": "an API is public",
+                    "termId": "c0_t1",
+                    "meaning": "对外开放、供第三方系统调用的应用程序接口",
+                    "sentence": "When an API is public, its consumers may rely on many details, both documented and undocumented."
+                  },
+                  {
+                    "type": "text",
+                    "text": "对外开放时，用户可能依赖于许多文档内外的细节。即使是很小的调整也可能产生巨大影响。例如，移除响应中的某个字段可能导致合作伙伴的集成失败，修改参数类型也可能让依赖特定格式的客户端代码出错。"
+                  }
+                ],
+                "original": "The lead engineer, Ming, starts the discussion by outlining the risks of changing an API that is already in use. When an API is public, its consumers may rely on many details, both documented and undocumented. Even small changes can have large effects. For example, removing a field from a response might cause a partner’s integration to fail. Changing the type of a parameter could break client code that expects a specific format."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "明解释说，API 变更有不同类型。有些属于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "backward-compatible",
+                    "termId": "c0_t4",
+                    "meaning": "向后兼容的，不影响旧有客户端的",
+                    "sentence": "Some are backward-compatible, meaning old clients will still work without modification."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即老客户端无需修改仍能正常工作。另一些则是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "breaking changes",
+                    "termId": "c0_t3",
+                    "meaning": "会导致现有客户端无法正常工作的重大变更",
+                    "sentence": "Others are breaking changes, which require clients to update their code."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，需要客户端更新代码。团队一致认为，除非万不得已，应避免破坏性变更。但即使是向后兼容的调整，如果客户端假设超出了官方文档，也可能引发问题。"
+                  }
+                ],
+                "original": "Ming explains that there are different types of changes. Some are backward-compatible, meaning old clients will still work without modification. Others are breaking changes, which require clients to update their code. The team agrees that breaking changes should be avoided unless absolutely necessary. But even backward-compatible changes can sometimes cause issues if clients make assumptions beyond the official documentation."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "产品经理 Sara 补充道，合作伙伴的业务流程已经围绕 API 构建。如果某些功能失效，可能导致收入损失或合作关系受损。因此，团队必须谨慎操作，并就任何变更进行清晰沟通。"
+                  }
+                ],
+                "original": "The product manager, Sara, adds that partners have built business processes around the API. If something stops working, it could lead to lost revenue or damaged relationships. Therefore, the team must be careful and communicate clearly about any changes."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## API 演进的权衡"
+                  }
+                ],
+                "original": "## Trade-offs in API Evolution"
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队讨论了多种 API 演进方案。一种做法是永远不修改现有内容，只添加新端点或字段，这样可以最大程度保证稳定性。但随着时间推移，API 会变得冗余混乱，许多旧字段长期存在，新功能也难以整洁地集成。"
+                  }
+                ],
+                "original": "The team discusses several options for evolving the API. One approach is to never change anything and only add new endpoints or fields. This ensures maximum stability, but over time, the API can become cluttered and confusing. Old fields may linger long after they are useful, and new features may be hard to integrate cleanly."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种方案是引入版本管理。通过创建 API 新版本，团队可以进行较大幅度的调整而不影响现有客户。但维护多个版本会显著增加"
+                  },
+                  {
+                    "type": "term",
+                    "text": "maintenance burden",
+                    "termId": "c0_t5",
+                    "meaning": "维护负担，指因系统复杂性增加而带来的额外维护工作",
+                    "sentence": "However, maintaining multiple versions increases the maintenance burden."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，每个版本都需要单独管理文档、支持和修复。客户迁移速度可能较慢，导致系统分裂。"
+                  }
+                ],
+                "original": "Another approach is to introduce versioning. By creating a new version of the API, the team can make larger changes without affecting existing clients. However, maintaining multiple versions increases the maintenance burden. Documentation, support, and bug fixes must be managed for each version. Clients may also be slow to migrate, leading to fragmentation."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三种方案是使用功能开关或可选参数，让客户端"
+                  },
+                  {
+                    "type": "term",
+                    "text": "opt into new behaviors",
+                    "termId": "c0_t6",
+                    "meaning": "选择启用新的行为或功能",
+                    "sentence": "This allows clients to opt into new behaviors while keeping the default experience unchanged."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而默认体验保持不变。但这样会增加 API 的复杂性，也难以覆盖所有组合情况的测试。"
+                  }
+                ],
+                "original": "A third approach is to use feature flags or optional parameters. This allows clients to opt into new behaviors while keeping the default experience unchanged. However, this can make the API more complex, and it may be difficult to test all possible combinations."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "每种方案都有其"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c1_t1",
+                    "meaning": "权衡；在不同优缺点之间做出取舍",
+                    "sentence": "Each approach has trade-offs."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队必须"
+                  },
+                  {
+                    "type": "term",
+                    "text": "balance the need for progress with the responsibility to provide a stable and predictable service",
+                    "termId": "c1_t2",
+                    "meaning": "在推动进步与保持服务稳定可预期之间取得平衡",
+                    "sentence": "The team must balance the need for progress with the responsibility to provide a stable and predictable service."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。没有完美的解决方案，最合适的选择往往取决于具体情境和目标。"
+                  }
+                ],
+                "original": "Each approach has trade-offs. The team must balance the need for progress with the responsibility to provide a stable and predictable service. There is no perfect solution, and the best choice may depend on the specific context and goals."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索一个实际变更"
+                  }
+                ],
+                "original": "## Investigating a Practical Change"
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了让讨论更具体，团队考虑了一个实际变更：产品团队希望在订单响应中新增一个字段，用于显示预计送达日期。这个看似简单，但明指出，有些客户端可能采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "strict data models that reject unknown fields",
+                    "termId": "c1_t3",
+                    "meaning": "会拒绝未知字段的严格数据模型",
+                    "sentence": "This seems simple, but Ming points out that some clients may use strict data models that reject unknown fields."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果 API 突然多出一个新字段，这些客户端可能会出错。"
+                  }
+                ],
+                "original": "To make the discussion concrete, the team considers a specific change: the product team wants to add a new field to the order response, showing the estimated delivery date. This seems simple, but Ming points out that some clients may use strict data models that reject unknown fields. If the API suddenly includes a new field, these clients could fail."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队决定调查他们的客户端如何处理未知字段。他们"
+                  },
+                  {
+                    "type": "term",
+                    "text": "review the documentation",
+                    "termId": "c1_t4",
+                    "meaning": "查阅文档",
+                    "sentence": "They review the documentation and see that the API is supposed to be extensible, and clients are advised to ignore extra fields."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，发现 API 本应具备可扩展性，并建议客户端忽略额外字段。然而，他们也清楚，并非所有客户端都遵循最佳实践。为减少不确定性，他们"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reach out to",
+                    "termId": "c1_t5",
+                    "meaning": "联系、主动沟通",
+                    "sentence": "To reduce uncertainty, they reach out to a few key partners and ask how their integrations work."
+                  },
+                  {
+                    "type": "text",
+                    "text": "几位关键合作伙伴，询问他们的集成方式。一些合作方确认他们使用灵活的解析器，但也有合作方坦言他们有严格检查。"
+                  }
+                ],
+                "original": "The team decides to investigate how their clients handle unknown fields. They review the documentation and see that the API is supposed to be extensible, and clients are advised to ignore extra fields. However, they know that not all clients follow best practices. To reduce uncertainty, they reach out to a few key partners and ask how their integrations work. Some partners confirm they use flexible parsers, but others admit they have strict checks."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队考虑使用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "feature flag",
+                    "termId": "c1_t6",
+                    "meaning": "功能开关",
+                    "sentence": "The team considers using a feature flag, allowing clients to request the new field explicitly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让客户端可以明确请求新字段。这样可以避免让任何人感到意外，但也会让 API 变得更复杂。另一种选择是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "announce the change in advance",
+                    "termId": "c1_t7",
+                    "meaning": "提前宣布变更",
+                    "sentence": "Another option is to announce the change in advance, giving clients time to update their code."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，给客户端留出更新代码的时间。团队讨论了需要提前多久通知才合适。有些合作方可能需要数周甚至数月才能完成更改。"
+                  }
+                ],
+                "original": "The team considers using a feature flag, allowing clients to request the new field explicitly. This would avoid surprising anyone, but it adds complexity to the API. Another option is to announce the change in advance, giving clients time to update their code. The team debates how much notice is enough. Some partners may need weeks or even months to make changes."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "权衡各种方案后，团队决定新增字段，但"
+                  },
+                  {
+                    "type": "term",
+                    "text": "mark it as optional",
+                    "termId": "c1_t8",
+                    "meaning": "将其标记为可选项",
+                    "sentence": "After weighing the options, the team decides to add the new field but mark it as optional and document it clearly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并在文档中清晰说明。他们还会向所有合作方发送公告，解释此次变更并为集成问题提供支持。这个做法虽然不完美，但在进步与谨慎之间取得了平衡。"
+                  }
+                ],
+                "original": "After weighing the options, the team decides to add the new field but mark it as optional and document it clearly. They will also send an announcement to all partners, explaining the change and offering support for any integration issues. This approach is not perfect, but it balances progress with caution."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 沟通与不确定性管理"
+                  }
+                ],
+                "original": "## Communicating and Managing Uncertainty"
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在整个过程中，团队认识到不确定性是无法完全避免的。他们无法准确了解每个客户端如何使用 API，有些客户端可能存在未记录的依赖或异常行为。他们能做的就是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "minimize surprises",
+                    "termId": "c1_t9",
+                    "meaning": "尽量减少意外情况",
+                    "sentence": "The best they can do is minimize surprises and provide clear communication."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并提供清晰的沟通。"
+                  }
+                ],
+                "original": "Throughout the process, the team recognizes that uncertainty is unavoidable. They cannot know exactly how every client uses the API. Some may have undocumented dependencies or unusual behaviors. The best they can do is minimize surprises and provide clear communication."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Sara 建议建立变更日志和 API 更新邮件列表，这样合作方可以及时了解即将发生的变更。团队还同意"
+                  },
+                  {
+                    "type": "term",
+                    "text": "adopt a more formal process for deprecating fields",
+                    "termId": "c1_t10",
+                    "meaning": "采用更正式的字段弃用流程",
+                    "sentence": "The team also agrees to adopt a more formal process for deprecating fields."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。字段不会立刻移除，而是先标记为弃用，并提供移除时间表，让客户端有时间调整。"
+                  }
+                ],
+                "original": "Sara suggests creating a change log and a mailing list for API updates. This way, partners can stay informed about upcoming changes. The team also agrees to adopt a more formal process for deprecating fields. Instead of removing fields immediately, they will mark them as deprecated and provide a timeline for removal. This gives clients time to adjust."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还讨论了为 API 采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "semantic versioning",
+                    "termId": "c1_t11",
+                    "meaning": "语义化版本控制",
+                    "sentence": "The team also discusses adopting semantic versioning for the API."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，这样可以明确何时引入了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "breaking changes",
+                    "termId": "c1_t12",
+                    "meaning": "破坏性变更",
+                    "sentence": "This would make it clear when breaking changes are introduced."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但他们也意识到，仅靠版本控制无法解决所有问题。有些客户端升级很慢，甚至可能永远不会升级。团队必须在合理时间内继续支持旧版本。"
+                  }
+                ],
+                "original": "The team also discusses adopting semantic versioning for the API. This would make it clear when breaking changes are introduced. However, they realize that versioning alone does not solve all problems. Clients may still be slow to migrate, and some may never upgrade. The team must continue to support old versions for a reasonable period."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 总结与经验教训"
+                  }
+                ],
+                "original": "## Takeaways and Lessons Learned"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "会议结束时，团队反思了他们的收获。API 的演进是一项需要技术能力、清晰沟通和用户同理心的复杂任务。没有唯一的正确答案，每一次变更都涉及"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c1_t1",
+                    "meaning": "权衡；在不同优缺点之间做出取舍",
+                    "sentence": "There is no single right answer, and every change involves trade-offs."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队一致同意要"
+                  },
+                  {
+                    "type": "term",
+                    "text": "document their decisions",
+                    "termId": "c1_t13",
+                    "meaning": "记录决策",
+                    "sentence": "The team agrees to document their decisions and review them regularly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "并定期回顾。"
+                  }
+                ],
+                "original": "As the meeting ends, the team reflects on what they have learned. Evolving an API is a complex task that requires technical skill, clear communication, and empathy for users. There is no single right answer, and every change involves trade-offs. The team agrees to document their decisions and review them regularly."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们也意识到"
+                  },
+                  {
+                    "type": "term",
+                    "text": "building trust",
+                    "termId": "c2_t1",
+                    "meaning": "建立信任",
+                    "sentence": "They also recognize the importance of building trust with their partners."
+                  },
+                  {
+                    "type": "text",
+                    "text": "与合作伙伴的重要性。通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "being transparent about changes",
+                    "termId": "c2_t2",
+                    "meaning": "对变更保持透明",
+                    "sentence": "By being transparent about changes and offering support, they can reduce the risk of surprises and build stronger relationships."
+                  },
+                  {
+                    "type": "text",
+                    "text": "并提供支持，可以减少意外风险并促进关系更加稳固。团队承诺"
+                  },
+                  {
+                    "type": "term",
+                    "text": "regular communication",
+                    "termId": "c2_t3",
+                    "meaning": "定期沟通",
+                    "sentence": "The team commits to regular communication, clear documentation, and careful planning for future changes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、清晰文档，并对未来的变更进行周密规划。"
+                  }
+                ],
+                "original": "They also recognize the importance of building trust with their partners. By being transparent about changes and offering support, they can reduce the risk of surprises and build stronger relationships. The team commits to regular communication, clear documentation, and careful planning for future changes."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，BluePeak Technologies 团队"
+                  },
+                  {
+                    "type": "term",
+                    "text": "finds a path forward that balances innovation with stability",
+                    "termId": "c2_t4",
+                    "meaning": "找到兼顾创新与稳定的发展道路",
+                    "sentence": "In the end, the team at BluePeak Technologies finds a path forward that balances innovation with stability."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们明白，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "uncertainty will always be part of the process",
+                    "termId": "c2_t5",
+                    "meaning": "不确定性始终是过程的一部分",
+                    "sentence": "They know that uncertainty will always be part of the process, but by working together and listening to their users, they can evolve their API without causing unnecessary disruption."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但通过合作和倾听用户意见，可以"
+                  },
+                  {
+                    "type": "term",
+                    "text": "evolve their API without causing unnecessary disruption",
+                    "termId": "c2_t6",
+                    "meaning": "在不造成不必要干扰的情况下演进 API",
+                    "sentence": "They know that uncertainty will always be part of the process, but by working together and listening to their users, they can evolve their API without causing unnecessary disruption."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这段经历将指导公司未来的决策，帮助他们的 API 持续应对新挑战。"
+                  }
+                ],
+                "original": "In the end, the team at BluePeak Technologies finds a path forward that balances innovation with stability. They know that uncertainty will always be part of the process, but by working together and listening to their users, they can evolve their API without causing unnecessary disruption. This experience will guide their decisions as the company continues to grow and their API evolves to meet new challenges."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": ""
+                  },
+                  {
+                    "type": "term",
+                    "text": "key takeaway",
+                    "termId": "c2_t7",
+                    "meaning": "主要收获；关键结论",
+                    "sentence": "The key takeaway is that evolving an API is not just a technical problem."
+                  },
+                  {
+                    "type": "text",
+                    "text": "是，API 的演进不仅仅是一个技术问题。这同样关乎"
+                  },
+                  {
+                    "type": "term",
+                    "text": "understanding and managing the expectations",
+                    "termId": "c2_t8",
+                    "meaning": "理解并管理期望",
+                    "sentence": "It is also about understanding and managing the expectations of those who depend on your service."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。通过兼顾企业和合作伙伴的需求，并保持开放沟通，团队可以在让所有人受益的同时，最大程度减少意外。"
+                  }
+                ],
+                "original": "The key takeaway is that evolving an API is not just a technical problem. It is also about understanding and managing the expectations of those who depend on your service. By considering the needs of both the business and its partners, and by communicating openly, teams can make changes that benefit everyone while minimizing surprises."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://semver.org/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://semver.org/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-20T00:17:10.238Z",
+            "completionIds": [
+              "chatcmpl-EwyswLt97BsYsvW57In4Fgs8T7u0W",
+              "chatcmpl-Ewyt6PH1JGQoGQ9zuaDNZPGgK6vAs",
+              "chatcmpl-EwytKy340J8ePz8WLgeHLT6zpz6KT",
+              "chatcmpl-EwytRgnc9pRRrxdFJbFFDmCj8EOCh",
+              "chatcmpl-Ewyte5sw1yu53D240uDxvzpzIQYKR",
+              "chatcmpl-EwytptpVR6xAtCxih4JvnlSmc2Ia3"
+            ],
+            "inputTokens": 24825,
+            "outputTokens": 14574
+          }
+        },
+        "high": {
+          "content": {
+            "title": "API 演进中的信任与沟通",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "public API",
+                "partOfSpeech": "noun",
+                "meaning": "对外开放、供第三方系统调用的应用程序接口",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指公司对外提供的、允许外部开发者或合作伙伴访问的 API。",
+                "example": "The team maintains a public API that supports hundreds of external clients.",
+                "exampleTranslation": "团队维护着一个支持数百个外部客户的公共 API。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "deprecate a few outdated fields",
+                "partOfSpeech": "phrase",
+                "meaning": "弃用一些过时的字段",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在 API 中标记某些字段为不推荐使用，未来可能删除。",
+                "example": "The product team wants to add new features, improve some responses, and deprecate a few outdated fields.",
+                "exampleTranslation": "产品团队希望添加新功能、改进部分响应，并弃用一些过时的字段。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "breaking changes",
+                "partOfSpeech": "noun",
+                "meaning": "会导致现有客户端无法正常工作的重大变更",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指 API 的变更会导致依赖它的客户端必须修改代码才能继续工作。",
+                "example": "Others are breaking changes, which require clients to update their code.",
+                "exampleTranslation": "其他则是破坏性变更，需要客户端更新代码。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "backward-compatible",
+                "partOfSpeech": "adjective",
+                "meaning": "向后兼容的，不影响旧有客户端的",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指 API 的变更不会影响现有客户端的正常使用。",
+                "example": "Some are backward-compatible, meaning old clients will still work without modification.",
+                "exampleTranslation": "有些是向后兼容的，意味着旧客户端无需修改仍能正常工作。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "maintenance burden",
+                "partOfSpeech": "noun",
+                "meaning": "维护负担，指因系统复杂性增加而带来的额外维护工作",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指需要投入更多精力和资源来维护多个 API 版本或复杂系统。",
+                "example": "However, maintaining multiple versions increases the maintenance burden.",
+                "exampleTranslation": "然而，维护多个版本会增加维护负担。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "opt into new behaviors",
+                "partOfSpeech": "phrase",
+                "meaning": "选择启用新的行为或功能",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指客户端主动选择使用 API 的新特性，而不是默认启用。",
+                "example": "This allows clients to opt into new behaviors while keeping the default experience unchanged.",
+                "exampleTranslation": "这让客户端可以选择启用新行为，同时保持默认体验不变。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "strict data models that reject unknown fields",
+                "partOfSpeech": "phrase",
+                "meaning": "会拒绝未知字段的严格数据模型",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某些客户端的数据模型只接受已知字段，遇到新字段会报错",
+                "example": "some clients may use strict data models that reject unknown fields.",
+                "exampleTranslation": "有些客户端可能采用会拒绝未知字段的严格数据模型。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "review the documentation",
+                "partOfSpeech": "verb",
+                "meaning": "查阅文档",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队通过阅读相关文档了解API的设计和使用方式",
+                "example": "They review the documentation and see that the API is supposed to be extensible, and clients are advised to ignore extra fields.",
+                "exampleTranslation": "他们查阅文档，发现API本应具备可扩展性，并建议客户端忽略额外字段。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "feature flag",
+                "partOfSpeech": "noun",
+                "meaning": "功能开关",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种允许按需启用或禁用新功能的技术手段",
+                "example": "The team considers using a feature flag, allowing clients to request the new field explicitly.",
+                "exampleTranslation": "团队考虑使用功能开关，让客户端可以明确请求新字段。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "mark it as optional",
+                "partOfSpeech": "verb",
+                "meaning": "将其标记为可选项",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在API或数据结构中，新增字段不是必填项，客户端可选择是否处理",
+                "example": "the team decides to add the new field but mark it as optional and document it clearly.",
+                "exampleTranslation": "团队决定新增字段，但将其标记为可选，并清晰记录在文档中。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t10",
+                "lemma": "adopt a more formal process for deprecating fields",
+                "partOfSpeech": "phrase",
+                "meaning": "采用更正式的字段弃用流程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队建立规范的字段弃用、通知和移除机制",
+                "example": "The team also agrees to adopt a more formal process for deprecating fields.",
+                "exampleTranslation": "团队也同意采用更正式的字段弃用流程。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t11",
+                "lemma": "semantic versioning",
+                "partOfSpeech": "noun",
+                "meaning": "语义化版本控制",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "一种通过版本号表达API变更性质（如兼容性）的标准方法",
+                "example": "The team also discusses adopting semantic versioning for the API.",
+                "exampleTranslation": "团队还讨论了为API采用语义化版本控制。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t12",
+                "lemma": "breaking changes",
+                "partOfSpeech": "noun",
+                "meaning": "破坏性变更",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指会导致现有客户端无法正常工作的API变更",
+                "example": "This would make it clear when breaking changes are introduced.",
+                "exampleTranslation": "这样可以明确何时引入了破坏性变更。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "evolve their API without causing unnecessary disruption",
+                "partOfSpeech": "phrase",
+                "meaning": "在不造成不必要干扰的情况下演进 API",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在升级或调整 API 时，尽量减少对现有用户或系统的负面影响。",
+                "example": "They know that uncertainty will always be part of the process, but by working together and listening to their users, they can evolve their API without causing unnecessary disruption.",
+                "exampleTranslation": "他们知道不确定性始终是过程的一部分，但通过合作并倾听用户意见，可以在不造成不必要干扰的情况下改进 API。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "权衡；在不同优缺点之间做出取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在不同方案间需要权衡利弊，无法同时获得所有好处",
+                "example": "Each approach has trade-offs.",
+                "exampleTranslation": "每种方法都有权衡之处。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "balance the need for progress with the responsibility to provide a stable and predictable service",
+                "partOfSpeech": "phrase",
+                "meaning": "在推动进步与保持服务稳定可预期之间取得平衡",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述团队在创新与保障服务质量之间需要兼顾",
+                "example": "The team must balance the need for progress with the responsibility to provide a stable and predictable service.",
+                "exampleTranslation": "团队必须在推动进步和保障服务稳定可预期之间取得平衡。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "reach out to",
+                "partOfSpeech": "verb",
+                "meaning": "联系、主动沟通",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指主动与合作伙伴或相关方取得联系以获取信息",
+                "example": "To reduce uncertainty, they reach out to a few key partners and ask how their integrations work.",
+                "exampleTranslation": "为减少不确定性，他们主动联系了几位关键合作伙伴，询问他们的集成方式。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "announce the change in advance",
+                "partOfSpeech": "phrase",
+                "meaning": "提前宣布变更",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在变更正式生效前，提前通知相关方以便他们做好准备",
+                "example": "Another option is to announce the change in advance, giving clients time to update their code.",
+                "exampleTranslation": "另一种选择是提前宣布变更，给客户端留出更新代码的时间。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "minimize surprises",
+                "partOfSpeech": "verb",
+                "meaning": "尽量减少意外情况",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过沟通和预防措施，减少合作方遇到未预期问题的概率",
+                "example": "The best they can do is minimize surprises and provide clear communication.",
+                "exampleTranslation": "他们能做的就是尽量减少意外，并提供清晰的沟通。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t13",
+                "lemma": "document their decisions",
+                "partOfSpeech": "verb",
+                "meaning": "记录决策",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指将团队的决策过程和结果形成文档，便于回顾和沟通",
+                "example": "The team agrees to document their decisions and review them regularly.",
+                "exampleTranslation": "团队同意记录他们的决策并定期回顾。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "building trust",
+                "partOfSpeech": "phrase",
+                "meaning": "建立信任",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过持续的正面互动和透明沟通，让合作伙伴或用户对团队产生信任。",
+                "example": "They also recognize the importance of building trust with their partners.",
+                "exampleTranslation": "他们也意识到与合作伙伴建立信任的重要性。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "being transparent about changes",
+                "partOfSpeech": "phrase",
+                "meaning": "对变更保持透明",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在发生变化时，主动、清晰地向相关方说明情况，避免信息不对称。",
+                "example": "By being transparent about changes and offering support, they can reduce the risk of surprises and build stronger relationships.",
+                "exampleTranslation": "通过对变更保持透明并提供支持，他们可以减少意外风险并建立更牢固的关系。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "regular communication",
+                "partOfSpeech": "noun",
+                "meaning": "定期沟通",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队与合作方或用户之间有规律地进行信息交流，以保持同步。",
+                "example": "The team commits to regular communication, clear documentation, and careful planning for future changes.",
+                "exampleTranslation": "团队承诺定期沟通、清晰文档和对未来变更的周密规划。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "finds a path forward that balances innovation with stability",
+                "partOfSpeech": "phrase",
+                "meaning": "找到兼顾创新与稳定的发展道路",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在推动技术进步的同时，确保系统或服务的稳定性不受影响。",
+                "example": "In the end, the team at BluePeak Technologies finds a path forward that balances innovation with stability.",
+                "exampleTranslation": "最终，BluePeak Technologies 团队找到了一条兼顾创新与稳定的发展道路。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "uncertainty will always be part of the process",
+                "partOfSpeech": "phrase",
+                "meaning": "不确定性始终是过程的一部分",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调在项目或产品演进过程中，总会存在一些无法预知的因素。",
+                "example": "They know that uncertainty will always be part of the process, but by working together and listening to their users, they can evolve their API without causing unnecessary disruption.",
+                "exampleTranslation": "他们知道不确定性始终是过程的一部分，但通过合作并倾听用户意见，可以在不造成不必要干扰的情况下改进 API。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "key takeaway",
+                "partOfSpeech": "noun",
+                "meaning": "主要收获；关键结论",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指从一段经历或讨论中总结出的最重要的信息或经验。",
+                "example": "The key takeaway is that evolving an API is not just a technical problem.",
+                "exampleTranslation": "主要收获是，API 的演进不仅仅是一个技术问题。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "understanding and managing the expectations",
+                "partOfSpeech": "phrase",
+                "meaning": "理解并管理期望",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队需要了解并合理引导用户或合作伙伴对产品或服务的期望。",
+                "example": "It is also about understanding and managing the expectations of those who depend on your service.",
+                "exampleTranslation": "这也关乎理解并管理依赖你服务的人的期望。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 场景介绍"
+                  }
+                ],
+                "original": "## Introducing the Scenario"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 BluePeak Technologies 这家中型软件公司，团队负责维护一个"
+                  },
+                  {
+                    "type": "term",
+                    "text": "public API",
+                    "termId": "c0_t1",
+                    "meaning": "对外开放、供第三方系统调用的应用程序接口",
+                    "sentence": "At BluePeak Technologies, a medium-sized software company, the team maintains a public API that supports hundreds of external clients."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，为数百个外部客户提供支持。合作伙伴利用该 API 获取库存数据、下订单并接收变更通知。过去一年，随着业务增长，出现了新的需求。产品团队希望添加新功能、优化部分响应，并"
+                  },
+                  {
+                    "type": "term",
+                    "text": "deprecate a few outdated fields",
+                    "termId": "c0_t2",
+                    "meaning": "弃用一些过时的字段",
+                    "sentence": "The product team wants to add new features, improve some responses, and deprecate a few outdated fields."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。然而，工程团队担心这些变更可能会破坏现有客户端或导致意外行为。"
+                  }
+                ],
+                "original": "At BluePeak Technologies, a medium-sized software company, the team maintains a public API that supports hundreds of external clients. The API is used by partners to access inventory data, place orders, and receive notifications about changes. Over the past year, the business has grown, and new requirements have emerged. The product team wants to add new features, improve some responses, and deprecate a few outdated fields. However, the engineering team is concerned about making changes that might break existing clients or cause unexpected behaviors."
+              },
+              {
+                "id": "p0003",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队聚集在会议室，讨论如何在不让现有用户感到意外或中断（without surprising or disrupting their current users）的情况下，演进 API 以满足新需求。这是任何提供 API 服务的公司都会遇到的普遍挑战（a common challenge for any company that offers an API as a service）。团队必须在进步与稳定之间取得微妙的平衡，综合考虑技术和业务影响（both technical and business implications）。"
+                  }
+                ],
+                "original": "The team gathers in a meeting room to discuss how they can evolve the API to meet new needs without surprising or disrupting their current users. This is a common challenge for any company that offers an API as a service. The balance between progress and stability is delicate, and the team must consider both technical and business implications."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解 API 变更的风险"
+                  }
+                ],
+                "original": "## Understanding the Risks of API Changes"
+              },
+              {
+                "id": "p0005",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "首席工程师明首先阐述了对已投入使用的 API 进行变更的风险（the risks of changing an API that is already in use）。当一个"
+                  },
+                  {
+                    "type": "term",
+                    "text": "an API is public",
+                    "termId": "c0_t1",
+                    "meaning": "对外开放、供第三方系统调用的应用程序接口",
+                    "sentence": "When an API is public, its consumers may rely on many details, both documented and undocumented."
+                  },
+                  {
+                    "type": "text",
+                    "text": "时，用户可能依赖于许多文档内外的细节（both documented and undocumented）。即使是很小的调整（even small changes）也可能产生巨大影响。例如，移除响应中的某个字段可能导致合作伙伴的集成失败，修改参数类型也可能让依赖特定格式的客户端代码出错。"
+                  }
+                ],
+                "original": "The lead engineer, Ming, starts the discussion by outlining the risks of changing an API that is already in use. When an API is public, its consumers may rely on many details, both documented and undocumented. Even small changes can have large effects. For example, removing a field from a response might cause a partner’s integration to fail. Changing the type of a parameter could break client code that expects a specific format."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "明解释说，API 变更有不同类型。有些属于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "backward-compatible",
+                    "termId": "c0_t4",
+                    "meaning": "向后兼容的，不影响旧有客户端的",
+                    "sentence": "Some are backward-compatible, meaning old clients will still work without modification."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即老客户端无需修改仍能正常工作。另一些则是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "breaking changes",
+                    "termId": "c0_t3",
+                    "meaning": "会导致现有客户端无法正常工作的重大变更",
+                    "sentence": "Others are breaking changes, which require clients to update their code."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，需要客户端更新代码。团队一致认为，除非万不得已，应避免破坏性变更（breaking changes should be avoided unless absolutely necessary）。但即使是向后兼容的调整，如果客户端假设超出了官方文档（assumptions beyond the official documentation），也可能引发问题。"
+                  }
+                ],
+                "original": "Ming explains that there are different types of changes. Some are backward-compatible, meaning old clients will still work without modification. Others are breaking changes, which require clients to update their code. The team agrees that breaking changes should be avoided unless absolutely necessary. But even backward-compatible changes can sometimes cause issues if clients make assumptions beyond the official documentation."
+              },
+              {
+                "id": "p0007",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "产品经理 Sara 补充道，合作伙伴的业务流程已经围绕 API 构建（partners have built business processes around the API）。如果某些功能失效（if something stops working），可能导致收入损失或合作关系受损。因此，团队必须谨慎操作，并就任何变更进行清晰沟通（communicate clearly about any changes）。"
+                  }
+                ],
+                "original": "The product manager, Sara, adds that partners have built business processes around the API. If something stops working, it could lead to lost revenue or damaged relationships. Therefore, the team must be careful and communicate clearly about any changes."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## API 演进的权衡"
+                  }
+                ],
+                "original": "## Trade-offs in API Evolution"
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队讨论了多种 API 演进方案（several options for evolving the API）。一种做法是永远不修改现有内容，只添加新端点或字段（only add new endpoints or fields），这样可以最大程度保证稳定性。但随着时间推移，API 会变得冗余混乱，许多旧字段长期存在（old fields may linger long after they are useful），新功能也难以整洁地集成。"
+                  }
+                ],
+                "original": "The team discusses several options for evolving the API. One approach is to never change anything and only add new endpoints or fields. This ensures maximum stability, but over time, the API can become cluttered and confusing. Old fields may linger long after they are useful, and new features may be hard to integrate cleanly."
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种方案是引入版本管理（introduce versioning）。通过创建 API 新版本，团队可以进行较大幅度的调整而不影响现有客户（make larger changes without affecting existing clients）。但维护多个版本会显著增加"
+                  },
+                  {
+                    "type": "term",
+                    "text": "maintenance burden",
+                    "termId": "c0_t5",
+                    "meaning": "维护负担，指因系统复杂性增加而带来的额外维护工作",
+                    "sentence": "However, maintaining multiple versions increases the maintenance burden."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，每个版本都需要单独管理文档、支持和修复（documentation, support, and bug fixes must be managed for each version）。客户迁移速度可能较慢，导致系统分裂（leading to fragmentation）。"
+                  }
+                ],
+                "original": "Another approach is to introduce versioning. By creating a new version of the API, the team can make larger changes without affecting existing clients. However, maintaining multiple versions increases the maintenance burden. Documentation, support, and bug fixes must be managed for each version. Clients may also be slow to migrate, leading to fragmentation."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三种方案是使用功能开关或可选参数，让客户端"
+                  },
+                  {
+                    "type": "term",
+                    "text": "opt into new behaviors",
+                    "termId": "c0_t6",
+                    "meaning": "选择启用新的行为或功能",
+                    "sentence": "This allows clients to opt into new behaviors while keeping the default experience unchanged."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，而默认体验保持不变。但这样会增加 API 的复杂性，也难以覆盖所有组合情况的测试。"
+                  }
+                ],
+                "original": "A third approach is to use feature flags or optional parameters. This allows clients to opt into new behaviors while keeping the default experience unchanged. However, this can make the API more complex, and it may be difficult to test all possible combinations."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "每种方案都有其"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c1_t1",
+                    "meaning": "权衡；在不同优缺点之间做出取舍",
+                    "sentence": "Each approach has trade-offs."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队必须"
+                  },
+                  {
+                    "type": "term",
+                    "text": "balance the need for progress with the responsibility to provide a stable and predictable service",
+                    "termId": "c1_t2",
+                    "meaning": "在推动进步与保持服务稳定可预期之间取得平衡",
+                    "sentence": "The team must balance the need for progress with the responsibility to provide a stable and predictable service."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。没有完美的解决方案，最合适的选择往往取决于具体情境和目标。"
+                  }
+                ],
+                "original": "Each approach has trade-offs. The team must balance the need for progress with the responsibility to provide a stable and predictable service. There is no perfect solution, and the best choice may depend on the specific context and goals."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索一个实际变更"
+                  }
+                ],
+                "original": "## Investigating a Practical Change"
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了让讨论更具体，团队考虑了一个实际变更：产品团队希望在订单响应中新增一个字段，用于显示预计送达日期。这个看似简单，但明指出，有些客户端可能采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "strict data models that reject unknown fields",
+                    "termId": "c1_t3",
+                    "meaning": "会拒绝未知字段的严格数据模型",
+                    "sentence": "This seems simple, but Ming points out that some clients may use strict data models that reject unknown fields."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果 API 突然多出一个新字段，这些客户端可能会出错。"
+                  }
+                ],
+                "original": "To make the discussion concrete, the team considers a specific change: the product team wants to add a new field to the order response, showing the estimated delivery date. This seems simple, but Ming points out that some clients may use strict data models that reject unknown fields. If the API suddenly includes a new field, these clients could fail."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队决定调查他们的客户端如何处理未知字段。他们"
+                  },
+                  {
+                    "type": "term",
+                    "text": "review the documentation",
+                    "termId": "c1_t4",
+                    "meaning": "查阅文档",
+                    "sentence": "They review the documentation and see that the API is supposed to be extensible, and clients are advised to ignore extra fields."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，发现 API 本应具备可扩展性，并建议客户端忽略额外字段。然而，他们也清楚，并非所有客户端都遵循最佳实践。为减少不确定性，他们"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reach out to",
+                    "termId": "c1_t5",
+                    "meaning": "联系、主动沟通",
+                    "sentence": "To reduce uncertainty, they reach out to a few key partners and ask how their integrations work."
+                  },
+                  {
+                    "type": "text",
+                    "text": "几位关键合作伙伴，询问他们的集成方式。一些合作方确认他们使用灵活的解析器，但也有合作方坦言他们有严格检查。"
+                  }
+                ],
+                "original": "The team decides to investigate how their clients handle unknown fields. They review the documentation and see that the API is supposed to be extensible, and clients are advised to ignore extra fields. However, they know that not all clients follow best practices. To reduce uncertainty, they reach out to a few key partners and ask how their integrations work. Some partners confirm they use flexible parsers, but others admit they have strict checks."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队考虑使用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "feature flag",
+                    "termId": "c1_t6",
+                    "meaning": "功能开关",
+                    "sentence": "The team considers using a feature flag, allowing clients to request the new field explicitly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让客户端可以明确请求新字段。这样可以避免让任何人感到意外，但也会让 API 变得更复杂。另一种选择是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "announce the change in advance",
+                    "termId": "c1_t7",
+                    "meaning": "提前宣布变更",
+                    "sentence": "Another option is to announce the change in advance, giving clients time to update their code."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，给客户端留出更新代码的时间。团队讨论了需要提前多久通知才合适。有些合作方可能需要数周甚至数月才能完成更改。"
+                  }
+                ],
+                "original": "The team considers using a feature flag, allowing clients to request the new field explicitly. This would avoid surprising anyone, but it adds complexity to the API. Another option is to announce the change in advance, giving clients time to update their code. The team debates how much notice is enough. Some partners may need weeks or even months to make changes."
+              },
+              {
+                "id": "p0017",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "权衡各种方案后（after weighing the options），团队决定新增字段，但"
+                  },
+                  {
+                    "type": "term",
+                    "text": "mark it as optional",
+                    "termId": "c1_t8",
+                    "meaning": "将其标记为可选项",
+                    "sentence": "After weighing the options, the team decides to add the new field but mark it as optional and document it clearly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并在文档中清晰说明（document it clearly）。他们还会向所有合作方发送公告，解释此次变更并为集成问题提供支持（offering support for any integration issues）。这个做法虽然不完美（not perfect），但在进步与谨慎之间取得了平衡（balances progress with caution）。"
+                  }
+                ],
+                "original": "After weighing the options, the team decides to add the new field but mark it as optional and document it clearly. They will also send an announcement to all partners, explaining the change and offering support for any integration issues. This approach is not perfect, but it balances progress with caution."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 沟通与不确定性管理"
+                  }
+                ],
+                "original": "## Communicating and Managing Uncertainty"
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在整个过程中（throughout the process），团队认识到不确定性是无法完全避免的（uncertainty is unavoidable）。他们无法准确了解每个客户端如何使用 API（cannot know exactly how every client uses the API），有些客户端可能存在未记录的依赖或异常行为（undocumented dependencies or unusual behaviors）。他们能做的就是"
+                  },
+                  {
+                    "type": "term",
+                    "text": "minimize surprises",
+                    "termId": "c1_t9",
+                    "meaning": "尽量减少意外情况",
+                    "sentence": "The best they can do is minimize surprises and provide clear communication."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并提供清晰的沟通（provide clear communication）。"
+                  }
+                ],
+                "original": "Throughout the process, the team recognizes that uncertainty is unavoidable. They cannot know exactly how every client uses the API. Some may have undocumented dependencies or unusual behaviors. The best they can do is minimize surprises and provide clear communication."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Sara 建议建立变更日志和 API 更新邮件列表，这样合作方可以及时了解即将发生的变更。团队还同意"
+                  },
+                  {
+                    "type": "term",
+                    "text": "adopt a more formal process for deprecating fields",
+                    "termId": "c1_t10",
+                    "meaning": "采用更正式的字段弃用流程",
+                    "sentence": "The team also agrees to adopt a more formal process for deprecating fields."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。字段不会立刻移除，而是先标记为弃用，并提供移除时间表，让客户端有时间调整。"
+                  }
+                ],
+                "original": "Sara suggests creating a change log and a mailing list for API updates. This way, partners can stay informed about upcoming changes. The team also agrees to adopt a more formal process for deprecating fields. Instead of removing fields immediately, they will mark them as deprecated and provide a timeline for removal. This gives clients time to adjust."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还讨论了为 API 采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "semantic versioning",
+                    "termId": "c1_t11",
+                    "meaning": "语义化版本控制",
+                    "sentence": "The team also discusses adopting semantic versioning for the API."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，这样可以明确何时引入了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "breaking changes",
+                    "termId": "c1_t12",
+                    "meaning": "破坏性变更",
+                    "sentence": "This would make it clear when breaking changes are introduced."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但他们也意识到，仅靠版本控制无法解决所有问题。有些客户端升级很慢，甚至可能永远不会升级。团队必须在合理时间内继续支持旧版本。"
+                  }
+                ],
+                "original": "The team also discusses adopting semantic versioning for the API. This would make it clear when breaking changes are introduced. However, they realize that versioning alone does not solve all problems. Clients may still be slow to migrate, and some may never upgrade. The team must continue to support old versions for a reasonable period."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 总结与经验教训"
+                  }
+                ],
+                "original": "## Takeaways and Lessons Learned"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "会议结束时，团队反思了他们的收获。API 的演进是一项需要技术能力、清晰沟通和用户同理心的复杂任务。没有唯一的正确答案，每一次变更都涉及"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c1_t1",
+                    "meaning": "权衡；在不同优缺点之间做出取舍",
+                    "sentence": "There is no single right answer, and every change involves trade-offs."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队一致同意要"
+                  },
+                  {
+                    "type": "term",
+                    "text": "document their decisions",
+                    "termId": "c1_t13",
+                    "meaning": "记录决策",
+                    "sentence": "The team agrees to document their decisions and review them regularly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "并定期回顾。"
+                  }
+                ],
+                "original": "As the meeting ends, the team reflects on what they have learned. Evolving an API is a complex task that requires technical skill, clear communication, and empathy for users. There is no single right answer, and every change involves trade-offs. The team agrees to document their decisions and review them regularly."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们也意识到"
+                  },
+                  {
+                    "type": "term",
+                    "text": "building trust",
+                    "termId": "c2_t1",
+                    "meaning": "建立信任",
+                    "sentence": "They also recognize the importance of building trust with their partners."
+                  },
+                  {
+                    "type": "text",
+                    "text": "与合作伙伴的重要性。通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "being transparent about changes",
+                    "termId": "c2_t2",
+                    "meaning": "对变更保持透明",
+                    "sentence": "By being transparent about changes and offering support, they can reduce the risk of surprises and build stronger relationships."
+                  },
+                  {
+                    "type": "text",
+                    "text": "并提供支持，可以减少意外风险并促进关系更加稳固。团队承诺"
+                  },
+                  {
+                    "type": "term",
+                    "text": "regular communication",
+                    "termId": "c2_t3",
+                    "meaning": "定期沟通",
+                    "sentence": "The team commits to regular communication, clear documentation, and careful planning for future changes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、清晰文档，并对未来的变更进行周密规划。"
+                  }
+                ],
+                "original": "They also recognize the importance of building trust with their partners. By being transparent about changes and offering support, they can reduce the risk of surprises and build stronger relationships. The team commits to regular communication, clear documentation, and careful planning for future changes."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，BluePeak Technologies 团队"
+                  },
+                  {
+                    "type": "term",
+                    "text": "finds a path forward that balances innovation with stability",
+                    "termId": "c2_t4",
+                    "meaning": "找到兼顾创新与稳定的发展道路",
+                    "sentence": "In the end, the team at BluePeak Technologies finds a path forward that balances innovation with stability."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们明白，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "uncertainty will always be part of the process",
+                    "termId": "c2_t5",
+                    "meaning": "不确定性始终是过程的一部分",
+                    "sentence": "They know that uncertainty will always be part of the process, but by working together and listening to their users, they can evolve their API without causing unnecessary disruption."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但通过合作和倾听用户意见，可以"
+                  },
+                  {
+                    "type": "term",
+                    "text": "evolve their API without causing unnecessary disruption",
+                    "termId": "c2_t6",
+                    "meaning": "在不造成不必要干扰的情况下演进 API",
+                    "sentence": "They know that uncertainty will always be part of the process, but by working together and listening to their users, they can evolve their API without causing unnecessary disruption."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这段经历将指导公司未来的决策，帮助他们的 API 持续应对新挑战。"
+                  }
+                ],
+                "original": "In the end, the team at BluePeak Technologies finds a path forward that balances innovation with stability. They know that uncertainty will always be part of the process, but by working together and listening to their users, they can evolve their API without causing unnecessary disruption. This experience will guide their decisions as the company continues to grow and their API evolves to meet new challenges."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "key takeaway",
+                    "termId": "c2_t7",
+                    "meaning": "主要收获；关键结论",
+                    "sentence": "The key takeaway is that evolving an API is not just a technical problem."
+                  },
+                  {
+                    "type": "text",
+                    "text": "是，API 的演进不仅仅是一个技术问题。这同样关乎"
+                  },
+                  {
+                    "type": "term",
+                    "text": "understanding and managing the expectations",
+                    "termId": "c2_t8",
+                    "meaning": "理解并管理期望",
+                    "sentence": "It is also about understanding and managing the expectations of those who depend on your service."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。通过兼顾企业和合作伙伴的需求，并保持开放沟通，团队可以在让所有人受益的同时，最大程度减少意外。"
+                  }
+                ],
+                "original": "The key takeaway is that evolving an API is not just a technical problem. It is also about understanding and managing the expectations of those who depend on your service. By considering the needs of both the business and its partners, and by communicating openly, teams can make changes that benefit everyone while minimizing surprises."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://semver.org/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://semver.org/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-20T00:17:43.522Z",
+            "completionIds": [
+              "chatcmpl-Ewyu2HpbNFfCydUSMhd7NnzikeYCm",
+              "chatcmpl-EwyuH6dA2WtcUbzRkIxTbfGp4cxpS"
+            ],
+            "inputTokens": 12735,
+            "outputTokens": 4502
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 5,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "openai",
+          "model": "gpt-4.1-2025-04-14",
+          "completedAt": "2026-12-20T00:17:44.241Z",
+          "completionIds": [
+            "chatcmpl-EwyuN9EsF4dvcQsabALcejibA8Tq9"
+          ],
+          "inputTokens": 5838,
+          "outputTokens": 23
+        }
+      }
+    }
+  ]
+}
