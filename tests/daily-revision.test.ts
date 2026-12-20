@@ -67,6 +67,39 @@ function completion(value: unknown) {
 }
 
 describe("bounded daily editorial revisions", () => {
+  it("allows for residual English on a density retry without crossing the floor", () => {
+    const counts = [26, 16, 16, 16, 14, 13, 12, 11, 10, 10, 10, 10, 9, 6];
+    const markdown = counts.map(() => "word ".repeat(50).trim()).join("\n\n");
+    const draft = candidate();
+    draft.paragraphs = parseSource(markdown).map((b, i) => ({
+      ...draft.paragraphs[0],
+      id: b.id,
+      segments: [{ type: "text", text: "word ".repeat(counts[i]) }],
+    }));
+    expect(learningEnglishWords(draft, markdown)).toBe(179);
+    function plannedCut(feedback?: string, floor = 20) {
+      return planRetentionParagraphs(
+        markdown,
+        draft,
+        -79,
+        true,
+        179 - floor,
+        feedback,
+      ).reduce(
+        (n, p) =>
+          n +
+          ("maximumEnglishWords" in p
+            ? p.currentEnglishWords - p.maximumEnglishWords
+            : 0),
+        0,
+      );
+    }
+    expect(plannedCut()).toBe(87);
+    expect(plannedCut("Invalid structured output")).toBe(87);
+    expect(plannedCut("The revised 115 English words must be within 20–100.")).toBe(102);
+    expect(plannedCut("The revised 115 English words must be within 90–100.", 90)).toBe(89);
+  });
+
   it("plans the 176 → 100 word repair without relying on eight partial rewrites", () => {
     const counts = [
       6, 11, 13, 21, 6, 13, 9, 9, 21, 5, 5, 6, 5, 9, 12, 6, 2, 7, 8, 2,
