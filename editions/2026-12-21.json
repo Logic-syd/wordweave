@@ -1,0 +1,2828 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-21",
+  "publishedAt": "2026-12-21T00:53:19.511Z",
+  "articles": [
+    {
+      "id": "sample-daily-2026-12-21-2",
+      "title": "理解对话框打开和关闭时的键盘焦点管理",
+      "topic": "Understanding keyboard focus when a dialog opens and closes",
+      "sourceText": "## A New Feature at Blueberry Tech\n\nBlueberry Tech is a mid-sized software company that builds web applications for small businesses. The product team recently decided to add a new feature: a modal dialog for editing user profiles. The dialog should open when a user clicks the “Edit Profile” button and close when the user saves or cancels. The team wants the dialog to be accessible, especially for users who rely on keyboard navigation.\n\nThe developers, led by Anna, know that keyboard focus is important for accessibility. However, they are unsure about the best way to manage focus when the dialog opens and closes. They want to avoid confusing users or creating barriers for people who do not use a mouse. Anna volunteers to investigate and propose a solution.\n\n## Why Keyboard Focus Matters\n\nAnna starts by considering why keyboard focus is so important. In web applications, keyboard users move between interactive elements using the Tab key. When a dialog appears, keyboard users expect to interact with it immediately. If the focus does not move into the dialog, users might continue tabbing through elements behind the dialog, which can be confusing and even dangerous if they accidentally trigger unwanted actions.\n\nWhen the dialog closes, users expect the focus to return to where it was before. If the focus jumps somewhere unexpected, users may lose their place. This can be especially frustrating for people using screen readers or other assistive technology. Anna realizes that managing focus is not just a technical detail—it is essential for usability and accessibility.\n\n## Common Approaches and Their Trade-offs\n\nAnna reviews some common approaches to focus management. The simplest way is to do nothing, letting the browser handle focus naturally. However, this often leads to problems: the focus might stay on the button that opened the dialog, or even move behind the dialog. This can trap keyboard users or make them interact with hidden elements.\n\nAnother approach is to set focus to the dialog container when it opens. This brings keyboard users into the dialog, but it is not always ideal. If the dialog contains a form, users may expect to start typing immediately. Setting focus to the first input field may be better. However, if the dialog has a close button or other important controls, focusing those might be more helpful. Anna sees that there is no single answer; the best choice depends on the dialog’s content and purpose.\n\nFocus trapping is another common technique. This means keeping the keyboard focus inside the dialog while it is open. When users press Tab or Shift+Tab, focus cycles through the dialog’s interactive elements. This prevents users from accidentally tabbing out of the dialog and interacting with the background page. However, implementing focus trapping can be tricky, especially if the dialog contains complex or dynamic content.\n\n## Investigating the Current Implementation\n\nAnna inspects the current implementation of the profile edit dialog. When the dialog opens, the focus remains on the “Edit Profile” button. If Anna presses Tab, focus moves to the next element on the page, which is outside the dialog. This means keyboard users can tab behind the dialog and even interact with elements that are visually obscured.\n\nWhen the dialog closes, the focus does not return to the “Edit Profile” button. Instead, it jumps to the top of the page. This is confusing, especially if the user was halfway down the page before opening the dialog. Anna realizes that both of these behaviors could make the application difficult to use for people who rely on the keyboard.\n\nAnna tries using the browser’s built-in focus methods to set focus to the dialog container when it opens. This works, but now the screen reader announces the dialog itself, not the first form field. Users must press Tab to reach the first input, which is not ideal. Anna wonders if it would be better to focus the first input field instead.\n\nShe also tests what happens if the dialog is closed using the Escape key or a cancel button. In both cases, the focus jumps to the top of the page. Anna notes that this breaks the user’s flow and makes it hard to continue working.\n\n## Deciding on a Focus Management Strategy\n\nAnna discusses her findings with the team. They agree that when the dialog opens, focus should move to the first interactive element inside the dialog. In this case, that is the “Full Name” input field. This allows users to start editing immediately without extra keystrokes. If the dialog is used for something else in the future, the team will review which element should receive focus first.\n\nThe team also decides to trap focus inside the dialog while it is open. This prevents users from tabbing to elements behind the dialog. Anna suggests using a simple script that cycles focus within the dialog’s interactive elements. She warns that this can be tricky if the dialog’s content changes dynamically, so the script should be robust and easy to maintain.\n\nWhen the dialog closes, the team agrees that focus should return to the “Edit Profile” button. This is where the user started, and it allows them to continue working without losing their place. Anna notes that this requires saving a reference to the button before opening the dialog, so the script can restore focus later.\n\nThe team considers some edge cases. For example, what if the dialog is opened by a keyboard shortcut instead of a button? In that case, the focus should return to whatever element was focused before the dialog opened. Anna documents this requirement so that future changes will not break the focus management.\n\n## Limitations and Uncertainties\n\nAnna knows that focus management is not always straightforward. Different browsers and assistive technologies may behave differently. For example, some screen readers may announce the dialog’s title or content when focus moves into it, while others may not. Testing with real users is the only way to be sure the experience is good for everyone.\n\nAnna also notes that focus management can be affected by how the dialog is implemented. If the dialog is rendered with a portal or outside the main DOM tree, focus scripts may need to account for this. If the dialog contains nested dialogs or popovers, managing focus can become even more complex.\n\nThere is also the question of timing. If the dialog’s content loads asynchronously, setting focus too early may not work. Anna suggests waiting until the dialog is fully rendered before moving focus. She adds that developers should avoid using setTimeout hacks unless there is no better option.\n\nFinally, Anna points out that focus management is only one part of accessibility. The dialog should also have proper ARIA roles, labels, and keyboard shortcuts. The team agrees to review these aspects as part of their accessibility checklist.\n\n## Key Takeaways for Developers\n\nAnna’s investigation leads to several useful lessons for the team. First, managing keyboard focus is essential for accessible dialogs. Developers should move focus into the dialog when it opens, trap focus while it is open, and restore focus when it closes. The specific element to focus depends on the dialog’s purpose and content.\n\nSecond, focus management has trade-offs and limitations. Developers must consider edge cases, browser differences, and dynamic content. Testing with real users and assistive technology is important to catch problems that may not appear in development.\n\nThird, focus management should be part of a broader accessibility strategy. Proper roles, labels, and keyboard support are all necessary for a good user experience. Anna’s work helps the team make their application more usable for everyone, not just mouse users.\n\nIn the end, Anna’s careful investigation and practical approach help Blueberry Tech deliver a feature that works well for all users. The team learns that accessibility is not just about following rules—it is about understanding users’ needs and making thoughtful decisions at every step.\n\nFurther reading: [Official documentation](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).",
+      "references": [
+        "https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/"
+      ],
+      "sourceProcessing": {
+        "provider": "openai",
+        "model": "gpt-4.1-2025-04-14",
+        "completedAt": "2026-12-21T00:51:42.877Z",
+        "completionIds": [
+          "chatcmpl-ExLua6lTSTZIW04hw6LsC7FX0D1VY",
+          "chatcmpl-ExLug9AQhEOwXzY5WRleUWNdmA8Jf"
+        ],
+        "inputTokens": 779,
+        "outputTokens": 2832
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "开发者的无障碍对话框焦点管理实践要点",
+            "terms": [
+              {
+                "id": "c0_t3",
+                "lemma": "manage focus",
+                "partOfSpeech": "verb",
+                "meaning": "控制界面元素的键盘焦点位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指开发者通过代码指定当前活动元素，确保用户操作流畅。",
+                "example": "However, they are unsure about the best way to manage focus when the dialog opens and closes.",
+                "exampleTranslation": "然而，他们不确定在对话框打开和关闭时如何最佳地管理焦点。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "assistive technology",
+                "partOfSpeech": "noun",
+                "meaning": "辅助技术，帮助残障人士访问和操作数字内容的工具",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "如屏幕阅读器等，帮助视障或行动不便者使用网页和应用。",
+                "example": "This can be especially frustrating for people using screen readers or other assistive technology.",
+                "exampleTranslation": "这对使用屏幕阅读器或其他辅助技术的人来说尤其令人沮丧。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "interactive elements",
+                "partOfSpeech": "noun",
+                "meaning": "网页或应用中可交互的元素，如按钮、输入框等",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户可以点击、输入或操作的界面组件。",
+                "example": "In web applications, keyboard users move between interactive elements using the Tab key.",
+                "exampleTranslation": "在网页应用中，键盘用户通过Tab键在可交互元素间移动。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "edge cases",
+                "partOfSpeech": "noun",
+                "meaning": "边界情况，特殊场景",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在常规流程外，可能出现但不常见的特殊使用场景或异常情况。",
+                "example": "The team considers some edge cases.",
+                "exampleTranslation": "团队还考虑了一些边界情况。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "focus management",
+                "partOfSpeech": "noun",
+                "meaning": "焦点管理",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在界面开发中，合理控制键盘焦点的流转，提升可访问性和用户体验。",
+                "example": "Anna knows that focus management is not always straightforward.",
+                "exampleTranslation": "Anna 知道焦点管理并不总是简单直接的。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "ARIA roles",
+                "partOfSpeech": "noun",
+                "meaning": "ARIA 角色，指无障碍富互联网应用规范中定义的元素语义角色。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于为辅助技术（如屏幕阅读器）提供元素的语义信息，提升可访问性。",
+                "example": "The dialog should also have proper ARIA roles, labels, and keyboard shortcuts.",
+                "exampleTranslation": "对话框还应具备正确的 ARIA 角色、标签和键盘快捷键。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "keyboard focus",
+                "partOfSpeech": "noun",
+                "meaning": "键盘焦点，指当前通过键盘操作可以激活或操作的界面元素。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在无障碍开发中，确保用户能用键盘顺畅导航是基本要求。",
+                "example": "First, managing keyboard focus is essential for accessible dialogs.",
+                "exampleTranslation": "首先，管理键盘焦点对于无障碍对话框至关重要。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "trap focus",
+                "partOfSpeech": "verb",
+                "meaning": "锁定焦点，指在对话框打开时将键盘焦点限制在对话框内部。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "防止用户通过 Tab 键将焦点移出对话框，确保交互安全和一致性。",
+                "example": "Developers should move focus into the dialog when it opens, trap focus while it is open, and restore focus when it closes.",
+                "exampleTranslation": "开发者应在对话框打开时将焦点移入，打开期间锁定焦点，关闭时恢复焦点。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "edge cases",
+                "partOfSpeech": "noun",
+                "meaning": "边缘情况，指极端或不常见但可能出现的问题场景。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在开发和测试中，考虑所有可能的特殊情况有助于提升系统健壮性。",
+                "example": "Developers must consider edge cases, browser differences, and dynamic content.",
+                "exampleTranslation": "开发者必须考虑边缘情况、浏览器差异和动态内容。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t10",
+                "lemma": "assistive technology",
+                "partOfSpeech": "noun",
+                "meaning": "辅助技术，指帮助残障人士使用计算机的工具，如屏幕阅读器。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "包括屏幕阅读器、放大器、语音输入等，为无障碍提供支持。",
+                "example": "Testing with real users and assistive technology is important to catch problems that may not appear in development.",
+                "exampleTranslation": "用真实用户和辅助技术测试有助于发现开发中未出现的问题。",
+                "category": "technical"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## Blueberry Tech 推出新功能"
+                  }
+                ],
+                "original": "## A New Feature at Blueberry Tech"
+              },
+              {
+                "id": "p0002",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Blueberry Tech 是一家中型软件公司，专为小型企业开发网页应用。产品团队最近决定新增一个功能：用于编辑用户资料的模态对话框。当用户点击“编辑资料”按钮时，对话框应弹出，并在用户保存或取消时关闭。团队希望该对话框具备无障碍性，尤其是为依赖键盘操作的用户考虑。"
+                  }
+                ],
+                "original": "Blueberry Tech is a mid-sized software company that builds web applications for small businesses. The product team recently decided to add a new feature: a modal dialog for editing user profiles. The dialog should open when a user clicks the “Edit Profile” button and close when the user saves or cancels. The team wants the dialog to be accessible, especially for users who rely on keyboard navigation."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发团队由 Anna 带领，大家都知道键盘焦点对于无障碍设计非常重要。然而，他们不确定在对话框打开和关闭时如何最佳地"
+                  },
+                  {
+                    "type": "term",
+                    "text": "manage focus",
+                    "termId": "c0_t3",
+                    "meaning": "控制界面元素的键盘焦点位置",
+                    "sentence": "However, they are unsure about the best way to manage focus when the dialog opens and closes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们希望避免让用户感到困惑，或为不使用鼠标的人设置障碍。Anna 主动提出要调查并提出解决方案。"
+                  }
+                ],
+                "original": "The developers, led by Anna, know that keyboard focus is important for accessibility. However, they are unsure about the best way to manage focus when the dialog opens and closes. They want to avoid confusing users or creating barriers for people who do not use a mouse. Anna volunteers to investigate and propose a solution."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 为什么键盘焦点很重要"
+                  }
+                ],
+                "original": "## Why Keyboard Focus Matters"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 首先思考了为何键盘焦点如此重要。在网页应用中，键盘用户通常通过 Tab 键在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "interactive elements",
+                    "termId": "c0_t6",
+                    "meaning": "网页或应用中可交互的元素，如按钮、输入框等",
+                    "sentence": "In web applications, keyboard users move between interactive elements using the Tab key."
+                  },
+                  {
+                    "type": "text",
+                    "text": "之间移动。当对话框弹出时，键盘用户期望能立即与其交互。如果焦点没有自动移入对话框，用户可能会继续在对话框后面的元素之间切换，这不仅令人困惑，还可能导致误操作。"
+                  }
+                ],
+                "original": "Anna starts by considering why keyboard focus is so important. In web applications, keyboard users move between interactive elements using the Tab key. When a dialog appears, keyboard users expect to interact with it immediately. If the focus does not move into the dialog, users might continue tabbing through elements behind the dialog, which can be confusing and even dangerous if they accidentally trigger unwanted actions."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当对话框关闭时，用户希望焦点能回到原来的位置。如果焦点跳转到意料之外的地方，用户可能会迷失方向。这对使用屏幕阅读器或其他"
+                  },
+                  {
+                    "type": "term",
+                    "text": "assistive technology",
+                    "termId": "c0_t4",
+                    "meaning": "辅助技术，帮助残障人士访问和操作数字内容的工具",
+                    "sentence": "This can be especially frustrating for people using screen readers or other assistive technology."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的人来说尤其令人沮丧。Anna 意识到，管理焦点不仅是技术细节，更是可用性和无障碍的关键。"
+                  }
+                ],
+                "original": "When the dialog closes, users expect the focus to return to where it was before. If the focus jumps somewhere unexpected, users may lose their place. This can be especially frustrating for people using screen readers or other assistive technology. Anna realizes that managing focus is not just a technical detail—it is essential for usability and accessibility."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 常见方法及其权衡"
+                  }
+                ],
+                "original": "## Common Approaches and Their Trade-offs"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 回顾了一些常见的焦点管理方法。最简单的做法是什么都不做，让浏览器自然处理焦点。但这样往往会导致问题：焦点可能停留在打开对话框的按钮上，甚至移到对话框后面。这会让键盘用户被困住，或误操作隐藏的元素。"
+                  }
+                ],
+                "original": "Anna reviews some common approaches to focus management. The simplest way is to do nothing, letting the browser handle focus naturally. However, this often leads to problems: the focus might stay on the button that opened the dialog, or even move behind the dialog. This can trap keyboard users or make them interact with hidden elements."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种方法是在对话框打开时将焦点设置到对话框容器。这样可以让键盘用户进入对话框，但并不总是理想选择。如果对话框包含表单，用户可能希望立即开始输入，此时将焦点设置到第一个输入框可能更好。但如果对话框有关闭按钮或其他重要控制项，优先聚焦这些元素可能更合适。Anna 发现，没有唯一的答案，最佳选择取决于对话框的内容和用途。"
+                  }
+                ],
+                "original": "Another approach is to set focus to the dialog container when it opens. This brings keyboard users into the dialog, but it is not always ideal. If the dialog contains a form, users may expect to start typing immediately. Setting focus to the first input field may be better. However, if the dialog has a close button or other important controls, focusing those might be more helpful. Anna sees that there is no single answer; the best choice depends on the dialog’s content and purpose."
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "焦点锁定也是一种常见技术。它的含义是在对话框打开时，键盘焦点只能停留在对话框内部。当用户按 Tab 或 Shift+Tab 时，焦点会在对话框的可交互元素间循环，防止用户意外跳出对话框并操作背景页面。不过，如果对话框内容复杂或动态，实现焦点锁定会比较棘手。"
+                  }
+                ],
+                "original": "Focus trapping is another common technique. This means keeping the keyboard focus inside the dialog while it is open. When users press Tab or Shift+Tab, focus cycles through the dialog’s interactive elements. This prevents users from accidentally tabbing out of the dialog and interacting with the background page. However, implementing focus trapping can be tricky, especially if the dialog contains complex or dynamic content."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查当前实现"
+                  }
+                ],
+                "original": "## Investigating the Current Implementation"
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 检查了个人资料编辑对话框的当前实现。当对话框打开时，焦点仍然停留在“编辑资料”按钮。如果 Anna 按下 Tab 键，焦点会移动到页面下一个元素，而这个元素位于对话框之外。这意味着键盘用户可以通过 Tab 键跳到对话框后面，甚至与被遮挡的页面元素交互。"
+                  }
+                ],
+                "original": "Anna inspects the current implementation of the profile edit dialog. When the dialog opens, the focus remains on the “Edit Profile” button. If Anna presses Tab, focus moves to the next element on the page, which is outside the dialog. This means keyboard users can tab behind the dialog and even interact with elements that are visually obscured."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当对话框关闭时，焦点不会回到“编辑资料”按钮，而是跳到页面顶部。如果用户在打开对话框前正浏览到页面中部，这种行为会让人困惑。Anna 意识到，这两种表现都可能让依赖键盘操作的人难以使用应用。"
+                  }
+                ],
+                "original": "When the dialog closes, the focus does not return to the “Edit Profile” button. Instead, it jumps to the top of the page. This is confusing, especially if the user was halfway down the page before opening the dialog. Anna realizes that both of these behaviors could make the application difficult to use for people who rely on the keyboard."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 尝试用浏览器内置的焦点方法，在对话框打开时将焦点设置到对话框容器。这样做虽然有效，但屏幕阅读器会朗读整个对话框，而不是第一个表单字段。用户还需要按 Tab 才能进入第一个输入框，这并不理想。Anna 开始思考，是否应该直接将焦点放在第一个输入字段上。"
+                  }
+                ],
+                "original": "Anna tries using the browser’s built-in focus methods to set focus to the dialog container when it opens. This works, but now the screen reader announces the dialog itself, not the first form field. Users must press Tab to reach the first input, which is not ideal. Anna wonders if it would be better to focus the first input field instead."
+              },
+              {
+                "id": "p0015",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "她还测试了用 Escape 键或取消按钮关闭对话框的情况。无论哪种方式，焦点都会跳到页面顶部。Anna 指出，这会打断用户的操作流程，让他们难以继续工作。"
+                  }
+                ],
+                "original": "She also tests what happens if the dialog is closed using the Escape key or a cancel button. In both cases, the focus jumps to the top of the page. Anna notes that this breaks the user’s flow and makes it hard to continue working."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 决定焦点管理策略"
+                  }
+                ],
+                "original": "## Deciding on a Focus Management Strategy"
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 与团队讨论了她的发现。他们一致认为，对话框打开时，焦点应移动到对话框内第一个可交互元素。本例中就是“全名”输入框。这样用户无需额外按键即可立即开始编辑。如果将来对话框用于其他功能，团队会重新评估优先获取焦点的元素。"
+                  }
+                ],
+                "original": "Anna discusses her findings with the team. They agree that when the dialog opens, focus should move to the first interactive element inside the dialog. In this case, that is the “Full Name” input field. This allows users to start editing immediately without extra keystrokes. If the dialog is used for something else in the future, the team will review which element should receive focus first."
+              },
+              {
+                "id": "p0018",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还决定在对话框打开时将焦点限制在对话框内部，防止用户通过 Tab 键跳到对话框后面的元素。Anna 建议用一个简单脚本，在对话框的可交互元素间循环切换焦点。她提醒，如果对话框内容动态变化，实现会有难度，因此脚本应当健壮且易于维护。"
+                  }
+                ],
+                "original": "The team also decides to trap focus inside the dialog while it is open. This prevents users from tabbing to elements behind the dialog. Anna suggests using a simple script that cycles focus within the dialog’s interactive elements. She warns that this can be tricky if the dialog’s content changes dynamically, so the script should be robust and easy to maintain."
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当对话框关闭时，团队一致认为应将焦点恢复到“编辑资料”按钮。这是用户的起始位置，有助于他们继续操作而不丢失进度。Anna 指出，这需要在打开对话框前保存按钮的引用，以便脚本之后能恢复焦点。"
+                  }
+                ],
+                "original": "When the dialog closes, the team agrees that focus should return to the “Edit Profile” button. This is where the user started, and it allows them to continue working without losing their place. Anna notes that this requires saving a reference to the button before opening the dialog, so the script can restore focus later."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑了一些"
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c1_t8",
+                    "meaning": "边界情况，特殊场景",
+                    "sentence": "The team considers some edge cases."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。例如，如果对话框是通过键盘快捷键而非按钮打开的，那么焦点应恢复到对话框打开前的元素。Anna 将这一需求记录下来，确保后续修改不会破坏焦点管理。"
+                  }
+                ],
+                "original": "The team considers some edge cases. For example, what if the dialog is opened by a keyboard shortcut instead of a button? In that case, the focus should return to whatever element was focused before the dialog opened. Anna documents this requirement so that future changes will not break the focus management."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 局限性与不确定性"
+                  }
+                ],
+                "original": "## Limitations and Uncertainties"
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 知道"
+                  },
+                  {
+                    "type": "term",
+                    "text": "focus management",
+                    "termId": "c1_t9",
+                    "meaning": "焦点管理",
+                    "sentence": "Anna knows that focus management is not always straightforward."
+                  },
+                  {
+                    "type": "text",
+                    "text": "并不总是简单直接。不同浏览器和辅助技术的表现可能不同。例如，有些屏幕阅读器在焦点进入对话框时会朗读标题或内容，有些则不会。只有通过真实用户测试，才能确保每个人的体验都足够好。"
+                  }
+                ],
+                "original": "Anna knows that focus management is not always straightforward. Different browsers and assistive technologies may behave differently. For example, some screen readers may announce the dialog’s title or content when focus moves into it, while others may not. Testing with real users is the only way to be sure the experience is good for everyone."
+              },
+              {
+                "id": "p0023",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 还指出，焦点管理会受到对话框实现方式的影响。如果对话框通过 portal 或主 DOM 树外部渲染，焦点脚本可能需要特别处理。此外，如果对话框内部包含嵌套的对话框或弹出层，焦点管理会更加复杂。"
+                  }
+                ],
+                "original": "Anna also notes that focus management can be affected by how the dialog is implemented. If the dialog is rendered with a portal or outside the main DOM tree, focus scripts may need to account for this. If the dialog contains nested dialogs or popovers, managing focus can become even more complex."
+              },
+              {
+                "id": "p0024",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "此外，还需要考虑时机问题。如果对话框内容是异步加载的，过早设置焦点可能无效。Anna 建议应等到对话框完全渲染后再移动焦点。她还补充说，开发者应避免使用 setTimeout 小技巧，除非没有更好的办法。"
+                  }
+                ],
+                "original": "There is also the question of timing. If the dialog’s content loads asynchronously, setting focus too early may not work. Anna suggests waiting until the dialog is fully rendered before moving focus. She adds that developers should avoid using setTimeout hacks unless there is no better option."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，Anna 指出，焦点管理只是无障碍性的一个方面。对话框还应具备正确的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "ARIA roles",
+                    "termId": "c2_t6",
+                    "meaning": "ARIA 角色，指无障碍富互联网应用规范中定义的元素语义角色。",
+                    "sentence": "The dialog should also have proper ARIA roles, labels, and keyboard shortcuts."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、标签和键盘快捷键。团队同意将这些内容纳入他们的无障碍检查清单。"
+                  }
+                ],
+                "original": "Finally, Anna points out that focus management is only one part of accessibility. The dialog should also have proper ARIA roles, labels, and keyboard shortcuts. The team agrees to review these aspects as part of their accessibility checklist."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 开发者要点"
+                  }
+                ],
+                "original": "## Key Takeaways for Developers"
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 的调研为团队带来了多项实用经验。首先，管理"
+                  },
+                  {
+                    "type": "term",
+                    "text": "keyboard focus",
+                    "termId": "c2_t7",
+                    "meaning": "键盘焦点，指当前通过键盘操作可以激活或操作的界面元素。",
+                    "sentence": "First, managing keyboard focus is essential for accessible dialogs."
+                  },
+                  {
+                    "type": "text",
+                    "text": "对于无障碍对话框至关重要。开发者应在对话框打开时将焦点移入，打开期间"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trap focus",
+                    "termId": "c2_t8",
+                    "meaning": "锁定焦点，指在对话框打开时将键盘焦点限制在对话框内部。",
+                    "sentence": "Developers should move focus into the dialog when it opens, trap focus while it is open, and restore focus when it closes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，关闭时恢复焦点。具体应聚焦于哪个元素，则取决于对话框的用途和内容。"
+                  }
+                ],
+                "original": "Anna’s investigation leads to several useful lessons for the team. First, managing keyboard focus is essential for accessible dialogs. Developers should move focus into the dialog when it opens, trap focus while it is open, and restore focus when it closes. The specific element to focus depends on the dialog’s purpose and content."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "其次，焦点管理存在权衡和局限。开发者必须考虑"
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c2_t9",
+                    "meaning": "边缘情况，指极端或不常见但可能出现的问题场景。",
+                    "sentence": "Developers must consider edge cases, browser differences, and dynamic content."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、浏览器差异和动态内容。通过真实用户和"
+                  },
+                  {
+                    "type": "term",
+                    "text": "assistive technology",
+                    "termId": "c2_t10",
+                    "meaning": "辅助技术，指帮助残障人士使用计算机的工具，如屏幕阅读器。",
+                    "sentence": "Testing with real users and assistive technology is important to catch problems that may not appear in development."
+                  },
+                  {
+                    "type": "text",
+                    "text": "测试，有助于发现开发阶段未暴露的问题。"
+                  }
+                ],
+                "original": "Second, focus management has trade-offs and limitations. Developers must consider edge cases, browser differences, and dynamic content. Testing with real users and assistive technology is important to catch problems that may not appear in development."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三，焦点管理应作为更广泛无障碍策略的一部分。正确的角色、标签和键盘支持都是良好用户体验的必要条件。Anna 的工作帮助团队让应用对所有用户都更友好，而不仅仅是鼠标用户。"
+                  }
+                ],
+                "original": "Third, focus management should be part of a broader accessibility strategy. Proper roles, labels, and keyboard support are all necessary for a good user experience. Anna’s work helps the team make their application more usable for everyone, not just mouse users."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，Anna 的细致调研和务实方法帮助 Blueberry Tech 推出了对所有用户都友好的功能。团队也认识到，无障碍不仅仅是遵守规则，更是理解用户需求，并在每一步做出有意义的决策。"
+                  }
+                ],
+                "original": "In the end, Anna’s careful investigation and practical approach help Blueberry Tech deliver a feature that works well for all users. The team learns that accessibility is not just about following rules—it is about understanding users’ needs and making thoughtful decisions at every step."
+              },
+              {
+                "id": "p0031",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-21T00:53:18.135Z",
+            "completionIds": [
+              "chatcmpl-ExLvdIDmzDRLtXQubpGB1hwD6dTjm",
+              "chatcmpl-ExLw8pjsCaMUicTFyjR5YhIeNMtxj",
+              "chatcmpl-ExLwHQ0QA1QPyIpdsrCaxx4x8z7yV"
+            ],
+            "inputTokens": 22760,
+            "outputTokens": 5944
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "开发者的无障碍对话框焦点管理实践要点",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "modal dialog",
+                "partOfSpeech": "noun",
+                "meaning": "模态对话框，用户操作时会阻止与主页面的其他交互",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指网页或应用中弹出的对话框，用户必须处理对话框内容后才能返回主页面。",
+                "example": "The product team recently decided to add a new feature: a modal dialog for editing user profiles.",
+                "exampleTranslation": "产品团队最近决定新增一个功能：用于编辑用户资料的模态对话框。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "keyboard navigation",
+                "partOfSpeech": "noun",
+                "meaning": "使用键盘（如Tab键）在界面元素间导航的方式",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户通过键盘而非鼠标在网页或应用中移动和操作。",
+                "example": "The team wants the dialog to be accessible, especially for users who rely on keyboard navigation.",
+                "exampleTranslation": "团队希望该对话框具备无障碍性，尤其是为依赖键盘导航的用户考虑。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "manage focus",
+                "partOfSpeech": "verb",
+                "meaning": "控制界面元素的键盘焦点位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指开发者通过代码指定当前活动元素，确保用户操作流畅。",
+                "example": "However, they are unsure about the best way to manage focus when the dialog opens and closes.",
+                "exampleTranslation": "然而，他们不确定在对话框打开和关闭时如何最佳地管理焦点。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "assistive technology",
+                "partOfSpeech": "noun",
+                "meaning": "辅助技术，帮助残障人士访问和操作数字内容的工具",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "如屏幕阅读器等，帮助视障或行动不便者使用网页和应用。",
+                "example": "This can be especially frustrating for people using screen readers or other assistive technology.",
+                "exampleTranslation": "这对使用屏幕阅读器或其他辅助技术的人来说尤其令人沮丧。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "focus trapping",
+                "partOfSpeech": "noun",
+                "meaning": "焦点锁定，限制键盘焦点只能在对话框内循环",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "确保对话框打开时，Tab键只能在对话框元素间切换，不能跳出到背景页面。",
+                "example": "Focus trapping is another common technique.",
+                "exampleTranslation": "焦点锁定是另一种常见技术。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "interactive elements",
+                "partOfSpeech": "noun",
+                "meaning": "网页或应用中可交互的元素，如按钮、输入框等",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户可以点击、输入或操作的界面组件。",
+                "example": "In web applications, keyboard users move between interactive elements using the Tab key.",
+                "exampleTranslation": "在网页应用中，键盘用户通过Tab键在可交互元素间移动。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "current implementation",
+                "partOfSpeech": "noun",
+                "meaning": "当前的实现方式或代码结构",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指目前产品或功能的具体实现细节，常用于技术评审或优化讨论。",
+                "example": "Anna inspects the current implementation of the profile edit dialog.",
+                "exampleTranslation": "Anna 检查了个人资料编辑对话框的当前实现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "focus remains on",
+                "partOfSpeech": "phrase",
+                "meaning": "焦点停留在（某个元素）上",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述键盘或屏幕阅读器的焦点没有转移，仍然停在指定元素。",
+                "example": "When the dialog opens, the focus remains on the “Edit Profile” button.",
+                "exampleTranslation": "当对话框打开时，焦点仍然停留在“编辑资料”按钮上。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "tab behind the dialog",
+                "partOfSpeech": "phrase",
+                "meaning": "通过 Tab 键将焦点移到对话框后面的元素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户在对话框打开时，仍然可以通过 Tab 键把焦点移到被遮挡的页面元素。",
+                "example": "This means keyboard users can tab behind the dialog and even interact with elements that are visually obscured.",
+                "exampleTranslation": "这意味着键盘用户可以通过 Tab 键跳到对话框后面，并与被遮挡的元素交互。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "breaks the user’s flow",
+                "partOfSpeech": "phrase",
+                "meaning": "打断用户的操作流程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某种设计或行为导致用户无法顺畅地继续当前任务。",
+                "example": "Anna notes that this breaks the user’s flow and makes it hard to continue working.",
+                "exampleTranslation": "Anna 指出这会打断用户的操作流程，使继续工作变得困难。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "trap focus inside the dialog",
+                "partOfSpeech": "phrase",
+                "meaning": "将焦点限制在对话框内部",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在对话框打开时，用户只能在对话框内的可交互元素之间切换焦点，无法跳出对话框。",
+                "example": "The team also decides to trap focus inside the dialog while it is open.",
+                "exampleTranslation": "团队还决定在对话框打开时将焦点限制在对话框内部。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "cycles focus within",
+                "partOfSpeech": "phrase",
+                "meaning": "在某范围内循环切换焦点",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户按 Tab 键时，焦点会在指定元素之间循环移动，不会跳出该范围。",
+                "example": "Anna suggests using a simple script that cycles focus within the dialog’s interactive elements.",
+                "exampleTranslation": "Anna 建议用一个简单脚本在对话框的可交互元素间循环切换焦点。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "saving a reference to",
+                "partOfSpeech": "phrase",
+                "meaning": "保存对某元素的引用",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在编程中，指事先记录某元素，以便后续操作时能恢复或操作该元素。",
+                "example": "Anna notes that this requires saving a reference to the button before opening the dialog, so the script can restore focus later.",
+                "exampleTranslation": "Anna 指出这需要在打开对话框前保存按钮的引用，以便脚本稍后恢复焦点。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "edge cases",
+                "partOfSpeech": "noun",
+                "meaning": "边界情况，特殊场景",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在常规流程外，可能出现但不常见的特殊使用场景或异常情况。",
+                "example": "The team considers some edge cases.",
+                "exampleTranslation": "团队还考虑了一些边界情况。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "focus management",
+                "partOfSpeech": "noun",
+                "meaning": "焦点管理",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在界面开发中，合理控制键盘焦点的流转，提升可访问性和用户体验。",
+                "example": "Anna knows that focus management is not always straightforward.",
+                "exampleTranslation": "Anna 知道焦点管理并不总是简单直接的。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "focus management",
+                "partOfSpeech": "noun",
+                "meaning": "焦点管理，指在界面中控制键盘焦点的行为，确保用户可以顺利导航和操作。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述在网页或应用中如何有序地控制和切换键盘焦点，提升可访问性。",
+                "example": "Anna also notes that focus management can be affected by how the dialog is implemented.",
+                "exampleTranslation": "Anna 还指出，焦点管理会受到对话框实现方式的影响。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "rendered with a portal",
+                "partOfSpeech": "phrase",
+                "meaning": "使用 portal 渲染，指将组件渲染到主 DOM 树之外的位置。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通常在 React 等框架中，portal 用于将元素渲染到 DOM 树的不同部分，影响事件和焦点管理。",
+                "example": "If the dialog is rendered with a portal or outside the main DOM tree, focus scripts may need to account for this.",
+                "exampleTranslation": "如果对话框通过 portal 或主 DOM 树外部渲染，焦点脚本可能需要考虑这一点。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "nested dialogs or popovers",
+                "partOfSpeech": "phrase",
+                "meaning": "嵌套的对话框或弹出层，指在一个对话框内部再包含其他对话框或弹窗。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述界面中对话框或弹窗的层级嵌套，常见于复杂交互场景。",
+                "example": "If the dialog contains nested dialogs or popovers, managing focus can become even more complex.",
+                "exampleTranslation": "如果对话框包含嵌套的对话框或弹出层，焦点管理会更加复杂。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "loads asynchronously",
+                "partOfSpeech": "phrase",
+                "meaning": "异步加载，指内容不是立即加载，而是在后台加载完成后才显示。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于描述网页或应用中数据或内容的动态加载方式，影响渲染和交互时机。",
+                "example": "If the dialog’s content loads asynchronously, setting focus too early may not work.",
+                "exampleTranslation": "如果对话框内容是异步加载的，过早设置焦点可能无效。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "setTimeout hacks",
+                "partOfSpeech": "phrase",
+                "meaning": "setTimeout 小技巧，指用 setTimeout 延迟执行以规避某些问题的做法。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在前端开发中，setTimeout 常被用作临时解决方案，但并非最佳实践。",
+                "example": "She adds that developers should avoid using setTimeout hacks unless there is no better option.",
+                "exampleTranslation": "她补充说，开发者应避免使用 setTimeout 小技巧，除非没有更好的办法。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "ARIA roles",
+                "partOfSpeech": "noun",
+                "meaning": "ARIA 角色，指无障碍富互联网应用规范中定义的元素语义角色。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于为辅助技术（如屏幕阅读器）提供元素的语义信息，提升可访问性。",
+                "example": "The dialog should also have proper ARIA roles, labels, and keyboard shortcuts.",
+                "exampleTranslation": "对话框还应具备正确的 ARIA 角色、标签和键盘快捷键。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "keyboard focus",
+                "partOfSpeech": "noun",
+                "meaning": "键盘焦点，指当前通过键盘操作可以激活或操作的界面元素。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在无障碍开发中，确保用户能用键盘顺畅导航是基本要求。",
+                "example": "First, managing keyboard focus is essential for accessible dialogs.",
+                "exampleTranslation": "首先，管理键盘焦点对于无障碍对话框至关重要。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "trap focus",
+                "partOfSpeech": "verb",
+                "meaning": "锁定焦点，指在对话框打开时将键盘焦点限制在对话框内部。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "防止用户通过 Tab 键将焦点移出对话框，确保交互安全和一致性。",
+                "example": "Developers should move focus into the dialog when it opens, trap focus while it is open, and restore focus when it closes.",
+                "exampleTranslation": "开发者应在对话框打开时将焦点移入，打开期间锁定焦点，关闭时恢复焦点。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "edge cases",
+                "partOfSpeech": "noun",
+                "meaning": "边缘情况，指极端或不常见但可能出现的问题场景。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在开发和测试中，考虑所有可能的特殊情况有助于提升系统健壮性。",
+                "example": "Developers must consider edge cases, browser differences, and dynamic content.",
+                "exampleTranslation": "开发者必须考虑边缘情况、浏览器差异和动态内容。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t10",
+                "lemma": "assistive technology",
+                "partOfSpeech": "noun",
+                "meaning": "辅助技术，指帮助残障人士使用计算机的工具，如屏幕阅读器。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "包括屏幕阅读器、放大器、语音输入等，为无障碍提供支持。",
+                "example": "Testing with real users and assistive technology is important to catch problems that may not appear in development.",
+                "exampleTranslation": "用真实用户和辅助技术测试有助于发现开发中未出现的问题。",
+                "category": "technical"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## Blueberry Tech 推出新功能"
+                  }
+                ],
+                "original": "## A New Feature at Blueberry Tech"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Blueberry Tech 是一家中型软件公司，专为小型企业开发网页应用。产品团队最近决定新增一个功能：用于编辑用户资料的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "modal dialog",
+                    "termId": "c0_t1",
+                    "meaning": "模态对话框，用户操作时会阻止与主页面的其他交互",
+                    "sentence": "The product team recently decided to add a new feature: a modal dialog for editing user profiles.",
+                    "currentForm": "modal dialog",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "text",
+                    "text": "。当用户点击“编辑资料”按钮时，对话框应弹出，并在用户保存或取消时关闭。团队希望该对话框具备无障碍性，尤其是为依赖"
+                  },
+                  {
+                    "type": "term",
+                    "text": "keyboard navigation",
+                    "termId": "c0_t2",
+                    "meaning": "使用键盘（如Tab键）在界面元素间导航的方式",
+                    "sentence": "The team wants the dialog to be accessible, especially for users who rely on keyboard navigation.",
+                    "currentForm": "keyboard navigation",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "text",
+                    "text": "的用户考虑。"
+                  }
+                ],
+                "original": "Blueberry Tech is a mid-sized software company that builds web applications for small businesses. The product team recently decided to add a new feature: a modal dialog for editing user profiles. The dialog should open when a user clicks the “Edit Profile” button and close when the user saves or cancels. The team wants the dialog to be accessible, especially for users who rely on keyboard navigation."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发团队由 Anna 带领，大家都知道键盘焦点对于无障碍设计非常重要。然而，他们不确定在对话框打开和关闭时如何最佳地"
+                  },
+                  {
+                    "type": "term",
+                    "text": "manage focus",
+                    "termId": "c0_t3",
+                    "meaning": "控制界面元素的键盘焦点位置",
+                    "sentence": "However, they are unsure about the best way to manage focus when the dialog opens and closes.",
+                    "currentForm": "manage focus",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们希望避免让用户感到困惑，或为不使用鼠标的人设置障碍。Anna 主动提出要调查并提出解决方案。"
+                  }
+                ],
+                "original": "The developers, led by Anna, know that keyboard focus is important for accessibility. However, they are unsure about the best way to manage focus when the dialog opens and closes. They want to avoid confusing users or creating barriers for people who do not use a mouse. Anna volunteers to investigate and propose a solution."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 为什么键盘焦点很重要"
+                  }
+                ],
+                "original": "## Why Keyboard Focus Matters"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 首先思考了为何键盘焦点如此重要。在网页应用中，键盘用户通常通过 Tab 键在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "interactive elements",
+                    "termId": "c0_t6",
+                    "meaning": "网页或应用中可交互的元素，如按钮、输入框等",
+                    "sentence": "In web applications, keyboard users move between interactive elements using the Tab key.",
+                    "currentForm": "interactive elements",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "text",
+                    "text": "之间移动。当对话框弹出时，键盘用户期望能立即与其交互。如果焦点没有自动移入对话框，用户可能会继续在对话框后面的元素之间切换，这不仅令人困惑，还可能导致误操作。"
+                  }
+                ],
+                "original": "Anna starts by considering why keyboard focus is so important. In web applications, keyboard users move between interactive elements using the Tab key. When a dialog appears, keyboard users expect to interact with it immediately. If the focus does not move into the dialog, users might continue tabbing through elements behind the dialog, which can be confusing and even dangerous if they accidentally trigger unwanted actions."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当对话框关闭时，用户希望焦点能回到原来的位置。如果焦点跳转到意料之外的地方，用户可能会迷失方向。这对使用屏幕阅读器或其他"
+                  },
+                  {
+                    "type": "term",
+                    "text": "assistive technology",
+                    "termId": "c0_t4",
+                    "meaning": "辅助技术，帮助残障人士访问和操作数字内容的工具",
+                    "sentence": "This can be especially frustrating for people using screen readers or other assistive technology.",
+                    "currentForm": "assistive technology",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "text",
+                    "text": "的人来说尤其令人沮丧。Anna 意识到，管理焦点不仅是技术细节，更是可用性和无障碍的关键。"
+                  }
+                ],
+                "original": "When the dialog closes, users expect the focus to return to where it was before. If the focus jumps somewhere unexpected, users may lose their place. This can be especially frustrating for people using screen readers or other assistive technology. Anna realizes that managing focus is not just a technical detail—it is essential for usability and accessibility."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 常见方法及其权衡"
+                  }
+                ],
+                "original": "## Common Approaches and Their Trade-offs"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 回顾了一些常见的焦点管理方法。最简单的做法是什么都不做，让浏览器自然处理焦点。但这样往往会导致问题：焦点可能停留在打开对话框的按钮上，甚至移到对话框后面。这会让键盘用户被困住，或误操作隐藏的元素。"
+                  }
+                ],
+                "original": "Anna reviews some common approaches to focus management. The simplest way is to do nothing, letting the browser handle focus naturally. However, this often leads to problems: the focus might stay on the button that opened the dialog, or even move behind the dialog. This can trap keyboard users or make them interact with hidden elements."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种方法是在对话框打开时将焦点设置到对话框容器。这样可以让键盘用户进入对话框，但并不总是理想选择。如果对话框包含表单，用户可能希望立即开始输入，此时将焦点设置到第一个输入框可能更好。但如果对话框有关闭按钮或其他重要控制项，优先聚焦这些元素可能更合适。Anna 发现，没有唯一的答案，最佳选择取决于对话框的内容和用途。"
+                  }
+                ],
+                "original": "Another approach is to set focus to the dialog container when it opens. This brings keyboard users into the dialog, but it is not always ideal. If the dialog contains a form, users may expect to start typing immediately. Setting focus to the first input field may be better. However, if the dialog has a close button or other important controls, focusing those might be more helpful. Anna sees that there is no single answer; the best choice depends on the dialog’s content and purpose."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "focus trapping",
+                    "termId": "c0_t5",
+                    "meaning": "焦点锁定，限制键盘焦点只能在对话框内循环",
+                    "sentence": "Focus trapping is another common technique.",
+                    "currentForm": "focus trapping",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "text",
+                    "text": "也是一种常见技术。它的含义是在对话框打开时，键盘焦点只能停留在对话框内部。当用户按 Tab 或 Shift+Tab 时，焦点会在对话框的可交互元素间循环，防止用户意外跳出对话框并操作背景页面。不过，如果对话框内容复杂或动态，实现焦点锁定会比较棘手。"
+                  }
+                ],
+                "original": "Focus trapping is another common technique. This means keeping the keyboard focus inside the dialog while it is open. When users press Tab or Shift+Tab, focus cycles through the dialog’s interactive elements. This prevents users from accidentally tabbing out of the dialog and interacting with the background page. However, implementing focus trapping can be tricky, especially if the dialog contains complex or dynamic content."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查当前实现"
+                  }
+                ],
+                "original": "## Investigating the Current Implementation"
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 检查了个人资料编辑对话框的当前实现。当对话框打开时，焦点仍然停留在“编辑资料”按钮上。如果 Anna 按下 Tab 键，焦点会移动到页面上下一个元素，而这个元素位于对话框之外。这意味着键盘用户可以通过 Tab 键跳到对话框后面，并与被遮挡的页面元素进行交互。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "current implementation",
+                    "termId": "c1_t1",
+                    "meaning": "当前的实现方式或代码结构",
+                    "sentence": "Anna inspects the current implementation of the profile edit dialog.",
+                    "currentForm": "current implementation",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "term",
+                    "text": "focus remains on",
+                    "termId": "c1_t2",
+                    "meaning": "焦点停留在（某个元素）上",
+                    "sentence": "When the dialog opens, the focus remains on the “Edit Profile” button.",
+                    "currentForm": "focus remains on",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "term",
+                    "text": "tab behind the dialog",
+                    "termId": "c1_t3",
+                    "meaning": "通过 Tab 键将焦点移到对话框后面的元素",
+                    "sentence": "This means keyboard users can tab behind the dialog and even interact with elements that are visually obscured.",
+                    "currentForm": "tab behind the dialog",
+                    "grammarNote": ""
+                  }
+                ],
+                "original": "Anna inspects the current implementation of the profile edit dialog. When the dialog opens, the focus remains on the “Edit Profile” button. If Anna presses Tab, focus moves to the next element on the page, which is outside the dialog. This means keyboard users can tab behind the dialog and even interact with elements that are visually obscured."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当对话框关闭时，焦点不会回到“编辑资料”按钮，而是跳到页面顶部。如果用户在打开对话框前正浏览到页面中部，这种行为会让人困惑。Anna 意识到，这两种表现都可能让依赖键盘操作的人难以使用应用。"
+                  }
+                ],
+                "original": "When the dialog closes, the focus does not return to the “Edit Profile” button. Instead, it jumps to the top of the page. This is confusing, especially if the user was halfway down the page before opening the dialog. Anna realizes that both of these behaviors could make the application difficult to use for people who rely on the keyboard."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 尝试用浏览器内置的焦点方法，在对话框打开时将焦点设置到对话框容器。这样做虽然有效，但屏幕阅读器会朗读整个对话框，而不是第一个表单字段。用户还需要按 Tab 才能进入第一个输入框，这并不理想。Anna 开始思考，是否应该直接将焦点放在第一个输入字段上。"
+                  }
+                ],
+                "original": "Anna tries using the browser’s built-in focus methods to set focus to the dialog container when it opens. This works, but now the screen reader announces the dialog itself, not the first form field. Users must press Tab to reach the first input, which is not ideal. Anna wonders if it would be better to focus the first input field instead."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "她还测试了用 Escape 键或取消按钮关闭对话框的情况。无论哪种方式，焦点都会跳到页面顶部。Anna 指出，这会打断用户的操作流程，让他们难以继续工作。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "breaks the user’s flow",
+                    "termId": "c1_t4",
+                    "meaning": "打断用户的操作流程",
+                    "sentence": "Anna notes that this breaks the user’s flow and makes it hard to continue working.",
+                    "currentForm": "breaks the user’s flow",
+                    "grammarNote": ""
+                  }
+                ],
+                "original": "She also tests what happens if the dialog is closed using the Escape key or a cancel button. In both cases, the focus jumps to the top of the page. Anna notes that this breaks the user’s flow and makes it hard to continue working."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 决定焦点管理策略"
+                  }
+                ],
+                "original": "## Deciding on a Focus Management Strategy"
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 与团队讨论了她的发现。他们一致认为，对话框打开时，焦点应移动到对话框内第一个可交互元素。本例中就是“全名”输入框。这样用户无需额外按键即可立即开始编辑。如果将来对话框用于其他功能，团队会重新评估优先获取焦点的元素。"
+                  }
+                ],
+                "original": "Anna discusses her findings with the team. They agree that when the dialog opens, focus should move to the first interactive element inside the dialog. In this case, that is the “Full Name” input field. This allows users to start editing immediately without extra keystrokes. If the dialog is used for something else in the future, the team will review which element should receive focus first."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还决定在对话框打开时将焦点限制在对话框内部，防止用户通过 Tab 键跳到对话框后面的元素。Anna 建议用一个简单脚本，在对话框的可交互元素间循环切换焦点。她提醒，如果对话框内容动态变化，实现会有难度，因此脚本应当健壮且易于维护。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trap focus inside the dialog",
+                    "termId": "c1_t5",
+                    "meaning": "将焦点限制在对话框内部",
+                    "sentence": "The team also decides to trap focus inside the dialog while it is open.",
+                    "currentForm": "trap focus inside the dialog",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "term",
+                    "text": "cycles focus within",
+                    "termId": "c1_t6",
+                    "meaning": "在某范围内循环切换焦点",
+                    "sentence": "Anna suggests using a simple script that cycles focus within the dialog’s interactive elements.",
+                    "currentForm": "cycles focus within",
+                    "grammarNote": ""
+                  }
+                ],
+                "original": "The team also decides to trap focus inside the dialog while it is open. This prevents users from tabbing to elements behind the dialog. Anna suggests using a simple script that cycles focus within the dialog’s interactive elements. She warns that this can be tricky if the dialog’s content changes dynamically, so the script should be robust and easy to maintain."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当对话框关闭时，团队一致认为应将焦点恢复到“编辑资料”按钮。这是用户的起始位置，有助于他们继续操作而不丢失进度。Anna 指出，这需要在打开对话框前保存按钮的引用，以便脚本之后能恢复焦点。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "saving a reference to",
+                    "termId": "c1_t7",
+                    "meaning": "保存对某元素的引用",
+                    "sentence": "Anna notes that this requires saving a reference to the button before opening the dialog, so the script can restore focus later.",
+                    "currentForm": "saving a reference to",
+                    "grammarNote": ""
+                  }
+                ],
+                "original": "When the dialog closes, the team agrees that focus should return to the “Edit Profile” button. This is where the user started, and it allows them to continue working without losing their place. Anna notes that this requires saving a reference to the button before opening the dialog, so the script can restore focus later."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑了一些边界情况。例如，如果对话框是通过键盘快捷键而非按钮打开的，那么焦点应恢复到对话框打开前的元素。Anna 将这一需求记录下来，确保后续修改不会破坏焦点管理。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c1_t8",
+                    "meaning": "边界情况，特殊场景",
+                    "sentence": "The team considers some edge cases.",
+                    "currentForm": "edge cases",
+                    "grammarNote": ""
+                  }
+                ],
+                "original": "The team considers some edge cases. For example, what if the dialog is opened by a keyboard shortcut instead of a button? In that case, the focus should return to whatever element was focused before the dialog opened. Anna documents this requirement so that future changes will not break the focus management."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 局限性与不确定性"
+                  }
+                ],
+                "original": "## Limitations and Uncertainties"
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 知道焦点管理并不总是简单直接。不同浏览器和辅助技术的表现可能不同。例如，有些屏幕阅读器在焦点进入对话框时会朗读标题或内容，有些则不会。只有通过真实用户测试，才能确保每个人的体验都足够好。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "focus management",
+                    "termId": "c1_t9",
+                    "meaning": "焦点管理",
+                    "sentence": "Anna knows that focus management is not always straightforward.",
+                    "currentForm": "focus management",
+                    "grammarNote": ""
+                  }
+                ],
+                "original": "Anna knows that focus management is not always straightforward. Different browsers and assistive technologies may behave differently. For example, some screen readers may announce the dialog’s title or content when focus moves into it, while others may not. Testing with real users is the only way to be sure the experience is good for everyone."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 还指出，焦点管理会受到对话框实现方式的影响。如果对话框通过 portal 或主 DOM 树外部渲染，焦点脚本可能需要特别处理。此外，如果对话框内部包含嵌套的对话框或弹出层，焦点管理会更加复杂。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "focus management",
+                    "termId": "c2_t1",
+                    "meaning": "焦点管理，指在界面中控制键盘焦点的行为，确保用户可以顺利导航和操作。",
+                    "sentence": "Anna also notes that focus management can be affected by how the dialog is implemented.",
+                    "currentForm": "focus management",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "term",
+                    "text": "rendered with a portal",
+                    "termId": "c2_t2",
+                    "meaning": "使用 portal 渲染，指将组件渲染到主 DOM 树之外的位置。",
+                    "sentence": "If the dialog is rendered with a portal or outside the main DOM tree, focus scripts may need to account for this.",
+                    "currentForm": "rendered with a portal",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "term",
+                    "text": "nested dialogs or popovers",
+                    "termId": "c2_t3",
+                    "meaning": "嵌套的对话框或弹出层，指在一个对话框内部再包含其他对话框或弹窗。",
+                    "sentence": "If the dialog contains nested dialogs or popovers, managing focus can become even more complex.",
+                    "currentForm": "nested dialogs or popovers",
+                    "grammarNote": ""
+                  }
+                ],
+                "original": "Anna also notes that focus management can be affected by how the dialog is implemented. If the dialog is rendered with a portal or outside the main DOM tree, focus scripts may need to account for this. If the dialog contains nested dialogs or popovers, managing focus can become even more complex."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "此外，还需要考虑时机问题。如果对话框内容是异步加载的，过早设置焦点可能无效。Anna 建议应等到对话框完全渲染后再移动焦点。她还补充说，开发者应避免使用 setTimeout 小技巧，除非没有更好的办法。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "loads asynchronously",
+                    "termId": "c2_t4",
+                    "meaning": "异步加载，指内容不是立即加载，而是在后台加载完成后才显示。",
+                    "sentence": "If the dialog’s content loads asynchronously, setting focus too early may not work.",
+                    "currentForm": "loads asynchronously",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "term",
+                    "text": "setTimeout hacks",
+                    "termId": "c2_t5",
+                    "meaning": "setTimeout 小技巧，指用 setTimeout 延迟执行以规避某些问题的做法。",
+                    "sentence": "She adds that developers should avoid using setTimeout hacks unless there is no better option.",
+                    "currentForm": "setTimeout hacks",
+                    "grammarNote": ""
+                  }
+                ],
+                "original": "There is also the question of timing. If the dialog’s content loads asynchronously, setting focus too early may not work. Anna suggests waiting until the dialog is fully rendered before moving focus. She adds that developers should avoid using setTimeout hacks unless there is no better option."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，Anna 指出，焦点管理只是无障碍性的一个方面。对话框还应具备正确的 ARIA 角色、标签和键盘快捷键。团队同意将这些内容纳入他们的无障碍检查清单。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "ARIA roles",
+                    "termId": "c2_t6",
+                    "meaning": "ARIA 角色，指无障碍富互联网应用规范中定义的元素语义角色。",
+                    "sentence": "The dialog should also have proper ARIA roles, labels, and keyboard shortcuts.",
+                    "currentForm": "ARIA roles",
+                    "grammarNote": ""
+                  }
+                ],
+                "original": "Finally, Anna points out that focus management is only one part of accessibility. The dialog should also have proper ARIA roles, labels, and keyboard shortcuts. The team agrees to review these aspects as part of their accessibility checklist."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 开发者要点"
+                  }
+                ],
+                "original": "## Key Takeaways for Developers"
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 的调研为团队带来了多项实用经验。首先，管理键盘焦点对于无障碍对话框至关重要。开发者应在对话框打开时将焦点移入，打开期间锁定焦点，关闭时恢复焦点。具体应聚焦于哪个元素，则取决于对话框的用途和内容。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "keyboard focus",
+                    "termId": "c2_t7",
+                    "meaning": "键盘焦点，指当前通过键盘操作可以激活或操作的界面元素。",
+                    "sentence": "First, managing keyboard focus is essential for accessible dialogs.",
+                    "currentForm": "keyboard focus",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "term",
+                    "text": "trap focus",
+                    "termId": "c2_t8",
+                    "meaning": "锁定焦点，指在对话框打开时将键盘焦点限制在对话框内部。",
+                    "sentence": "Developers should move focus into the dialog when it opens, trap focus while it is open, and restore focus when it closes.",
+                    "currentForm": "trap focus",
+                    "grammarNote": ""
+                  }
+                ],
+                "original": "Anna’s investigation leads to several useful lessons for the team. First, managing keyboard focus is essential for accessible dialogs. Developers should move focus into the dialog when it opens, trap focus while it is open, and restore focus when it closes. The specific element to focus depends on the dialog’s purpose and content."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "其次，焦点管理存在权衡和局限。开发者必须考虑边缘情况、浏览器差异和动态内容。通过真实用户和辅助技术测试，有助于发现开发阶段未暴露的问题。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c2_t9",
+                    "meaning": "边缘情况，指极端或不常见但可能出现的问题场景。",
+                    "sentence": "Developers must consider edge cases, browser differences, and dynamic content.",
+                    "currentForm": "edge cases",
+                    "grammarNote": ""
+                  },
+                  {
+                    "type": "term",
+                    "text": "assistive technology",
+                    "termId": "c2_t10",
+                    "meaning": "辅助技术，指帮助残障人士使用计算机的工具，如屏幕阅读器。",
+                    "sentence": "Testing with real users and assistive technology is important to catch problems that may not appear in development.",
+                    "currentForm": "assistive technology",
+                    "grammarNote": ""
+                  }
+                ],
+                "original": "Second, focus management has trade-offs and limitations. Developers must consider edge cases, browser differences, and dynamic content. Testing with real users and assistive technology is important to catch problems that may not appear in development."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三，焦点管理应作为更广泛无障碍策略的一部分。正确的角色、标签和键盘支持都是良好用户体验的必要条件。Anna 的工作帮助团队让应用对所有用户都更友好，而不仅仅是鼠标用户。"
+                  }
+                ],
+                "original": "Third, focus management should be part of a broader accessibility strategy. Proper roles, labels, and keyboard support are all necessary for a good user experience. Anna’s work helps the team make their application more usable for everyone, not just mouse users."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，Anna 的细致调研和务实方法帮助 Blueberry Tech 推出了对所有用户都友好的功能。团队也认识到，无障碍不仅仅是遵守规则，更是理解用户需求，并在每一步做出有意义的决策。"
+                  }
+                ],
+                "original": "In the end, Anna’s careful investigation and practical approach help Blueberry Tech deliver a feature that works well for all users. The team learns that accessibility is not just about following rules—it is about understanding users’ needs and making thoughtful decisions at every step."
+              },
+              {
+                "id": "p0031",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-21T00:52:33.357Z",
+            "completionIds": [
+              "chatcmpl-ExLupJeLzi4tll5RHLducHu7tb4uk",
+              "chatcmpl-ExLuyQdszytrKjTmfG0AD0tjmg7H2",
+              "chatcmpl-ExLvApF1kWwVfT0qmyazQjLd9HKb8",
+              "chatcmpl-ExLvN38rwrQYduSZqwaDqvFhmArD7",
+              "chatcmpl-ExLvcu8H1oXZcNNEl2MrkMmu1hXYR"
+            ],
+            "inputTokens": 18639,
+            "outputTokens": 12527
+          }
+        },
+        "high": {
+          "content": {
+            "title": "开发者的无障碍对话框焦点管理实践要点",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "modal dialog",
+                "partOfSpeech": "noun",
+                "meaning": "模态对话框，用户操作时会阻止与主页面的其他交互",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指网页或应用中弹出的对话框，用户必须处理对话框内容后才能返回主页面。",
+                "example": "The product team recently decided to add a new feature: a modal dialog for editing user profiles.",
+                "exampleTranslation": "产品团队最近决定新增一个功能：用于编辑用户资料的模态对话框。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "keyboard navigation",
+                "partOfSpeech": "noun",
+                "meaning": "使用键盘（如Tab键）在界面元素间导航的方式",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户通过键盘而非鼠标在网页或应用中移动和操作。",
+                "example": "The team wants the dialog to be accessible, especially for users who rely on keyboard navigation.",
+                "exampleTranslation": "团队希望该对话框具备无障碍性，尤其是为依赖键盘导航的用户考虑。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "manage focus",
+                "partOfSpeech": "verb",
+                "meaning": "控制界面元素的键盘焦点位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指开发者通过代码指定当前活动元素，确保用户操作流畅。",
+                "example": "However, they are unsure about the best way to manage focus when the dialog opens and closes.",
+                "exampleTranslation": "然而，他们不确定在对话框打开和关闭时如何最佳地管理焦点。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "assistive technology",
+                "partOfSpeech": "noun",
+                "meaning": "辅助技术，帮助残障人士访问和操作数字内容的工具",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "如屏幕阅读器等，帮助视障或行动不便者使用网页和应用。",
+                "example": "This can be especially frustrating for people using screen readers or other assistive technology.",
+                "exampleTranslation": "这对使用屏幕阅读器或其他辅助技术的人来说尤其令人沮丧。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "focus trapping",
+                "partOfSpeech": "noun",
+                "meaning": "焦点锁定，限制键盘焦点只能在对话框内循环",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "确保对话框打开时，Tab键只能在对话框元素间切换，不能跳出到背景页面。",
+                "example": "Focus trapping is another common technique.",
+                "exampleTranslation": "焦点锁定是另一种常见技术。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "interactive elements",
+                "partOfSpeech": "noun",
+                "meaning": "网页或应用中可交互的元素，如按钮、输入框等",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户可以点击、输入或操作的界面组件。",
+                "example": "In web applications, keyboard users move between interactive elements using the Tab key.",
+                "exampleTranslation": "在网页应用中，键盘用户通过Tab键在可交互元素间移动。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "current implementation",
+                "partOfSpeech": "noun",
+                "meaning": "当前的实现方式或代码结构",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指目前产品或功能的具体实现细节，常用于技术评审或优化讨论。",
+                "example": "Anna inspects the current implementation of the profile edit dialog.",
+                "exampleTranslation": "Anna 检查了个人资料编辑对话框的当前实现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "focus remains on",
+                "partOfSpeech": "phrase",
+                "meaning": "焦点停留在（某个元素）上",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述键盘或屏幕阅读器的焦点没有转移，仍然停在指定元素。",
+                "example": "When the dialog opens, the focus remains on the “Edit Profile” button.",
+                "exampleTranslation": "当对话框打开时，焦点仍然停留在“编辑资料”按钮上。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "tab behind the dialog",
+                "partOfSpeech": "phrase",
+                "meaning": "通过 Tab 键将焦点移到对话框后面的元素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户在对话框打开时，仍然可以通过 Tab 键把焦点移到被遮挡的页面元素。",
+                "example": "This means keyboard users can tab behind the dialog and even interact with elements that are visually obscured.",
+                "exampleTranslation": "这意味着键盘用户可以通过 Tab 键跳到对话框后面，并与被遮挡的元素交互。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "trap focus inside the dialog",
+                "partOfSpeech": "phrase",
+                "meaning": "将焦点限制在对话框内部",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在对话框打开时，用户只能在对话框内的可交互元素之间切换焦点，无法跳出对话框。",
+                "example": "The team also decides to trap focus inside the dialog while it is open.",
+                "exampleTranslation": "团队还决定在对话框打开时将焦点限制在对话框内部。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "cycles focus within",
+                "partOfSpeech": "phrase",
+                "meaning": "在某范围内循环切换焦点",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户按 Tab 键时，焦点会在指定元素之间循环移动，不会跳出该范围。",
+                "example": "Anna suggests using a simple script that cycles focus within the dialog’s interactive elements.",
+                "exampleTranslation": "Anna 建议用一个简单脚本在对话框的可交互元素间循环切换焦点。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "saving a reference to",
+                "partOfSpeech": "phrase",
+                "meaning": "保存对某元素的引用",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在编程中，指事先记录某元素，以便后续操作时能恢复或操作该元素。",
+                "example": "Anna notes that this requires saving a reference to the button before opening the dialog, so the script can restore focus later.",
+                "exampleTranslation": "Anna 指出这需要在打开对话框前保存按钮的引用，以便脚本稍后恢复焦点。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "edge cases",
+                "partOfSpeech": "noun",
+                "meaning": "边界情况，特殊场景",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在常规流程外，可能出现但不常见的特殊使用场景或异常情况。",
+                "example": "The team considers some edge cases.",
+                "exampleTranslation": "团队还考虑了一些边界情况。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "focus management",
+                "partOfSpeech": "noun",
+                "meaning": "焦点管理",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在界面开发中，合理控制键盘焦点的流转，提升可访问性和用户体验。",
+                "example": "Anna knows that focus management is not always straightforward.",
+                "exampleTranslation": "Anna 知道焦点管理并不总是简单直接的。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "focus management",
+                "partOfSpeech": "noun",
+                "meaning": "焦点管理，指在界面中控制键盘焦点的行为，确保用户可以顺利导航和操作。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述在网页或应用中如何有序地控制和切换键盘焦点，提升可访问性。",
+                "example": "Anna also notes that focus management can be affected by how the dialog is implemented.",
+                "exampleTranslation": "Anna 还指出，焦点管理会受到对话框实现方式的影响。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "rendered with a portal",
+                "partOfSpeech": "phrase",
+                "meaning": "使用 portal 渲染，指将组件渲染到主 DOM 树之外的位置。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通常在 React 等框架中，portal 用于将元素渲染到 DOM 树的不同部分，影响事件和焦点管理。",
+                "example": "If the dialog is rendered with a portal or outside the main DOM tree, focus scripts may need to account for this.",
+                "exampleTranslation": "如果对话框通过 portal 或主 DOM 树外部渲染，焦点脚本可能需要考虑这一点。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "nested dialogs or popovers",
+                "partOfSpeech": "phrase",
+                "meaning": "嵌套的对话框或弹出层，指在一个对话框内部再包含其他对话框或弹窗。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述界面中对话框或弹窗的层级嵌套，常见于复杂交互场景。",
+                "example": "If the dialog contains nested dialogs or popovers, managing focus can become even more complex.",
+                "exampleTranslation": "如果对话框包含嵌套的对话框或弹出层，焦点管理会更加复杂。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "loads asynchronously",
+                "partOfSpeech": "phrase",
+                "meaning": "异步加载，指内容不是立即加载，而是在后台加载完成后才显示。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于描述网页或应用中数据或内容的动态加载方式，影响渲染和交互时机。",
+                "example": "If the dialog’s content loads asynchronously, setting focus too early may not work.",
+                "exampleTranslation": "如果对话框内容是异步加载的，过早设置焦点可能无效。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "setTimeout hacks",
+                "partOfSpeech": "phrase",
+                "meaning": "setTimeout 小技巧，指用 setTimeout 延迟执行以规避某些问题的做法。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在前端开发中，setTimeout 常被用作临时解决方案，但并非最佳实践。",
+                "example": "She adds that developers should avoid using setTimeout hacks unless there is no better option.",
+                "exampleTranslation": "她补充说，开发者应避免使用 setTimeout 小技巧，除非没有更好的办法。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "ARIA roles",
+                "partOfSpeech": "noun",
+                "meaning": "ARIA 角色，指无障碍富互联网应用规范中定义的元素语义角色。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于为辅助技术（如屏幕阅读器）提供元素的语义信息，提升可访问性。",
+                "example": "The dialog should also have proper ARIA roles, labels, and keyboard shortcuts.",
+                "exampleTranslation": "对话框还应具备正确的 ARIA 角色、标签和键盘快捷键。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "keyboard focus",
+                "partOfSpeech": "noun",
+                "meaning": "键盘焦点，指当前通过键盘操作可以激活或操作的界面元素。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在无障碍开发中，确保用户能用键盘顺畅导航是基本要求。",
+                "example": "First, managing keyboard focus is essential for accessible dialogs.",
+                "exampleTranslation": "首先，管理键盘焦点对于无障碍对话框至关重要。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "trap focus",
+                "partOfSpeech": "verb",
+                "meaning": "锁定焦点，指在对话框打开时将键盘焦点限制在对话框内部。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "防止用户通过 Tab 键将焦点移出对话框，确保交互安全和一致性。",
+                "example": "Developers should move focus into the dialog when it opens, trap focus while it is open, and restore focus when it closes.",
+                "exampleTranslation": "开发者应在对话框打开时将焦点移入，打开期间锁定焦点，关闭时恢复焦点。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "edge cases",
+                "partOfSpeech": "noun",
+                "meaning": "边缘情况，指极端或不常见但可能出现的问题场景。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在开发和测试中，考虑所有可能的特殊情况有助于提升系统健壮性。",
+                "example": "Developers must consider edge cases, browser differences, and dynamic content.",
+                "exampleTranslation": "开发者必须考虑边缘情况、浏览器差异和动态内容。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t10",
+                "lemma": "assistive technology",
+                "partOfSpeech": "noun",
+                "meaning": "辅助技术，指帮助残障人士使用计算机的工具，如屏幕阅读器。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "包括屏幕阅读器、放大器、语音输入等，为无障碍提供支持。",
+                "example": "Testing with real users and assistive technology is important to catch problems that may not appear in development.",
+                "exampleTranslation": "用真实用户和辅助技术测试有助于发现开发中未出现的问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "breaks the user’s flow",
+                "partOfSpeech": "phrase",
+                "meaning": "打断用户的操作流程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某种设计或行为导致用户无法顺畅地继续当前任务。",
+                "example": "Anna notes that this breaks the user’s flow and makes it hard to continue working.",
+                "exampleTranslation": "Anna 指出这会打断用户的操作流程，使继续工作变得困难。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## Blueberry Tech 推出新功能"
+                  }
+                ],
+                "original": "## A New Feature at Blueberry Tech"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Blueberry Tech 是一家中型软件公司，专为小型企业开发 web applications。最近，产品团队决定新增一个功能：即为编辑用户资料设计一个 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "modal dialog",
+                    "termId": "c0_t1",
+                    "meaning": "模态对话框，用户操作时会阻止与主页面的其他交互",
+                    "sentence": "The product team recently decided to add a new feature: a modal dialog for editing user profiles."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。当用户点击“Edit Profile”按钮时，这个对话框应弹出，并在用户保存或取消时关闭。团队特别希望该对话框对依赖 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "keyboard navigation",
+                    "termId": "c0_t2",
+                    "meaning": "使用键盘（如Tab键）在界面元素间导航的方式",
+                    "sentence": "The team wants the dialog to be accessible, especially for users who rely on keyboard navigation."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的用户来说也是 accessible。"
+                  }
+                ],
+                "original": "Blueberry Tech is a mid-sized software company that builds web applications for small businesses. The product team recently decided to add a new feature: a modal dialog for editing user profiles. The dialog should open when a user clicks the “Edit Profile” button and close when the user saves or cancels. The team wants the dialog to be accessible, especially for users who rely on keyboard navigation."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发团队由 Anna 带领，大家都知道 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "keyboard focus",
+                    "termId": "c2_t7",
+                    "meaning": "键盘焦点，指当前通过键盘操作可以激活或操作的界面元素。",
+                    "sentence": "The developers, led by Anna, know that keyboard focus is important for accessibility."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 对 accessibility 很重要。然而，他们并不确定在对话框打开和关闭时，最好的 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "manage focus",
+                    "termId": "c0_t3",
+                    "meaning": "控制界面元素的键盘焦点位置",
+                    "sentence": "However, they are unsure about the best way to manage focus when the dialog opens and closes."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 方式是什么。他们希望避免让用户感到困惑，或为不使用鼠标的人设置障碍。Anna 主动提出要调查并提出解决方案。"
+                  }
+                ],
+                "original": "The developers, led by Anna, know that keyboard focus is important for accessibility. However, they are unsure about the best way to manage focus when the dialog opens and closes. They want to avoid confusing users or creating barriers for people who do not use a mouse. Anna volunteers to investigate and propose a solution."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 为什么键盘焦点很重要"
+                  }
+                ],
+                "original": "## Why Keyboard Focus Matters"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 首先思考了为何 keyboard focus 如此重要。在 web applications 中，键盘用户会用 Tab 键在 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "interactive elements",
+                    "termId": "c0_t6",
+                    "meaning": "网页或应用中可交互的元素，如按钮、输入框等",
+                    "sentence": "In web applications, keyboard users move between interactive elements using the Tab key."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 之间移动。当一个 dialog 出现时，键盘用户期望能立即与之交互。如果 focus 没有自动移入对话框，用户可能会继续 tabbing 到对话框后面的元素，这不仅令人困惑，甚至可能导致他们意外触发不希望的操作。"
+                  }
+                ],
+                "original": "Anna starts by considering why keyboard focus is so important. In web applications, keyboard users move between interactive elements using the Tab key. When a dialog appears, keyboard users expect to interact with it immediately. If the focus does not move into the dialog, users might continue tabbing through elements behind the dialog, which can be confusing and even dangerous if they accidentally trigger unwanted actions."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当 dialog 关闭时，用户通常希望 focus 能回到原来的地方。如果焦点跳到意料之外的位置，用户很容易迷失方向。这对使用 screen readers 或其他 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "assistive technology",
+                    "termId": "c0_t4",
+                    "meaning": "辅助技术，帮助残障人士访问和操作数字内容的工具",
+                    "sentence": "This can be especially frustrating for people using screen readers or other assistive technology."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的人来说尤其令人沮丧。Anna 意识到，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "managing focus",
+                    "termId": "c1_t9",
+                    "meaning": "焦点管理",
+                    "sentence": "Anna realizes that managing focus is not just a technical detail—it is essential for usability and accessibility."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 并不仅仅是技术细节，而是可用性和无障碍的核心。"
+                  }
+                ],
+                "original": "When the dialog closes, users expect the focus to return to where it was before. If the focus jumps somewhere unexpected, users may lose their place. This can be especially frustrating for people using screen readers or other assistive technology. Anna realizes that managing focus is not just a technical detail—it is essential for usability and accessibility."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 常见方法及其权衡"
+                  }
+                ],
+                "original": "## Common Approaches and Their Trade-offs"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 回顾了一些常见的 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "focus management",
+                    "termId": "c1_t9",
+                    "meaning": "焦点管理",
+                    "sentence": "Anna reviews some common approaches to focus management."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 方法。最简单的方式是什么都不做，直接让浏览器自然处理 focus。但这通常会带来问题：焦点可能仍停留在打开 dialog 的按钮上，甚至可能移到 dialog 背后。这会让键盘用户被困住，或者让他们操作到隐藏的元素。"
+                  }
+                ],
+                "original": "Anna reviews some common approaches to focus management. The simplest way is to do nothing, letting the browser handle focus naturally. However, this often leads to problems: the focus might stay on the button that opened the dialog, or even move behind the dialog. This can trap keyboard users or make them interact with hidden elements."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种方法是在 dialog 打开时将 focus 设置到 dialog container 上。这样可以让键盘用户进入对话框，但并不总是理想。如果 dialog 包含表单，用户可能希望直接开始输入，此时将焦点设置到第一个输入框可能更好。但如果 dialog 有 close button 或其他重要控制项，优先聚焦这些元素可能更合适。Anna 发现，没有唯一的答案，最佳选择取决于 dialog 的内容和用途。"
+                  }
+                ],
+                "original": "Another approach is to set focus to the dialog container when it opens. This brings keyboard users into the dialog, but it is not always ideal. If the dialog contains a form, users may expect to start typing immediately. Setting focus to the first input field may be better. However, if the dialog has a close button or other important controls, focusing those might be more helpful. Anna sees that there is no single answer; the best choice depends on the dialog’s content and purpose."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "focus trapping",
+                    "termId": "c0_t5",
+                    "meaning": "焦点锁定，限制键盘焦点只能在对话框内循环",
+                    "sentence": "Focus trapping is another common technique."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 也是一种常见技术。它意味着在 dialog 打开期间，键盘 focus 会被限制在对话框内部。当用户按 Tab 或 Shift+Tab 时，焦点会在对话框的 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "interactive elements",
+                    "termId": "c0_t6",
+                    "meaning": "网页或应用中可交互的元素，如按钮、输入框等",
+                    "sentence": "When users press Tab or Shift+Tab, focus cycles through the dialog’s interactive elements."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 之间循环。这样可以防止用户意外 tabbing 出 dialog 并操作到背景页面。不过，如果 dialog 内容复杂或动态，实现 focus trapping 可能会很棘手。"
+                  }
+                ],
+                "original": "Focus trapping is another common technique. This means keeping the keyboard focus inside the dialog while it is open. When users press Tab or Shift+Tab, focus cycles through the dialog’s interactive elements. This prevents users from accidentally tabbing out of the dialog and interacting with the background page. However, implementing focus trapping can be tricky, especially if the dialog contains complex or dynamic content."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查当前实现"
+                  }
+                ],
+                "original": "## Investigating the Current Implementation"
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 检查了 profile edit dialog 的 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "current implementation",
+                    "termId": "c1_t1",
+                    "meaning": "当前的实现方式或代码结构",
+                    "sentence": "Anna inspects the current implementation of the profile edit dialog."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。当 dialog 打开时，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "focus remains on",
+                    "termId": "c1_t2",
+                    "meaning": "焦点停留在（某个元素）上",
+                    "sentence": "When the dialog opens, the focus remains on the “Edit Profile” button."
+                  },
+                  {
+                    "type": "text",
+                    "text": " “Edit Profile” 按钮。如果 Anna 按下 Tab，focus 会移动到页面上的下一个元素，也就是 dialog 外部。这意味着键盘用户可以 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "tab behind the dialog",
+                    "termId": "c1_t3",
+                    "meaning": "通过 Tab 键将焦点移到对话框后面的元素",
+                    "sentence": "This means keyboard users can tab behind the dialog and even interact with elements that are visually obscured."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，甚至与被遮挡的元素交互。"
+                  }
+                ],
+                "original": "Anna inspects the current implementation of the profile edit dialog. When the dialog opens, the focus remains on the “Edit Profile” button. If Anna presses Tab, focus moves to the next element on the page, which is outside the dialog. This means keyboard users can tab behind the dialog and even interact with elements that are visually obscured."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当 dialog 关闭时，focus 并不会回到“Edit Profile”按钮，而是跳到页面顶部。如果用户在打开 dialog 前正浏览到页面中部，这种行为会让人困惑。Anna 意识到，这两种表现都可能让依赖键盘操作的人难以使用应用。"
+                  }
+                ],
+                "original": "When the dialog closes, the focus does not return to the “Edit Profile” button. Instead, it jumps to the top of the page. This is confusing, especially if the user was halfway down the page before opening the dialog. Anna realizes that both of these behaviors could make the application difficult to use for people who rely on the keyboard."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 尝试用浏览器内置的 focus 方法，在 dialog 打开时将焦点设置到 dialog container。这样虽然有效，但 screen reader 会朗读整个 dialog，而不是第一个表单字段。用户还需要按 Tab 才能进入第一个输入框，这并不理想。Anna 开始思考，是否应该直接将焦点放在第一个输入字段上。"
+                  }
+                ],
+                "original": "Anna tries using the browser’s built-in focus methods to set focus to the dialog container when it opens. This works, but now the screen reader announces the dialog itself, not the first form field. Users must press Tab to reach the first input, which is not ideal. Anna wonders if it would be better to focus the first input field instead."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "她还测试了用 Escape 键或 cancel button 关闭 dialog 的情况。无论哪种方式，focus 都会跳到页面顶部。Anna 指出，这种行为 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "breaks the user’s flow",
+                    "termId": "c1_t4",
+                    "meaning": "打断用户的操作流程",
+                    "sentence": "Anna notes that this breaks the user’s flow and makes it hard to continue working."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让用户难以继续工作。"
+                  }
+                ],
+                "original": "She also tests what happens if the dialog is closed using the Escape key or a cancel button. In both cases, the focus jumps to the top of the page. Anna notes that this breaks the user’s flow and makes it hard to continue working."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 决定焦点管理策略"
+                  }
+                ],
+                "original": "## Deciding on a Focus Management Strategy"
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 与团队讨论了她的发现。大家一致认为，当 dialog 打开时，focus 应该移动到 dialog 内第一个 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "interactive element inside the dialog",
+                    "termId": "c0_t6",
+                    "meaning": "网页或应用中可交互的元素，如按钮、输入框等",
+                    "sentence": "They agree that when the dialog opens, focus should move to the first interactive element inside the dialog."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，本例中就是“Full Name”输入框。这样用户可以无需额外操作直接开始编辑。如果将来 dialog 用于其他目的，团队会重新评估应优先聚焦哪个元素。"
+                  }
+                ],
+                "original": "Anna discusses her findings with the team. They agree that when the dialog opens, focus should move to the first interactive element inside the dialog. In this case, that is the “Full Name” input field. This allows users to start editing immediately without extra keystrokes. If the dialog is used for something else in the future, the team will review which element should receive focus first."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还决定在 dialog 打开时 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "trap focus inside the dialog",
+                    "termId": "c1_t5",
+                    "meaning": "将焦点限制在对话框内部",
+                    "sentence": "The team also decides to trap focus inside the dialog while it is open."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，防止用户 tab 到 dialog 背后的元素。Anna 建议用一个简单脚本 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "cycles focus within",
+                    "termId": "c1_t6",
+                    "meaning": "在某范围内循环切换焦点",
+                    "sentence": "Anna suggests using a simple script that cycles focus within the dialog’s interactive elements."
+                  },
+                  {
+                    "type": "text",
+                    "text": " dialog 的可交互元素。她提醒，如果 dialog 内容动态变化，实现会有难度，因此脚本应当健壮且易于维护。"
+                  }
+                ],
+                "original": "The team also decides to trap focus inside the dialog while it is open. This prevents users from tabbing to elements behind the dialog. Anna suggests using a simple script that cycles focus within the dialog’s interactive elements. She warns that this can be tricky if the dialog’s content changes dynamically, so the script should be robust and easy to maintain."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "当 dialog 关闭时，团队一致认为 focus 应恢复到“Edit Profile”按钮。这是用户的起始位置，有助于他们继续操作而不丢失进度。Anna 指出，这需要在打开 dialog 前 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "saving a reference to",
+                    "termId": "c1_t7",
+                    "meaning": "保存对某元素的引用",
+                    "sentence": "Anna notes that this requires saving a reference to the button before opening the dialog, so the script can restore focus later."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 该按钮，以便脚本之后能恢复焦点。"
+                  }
+                ],
+                "original": "When the dialog closes, the team agrees that focus should return to the “Edit Profile” button. This is where the user started, and it allows them to continue working without losing their place. Anna notes that this requires saving a reference to the button before opening the dialog, so the script can restore focus later."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑了一些 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c1_t8",
+                    "meaning": "边界情况，特殊场景",
+                    "sentence": "The team considers some edge cases."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。例如，如果 dialog 是通过 keyboard shortcut 而不是按钮打开的，那么 focus 应恢复到 dialog 打开前的元素。Anna 记录了这个需求，确保未来的更改不会破坏 focus management。"
+                  }
+                ],
+                "original": "The team considers some edge cases. For example, what if the dialog is opened by a keyboard shortcut instead of a button? In that case, the focus should return to whatever element was focused before the dialog opened. Anna documents this requirement so that future changes will not break the focus management."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 局限性与不确定性"
+                  }
+                ],
+                "original": "## Limitations and Uncertainties"
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 明白 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "focus management",
+                    "termId": "c1_t9",
+                    "meaning": "焦点管理",
+                    "sentence": "Anna knows that focus management is not always straightforward."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 并非总是简单直接。不同 browsers 和 assistive technologies 的表现可能不同。例如，有些 screen readers 在焦点进入 dialog 时会朗读标题或内容，有些则不会。只有通过真实用户测试，才能确保每个人的体验都足够好。"
+                  }
+                ],
+                "original": "Anna knows that focus management is not always straightforward. Different browsers and assistive technologies may behave differently. For example, some screen readers may announce the dialog’s title or content when focus moves into it, while others may not. Testing with real users is the only way to be sure the experience is good for everyone."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 还指出，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "focus management",
+                    "termId": "c2_t1",
+                    "meaning": "焦点管理，指在界面中控制键盘焦点的行为，确保用户可以顺利导航和操作。",
+                    "sentence": "Anna also notes that focus management can be affected by how the dialog is implemented."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 也会受到 dialog 实现方式的影响。如果 dialog 是 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "rendered with a portal",
+                    "termId": "c2_t2",
+                    "meaning": "使用 portal 渲染，指将组件渲染到主 DOM 树之外的位置。",
+                    "sentence": "If the dialog is rendered with a portal or outside the main DOM tree, focus scripts may need to account for this."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 或渲染在主 DOM 树之外，focus 脚本可能需要特殊处理。如果 dialog 内部包含 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "nested dialogs or popovers",
+                    "termId": "c2_t3",
+                    "meaning": "嵌套的对话框或弹出层，指在一个对话框内部再包含其他对话框或弹窗。",
+                    "sentence": "If the dialog contains nested dialogs or popovers, managing focus can become even more complex."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，焦点管理会更加复杂。"
+                  }
+                ],
+                "original": "Anna also notes that focus management can be affected by how the dialog is implemented. If the dialog is rendered with a portal or outside the main DOM tree, focus scripts may need to account for this. If the dialog contains nested dialogs or popovers, managing focus can become even more complex."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "此外，还需要考虑 timing 问题。如果 dialog 内容 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "loads asynchronously",
+                    "termId": "c2_t4",
+                    "meaning": "异步加载，指内容不是立即加载，而是在后台加载完成后才显示。",
+                    "sentence": "If the dialog’s content loads asynchronously, setting focus too early may not work."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，过早设置焦点可能无效。Anna 建议应等到 dialog 完全渲染后再移动 focus。她补充说，开发者应避免使用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "setTimeout hacks",
+                    "termId": "c2_t5",
+                    "meaning": "setTimeout 小技巧，指用 setTimeout 延迟执行以规避某些问题的做法。",
+                    "sentence": "She adds that developers should avoid using setTimeout hacks unless there is no better option."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，除非没有更好的办法。"
+                  }
+                ],
+                "original": "There is also the question of timing. If the dialog’s content loads asynchronously, setting focus too early may not work. Anna suggests waiting until the dialog is fully rendered before moving focus. She adds that developers should avoid using setTimeout hacks unless there is no better option."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，Anna 指出，focus management 只是 accessibility 的一部分。dialog 还应具备正确的 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "ARIA roles",
+                    "termId": "c2_t6",
+                    "meaning": "ARIA 角色，指无障碍富互联网应用规范中定义的元素语义角色。",
+                    "sentence": "The dialog should also have proper ARIA roles, labels, and keyboard shortcuts."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、labels 和 keyboard shortcuts。团队同意将这些内容纳入 accessibility checklist。"
+                  }
+                ],
+                "original": "Finally, Anna points out that focus management is only one part of accessibility. The dialog should also have proper ARIA roles, labels, and keyboard shortcuts. The team agrees to review these aspects as part of their accessibility checklist."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 开发者要点"
+                  }
+                ],
+                "original": "## Key Takeaways for Developers"
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Anna 的调研为团队带来了多项经验。首先，管理 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "keyboard focus",
+                    "termId": "c2_t7",
+                    "meaning": "键盘焦点，指当前通过键盘操作可以激活或操作的界面元素。",
+                    "sentence": "First, managing keyboard focus is essential for accessible dialogs."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 对于 accessible dialogs 至关重要。开发者应在 dialog 打开时将 focus 移入，打开期间 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "trap focus",
+                    "termId": "c2_t8",
+                    "meaning": "锁定焦点，指在对话框打开时将键盘焦点限制在对话框内部。",
+                    "sentence": "Developers should move focus into the dialog when it opens, trap focus while it is open, and restore focus when it closes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，关闭时恢复焦点。具体应聚焦于哪个元素，则取决于 dialog 的用途和内容。"
+                  }
+                ],
+                "original": "Anna’s investigation leads to several useful lessons for the team. First, managing keyboard focus is essential for accessible dialogs. Developers should move focus into the dialog when it opens, trap focus while it is open, and restore focus when it closes. The specific element to focus depends on the dialog’s purpose and content."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "其次，focus management 有 trade-offs 和 limitations。开发者必须考虑 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c2_t9",
+                    "meaning": "边缘情况，指极端或不常见但可能出现的问题场景。",
+                    "sentence": "Developers must consider edge cases, browser differences, and dynamic content."
+                  },
+                  {
+                    "type": "text",
+                    "text": "、浏览器差异和动态内容。通过真实用户和 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "assistive technology",
+                    "termId": "c2_t10",
+                    "meaning": "辅助技术，指帮助残障人士使用计算机的工具，如屏幕阅读器。",
+                    "sentence": "Testing with real users and assistive technology is important to catch problems that may not appear in development."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 测试，有助于发现开发阶段未暴露的问题。"
+                  }
+                ],
+                "original": "Second, focus management has trade-offs and limitations. Developers must consider edge cases, browser differences, and dynamic content. Testing with real users and assistive technology is important to catch problems that may not appear in development."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三，focus management 应作为更广泛 accessibility 策略的一部分。正确的 roles、labels 和 keyboard support 都是良好用户体验的必要条件。Anna 的工作帮助团队让应用对所有用户都更友好，而不仅仅是鼠标用户。"
+                  }
+                ],
+                "original": "Third, focus management should be part of a broader accessibility strategy. Proper roles, labels, and keyboard support are all necessary for a good user experience. Anna’s work helps the team make their application more usable for everyone, not just mouse users."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，Anna 的细致调研和务实方法帮助 Blueberry Tech 推出了适合所有用户的功能。团队也认识到，accessibility 不只是遵守规则，更是理解用户需求，并在每一步做出有意义的决策。"
+                  }
+                ],
+                "original": "In the end, Anna’s careful investigation and practical approach help Blueberry Tech deliver a feature that works well for all users. The team learns that accessibility is not just about following rules—it is about understanding users’ needs and making thoughtful decisions at every step."
+              },
+              {
+                "id": "p0031",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-21T00:53:03.151Z",
+            "completionIds": [
+              "chatcmpl-ExLvqnjnuSdusoHvcQxYgAtLJTkAb",
+              "chatcmpl-ExLw6mytna9VGIaqta4jD3a98XooT"
+            ],
+            "inputTokens": 9102,
+            "outputTokens": 3885
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 5,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "openai",
+          "model": "gpt-4.1-2025-04-14",
+          "completedAt": "2026-12-21T00:53:19.415Z",
+          "completionIds": [
+            "chatcmpl-ExLwMpHZoEaijl7gXYTg9FBrKo24S"
+          ],
+          "inputTokens": 8805,
+          "outputTokens": 23
+        }
+      }
+    }
+  ]
+}
