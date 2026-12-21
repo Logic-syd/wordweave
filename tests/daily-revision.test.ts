@@ -96,8 +96,37 @@ describe("bounded daily editorial revisions", () => {
     }
     expect(plannedCut()).toBe(87);
     expect(plannedCut("Invalid structured output")).toBe(87);
-    expect(plannedCut("The revised 115 English words must be within 20–100.")).toBe(102);
-    expect(plannedCut("The revised 115 English words must be within 90–100.", 90)).toBe(89);
+    expect(
+      plannedCut("The revised 115 English words must be within 20–100."),
+    ).toBe(102);
+    expect(
+      plannedCut("The revised 115 English words must be within 90–100.", 90),
+    ).toBe(89);
+  });
+
+  it("expands the 137-word retry beyond four paragraphs only for matching limits", () => {
+    // Synthetic tail. The four observed cuts left 108 words (137 - 29).
+    const counts = [11, 12, 11, 12, ...Array(9).fill(10), 1];
+    const markdown = counts.map(() => "word ".repeat(50).trim()).join("\n\n");
+    const draft = candidate();
+    draft.paragraphs = parseSource(markdown).map((b, i) => ({
+      ...draft.paragraphs[0],
+      id: b.id,
+      segments: [{ type: "text", text: "word ".repeat(counts[i]) }],
+    }));
+    expect(learningEnglishWords(draft, markdown)).toBe(137);
+    const retry = (floor: number) =>
+      planRetentionParagraphs(
+        markdown,
+        draft,
+        -37,
+        true,
+        117,
+        `The revised 108 English words must be within ${floor}–100. Changed paragraph counts: p0002:11→6`,
+      );
+    expect(retry(30)).toHaveLength(4);
+    expect(retry(20)).toHaveLength(5);
+    expect(retry(20)[4]).toMatchObject({ maximumEnglishWords: 7 });
   });
 
   it("plans the 176 → 100 word repair without relying on eight partial rewrites", () => {
