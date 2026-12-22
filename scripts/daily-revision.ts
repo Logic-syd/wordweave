@@ -58,15 +58,7 @@ export function planRetentionParagraphs(
   });
   // Give the editor a bounded, concrete set of paragraphs instead of expecting
   // it to infer a whole-article density repair from a single local review issue.
-  const selected = candidates
-    .sort((a, b) =>
-      reducing
-        ? b.currentEnglishWords - a.currentEnglishWords
-        : a.currentEnglishWords / a.sourceWords -
-          b.currentEnglishWords / b.sourceWords,
-    )
-    .slice(0, 8)
-    .map((p) => ({ ...p, additional: 0 }));
+  let paragraphLimit = 8;
   let remaining = Math.ceil(Math.abs(additionalWordsNeeded) * 1.1);
   // A bounded retry starts from the original draft. Allow for the English
   // left above the ceiling on the previous attempt, within the same floor.
@@ -80,11 +72,26 @@ export function planRetentionParagraphs(
       Number(match[3]) - Number(match[2]) ===
         removableWords + additionalWordsNeeded
     ) {
-      remaining += Math.max(0, Number(match[1]) - Number(match[3]));
+      const excess = Number(match[1]) - Number(match[3]);
+      if (excess > 0) {
+        remaining += excess;
+        // The first eight may already target zero English. Allow up to four
+        // more unprotected paragraphs within the existing retry and budget.
+        paragraphLimit = 12;
+      }
     }
   }
+  const selected = candidates
+    .sort((a, b) =>
+      reducing
+        ? b.currentEnglishWords - a.currentEnglishWords
+        : a.currentEnglishWords / a.sourceWords -
+          b.currentEnglishWords / b.sourceWords,
+    )
+    .slice(0, paragraphLimit)
+    .map((p) => ({ ...p, additional: 0 }));
   // For large cuts, give the editor whole paragraphs to translate instead
-  // of asking it to estimate fractional reductions across eight paragraphs.
+  // of asking it to estimate fractional reductions across many paragraphs.
   if (reducing) remaining = Math.min(remaining, removableWords);
   if (reducing && remaining >= 30) {
     for (const paragraph of selected) {
