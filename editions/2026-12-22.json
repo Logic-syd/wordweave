@@ -1,0 +1,2757 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-22",
+  "publishedAt": "2026-12-22T03:00:49.655Z",
+  "articles": [
+    {
+      "id": "sample-daily-2026-12-22-2",
+      "title": "排查用户交互中的布局偏移",
+      "topic": "Investigating a layout shift in a real user interaction",
+      "sourceText": "## The Unexpected Shift: A Team Faces a Layout Mystery\n\nAt the fictional company BrightPages, the web team is responsible for maintaining the company’s online documentation portal. The portal is widely used by both internal staff and external customers. One morning, a support ticket arrives: a user reports that when they click a button to load more documentation topics, the page content unexpectedly jumps, making it hard to continue reading. The user is frustrated, and the team agrees this is a poor experience.\n\nThe team’s lead, Priya, decides to investigate. She gathers the developers for a quick meeting. They discuss the report and agree that layout shifts—when visible elements move unexpectedly—can confuse users, especially during interactions. The team’s goal is to understand why this happens and how to prevent it in the future.\n\n## Understanding Layout Shifts and Their Causes\n\nPriya starts by explaining what a layout shift is. It happens when a visible element changes its position or size unexpectedly, causing other content to move. Layout shifts are especially disruptive during user interactions, such as clicking a button or expanding a section. Users expect the interface to remain stable when they interact with it.\n\nThe team considers possible causes. One common reason is loading new content without reserving space for it. For example, if an image or a block of text appears after the user clicks, and the page does not reserve space, other elements are pushed down or to the side. Another cause is loading fonts or styles late, which can change the size of text or buttons after the page is already visible.\n\nPriya asks the team to think about trade-offs. Reserving space for new content can make the design look empty or awkward before the content loads. On the other hand, not reserving space leads to layout shifts. The team must balance visual design with stability.\n\n## Investigating the User Interaction\n\nThe developers decide to reproduce the issue. They open the documentation portal and click the “Load More Topics” button. As reported, the list of topics grows, but the entire page jumps down. They notice that the button itself moves out of view, forcing them to scroll back up to continue reading.\n\nTo understand what is happening, the team inspects the page structure. The “Load More Topics” button is placed below the list of topics. When new topics are loaded, they are inserted above the button, pushing it downward. The browser scroll position does not adjust, so the user loses their place.\n\nThe team uses browser developer tools to watch the DOM changes. They see that new elements are added to the list, and the page height increases. However, there is no mechanism to keep the user’s view stable during this change. The team realizes that this is a classic layout shift problem triggered by user interaction.\n\n## Exploring Solutions and Trade-offs\n\nThe team discusses possible solutions. One idea is to reserve space for the new topics before loading them. This could be done by setting a fixed height for the list or by showing a placeholder. However, the number of topics loaded is not always the same, so reserving the right amount of space is difficult.\n\nAnother idea is to scroll the page programmatically after loading new topics, so the button stays in view. This would keep the user’s context, but it could feel unnatural if the scroll jumps too much. The team worries that automatic scrolling might confuse users if not done carefully.\n\nA third option is to change the design so that the “Load More Topics” button stays at the top of the list, or in a fixed position on the screen. This would avoid pushing the button out of view, but it would require a redesign of the page layout. The team debates whether this change is worth the effort, considering other priorities.\n\nPriya reminds the team that every solution has trade-offs. Reserving space can make the page less visually appealing. Programmatic scrolling can feel jarring. Redesigning the layout takes time and may introduce new issues. The team must choose the approach that best fits their users’ needs and their development resources.\n\n## Testing and Making a Decision\n\nTo make an informed decision, the team decides to test two approaches. First, they try reserving space for the new topics by setting a minimum height on the list. They use an average height based on previous loads. This reduces the layout shift, but sometimes there is too much empty space, or the list still grows unexpectedly.\n\nNext, they try programmatic scrolling. After loading new topics, they use JavaScript to scroll the page so that the button remains in view. This keeps the user’s context, but the scroll feels abrupt, especially if many topics are loaded at once. The team experiments with smooth scrolling, which improves the experience but does not eliminate the feeling of movement.\n\nThe team also considers user feedback. They ask a few colleagues to try both versions. Most prefer the version with programmatic smooth scrolling, as it keeps their place on the page. However, some users still find the movement distracting.\n\nAfter discussion, the team decides to combine both approaches. They reserve a small amount of space for new topics and use smooth scrolling only when the layout shift is large. This compromise reduces the impact of the shift and keeps the user’s context. The team documents their decision and adds comments to the code, explaining why they chose this solution.\n\n## Lessons Learned and Takeaways\n\nThrough this investigation, the BrightPages team learns several important lessons. First, layout shifts during user interactions can have a big impact on usability. Users expect the interface to remain stable, especially when they are reading or interacting with content.\n\nSecond, there is no perfect solution. Every approach involves trade-offs between design, usability, and development effort. The team learns to test different solutions and gather user feedback before making a decision.\n\nThird, clear communication and documentation are important. By documenting their investigation and decision, the team helps future developers understand the reasoning behind their choices. This makes it easier to revisit the issue if user needs or design requirements change.\n\nFinally, the team realizes the value of empathy for users. By experiencing the layout shift themselves, they understand why it is frustrating. This motivates them to find a solution that improves the user experience, even if it requires extra effort.\n\nIn the end, the team delivers an improved documentation portal. The layout shift is reduced, and users can interact with the page more smoothly. The team is satisfied with their solution, knowing they have balanced the needs of users, designers, and developers.\n\nFurther reading: [Official documentation](https://web.dev/articles/cls).",
+      "references": [
+        "https://web.dev/articles/cls"
+      ],
+      "sourceProcessing": {
+        "provider": "openai",
+        "model": "gpt-4.1-2025-04-14",
+        "completedAt": "2026-12-22T02:59:16.394Z",
+        "completionIds": [
+          "chatcmpl-ExkNhpUZFonwnsByW3Z4dnK4h7Dcv"
+        ],
+        "inputTokens": 362,
+        "outputTokens": 1361
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "团队如何提升用户体验并优化文档门户",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "layout shifts",
+                "partOfSpeech": "noun",
+                "meaning": "页面中可见元素意外移动或改变尺寸，导致内容位置变化的现象",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述网页中元素在未预期情况下发生移动，影响用户体验。",
+                "example": "They discuss the report and agree that layout shifts—when visible elements move unexpectedly—can confuse users, especially during interactions.",
+                "exampleTranslation": "他们讨论报告并同意，布局跳动——即可见元素意外移动——会让用户感到困惑，尤其是在交互过程中。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "reserving space",
+                "partOfSpeech": "phrase",
+                "meaning": "为即将加载的新内容预留页面空间",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在页面上提前分配区域，以避免新内容加载时导致布局跳动。",
+                "example": "One common reason is loading new content without reserving space for it.",
+                "exampleTranslation": "一个常见原因是在加载新内容时没有为其预留空间。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "browser scroll position",
+                "partOfSpeech": "noun",
+                "meaning": "浏览器当前页面的滚动位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户在页面上看到的具体位置，受内容加载和布局变化影响。",
+                "example": "The browser scroll position does not adjust, so the user loses their place.",
+                "exampleTranslation": "浏览器的滚动位置没有调整，因此用户失去了当前位置。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "developer tools",
+                "partOfSpeech": "noun",
+                "meaning": "开发者工具，通常指浏览器内置的调试和分析工具",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于前端开发中调试、查看页面结构和监控变化的工具集合。",
+                "example": "The team uses browser developer tools to watch the DOM changes.",
+                "exampleTranslation": "团队使用浏览器开发者工具来观察 DOM 的变化。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "placeholder",
+                "partOfSpeech": "noun",
+                "meaning": "占位符，用于在内容尚未加载时预留空间的元素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在网页设计中，用于暂时代替尚未加载内容，防止布局跳动。",
+                "example": "This could be done by setting a fixed height for the list or by showing a placeholder.",
+                "exampleTranslation": "这可以通过为列表设置固定高度或显示占位符来实现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "scroll the page programmatically",
+                "partOfSpeech": "phrase",
+                "meaning": "通过代码自动滚动页面",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指利用代码控制页面滚动，而不是用户手动滑动。",
+                "example": "Another idea is to scroll the page programmatically after loading new topics, so the button stays in view.",
+                "exampleTranslation": "另一个想法是在加载新话题后通过代码自动滚动页面，这样按钮就能保持可见。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "keep the user’s context",
+                "partOfSpeech": "phrase",
+                "meaning": "保持用户当前的阅读或操作位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指让用户在界面变化后仍能保持原有的操作环境或位置。",
+                "example": "This would keep the user’s context, but it could feel unnatural if the scroll jumps too much.",
+                "exampleTranslation": "这样可以保持用户的上下文，但如果滚动跳动太大，可能会让人感觉不自然。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "automatic scrolling",
+                "partOfSpeech": "noun",
+                "meaning": "自动滚动",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指页面或应用自动进行滚动，无需用户手动操作。",
+                "example": "The team worries that automatic scrolling might confuse users if not done carefully.",
+                "exampleTranslation": "团队担心如果自动滚动处理不当，可能会让用户感到困惑。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "in a fixed position on the screen",
+                "partOfSpeech": "phrase",
+                "meaning": "在屏幕上的固定位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某个元素始终显示在屏幕的某个位置，不随页面滚动而移动。",
+                "example": "A third option is to change the design so that the “Load More Topics” button stays at the top of the list, or in a fixed position on the screen.",
+                "exampleTranslation": "第三个方案是让“加载更多话题”按钮保持在列表顶部，或固定在屏幕上的某个位置。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "require a redesign of the page layout",
+                "partOfSpeech": "phrase",
+                "meaning": "需要重新设计页面布局",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指需要对页面的整体结构和排版进行调整。",
+                "example": "This would avoid pushing the button out of view, but it would require a redesign of the page layout.",
+                "exampleTranslation": "这样可以避免按钮被挤出视野，但需要重新设计页面布局。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "layout shift",
+                "partOfSpeech": "noun",
+                "meaning": "布局跳动",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指页面内容加载或变化时导致布局发生突然变化。",
+                "example": "This reduces the layout shift, but sometimes there is too much empty space, or the list still grows unexpectedly.",
+                "exampleTranslation": "这样可以减少布局跳动，但有时会出现太多空白，或者列表仍然意外变长。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "programmatic smooth scrolling",
+                "partOfSpeech": "phrase",
+                "meaning": "通过代码实现的平滑滚动",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用代码让页面滚动时呈现平滑动画效果。",
+                "example": "Most prefer the version with programmatic smooth scrolling, as it keeps their place on the page.",
+                "exampleTranslation": "大多数人更喜欢带有平滑滚动的版本，因为它能保持他们在页面上的位置。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "layout shift",
+                "partOfSpeech": "noun",
+                "meaning": "页面布局的突变",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指页面内容因为加载或其他原因突然移动，影响用户体验。",
+                "example": "By experiencing the layout shift themselves, they understand why it is frustrating.",
+                "exampleTranslation": "他们亲身体验了页面布局的突变，明白了为什么这令人沮丧。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "improves the user experience",
+                "partOfSpeech": "phrase",
+                "meaning": "提升用户体验",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过优化让用户使用产品时感受更好。",
+                "example": "This motivates them to find a solution that improves the user experience, even if it requires extra effort.",
+                "exampleTranslation": "这促使他们寻找能够提升用户体验的解决方案，即使需要额外努力。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "has trade-offs",
+                "partOfSpeech": "phrase",
+                "meaning": "有取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指每种方案都存在利弊，需要权衡。",
+                "example": "Priya reminds the team that every solution has trade-offs.",
+                "exampleTranslation": "Priya提醒团队，每个方案都有取舍。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t10",
+                "lemma": "document their decision",
+                "partOfSpeech": "phrase",
+                "meaning": "记录他们的决策",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指将团队的决策过程和理由写下来，便于后续参考。",
+                "example": "The team documents their decision and adds comments to the code, explaining why they chose this solution.",
+                "exampleTranslation": "团队记录了他们的决策，并在代码中添加注释，解释为何选择这个方案。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "the value of empathy for users",
+                "partOfSpeech": "phrase",
+                "meaning": "对用户共情的重要性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表达团队认识到站在用户角度思考问题的价值。",
+                "example": "Finally, the team realizes the value of empathy for users.",
+                "exampleTranslation": "最终，团队意识到对用户共情的重要性。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 意外的页面跳动：团队如何应对布局之谜"
+                  }
+                ],
+                "original": "## The Unexpected Shift: A Team Faces a Layout Mystery"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在虚构公司 BrightPages，web 团队负责维护公司的在线文档门户。这个门户不仅被内部员工，也被外部客户广泛使用。一天早晨，团队收到一张支持工单：有用户反馈，在点击按钮加载更多文档主题时，页面内容会突然跳动，导致阅读被打断。用户对此感到沮丧，团队也一致认为这是一种糟糕的体验。"
+                  }
+                ],
+                "original": "At the fictional company BrightPages, the web team is responsible for maintaining the company’s online documentation portal. The portal is widely used by both internal staff and external customers. One morning, a support ticket arrives: a user reports that when they click a button to load more documentation topics, the page content unexpectedly jumps, making it hard to continue reading. The user is frustrated, and the team agrees this is a poor experience."
+              },
+              {
+                "id": "p0003",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队负责人 Priya 决定展开调查。她召集开发人员开了个简短会议。大家讨论了用户报告，并一致认为"
+                  },
+                  {
+                    "type": "term",
+                    "text": "layout shifts",
+                    "termId": "c0_t1",
+                    "meaning": "页面中可见元素意外移动或改变尺寸，导致内容位置变化的现象",
+                    "sentence": "They discuss the report and agree that layout shifts—when visible elements move unexpectedly—can confuse users, especially during interactions."
+                  },
+                  {
+                    "type": "text",
+                    "text": "会让用户在交互时感到困惑。团队的目标是理解为何会发生这种现象，并思考如何防止。"
+                  }
+                ],
+                "original": "The team’s lead, Priya, decides to investigate. She gathers the developers for a quick meeting. They discuss the report and agree that layout shifts—when visible elements move unexpectedly—can confuse users, especially during interactions. The team’s goal is to understand why this happens and how to prevent it in the future."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解布局跳动及其成因"
+                  }
+                ],
+                "original": "## Understanding Layout Shifts and Their Causes"
+              },
+              {
+                "id": "p0005",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 首先向大家解释什么是布局跳动。它指的是可见元素的位置或尺寸意外改变，导致其他内容被挤动。"
+                  },
+                  {
+                    "type": "text",
+                    "text": "在用户交互时尤其令人困扰，比如点击按钮或展开某部分。用户期望界面在他们操作时能够保持稳定。"
+                  }
+                ],
+                "original": "Priya starts by explaining what a layout shift is. It happens when a visible element changes its position or size unexpectedly, causing other content to move. Layout shifts are especially disruptive during user interactions, such as clicking a button or expanding a section. Users expect the interface to remain stable when they interact with it."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队开始分析可能的原因。一个常见原因是在加载新内容时没有"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reserving space",
+                    "termId": "c0_t2",
+                    "meaning": "为即将加载的新内容预留页面空间",
+                    "sentence": "One common reason is loading new content without reserving space for it."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。例如，用户点击后出现图片或文本块，但页面没有预留空间，其他元素就会被挤到下方或侧面。另一个原因是字体或样式加载过晚，可能导致文本或按钮的尺寸在页面已可见后发生变化。"
+                  }
+                ],
+                "original": "The team considers possible causes. One common reason is loading new content without reserving space for it. For example, if an image or a block of text appears after the user clicks, and the page does not reserve space, other elements are pushed down or to the side. Another cause is loading fonts or styles late, which can change the size of text or buttons after the page is already visible."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 让团队思考各种权衡。为新内容预留空间可能让设计在内容加载前显得空旷或不协调，但如果不预留空间，就会出现布局跳动。团队必须在视觉设计和页面稳定性之间找到平衡。"
+                  }
+                ],
+                "original": "Priya asks the team to think about trade-offs. Reserving space for new content can make the design look empty or awkward before the content loads. On the other hand, not reserving space leads to layout shifts. The team must balance visual design with stability."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查用户交互过程"
+                  }
+                ],
+                "original": "## Investigating the User Interaction"
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发人员决定复现这个问题。他们打开文档门户，点击“Load More Topics”按钮。正如用户报告，主题列表变长，但整个页面突然向下跳动。他们注意到按钮本身被挤出视野，必须向上滚动才能继续阅读。"
+                  }
+                ],
+                "original": "The developers decide to reproduce the issue. They open the documentation portal and click the “Load More Topics” button. As reported, the list of topics grows, but the entire page jumps down. They notice that the button itself moves out of view, forcing them to scroll back up to continue reading."
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了解发生了什么，团队检查页面结构。“Load More Topics”按钮位于主题列表下方。当新主题加载时，它们被插入到按钮上方，导致按钮被向下推。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "browser scroll position",
+                    "termId": "c0_t3",
+                    "meaning": "浏览器当前页面的滚动位置",
+                    "sentence": "The browser scroll position does not adjust, so the user loses their place."
+                  },
+                  {
+                    "type": "text",
+                    "text": "没有自动调整，因此用户失去了原本的阅读位置。"
+                  }
+                ],
+                "original": "To understand what is happening, the team inspects the page structure. The “Load More Topics” button is placed below the list of topics. When new topics are loaded, they are inserted above the button, pushing it downward. The browser scroll position does not adjust, so the user loses their place."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队利用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "developer tools",
+                    "termId": "c0_t4",
+                    "meaning": "开发者工具，通常指浏览器内置的调试和分析工具",
+                    "sentence": "The team uses browser developer tools to watch the DOM changes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "观察 DOM 变化。他们看到新元素被添加到列表，页面高度随之增加。但没有机制能在变化时保持用户视图的稳定。团队意识到，这正是用户交互触发的典型布局跳动问题。"
+                  }
+                ],
+                "original": "The team uses browser developer tools to watch the DOM changes. They see that new elements are added to the list, and the page height increases. However, there is no mechanism to keep the user’s view stable during this change. The team realizes that this is a classic layout shift problem triggered by user interaction."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索解决方案与权衡"
+                  }
+                ],
+                "original": "## Exploring Solutions and Trade-offs"
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队讨论了几种可能的解决方案。其中一个想法是，在加载新主题前"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reserve space",
+                    "termId": "c0_t2",
+                    "meaning": "为即将加载的新内容预留页面空间",
+                    "sentence": "One idea is to reserve space for the new topics before loading them."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如为列表设置固定高度或显示"
+                  },
+                  {
+                    "type": "term",
+                    "text": "placeholder",
+                    "termId": "c0_t5",
+                    "meaning": "占位符，用于在内容尚未加载时预留空间的元素",
+                    "sentence": "This could be done by setting a fixed height for the list or by showing a placeholder."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但由于每次加载的主题数量不一样，预留合适空间很难。"
+                  }
+                ],
+                "original": "The team discusses possible solutions. One idea is to reserve space for the new topics before loading them. This could be done by setting a fixed height for the list or by showing a placeholder. However, the number of topics loaded is not always the same, so reserving the right amount of space is difficult."
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个方案是，在加载新主题后，通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "scroll the page programmatically",
+                    "termId": "c1_t1",
+                    "meaning": "通过代码自动滚动页面",
+                    "sentence": "Another idea is to scroll the page programmatically after loading new topics, so the button stays in view."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让按钮始终可见。这样可以"
+                  },
+                  {
+                    "type": "term",
+                    "text": "keep the user’s context",
+                    "termId": "c1_t2",
+                    "meaning": "保持用户当前的阅读或操作位置",
+                    "sentence": "This would keep the user’s context, but it could feel unnatural if the scroll jumps too much."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但如果滚动幅度太大，用户可能会觉得不自然。团队担心"
+                  },
+                  {
+                    "type": "term",
+                    "text": "automatic scrolling",
+                    "termId": "c1_t3",
+                    "meaning": "自动滚动",
+                    "sentence": "The team worries that automatic scrolling might confuse users if not done carefully."
+                  },
+                  {
+                    "type": "text",
+                    "text": "如果处理不当，可能会让用户困惑。"
+                  }
+                ],
+                "original": "Another idea is to scroll the page programmatically after loading new topics, so the button stays in view. This would keep the user’s context, but it could feel unnatural if the scroll jumps too much. The team worries that automatic scrolling might confuse users if not done carefully."
+              },
+              {
+                "id": "p0015",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三个选择是调整设计，让“Load More Topics”按钮始终位于列表顶部，或"
+                  },
+                  {
+                    "type": "term",
+                    "text": "in a fixed position on the screen",
+                    "termId": "c1_t4",
+                    "meaning": "在屏幕上的固定位置",
+                    "sentence": "A third option is to change the design so that the “Load More Topics” button stays at the top of the list, or in a fixed position on the screen."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这样可以避免按钮被挤出视野，但会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "require a redesign of the page layout",
+                    "termId": "c1_t5",
+                    "meaning": "需要重新设计页面布局",
+                    "sentence": "This would avoid pushing the button out of view, but it would require a redesign of the page layout."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队讨论这种改变是否值得投入精力，还要考虑其他优先事项。"
+                  }
+                ],
+                "original": "A third option is to change the design so that the “Load More Topics” button stays at the top of the list, or in a fixed position on the screen. This would avoid pushing the button out of view, but it would require a redesign of the page layout. The team debates whether this change is worth the effort, considering other priorities."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 提醒团队，每个方案都"
+                  },
+                  {
+                    "type": "term",
+                    "text": "has trade-offs",
+                    "termId": "c1_t7",
+                    "meaning": "有取舍",
+                    "sentence": "Priya reminds the team that every solution has trade-offs."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。预留空间可能让页面不够美观，自动滚动可能让用户感到突兀，重新设计布局则需要时间并可能引入新问题。团队必须选择最适合用户需求和开发资源的方案。"
+                  }
+                ],
+                "original": "Priya reminds the team that every solution has trade-offs. Reserving space can make the page less visually appealing. Programmatic scrolling can feel jarring. Redesigning the layout takes time and may introduce new issues. The team must choose the approach that best fits their users’ needs and their development resources."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 测试与决策"
+                  }
+                ],
+                "original": "## Testing and Making a Decision"
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了做出明智的决定，团队决定测试两种方法。首先，他们尝试通过为列表设置最小高度来预留新主题空间，并用以往加载的平均高度。这减少了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "layout shift",
+                    "termId": "c1_t8",
+                    "meaning": "布局跳动",
+                    "sentence": "This reduces the layout shift, but sometimes there is too much empty space, or the list still grows unexpectedly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但有时会出现太多空白，或列表仍然意外变长。"
+                  }
+                ],
+                "original": "To make an informed decision, the team decides to test two approaches. First, they try reserving space for the new topics by setting a minimum height on the list. They use an average height based on previous loads. This reduces the layout shift, but sometimes there is too much empty space, or the list still grows unexpectedly."
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "接着，他们尝试了自动滚动。加载新主题后，用 JavaScript 滚动页面，确保按钮仍在视野内。这有助于用户保持原有的阅读位置，但滚动过程显得突兀，尤其一次加载很多主题时。团队还尝试了平滑滚动，体验有所提升，但仍无法完全消除页面移动的感觉。"
+                  }
+                ],
+                "original": "Next, they try programmatic scrolling. After loading new topics, they use JavaScript to scroll the page so that the button remains in view. This keeps the user’s context, but the scroll feels abrupt, especially if many topics are loaded at once. The team experiments with smooth scrolling, which improves the experience but does not eliminate the feeling of movement."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑了用户反馈。他们邀请同事体验两种版本。大多数人更喜欢"
+                  },
+                  {
+                    "type": "term",
+                    "text": "programmatic smooth scrolling",
+                    "termId": "c1_t9",
+                    "meaning": "通过代码实现的平滑滚动",
+                    "sentence": "Most prefer the version with programmatic smooth scrolling, as it keeps their place on the page."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，因为这样能保持他们在页面上的位置。不过，仍有一些用户觉得页面移动让人分心。"
+                  }
+                ],
+                "original": "The team also considers user feedback. They ask a few colleagues to try both versions. Most prefer the version with programmatic smooth scrolling, as it keeps their place on the page. However, some users still find the movement distracting."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过讨论，团队决定结合两种方法：为新主题预留一小部分空间，只有当布局跳动很大时才用平滑滚动。这样的折中方案既减少了跳动影响，也能保持用户的阅读位置。团队还"
+                  },
+                  {
+                    "type": "term",
+                    "text": "documents their decision",
+                    "termId": "c1_t10",
+                    "meaning": "记录他们的决策",
+                    "sentence": "The team documents their decision and adds comments to the code, explaining why they chose this solution."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并在代码中添加注释，说明选择该方案的原因。"
+                  }
+                ],
+                "original": "After discussion, the team decides to combine both approaches. They reserve a small amount of space for new topics and use smooth scrolling only when the layout shift is large. This compromise reduces the impact of the shift and keeps the user’s context. The team documents their decision and adds comments to the code, explaining why they chose this solution."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 经验与收获"
+                  }
+                ],
+                "original": "## Lessons Learned and Takeaways"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过本次调查，BrightPages 团队获得了几条重要经验。首先，用户交互时的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "layout shifts",
+                    "termId": "c0_t1",
+                    "meaning": "页面中可见元素意外移动或改变尺寸，导致内容位置变化的现象",
+                    "sentence": "First, layout shifts during user interactions can have a big impact on usability."
+                  },
+                  {
+                    "type": "text",
+                    "text": "会显著影响可用性。用户希望界面在阅读或交互时能够保持稳定。"
+                  }
+                ],
+                "original": "Through this investigation, the BrightPages team learns several important lessons. First, layout shifts during user interactions can have a big impact on usability. Users expect the interface to remain stable, especially when they are reading or interacting with content."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "其次，没有完美的解决方案。每种方法都涉及设计、可用性和开发投入之间的权衡。团队学会了在决策前测试不同方案并收集用户反馈。"
+                  }
+                ],
+                "original": "Second, there is no perfect solution. Every approach involves trade-offs between design, usability, and development effort. The team learns to test different solutions and gather user feedback before making a decision."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三，清晰的沟通和文档很重要。通过记录调查和决策过程，团队帮助后续开发者理解选择背后的原因。如果用户需求或设计要求变化，也能更容易重新审视这个问题。"
+                  }
+                ],
+                "original": "Third, clear communication and documentation are important. By documenting their investigation and decision, the team helps future developers understand the reasoning behind their choices. This makes it easier to revisit the issue if user needs or design requirements change."
+              },
+              {
+                "id": "p0026",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，团队意识到"
+                  },
+                  {
+                    "type": "term",
+                    "text": "the value of empathy for users",
+                    "termId": "c2_t1",
+                    "meaning": "对用户共情的重要性",
+                    "sentence": "Finally, the team realizes the value of empathy for users."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们亲身体验了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "layout shift",
+                    "termId": "c2_t2",
+                    "meaning": "页面布局的突变",
+                    "sentence": "By experiencing the layout shift themselves, they understand why it is frustrating."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，理解了为什么这会让人沮丧。这促使他们寻找能够"
+                  },
+                  {
+                    "type": "term",
+                    "text": "improves the user experience",
+                    "termId": "c2_t3",
+                    "meaning": "提升用户体验",
+                    "sentence": "This motivates them to find a solution that improves the user experience, even if it requires extra effort."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的方案，即使需要额外努力。"
+                  }
+                ],
+                "original": "Finally, the team realizes the value of empathy for users. By experiencing the layout shift themselves, they understand why it is frustrating. This motivates them to find a solution that improves the user experience, even if it requires extra effort."
+              },
+              {
+                "id": "p0027",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，团队交付了改进后的文档门户。页面跳动减少，用户可以更顺畅地与页面交互。团队对他们的解决方案感到满意，因为他们平衡了用户、设计师和开发者的需求。"
+                  }
+                ],
+                "original": "In the end, the team delivers an improved documentation portal. The layout shift is reduced, and users can interact with the page more smoothly. The team is satisfied with their solution, knowing they have balanced the needs of users, designers, and developers."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://web.dev/articles/cls)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://web.dev/articles/cls)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-22T03:00:43.172Z",
+            "completionIds": [
+              "chatcmpl-ExkOhCVZmTwxjbs5q1BMl43tlDuFZ",
+              "chatcmpl-ExkP62GeaFqEF1PYCbHF1dDSDX0VJ"
+            ],
+            "inputTokens": 13678,
+            "outputTokens": 4235
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "团队如何提升用户体验并优化文档门户",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "layout shifts",
+                "partOfSpeech": "noun",
+                "meaning": "页面中可见元素意外移动或改变尺寸，导致内容位置变化的现象",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述网页中元素在未预期情况下发生移动，影响用户体验。",
+                "example": "They discuss the report and agree that layout shifts—when visible elements move unexpectedly—can confuse users, especially during interactions.",
+                "exampleTranslation": "他们讨论报告并同意，布局跳动——即可见元素意外移动——会让用户感到困惑，尤其是在交互过程中。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "reserving space",
+                "partOfSpeech": "phrase",
+                "meaning": "为即将加载的新内容预留页面空间",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在页面上提前分配区域，以避免新内容加载时导致布局跳动。",
+                "example": "One common reason is loading new content without reserving space for it.",
+                "exampleTranslation": "一个常见原因是在加载新内容时没有为其预留空间。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "browser scroll position",
+                "partOfSpeech": "noun",
+                "meaning": "浏览器当前页面的滚动位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户在页面上看到的具体位置，受内容加载和布局变化影响。",
+                "example": "The browser scroll position does not adjust, so the user loses their place.",
+                "exampleTranslation": "浏览器的滚动位置没有调整，因此用户失去了当前位置。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "developer tools",
+                "partOfSpeech": "noun",
+                "meaning": "开发者工具，通常指浏览器内置的调试和分析工具",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于前端开发中调试、查看页面结构和监控变化的工具集合。",
+                "example": "The team uses browser developer tools to watch the DOM changes.",
+                "exampleTranslation": "团队使用浏览器开发者工具来观察 DOM 的变化。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "placeholder",
+                "partOfSpeech": "noun",
+                "meaning": "占位符，用于在内容尚未加载时预留空间的元素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在网页设计中，用于暂时代替尚未加载内容，防止布局跳动。",
+                "example": "This could be done by setting a fixed height for the list or by showing a placeholder.",
+                "exampleTranslation": "这可以通过为列表设置固定高度或显示占位符来实现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "scroll the page programmatically",
+                "partOfSpeech": "phrase",
+                "meaning": "通过代码自动滚动页面",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指利用代码控制页面滚动，而不是用户手动滑动。",
+                "example": "Another idea is to scroll the page programmatically after loading new topics, so the button stays in view.",
+                "exampleTranslation": "另一个想法是在加载新话题后通过代码自动滚动页面，这样按钮就能保持可见。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "keep the user’s context",
+                "partOfSpeech": "phrase",
+                "meaning": "保持用户当前的阅读或操作位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指让用户在界面变化后仍能保持原有的操作环境或位置。",
+                "example": "This would keep the user’s context, but it could feel unnatural if the scroll jumps too much.",
+                "exampleTranslation": "这样可以保持用户的上下文，但如果滚动跳动太大，可能会让人感觉不自然。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "automatic scrolling",
+                "partOfSpeech": "noun",
+                "meaning": "自动滚动",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指页面或应用自动进行滚动，无需用户手动操作。",
+                "example": "The team worries that automatic scrolling might confuse users if not done carefully.",
+                "exampleTranslation": "团队担心如果自动滚动处理不当，可能会让用户感到困惑。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "in a fixed position on the screen",
+                "partOfSpeech": "phrase",
+                "meaning": "在屏幕上的固定位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某个元素始终显示在屏幕的某个位置，不随页面滚动而移动。",
+                "example": "A third option is to change the design so that the “Load More Topics” button stays at the top of the list, or in a fixed position on the screen.",
+                "exampleTranslation": "第三个方案是让“加载更多话题”按钮保持在列表顶部，或固定在屏幕上的某个位置。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "require a redesign of the page layout",
+                "partOfSpeech": "phrase",
+                "meaning": "需要重新设计页面布局",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指需要对页面的整体结构和排版进行调整。",
+                "example": "This would avoid pushing the button out of view, but it would require a redesign of the page layout.",
+                "exampleTranslation": "这样可以避免按钮被挤出视野，但需要重新设计页面布局。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "layout shift",
+                "partOfSpeech": "noun",
+                "meaning": "布局跳动",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指页面内容加载或变化时导致布局发生突然变化。",
+                "example": "This reduces the layout shift, but sometimes there is too much empty space, or the list still grows unexpectedly.",
+                "exampleTranslation": "这样可以减少布局跳动，但有时会出现太多空白，或者列表仍然意外变长。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "programmatic smooth scrolling",
+                "partOfSpeech": "phrase",
+                "meaning": "通过代码实现的平滑滚动",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用代码让页面滚动时呈现平滑动画效果。",
+                "example": "Most prefer the version with programmatic smooth scrolling, as it keeps their place on the page.",
+                "exampleTranslation": "大多数人更喜欢带有平滑滚动的版本，因为它能保持他们在页面上的位置。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "layout shift",
+                "partOfSpeech": "noun",
+                "meaning": "页面布局的突变",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指页面内容因为加载或其他原因突然移动，影响用户体验。",
+                "example": "By experiencing the layout shift themselves, they understand why it is frustrating.",
+                "exampleTranslation": "他们亲身体验了页面布局的突变，明白了为什么这令人沮丧。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "improves the user experience",
+                "partOfSpeech": "phrase",
+                "meaning": "提升用户体验",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过优化让用户使用产品时感受更好。",
+                "example": "This motivates them to find a solution that improves the user experience, even if it requires extra effort.",
+                "exampleTranslation": "这促使他们寻找能够提升用户体验的解决方案，即使需要额外努力。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "delivers an improved documentation portal",
+                "partOfSpeech": "phrase",
+                "meaning": "交付了改进后的文档门户",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队完成并发布了优化过的文档系统。",
+                "example": "In the end, the team delivers an improved documentation portal.",
+                "exampleTranslation": "最终，团队交付了改进后的文档门户。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "users can interact with the page more smoothly",
+                "partOfSpeech": "phrase",
+                "meaning": "用户可以更顺畅地与页面交互",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表达页面优化后，用户操作体验更加流畅。",
+                "example": "The layout shift is reduced, and users can interact with the page more smoothly.",
+                "exampleTranslation": "页面布局突变减少，用户可以更顺畅地与页面交互。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "is worth the effort",
+                "partOfSpeech": "phrase",
+                "meaning": "值得投入精力",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某项改变或工作是否值得花费时间和资源去做。",
+                "example": "The team debates whether this change is worth the effort, considering other priorities.",
+                "exampleTranslation": "团队讨论在考虑其他优先事项的前提下，这个改变是否值得投入精力。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "has trade-offs",
+                "partOfSpeech": "phrase",
+                "meaning": "有取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指每种方案都存在利弊，需要权衡。",
+                "example": "Priya reminds the team that every solution has trade-offs.",
+                "exampleTranslation": "Priya提醒团队，每个方案都有取舍。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t10",
+                "lemma": "document their decision",
+                "partOfSpeech": "phrase",
+                "meaning": "记录他们的决策",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指将团队的决策过程和理由写下来，便于后续参考。",
+                "example": "The team documents their decision and adds comments to the code, explaining why they chose this solution.",
+                "exampleTranslation": "团队记录了他们的决策，并在代码中添加注释，解释为何选择这个方案。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "the value of empathy for users",
+                "partOfSpeech": "phrase",
+                "meaning": "对用户共情的重要性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表达团队认识到站在用户角度思考问题的价值。",
+                "example": "Finally, the team realizes the value of empathy for users.",
+                "exampleTranslation": "最终，团队意识到对用户共情的重要性。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "balanced the needs of users, designers, and developers",
+                "partOfSpeech": "phrase",
+                "meaning": "平衡了用户、设计师和开发者的需求",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队在解决方案中兼顾了多方利益。",
+                "example": "The team is satisfied with their solution, knowing they have balanced the needs of users, designers, and developers.",
+                "exampleTranslation": "团队对他们的解决方案感到满意，因为他们平衡了用户、设计师和开发者的需求。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 意外的页面跳动：团队如何应对布局之谜"
+                  }
+                ],
+                "original": "## The Unexpected Shift: A Team Faces a Layout Mystery"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在虚构公司 BrightPages，web 团队负责维护公司的在线文档门户。这个门户被内部员工和外部客户广泛使用。一天早晨，团队收到一张 support ticket：有用户反馈，在点击按钮加载更多文档主题时，页面内容会 unexpectedly jumps，让继续阅读变得困难。用户感到 frustrated，团队也一致认为这是一种 poor experience。"
+                  }
+                ],
+                "original": "At the fictional company BrightPages, the web team is responsible for maintaining the company’s online documentation portal. The portal is widely used by both internal staff and external customers. One morning, a support ticket arrives: a user reports that when they click a button to load more documentation topics, the page content unexpectedly jumps, making it hard to continue reading. The user is frustrated, and the team agrees this is a poor experience."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队负责人 Priya 决定展开调查。她召集开发人员开了个简短会议。大家讨论了用户报告，并一致认为"
+                  },
+                  {
+                    "type": "term",
+                    "text": "layout shifts",
+                    "termId": "c0_t1",
+                    "meaning": "页面中可见元素意外移动或改变尺寸，导致内容位置变化的现象",
+                    "sentence": "They discuss the report and agree that layout shifts—when visible elements move unexpectedly—can confuse users, especially during interactions."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即页面可见元素意外移动，会让用户在交互时感到困惑。团队的目标是理解为何会发生这种现象，并思考如何防止。"
+                  }
+                ],
+                "original": "The team’s lead, Priya, decides to investigate. She gathers the developers for a quick meeting. They discuss the report and agree that layout shifts—when visible elements move unexpectedly—can confuse users, especially during interactions. The team’s goal is to understand why this happens and how to prevent it in the future."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解布局跳动及其成因"
+                  }
+                ],
+                "original": "## Understanding Layout Shifts and Their Causes"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 首先向大家解释什么是 layout shift。当一个可见元素的位置或尺寸 unexpectedly 改变，导致其他内容移动时，就发生了这种情况。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Layout shifts",
+                    "termId": "c0_t1",
+                    "meaning": "页面中可见元素意外移动或改变尺寸，导致内容位置变化的现象",
+                    "sentence": "Layout shifts are especially disruptive during user interactions, such as clicking a button or expanding a section."
+                  },
+                  {
+                    "type": "text",
+                    "text": "在用户交互时尤其令人困扰，比如点击按钮或展开某部分。用户期望界面在他们操作时能够 remain stable。"
+                  }
+                ],
+                "original": "Priya starts by explaining what a layout shift is. It happens when a visible element changes its position or size unexpectedly, causing other content to move. Layout shifts are especially disruptive during user interactions, such as clicking a button or expanding a section. Users expect the interface to remain stable when they interact with it."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队开始分析可能的原因。一个常见原因是在加载新内容时没有"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reserving space",
+                    "termId": "c0_t2",
+                    "meaning": "为即将加载的新内容预留页面空间",
+                    "sentence": "One common reason is loading new content without reserving space for it."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。例如，用户点击后出现图片或文本块，但页面没有预留空间，其他元素就会被挤到下方或侧面。另一个原因是字体或样式加载过晚，可能导致文本或按钮的尺寸在页面已可见后发生变化。"
+                  }
+                ],
+                "original": "The team considers possible causes. One common reason is loading new content without reserving space for it. For example, if an image or a block of text appears after the user clicks, and the page does not reserve space, other elements are pushed down or to the side. Another cause is loading fonts or styles late, which can change the size of text or buttons after the page is already visible."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 让团队思考 trade-offs。为新内容预留空间可能让设计在内容加载前显得 empty 或 awkward，但如果不预留空间，就会出现 layout shifts。团队必须在视觉设计和页面稳定性之间找到平衡。"
+                  }
+                ],
+                "original": "Priya asks the team to think about trade-offs. Reserving space for new content can make the design look empty or awkward before the content loads. On the other hand, not reserving space leads to layout shifts. The team must balance visual design with stability."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查用户交互过程"
+                  }
+                ],
+                "original": "## Investigating the User Interaction"
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发人员决定 reproduce the issue。他们打开文档门户，点击“Load More Topics”按钮。正如用户报告，topic 列表变长，但整个页面 jumps down。他们注意到按钮本身被挤出视野，必须 scroll back up 才能继续阅读。"
+                  }
+                ],
+                "original": "The developers decide to reproduce the issue. They open the documentation portal and click the “Load More Topics” button. As reported, the list of topics grows, but the entire page jumps down. They notice that the button itself moves out of view, forcing them to scroll back up to continue reading."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了解发生了什么，团队检查页面结构。“Load More Topics”按钮位于 topic 列表下方。当新主题加载时，它们被插入到按钮上方，导致按钮被向下推。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "browser scroll position",
+                    "termId": "c0_t3",
+                    "meaning": "浏览器当前页面的滚动位置",
+                    "sentence": "The browser scroll position does not adjust, so the user loses their place."
+                  },
+                  {
+                    "type": "text",
+                    "text": "没有自动调整，因此用户失去了原本的阅读位置。"
+                  }
+                ],
+                "original": "To understand what is happening, the team inspects the page structure. The “Load More Topics” button is placed below the list of topics. When new topics are loaded, they are inserted above the button, pushing it downward. The browser scroll position does not adjust, so the user loses their place."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队利用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "developer tools",
+                    "termId": "c0_t4",
+                    "meaning": "开发者工具，通常指浏览器内置的调试和分析工具",
+                    "sentence": "The team uses browser developer tools to watch the DOM changes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "观察 DOM 变化。他们看到新元素被添加到列表，页面高度随之增加。但没有机制能在变化时保持用户视图的稳定。团队意识到，这正是用户交互触发的典型 layout shift 问题。"
+                  }
+                ],
+                "original": "The team uses browser developer tools to watch the DOM changes. They see that new elements are added to the list, and the page height increases. However, there is no mechanism to keep the user’s view stable during this change. The team realizes that this is a classic layout shift problem triggered by user interaction."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索解决方案与权衡"
+                  }
+                ],
+                "original": "## Exploring Solutions and Trade-offs"
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队讨论了几种可能的解决方案。其中一个想法是，在加载新主题前"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reserve space",
+                    "termId": "c0_t2",
+                    "meaning": "为即将加载的新内容预留页面空间",
+                    "sentence": "One idea is to reserve space for the new topics before loading them."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如为列表设置固定高度或显示"
+                  },
+                  {
+                    "type": "term",
+                    "text": "placeholder",
+                    "termId": "c0_t5",
+                    "meaning": "占位符，用于在内容尚未加载时预留空间的元素",
+                    "sentence": "This could be done by setting a fixed height for the list or by showing a placeholder."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但由于每次加载的主题数量不一样，预留合适空间很难。"
+                  }
+                ],
+                "original": "The team discusses possible solutions. One idea is to reserve space for the new topics before loading them. This could be done by setting a fixed height for the list or by showing a placeholder. However, the number of topics loaded is not always the same, so reserving the right amount of space is difficult."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个方案是，在加载新主题后，通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "scroll the page programmatically",
+                    "termId": "c1_t1",
+                    "meaning": "通过代码自动滚动页面",
+                    "sentence": "Another idea is to scroll the page programmatically after loading new topics, so the button stays in view."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让按钮始终可见。这样可以"
+                  },
+                  {
+                    "type": "term",
+                    "text": "keep the user’s context",
+                    "termId": "c1_t2",
+                    "meaning": "保持用户当前的阅读或操作位置",
+                    "sentence": "This would keep the user’s context, but it could feel unnatural if the scroll jumps too much."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但如果滚动幅度太大，用户可能会觉得不自然。团队担心"
+                  },
+                  {
+                    "type": "term",
+                    "text": "automatic scrolling",
+                    "termId": "c1_t3",
+                    "meaning": "自动滚动",
+                    "sentence": "The team worries that automatic scrolling might confuse users if not done carefully."
+                  },
+                  {
+                    "type": "text",
+                    "text": "如果处理不当，可能会让用户困惑。"
+                  }
+                ],
+                "original": "Another idea is to scroll the page programmatically after loading new topics, so the button stays in view. This would keep the user’s context, but it could feel unnatural if the scroll jumps too much. The team worries that automatic scrolling might confuse users if not done carefully."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三个选择是调整设计，让“Load More Topics”按钮始终位于列表顶部，或"
+                  },
+                  {
+                    "type": "term",
+                    "text": "in a fixed position on the screen",
+                    "termId": "c1_t4",
+                    "meaning": "在屏幕上的固定位置",
+                    "sentence": "A third option is to change the design so that the “Load More Topics” button stays at the top of the list, or in a fixed position on the screen."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这样可以避免按钮被挤出视野，但会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "require a redesign of the page layout",
+                    "termId": "c1_t5",
+                    "meaning": "需要重新设计页面布局",
+                    "sentence": "This would avoid pushing the button out of view, but it would require a redesign of the page layout."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队讨论这种改变是否"
+                  },
+                  {
+                    "type": "term",
+                    "text": "is worth the effort",
+                    "termId": "c1_t6",
+                    "meaning": "值得投入精力",
+                    "sentence": "The team debates whether this change is worth the effort, considering other priorities."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，还要考虑其他优先事项。"
+                  }
+                ],
+                "original": "A third option is to change the design so that the “Load More Topics” button stays at the top of the list, or in a fixed position on the screen. This would avoid pushing the button out of view, but it would require a redesign of the page layout. The team debates whether this change is worth the effort, considering other priorities."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 提醒团队，每个方案都"
+                  },
+                  {
+                    "type": "term",
+                    "text": "has trade-offs",
+                    "termId": "c1_t7",
+                    "meaning": "有取舍",
+                    "sentence": "Priya reminds the team that every solution has trade-offs."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。预留空间可能让页面 less visually appealing，自动滚动可能让用户感到突兀，重新设计布局则需要时间并可能引入新问题。团队必须选择最适合用户需求和开发资源的方案。"
+                  }
+                ],
+                "original": "Priya reminds the team that every solution has trade-offs. Reserving space can make the page less visually appealing. Programmatic scrolling can feel jarring. Redesigning the layout takes time and may introduce new issues. The team must choose the approach that best fits their users’ needs and their development resources."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 测试与决策"
+                  }
+                ],
+                "original": "## Testing and Making a Decision"
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了做出明智的决定，团队决定测试两种方法。首先，他们尝试通过为列表设置最小高度来预留新主题空间，并用以往加载的平均高度。这减少了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "layout shift",
+                    "termId": "c1_t8",
+                    "meaning": "布局跳动",
+                    "sentence": "This reduces the layout shift, but sometimes there is too much empty space, or the list still grows unexpectedly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但有时会出现太多空白，或列表仍然意外变长。"
+                  }
+                ],
+                "original": "To make an informed decision, the team decides to test two approaches. First, they try reserving space for the new topics by setting a minimum height on the list. They use an average height based on previous loads. This reduces the layout shift, but sometimes there is too much empty space, or the list still grows unexpectedly."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "接着，他们尝试了 programmatic scrolling。加载新主题后，用 JavaScript 滚动页面，确保按钮仍在视野内。这有助于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "keeps the user’s context",
+                    "termId": "c1_t2",
+                    "meaning": "保持用户当前的阅读或操作位置",
+                    "sentence": "This keeps the user’s context, but the scroll feels abrupt, especially if many topics are loaded at once."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但滚动过程显得 abrupt，尤其一次加载很多主题时。团队还尝试了 smooth scrolling，体验有所提升，但仍无法完全消除页面移动的感觉。"
+                  }
+                ],
+                "original": "Next, they try programmatic scrolling. After loading new topics, they use JavaScript to scroll the page so that the button remains in view. This keeps the user’s context, but the scroll feels abrupt, especially if many topics are loaded at once. The team experiments with smooth scrolling, which improves the experience but does not eliminate the feeling of movement."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑了用户反馈。他们邀请同事体验两种版本。大多数人更喜欢"
+                  },
+                  {
+                    "type": "term",
+                    "text": "programmatic smooth scrolling",
+                    "termId": "c1_t9",
+                    "meaning": "通过代码实现的平滑滚动",
+                    "sentence": "Most prefer the version with programmatic smooth scrolling, as it keeps their place on the page."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，因为这样能保持他们在页面上的位置。不过，仍有一些用户觉得页面移动让人分心。"
+                  }
+                ],
+                "original": "The team also considers user feedback. They ask a few colleagues to try both versions. Most prefer the version with programmatic smooth scrolling, as it keeps their place on the page. However, some users still find the movement distracting."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过讨论，团队决定结合两种方法：为新主题预留一小部分空间，只有当 layout shift 很大时才用 smooth scrolling。这样的 compromise 既减少了跳动影响，也能保持用户 context。团队还"
+                  },
+                  {
+                    "type": "term",
+                    "text": "documents their decision",
+                    "termId": "c1_t10",
+                    "meaning": "记录他们的决策",
+                    "sentence": "The team documents their decision and adds comments to the code, explaining why they chose this solution."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并在代码中添加注释，说明选择该方案的原因。"
+                  }
+                ],
+                "original": "After discussion, the team decides to combine both approaches. They reserve a small amount of space for new topics and use smooth scrolling only when the layout shift is large. This compromise reduces the impact of the shift and keeps the user’s context. The team documents their decision and adds comments to the code, explaining why they chose this solution."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 经验与收获"
+                  }
+                ],
+                "original": "## Lessons Learned and Takeaways"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过本次调查，BrightPages 团队获得了几条重要经验。首先，用户交互时的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "layout shifts",
+                    "termId": "c0_t1",
+                    "meaning": "页面中可见元素意外移动或改变尺寸，导致内容位置变化的现象",
+                    "sentence": "First, layout shifts during user interactions can have a big impact on usability."
+                  },
+                  {
+                    "type": "text",
+                    "text": "会显著影响可用性。用户希望界面在阅读或交互时能够 remain stable。"
+                  }
+                ],
+                "original": "Through this investigation, the BrightPages team learns several important lessons. First, layout shifts during user interactions can have a big impact on usability. Users expect the interface to remain stable, especially when they are reading or interacting with content."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "其次，没有 perfect solution。每种方法都涉及 design、usability 和开发投入之间的 trade-offs。团队学会了在决策前测试不同方案并收集用户反馈。"
+                  }
+                ],
+                "original": "Second, there is no perfect solution. Every approach involves trade-offs between design, usability, and development effort. The team learns to test different solutions and gather user feedback before making a decision."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三，清晰的沟通和文档很重要。通过记录调查和决策过程，团队帮助后续开发者理解选择背后的 reasoning。如果用户需求或设计要求变化，也能更容易 revisit 这个问题。"
+                  }
+                ],
+                "original": "Third, clear communication and documentation are important. By documenting their investigation and decision, the team helps future developers understand the reasoning behind their choices. This makes it easier to revisit the issue if user needs or design requirements change."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，团队意识到"
+                  },
+                  {
+                    "type": "term",
+                    "text": "the value of empathy for users",
+                    "termId": "c2_t1",
+                    "meaning": "对用户共情的重要性",
+                    "sentence": "Finally, the team realizes the value of empathy for users."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们亲身体验了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "layout shift",
+                    "termId": "c2_t2",
+                    "meaning": "页面布局的突变",
+                    "sentence": "By experiencing the layout shift themselves, they understand why it is frustrating."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，理解了为什么这会让人沮丧。这促使他们寻找能够"
+                  },
+                  {
+                    "type": "term",
+                    "text": "improves the user experience",
+                    "termId": "c2_t3",
+                    "meaning": "提升用户体验",
+                    "sentence": "This motivates them to find a solution that improves the user experience, even if it requires extra effort."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的方案，即使需要额外努力。"
+                  }
+                ],
+                "original": "Finally, the team realizes the value of empathy for users. By experiencing the layout shift themselves, they understand why it is frustrating. This motivates them to find a solution that improves the user experience, even if it requires extra effort."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，团队"
+                  },
+                  {
+                    "type": "term",
+                    "text": "delivers an improved documentation portal",
+                    "termId": "c2_t4",
+                    "meaning": "交付了改进后的文档门户",
+                    "sentence": "In the end, the team delivers an improved documentation portal."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。页面布局突变减少，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "users can interact with the page more smoothly",
+                    "termId": "c2_t5",
+                    "meaning": "用户可以更顺畅地与页面交互",
+                    "sentence": "The layout shift is reduced, and users can interact with the page more smoothly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队对他们的解决方案感到满意，因为他们"
+                  },
+                  {
+                    "type": "term",
+                    "text": "balanced the needs of users, designers, and developers",
+                    "termId": "c2_t6",
+                    "meaning": "平衡了用户、设计师和开发者的需求",
+                    "sentence": "The team is satisfied with their solution, knowing they have balanced the needs of users, designers, and developers."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "In the end, the team delivers an improved documentation portal. The layout shift is reduced, and users can interact with the page more smoothly. The team is satisfied with their solution, knowing they have balanced the needs of users, designers, and developers."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://web.dev/articles/cls)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://web.dev/articles/cls)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-22T03:00:11.423Z",
+            "completionIds": [
+              "chatcmpl-ExkNoqpCNKvijSLGLCIbFGf9GCJ8S",
+              "chatcmpl-ExkNyPhOHQLzpbbKElsSMXzgMW6Ja",
+              "chatcmpl-ExkOCdj2S1imVgcSiP2l5SYQh9AoL",
+              "chatcmpl-ExkOOd62XDFLU2FnUk8AZ5kg47iTH",
+              "chatcmpl-ExkOV6C6iv7tCwFDuODkNAtORLuTG",
+              "chatcmpl-ExkOgExLZidzf4i758GbpIYVGM0k4"
+            ],
+            "inputTokens": 20175,
+            "outputTokens": 13906
+          }
+        },
+        "high": {
+          "content": {
+            "title": "团队如何提升用户体验并优化文档门户",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "layout shifts",
+                "partOfSpeech": "noun",
+                "meaning": "页面中可见元素意外移动或改变尺寸，导致内容位置变化的现象",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述网页中元素在未预期情况下发生移动，影响用户体验。",
+                "example": "They discuss the report and agree that layout shifts—when visible elements move unexpectedly—can confuse users, especially during interactions.",
+                "exampleTranslation": "他们讨论报告并同意，布局跳动——即可见元素意外移动——会让用户感到困惑，尤其是在交互过程中。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "reserving space",
+                "partOfSpeech": "phrase",
+                "meaning": "为即将加载的新内容预留页面空间",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在页面上提前分配区域，以避免新内容加载时导致布局跳动。",
+                "example": "One common reason is loading new content without reserving space for it.",
+                "exampleTranslation": "一个常见原因是在加载新内容时没有为其预留空间。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "browser scroll position",
+                "partOfSpeech": "noun",
+                "meaning": "浏览器当前页面的滚动位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户在页面上看到的具体位置，受内容加载和布局变化影响。",
+                "example": "The browser scroll position does not adjust, so the user loses their place.",
+                "exampleTranslation": "浏览器的滚动位置没有调整，因此用户失去了当前位置。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "developer tools",
+                "partOfSpeech": "noun",
+                "meaning": "开发者工具，通常指浏览器内置的调试和分析工具",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于前端开发中调试、查看页面结构和监控变化的工具集合。",
+                "example": "The team uses browser developer tools to watch the DOM changes.",
+                "exampleTranslation": "团队使用浏览器开发者工具来观察 DOM 的变化。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "placeholder",
+                "partOfSpeech": "noun",
+                "meaning": "占位符，用于在内容尚未加载时预留空间的元素",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在网页设计中，用于暂时代替尚未加载内容，防止布局跳动。",
+                "example": "This could be done by setting a fixed height for the list or by showing a placeholder.",
+                "exampleTranslation": "这可以通过为列表设置固定高度或显示占位符来实现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "scroll the page programmatically",
+                "partOfSpeech": "phrase",
+                "meaning": "通过代码自动滚动页面",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指利用代码控制页面滚动，而不是用户手动滑动。",
+                "example": "Another idea is to scroll the page programmatically after loading new topics, so the button stays in view.",
+                "exampleTranslation": "另一个想法是在加载新话题后通过代码自动滚动页面，这样按钮就能保持可见。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "keep the user’s context",
+                "partOfSpeech": "phrase",
+                "meaning": "保持用户当前的阅读或操作位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指让用户在界面变化后仍能保持原有的操作环境或位置。",
+                "example": "This would keep the user’s context, but it could feel unnatural if the scroll jumps too much.",
+                "exampleTranslation": "这样可以保持用户的上下文，但如果滚动跳动太大，可能会让人感觉不自然。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "automatic scrolling",
+                "partOfSpeech": "noun",
+                "meaning": "自动滚动",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指页面或应用自动进行滚动，无需用户手动操作。",
+                "example": "The team worries that automatic scrolling might confuse users if not done carefully.",
+                "exampleTranslation": "团队担心如果自动滚动处理不当，可能会让用户感到困惑。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "in a fixed position on the screen",
+                "partOfSpeech": "phrase",
+                "meaning": "在屏幕上的固定位置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某个元素始终显示在屏幕的某个位置，不随页面滚动而移动。",
+                "example": "A third option is to change the design so that the “Load More Topics” button stays at the top of the list, or in a fixed position on the screen.",
+                "exampleTranslation": "第三个方案是让“加载更多话题”按钮保持在列表顶部，或固定在屏幕上的某个位置。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "require a redesign of the page layout",
+                "partOfSpeech": "phrase",
+                "meaning": "需要重新设计页面布局",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指需要对页面的整体结构和排版进行调整。",
+                "example": "This would avoid pushing the button out of view, but it would require a redesign of the page layout.",
+                "exampleTranslation": "这样可以避免按钮被挤出视野，但需要重新设计页面布局。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "layout shift",
+                "partOfSpeech": "noun",
+                "meaning": "布局跳动",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指页面内容加载或变化时导致布局发生突然变化。",
+                "example": "This reduces the layout shift, but sometimes there is too much empty space, or the list still grows unexpectedly.",
+                "exampleTranslation": "这样可以减少布局跳动，但有时会出现太多空白，或者列表仍然意外变长。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "layout shift",
+                "partOfSpeech": "noun",
+                "meaning": "页面布局的突变",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指页面内容因为加载或其他原因突然移动，影响用户体验。",
+                "example": "By experiencing the layout shift themselves, they understand why it is frustrating.",
+                "exampleTranslation": "他们亲身体验了页面布局的突变，明白了为什么这令人沮丧。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "improves the user experience",
+                "partOfSpeech": "phrase",
+                "meaning": "提升用户体验",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过优化让用户使用产品时感受更好。",
+                "example": "This motivates them to find a solution that improves the user experience, even if it requires extra effort.",
+                "exampleTranslation": "这促使他们寻找能够提升用户体验的解决方案，即使需要额外努力。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "delivers an improved documentation portal",
+                "partOfSpeech": "phrase",
+                "meaning": "交付了改进后的文档门户",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队完成并发布了优化过的文档系统。",
+                "example": "In the end, the team delivers an improved documentation portal.",
+                "exampleTranslation": "最终，团队交付了改进后的文档门户。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "users can interact with the page more smoothly",
+                "partOfSpeech": "phrase",
+                "meaning": "用户可以更顺畅地与页面交互",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表达页面优化后，用户操作体验更加流畅。",
+                "example": "The layout shift is reduced, and users can interact with the page more smoothly.",
+                "exampleTranslation": "页面布局突变减少，用户可以更顺畅地与页面交互。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "is worth the effort",
+                "partOfSpeech": "phrase",
+                "meaning": "值得投入精力",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某项改变或工作是否值得花费时间和资源去做。",
+                "example": "The team debates whether this change is worth the effort, considering other priorities.",
+                "exampleTranslation": "团队讨论在考虑其他优先事项的前提下，这个改变是否值得投入精力。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "has trade-offs",
+                "partOfSpeech": "phrase",
+                "meaning": "有取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指每种方案都存在利弊，需要权衡。",
+                "example": "Priya reminds the team that every solution has trade-offs.",
+                "exampleTranslation": "Priya提醒团队，每个方案都有取舍。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t10",
+                "lemma": "document their decision",
+                "partOfSpeech": "phrase",
+                "meaning": "记录他们的决策",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指将团队的决策过程和理由写下来，便于后续参考。",
+                "example": "The team documents their decision and adds comments to the code, explaining why they chose this solution.",
+                "exampleTranslation": "团队记录了他们的决策，并在代码中添加注释，解释为何选择这个方案。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "the value of empathy for users",
+                "partOfSpeech": "phrase",
+                "meaning": "对用户共情的重要性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表达团队认识到站在用户角度思考问题的价值。",
+                "example": "Finally, the team realizes the value of empathy for users.",
+                "exampleTranslation": "最终，团队意识到对用户共情的重要性。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "balanced the needs of users, designers, and developers",
+                "partOfSpeech": "phrase",
+                "meaning": "平衡了用户、设计师和开发者的需求",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队在解决方案中兼顾了多方利益。",
+                "example": "The team is satisfied with their solution, knowing they have balanced the needs of users, designers, and developers.",
+                "exampleTranslation": "团队对他们的解决方案感到满意，因为他们平衡了用户、设计师和开发者的需求。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 意外的页面跳动：团队如何应对布局之谜"
+                  }
+                ],
+                "original": "## The Unexpected Shift: A Team Faces a Layout Mystery"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在虚构公司 BrightPages，web 团队负责维护公司的在线文档门户。这个门户被公司内部员工和外部客户广泛使用。某天早上，团队收到一张 support ticket：有用户反馈说，当他们点击按钮以加载更多文档主题时，页面内容会 unexpectedly jumps，使得继续阅读变得困难。用户因此感到 frustrated，团队也一致认为这确实是一次 poor experience。"
+                  }
+                ],
+                "original": "At the fictional company BrightPages, the web team is responsible for maintaining the company’s online documentation portal. The portal is widely used by both internal staff and external customers. One morning, a support ticket arrives: a user reports that when they click a button to load more documentation topics, the page content unexpectedly jumps, making it hard to continue reading. The user is frustrated, and the team agrees this is a poor experience."
+              },
+              {
+                "id": "p0003",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队负责人 Priya 决定展开调查。She gathers the developers for a quick meeting。大家讨论了用户报告，并一致认为"
+                  },
+                  {
+                    "type": "term",
+                    "text": "layout shifts",
+                    "termId": "c0_t1",
+                    "meaning": "页面中可见元素意外移动或改变尺寸，导致内容位置变化的现象",
+                    "sentence": "They discuss the report and agree that layout shifts—when visible elements move unexpectedly—can confuse users, especially during interactions."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即页面可见元素意外移动，会让用户在交互时感到困惑。团队的目标是 to understand why this happens 以及如何在未来防止类似问题。"
+                  }
+                ],
+                "original": "The team’s lead, Priya, decides to investigate. She gathers the developers for a quick meeting. They discuss the report and agree that layout shifts—when visible elements move unexpectedly—can confuse users, especially during interactions. The team’s goal is to understand why this happens and how to prevent it in the future."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解布局跳动及其成因"
+                  }
+                ],
+                "original": "## Understanding Layout Shifts and Their Causes"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 首先向大家解释什么是 layout shift。它发生在一个可见元素的位置或尺寸 unexpectedly 改变，导致其他内容移动的时候。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Layout shifts",
+                    "termId": "c0_t1",
+                    "meaning": "页面中可见元素意外移动或改变尺寸，导致内容位置变化的现象",
+                    "sentence": "Layout shifts are especially disruptive during user interactions, such as clicking a button or expanding a section."
+                  },
+                  {
+                    "type": "text",
+                    "text": "在用户交互时尤其令人困扰，比如点击按钮或展开某部分。用户期望界面在他们操作时能够 remain stable。"
+                  }
+                ],
+                "original": "Priya starts by explaining what a layout shift is. It happens when a visible element changes its position or size unexpectedly, causing other content to move. Layout shifts are especially disruptive during user interactions, such as clicking a button or expanding a section. Users expect the interface to remain stable when they interact with it."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队开始分析 possible causes。一个常见原因是在加载新内容时没有"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reserving space",
+                    "termId": "c0_t2",
+                    "meaning": "为即将加载的新内容预留页面空间",
+                    "sentence": "One common reason is loading new content without reserving space for it."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。For example，如果用户点击后出现图片或文本块，但页面没有预留空间，其他元素就会被 pushed down 或 pushed to the side。另一个原因是字体或样式加载过晚，可能导致文本或按钮的尺寸在页面已可见后发生变化。"
+                  }
+                ],
+                "original": "The team considers possible causes. One common reason is loading new content without reserving space for it. For example, if an image or a block of text appears after the user clicks, and the page does not reserve space, other elements are pushed down or to the side. Another cause is loading fonts or styles late, which can change the size of text or buttons after the page is already visible."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya 让团队思考 trade-offs。为新内容预留空间可能让设计在内容加载前显得 empty 或 awkward，但如果不预留空间，就会出现 layout shifts。团队必须在视觉设计和页面稳定性之间找到平衡。"
+                  }
+                ],
+                "original": "Priya asks the team to think about trade-offs. Reserving space for new content can make the design look empty or awkward before the content loads. On the other hand, not reserving space leads to layout shifts. The team must balance visual design with stability."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查用户交互过程"
+                  }
+                ],
+                "original": "## Investigating the User Interaction"
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发人员决定 reproduce the issue。他们打开文档门户，点击“Load More Topics”按钮。正如用户报告，topic 列表变长，但整个页面 jumps down。他们注意到按钮本身被挤出视野，必须 scroll back up 才能继续阅读。"
+                  }
+                ],
+                "original": "The developers decide to reproduce the issue. They open the documentation portal and click the “Load More Topics” button. As reported, the list of topics grows, but the entire page jumps down. They notice that the button itself moves out of view, forcing them to scroll back up to continue reading."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了解发生了什么，团队检查页面结构。“Load More Topics”按钮位于 topic 列表下方。当新主题加载时，它们被插入到按钮上方，导致按钮被向下推。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "browser scroll position",
+                    "termId": "c0_t3",
+                    "meaning": "浏览器当前页面的滚动位置",
+                    "sentence": "The browser scroll position does not adjust, so the user loses their place."
+                  },
+                  {
+                    "type": "text",
+                    "text": "没有自动调整，因此用户失去了原本的阅读位置。"
+                  }
+                ],
+                "original": "To understand what is happening, the team inspects the page structure. The “Load More Topics” button is placed below the list of topics. When new topics are loaded, they are inserted above the button, pushing it downward. The browser scroll position does not adjust, so the user loses their place."
+              },
+              {
+                "id": "p0011",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队利用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "developer tools",
+                    "termId": "c0_t4",
+                    "meaning": "开发者工具，通常指浏览器内置的调试和分析工具",
+                    "sentence": "The team uses browser developer tools to watch the DOM changes."
+                  },
+                  {
+                    "type": "text",
+                    "text": "观察 DOM 变化。他们看到 new elements are added to the list，页面高度随之增加。但 there is no mechanism to keep the user’s view stable during this change。团队意识到，这正是用户交互触发的典型 layout shift 问题。"
+                  }
+                ],
+                "original": "The team uses browser developer tools to watch the DOM changes. They see that new elements are added to the list, and the page height increases. However, there is no mechanism to keep the user’s view stable during this change. The team realizes that this is a classic layout shift problem triggered by user interaction."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索解决方案与权衡"
+                  }
+                ],
+                "original": "## Exploring Solutions and Trade-offs"
+              },
+              {
+                "id": "p0013",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队讨论了几种 possible solutions。其中一个想法是，在加载新主题前"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reserve space",
+                    "termId": "c0_t2",
+                    "meaning": "为即将加载的新内容预留页面空间",
+                    "sentence": "One idea is to reserve space for the new topics before loading them."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如 setting a fixed height for the list 或显示"
+                  },
+                  {
+                    "type": "term",
+                    "text": "placeholder",
+                    "termId": "c0_t5",
+                    "meaning": "占位符，用于在内容尚未加载时预留空间的元素",
+                    "sentence": "This could be done by setting a fixed height for the list or by showing a placeholder."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但由于每次加载的主题数量 not always the same，预留合适空间很难。"
+                  }
+                ],
+                "original": "The team discusses possible solutions. One idea is to reserve space for the new topics before loading them. This could be done by setting a fixed height for the list or by showing a placeholder. However, the number of topics loaded is not always the same, so reserving the right amount of space is difficult."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个方案是，在加载新主题后，通过"
+                  },
+                  {
+                    "type": "term",
+                    "text": "scroll the page programmatically",
+                    "termId": "c1_t1",
+                    "meaning": "通过代码自动滚动页面",
+                    "sentence": "Another idea is to scroll the page programmatically after loading new topics, so the button stays in view."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让按钮始终可见。这样可以"
+                  },
+                  {
+                    "type": "term",
+                    "text": "keep the user’s context",
+                    "termId": "c1_t2",
+                    "meaning": "保持用户当前的阅读或操作位置",
+                    "sentence": "This would keep the user’s context, but it could feel unnatural if the scroll jumps too much."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但如果滚动幅度太大，用户可能会觉得不自然。团队担心"
+                  },
+                  {
+                    "type": "term",
+                    "text": "automatic scrolling",
+                    "termId": "c1_t3",
+                    "meaning": "自动滚动",
+                    "sentence": "The team worries that automatic scrolling might confuse users if not done carefully."
+                  },
+                  {
+                    "type": "text",
+                    "text": "如果处理不当，可能会让用户困惑。"
+                  }
+                ],
+                "original": "Another idea is to scroll the page programmatically after loading new topics, so the button stays in view. This would keep the user’s context, but it could feel unnatural if the scroll jumps too much. The team worries that automatic scrolling might confuse users if not done carefully."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "第三个选择是调整设计，让“Load More Topics”按钮始终位于列表顶部，或"
+                  },
+                  {
+                    "type": "term",
+                    "text": "in a fixed position on the screen",
+                    "termId": "c1_t4",
+                    "meaning": "在屏幕上的固定位置",
+                    "sentence": "A third option is to change the design so that the “Load More Topics” button stays at the top of the list, or in a fixed position on the screen."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这样可以避免按钮被挤出视野，但会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "require a redesign of the page layout",
+                    "termId": "c1_t5",
+                    "meaning": "需要重新设计页面布局",
+                    "sentence": "This would avoid pushing the button out of view, but it would require a redesign of the page layout."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队讨论这种改变是否"
+                  },
+                  {
+                    "type": "term",
+                    "text": "is worth the effort",
+                    "termId": "c1_t6",
+                    "meaning": "值得投入精力",
+                    "sentence": "The team debates whether this change is worth the effort, considering other priorities."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，还要考虑其他优先事项。"
+                  }
+                ],
+                "original": "A third option is to change the design so that the “Load More Topics” button stays at the top of the list, or in a fixed position on the screen. This would avoid pushing the button out of view, but it would require a redesign of the page layout. The team debates whether this change is worth the effort, considering other priorities."
+              },
+              {
+                "id": "p0016",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Priya reminds the team that every solution"
+                  },
+                  {
+                    "type": "term",
+                    "text": "has trade-offs",
+                    "termId": "c1_t7",
+                    "meaning": "有取舍",
+                    "sentence": "Priya reminds the team that every solution has trade-offs."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。Reserving space can make the page less visually appealing，自动滚动可能让用户感到突兀，Redesigning the layout takes time and may introduce new issues。团队必须选择最适合用户需求和开发资源的方案。"
+                  }
+                ],
+                "original": "Priya reminds the team that every solution has trade-offs. Reserving space can make the page less visually appealing. Programmatic scrolling can feel jarring. Redesigning the layout takes time and may introduce new issues. The team must choose the approach that best fits their users’ needs and their development resources."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 测试与决策"
+                  }
+                ],
+                "original": "## Testing and Making a Decision"
+              },
+              {
+                "id": "p0018",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了做出明智的决定，团队决定 test two approaches。首先，他们尝试通过为列表设置最小高度来预留新主题空间，并用以往加载的 average height。这减少了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "layout shift",
+                    "termId": "c1_t8",
+                    "meaning": "布局跳动",
+                    "sentence": "This reduces the layout shift, but sometimes there is too much empty space, or the list still grows unexpectedly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但有时会出现 too much empty space，或列表仍然意外变长。"
+                  }
+                ],
+                "original": "To make an informed decision, the team decides to test two approaches. First, they try reserving space for the new topics by setting a minimum height on the list. They use an average height based on previous loads. This reduces the layout shift, but sometimes there is too much empty space, or the list still grows unexpectedly."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "接着，他们尝试了 programmatic scrolling。加载新主题后，用 JavaScript 滚动页面，确保按钮仍在视野内。这有助于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "keeps the user’s context",
+                    "termId": "c1_t2",
+                    "meaning": "保持用户当前的阅读或操作位置",
+                    "sentence": "This keeps the user’s context, but the scroll feels abrupt, especially if many topics are loaded at once."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，但滚动过程显得 abrupt，尤其一次加载很多主题时。团队还尝试了 smooth scrolling，体验有所提升，但仍无法完全消除页面移动的感觉。"
+                  }
+                ],
+                "original": "Next, they try programmatic scrolling. After loading new topics, they use JavaScript to scroll the page so that the button remains in view. This keeps the user’s context, but the scroll feels abrupt, especially if many topics are loaded at once. The team experiments with smooth scrolling, which improves the experience but does not eliminate the feeling of movement."
+              },
+              {
+                "id": "p0020",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑了 user feedback。他们邀请同事体验两种版本。Most prefer the version with programmatic smooth scrolling，因为这样能保持他们在页面上的位置。不过，仍有一些用户觉得页面移动让人分心。"
+                  }
+                ],
+                "original": "The team also considers user feedback. They ask a few colleagues to try both versions. Most prefer the version with programmatic smooth scrolling, as it keeps their place on the page. However, some users still find the movement distracting."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过讨论，团队决定结合两种方法：为新主题预留一小部分空间，只有当 layout shift 很大时才用 smooth scrolling。这样的 compromise 既减少了跳动影响，也能保持用户 context。团队还"
+                  },
+                  {
+                    "type": "term",
+                    "text": "documents their decision",
+                    "termId": "c1_t10",
+                    "meaning": "记录他们的决策",
+                    "sentence": "The team documents their decision and adds comments to the code, explaining why they chose this solution."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并在代码中添加注释，说明选择该方案的原因。"
+                  }
+                ],
+                "original": "After discussion, the team decides to combine both approaches. They reserve a small amount of space for new topics and use smooth scrolling only when the layout shift is large. This compromise reduces the impact of the shift and keeps the user’s context. The team documents their decision and adds comments to the code, explaining why they chose this solution."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 经验与收获"
+                  }
+                ],
+                "original": "## Lessons Learned and Takeaways"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过本次调查，BrightPages 团队获得了几条重要经验。首先，用户交互时的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "layout shifts",
+                    "termId": "c0_t1",
+                    "meaning": "页面中可见元素意外移动或改变尺寸，导致内容位置变化的现象",
+                    "sentence": "First, layout shifts during user interactions can have a big impact on usability."
+                  },
+                  {
+                    "type": "text",
+                    "text": "会显著影响可用性。用户希望界面在阅读或交互时能够 remain stable。"
+                  }
+                ],
+                "original": "Through this investigation, the BrightPages team learns several important lessons. First, layout shifts during user interactions can have a big impact on usability. Users expect the interface to remain stable, especially when they are reading or interacting with content."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "其次，没有 perfect solution。每种方法都涉及 design、usability 和开发投入之间的 trade-offs。团队学会了在决策前测试不同方案并收集用户反馈。"
+                  }
+                ],
+                "original": "Second, there is no perfect solution. Every approach involves trade-offs between design, usability, and development effort. The team learns to test different solutions and gather user feedback before making a decision."
+              },
+              {
+                "id": "p0025",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Third, clear communication and documentation are important。通过记录调查和决策过程，团队帮助后续开发者理解选择背后的 reasoning。如果用户需求或设计要求变化，也能更容易 revisit 这个问题。"
+                  }
+                ],
+                "original": "Third, clear communication and documentation are important. By documenting their investigation and decision, the team helps future developers understand the reasoning behind their choices. This makes it easier to revisit the issue if user needs or design requirements change."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最后，团队意识到"
+                  },
+                  {
+                    "type": "term",
+                    "text": "the value of empathy for users",
+                    "termId": "c2_t1",
+                    "meaning": "对用户共情的重要性",
+                    "sentence": "Finally, the team realizes the value of empathy for users."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们亲身体验了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "layout shift",
+                    "termId": "c2_t2",
+                    "meaning": "页面布局的突变",
+                    "sentence": "By experiencing the layout shift themselves, they understand why it is frustrating."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，理解了为什么这会让人沮丧。这促使他们寻找能够"
+                  },
+                  {
+                    "type": "term",
+                    "text": "improves the user experience",
+                    "termId": "c2_t3",
+                    "meaning": "提升用户体验",
+                    "sentence": "This motivates them to find a solution that improves the user experience, even if it requires extra effort."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的方案，即使需要额外努力。"
+                  }
+                ],
+                "original": "Finally, the team realizes the value of empathy for users. By experiencing the layout shift themselves, they understand why it is frustrating. This motivates them to find a solution that improves the user experience, even if it requires extra effort."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，团队"
+                  },
+                  {
+                    "type": "term",
+                    "text": "delivers an improved documentation portal",
+                    "termId": "c2_t4",
+                    "meaning": "交付了改进后的文档门户",
+                    "sentence": "In the end, the team delivers an improved documentation portal."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。页面布局突变减少，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "users can interact with the page more smoothly",
+                    "termId": "c2_t5",
+                    "meaning": "用户可以更顺畅地与页面交互",
+                    "sentence": "The layout shift is reduced, and users can interact with the page more smoothly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队对他们的解决方案感到满意，因为他们"
+                  },
+                  {
+                    "type": "term",
+                    "text": "balanced the needs of users, designers, and developers",
+                    "termId": "c2_t6",
+                    "meaning": "平衡了用户、设计师和开发者的需求",
+                    "sentence": "The team is satisfied with their solution, knowing they have balanced the needs of users, designers, and developers."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "In the end, the team delivers an improved documentation portal. The layout shift is reduced, and users can interact with the page more smoothly. The team is satisfied with their solution, knowing they have balanced the needs of users, designers, and developers."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://web.dev/articles/cls)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://web.dev/articles/cls)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-22T03:00:48.825Z",
+            "completionIds": [
+              "chatcmpl-ExkOsI44gU3s1C2pDk3udWQLMtE9m",
+              "chatcmpl-ExkPDBUX7LisXO8GHH1GFe6MpaDIL"
+            ],
+            "inputTokens": 12465,
+            "outputTokens": 4028
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 5,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "openai",
+          "model": "gpt-4.1-2025-04-14",
+          "completedAt": "2026-12-22T03:00:49.573Z",
+          "completionIds": [
+            "chatcmpl-ExkPJywQh0UI6z1IUzs814eXUjKwA"
+          ],
+          "inputTokens": 6443,
+          "outputTokens": 23
+        }
+      }
+    }
+  ]
+}
