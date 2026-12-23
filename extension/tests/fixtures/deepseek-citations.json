@@ -1,0 +1,122 @@
+{
+  "description": "Public screenshot paragraph; actual DeepSeek response recorded 2026-12-01. No credentials or request headers.",
+  "source": "Back in the day, critical thinking was taught as approaching new info with humble curiosity and a healthy dose of skepticism - take in different views, form your own opinion. Still true, but **increasingly, nothing in my day-to-day forces critical thinking on me now that so much of my work runs through agents.** For the engineers and product people who have fully bought into agentic workflows (running multiple sessions in parallel and expecting the models to improve), I'm here to say: I'm a big fan of these tools. I'm not writing this to advocate for less agentic workflows.",
+  "generation": {
+    "title": "批判性思维与智能体工作流",
+    "terms": [
+      {
+        "id": "t1",
+        "lemma": "critical thinking",
+        "partOfSpeech": "noun",
+        "meaning": "批判性思维",
+        "grammar": {
+          "article": "",
+          "plural": "",
+          "infinitive": "",
+          "currentForm": "",
+          "note": "不可数名词短语"
+        },
+        "explanation": "指对信息进行独立分析、评估而非被动接受的思维方式。",
+        "example": "Back in the day, critical thinking was taught as approaching new info with humble curiosity and a healthy dose of skepticism - take in different views, form your own opinion.",
+        "exampleTranslation": "过去，批判性思维被教导为以一种谦逊的好奇心和适度的怀疑态度来对待新信息——吸纳不同观点，形成自己的看法。",
+        "category": "general"
+      },
+      {
+        "id": "t2",
+        "lemma": "skepticism",
+        "partOfSpeech": "noun",
+        "meaning": "怀疑态度",
+        "grammar": {
+          "article": "",
+          "plural": "",
+          "infinitive": "",
+          "currentForm": "",
+          "note": "不可数"
+        },
+        "explanation": "对信息持保留、求证的态度，常与 healthy dose of 搭配。",
+        "example": "Back in the day, critical thinking was taught as approaching new info with humble curiosity and a healthy dose of skepticism - take in different views, form your own opinion.",
+        "exampleTranslation": "过去，批判性思维被教导为以一种谦逊的好奇心和适度的怀疑态度来对待新信息——吸纳不同观点，形成自己的看法。",
+        "category": "general"
+      },
+      {
+        "id": "t3",
+        "lemma": "increasingly",
+        "partOfSpeech": "adverb",
+        "meaning": "越来越多地",
+        "grammar": {
+          "article": "",
+          "plural": "",
+          "infinitive": "",
+          "currentForm": "",
+          "note": "常置于句首并用逗号隔开"
+        },
+        "explanation": "表示某种趋势逐步增强，此处修饰整句。",
+        "example": "Still true, but increasingly, nothing in my day-to-day forces critical thinking on me now that so much of my work runs through agents.",
+        "exampleTranslation": "这依然成立，但如今我大量工作都经由 agents 完成，日常中越来越没有什么能迫使我去进行批判性思维了。",
+        "category": "general"
+      },
+      {
+        "id": "t4",
+        "lemma": "agentic workflows",
+        "partOfSpeech": "noun",
+        "meaning": "智能体工作流",
+        "grammar": {
+          "article": "",
+          "plural": "",
+          "infinitive": "",
+          "currentForm": "",
+          "note": "复数名词短语"
+        },
+        "explanation": "指由 AI 智能体自主执行多步骤任务的工作方式。",
+        "example": "For the engineers and product people who have fully bought into agentic workflows (running multiple sessions in parallel and expecting the models to improve), I'm here to say: I'm a big fan of these tools.",
+        "exampleTranslation": "对于那些已经完全接受 agentic workflows 的工程师和产品人（并行运行多个会话并期待模型不断改进），我想说：我是这些工具的忠实拥趸。",
+        "category": "technical"
+      },
+      {
+        "id": "t5",
+        "lemma": "bought into",
+        "partOfSpeech": "phrase",
+        "meaning": "接受了、认同了",
+        "grammar": {
+          "article": "",
+          "plural": "",
+          "infinitive": "buy into",
+          "currentForm": "bought into",
+          "note": "buy into 的过去分词形式"
+        },
+        "explanation": "表示真心接受某种理念或做法，常用于商业与职场语境。",
+        "example": "For the engineers and product people who have fully bought into agentic workflows (running multiple sessions in parallel and expecting the models to improve), I'm here to say: I'm a big fan of these tools.",
+        "exampleTranslation": "对于那些已经完全接受 agentic workflows 的工程师和产品人（并行运行多个会话并期待模型不断改进），我想说：我是这些工具的忠实拥趸。",
+        "category": "general"
+      },
+      {
+        "id": "t6",
+        "lemma": "advocate",
+        "partOfSpeech": "verb",
+        "meaning": "主张、提倡",
+        "grammar": {
+          "article": "",
+          "plural": "",
+          "infinitive": "advocate",
+          "currentForm": "advocate",
+          "note": "advocate for 表示支持某事"
+        },
+        "explanation": "表示公开支持某种做法，后常接 for。",
+        "example": "I'm not writing this to advocate for less agentic workflows.",
+        "exampleTranslation": "我写这篇并不是为了主张少用 agentic workflows。",
+        "category": "general"
+      }
+    ],
+    "paragraphs": [
+      {
+        "id": "b0",
+        "segments": [
+          {
+            "type": "text",
+            "text": "过去，critical thinking 被教导为以一种谦逊的好奇心和适度的 skepticism 来对待新信息——吸纳不同观点，形成自己的看法。这依然成立，但如今我大量工作都经由 agents 完成，日常中 increasingly，没有什么能迫使我去进行批判性思维了。对于那些已经完全 bought into agentic workflows 的工程师和产品人（并行运行多个会话并期待模型不断改进），我想说：我是这些工具的忠实拥趸。我写这篇并不是为了 advocate for 少用 agentic workflows。"
+          }
+        ]
+      }
+    ]
+  }
+}

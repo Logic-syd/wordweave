@@ -117,9 +117,10 @@ try {
     headless: true,
   });
 
-  async function fixture(path, { config = defaults, library = fixtureLibrary, grantPermission = true, permissionDelay = 0 } = {}) {
+  async function fixture(path, { config = defaults, library = fixtureLibrary, grantPermission = true, permissionDelay = 0, viewport = { width: 1100, height: 900 }, deviceScaleFactor = 1 } = {}) {
     const context = await browser.newContext({
-      viewport: { width: 1100, height: 900 },
+      viewport,
+      deviceScaleFactor,
       permissions: ["clipboard-read", "clipboard-write"],
     });
     contexts.add(context);
@@ -135,17 +136,29 @@ try {
       return route.continue();
     });
     await context.addInitScript(({ config, library, grantPermission, permissionDelay, baseURL }) => {
-      const state = window.__extensionUIFixture = {
+      const state = window.__extensionUIFixture = window.parent !== window ? window.parent.__extensionUIFixture : {
         config,
         library,
         messages: [],
+        responses: [],
         permissionRequests: [],
         optionsOpened: 0,
         injectedScripts: [],
         tabMessages: [],
         openedTabs: [],
         closed: 0,
+        launcherEnabled: false,
+        launcherPending: null,
+        aiPending: null,
+        pageState: { phase: "original", hasResult: false },
       };
+      function publicConfig() {
+        const settings = { ...state.config, hasApiKey: !!state.config.aiApiKey };
+        delete settings.aiApiKey;
+        delete settings.accessToken;
+        delete settings.serverUrl;
+        return settings;
+      }
       window.close = () => { state.closed++; };
       window.chrome = {
         runtime: {
@@ -157,14 +170,36 @@ try {
             state.messages.push(structuredClone(message));
             let data;
             switch (message.type) {
-              case "ww:config:get": data = state.config; break;
-              case "ww:config:set": state.config = message.config; data = state.config; break;
-              case "ww:preferences:get": data = state.config; break;
+              case "ww:config:get": data = publicConfig(); break;
+              case "ww:launcher:get": data = { enabled: state.launcherEnabled }; break;
+              case "ww:launcher:set": state.launcherEnabled = message.enabled; data = { enabled: message.enabled }; break;
+              case "ww:launcher:prepare": state.launcherPending = message; data = { enabled: false }; break;
+              case "ww:launcher:permission":
+                if (state.launcherPending?.requestId === message.requestId) {
+                  state.launcherEnabled = message.granted;
+                  state.launcherPending = null;
+                }
+                data = { enabled: state.launcherEnabled }; break;
+              case "ww:config:prepare": state.aiPending = structuredClone(message); data = publicConfig(); break;
+              case "ww:config:permission":
+                if (state.aiPending?.requestId === message.requestId) {
+                  if (message.granted) state.config = { ...state.config, ...state.aiPending.config, accessToken: "" };
+                  state.aiPending = null;
+                }
+                data = publicConfig(); break;
+              case "ww:config:set":
+                state.config = { ...state.config, ...message.config, accessToken: "" };
+                data = publicConfig(); break;
+              case "ww:key:clear":
+                state.config.aiApiKey = ""; state.config.accessToken = "";
+                state.config.translationMode = "free";
+                data = publicConfig(); break;
+              case "ww:preferences:get": data = { retention: state.config.retention, glossMode: state.config.glossMode }; break;
               case "ww:preferences:set": {
                 const preferences = { ...message };
                 delete preferences.type;
                 Object.assign(state.config, preferences);
-                data = state.config;
+                data = { retention: state.config.retention, glossMode: state.config.glossMode };
                 break;
               }
               case "ww:models:list": data = { models: ["fixture-model"] }; break;
@@ -172,19 +207,25 @@ try {
               case "ww:cache:clear": data = { ok: true }; break;
               default: return { ok: false, error: `Unsupported UI fixture message: ${message.type}` };
             }
+            state.responses.push(structuredClone(data));
             return { ok: true, data: structuredClone(data) };
           },
         },
         permissions: {
           request: (options) => {
-            state.permissionRequests.push({ ...options, gestureTurn: Boolean(window.event?.isTrusted && ["click", "submit"].includes(window.event.type)), userActivation: navigator.userActivation.isActive });
+            state.permissionRequests.push({ ...options, gestureTurn: Boolean(window.event?.isTrusted && ["click", "submit", "change"].includes(window.event.type)), userActivation: navigator.userActivation.isActive });
             return new Promise((resolvePermission) => setTimeout(() => resolvePermission(grantPermission), permissionDelay));
           },
           contains: async () => grantPermission,
         },
         tabs: {
           query: async () => [{ id: 42, title: "React state updates · fixture", url: "https://article.fixture.invalid/react" }],
-          sendMessage: async (tabId, message) => { state.tabMessages.push({ tabId, message }); return { ok: true }; },
+          sendMessage: async (tabId, message) => {
+            state.tabMessages.push({ tabId, message });
+            if (["ww:open", "ww:show-translation"].includes(message.type)) state.pageState = { phase: "translated", hasResult: true };
+            if (message.type === "ww:restore") state.pageState = { phase: "original", hasResult: true };
+            return { ok: true, data: state.pageState };
+          },
           create: async (options) => { state.openedTabs.push(options); return { id: 43, ...options }; },
         },
         scripting: {
@@ -280,6 +321,9 @@ try {
       ["deepseek", "https://api.deepseek.com"],
     ]) {
       await page.locator("#ai-provider").selectOption(provider);
+      await expect(page.getByLabel("接口地址（Base URL）")).toBeVisible();
+      await expect(page.locator("#base-address-preview")).toHaveText(`${origin}/v1`);
+      await expect(page.locator("#ai-base-url")).toBeHidden();
       await expect(page.locator("#ai-base-url")).toHaveValue(`${origin}/v1`);
       await expect(page.locator("#ai-base-url")).toHaveAttribute("readonly", "");
       await expect(page.locator("#ai-destination")).toContainText(origin);
@@ -300,6 +344,8 @@ try {
       assert.equal(state.messages.filter((message) => message.type === "ww:models:list").length, 0);
     }
     await page.locator("#ai-provider").selectOption("custom");
+    await expect(page.locator("#base-address-preview")).toBeHidden();
+    await expect(page.locator("#ai-base-url")).toBeVisible();
     await expect(page.locator("#ai-base-url")).not.toHaveAttribute("readonly", "");
     await page.locator("#ai-base-url").fill("https://fixture.example/v1");
     await page.locator("#ai-key").fill("fixture-custom-key");
@@ -308,6 +354,37 @@ try {
     await expect(page.locator("#ai-key")).toHaveValue("");
     await expect(page.locator("#ai-model")).toHaveValue("");
     await expect(page.locator("#ai-destination")).toContainText("https://different.example");
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+  });
+
+  await check("base URL presets restore saved custom addresses, show manual entry only for other addresses, and make no requests on selection", async () => {
+    const config = { ...defaults, translationMode: "ai", aiProvider: "custom", aiBaseUrl: "https://saved.example/v1", aiApiKey: "fixture-saved-session-key" };
+    const { page, errors, externalRequests } = await fixture("/options.html?popup=ai", { config, viewport: { width: 390, height: 844 } });
+    await expect(page.getByLabel("接口地址（Base URL）")).toBeVisible();
+    await expect(page.locator("#ai-base-url")).toBeVisible();
+    await expect(page.locator("#ai-base-url")).toHaveValue(config.aiBaseUrl);
+    await expect(page.locator("#ai-key")).toBeHidden();
+    await page.locator("#ai-provider").selectOption("deepseek");
+    await expect(page.locator("#base-address-preview")).toHaveText("https://api.deepseek.com/v1");
+    await expect(page.locator("#ai-base-url")).toBeHidden();
+    await expect(page.locator("#ai-key")).toBeVisible();
+    await expect(page.locator("#ai-key")).toHaveValue("");
+    await expect(page.locator("#ai-destination")).toContainText("https://api.deepseek.com");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: join(screenshots, "options-url-presets-mobile.png"), fullPage: true });
+    await page.locator("#ai-provider").selectOption("custom");
+    await expect(page.locator("#base-address-preview")).toBeHidden();
+    await expect(page.locator("#ai-base-url")).toBeVisible();
+    await expect(page.locator("#ai-base-url")).toHaveValue("");
+    await page.locator("#ai-base-url").fill("https://different.example/api/v1");
+    await expect(page.locator("#ai-destination")).toContainText("https://different.example");
+    await expect(page.locator("#ai-key")).toHaveValue("");
+    await page.screenshot({ path: join(screenshots, "options-url-custom-mobile.png"), fullPage: true });
+    const state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.equal(state.config.aiBaseUrl, config.aiBaseUrl, "Selection alone must not save a new endpoint");
+    assert.equal(state.permissionRequests.length, 0);
+    assert.equal(state.messages.filter(message => ["ww:config:prepare", "ww:config:set", "ww:models:list"].includes(message.type)).length, 0);
     assert.deepEqual(errors, []);
     assert.deepEqual(externalRequests, []);
   });
@@ -326,7 +403,8 @@ try {
     await expect(page.locator("#ai-provider")).toBeEnabled();
     const state = await page.evaluate(() => window.__extensionUIFixture);
     assert.equal(state.permissionRequests.length, 1);
-    assert.equal(state.messages.filter((message) => message.type === "ww:config:set").length, 1);
+    assert.equal(state.messages.filter((message) => message.type === "ww:config:prepare").length, 1);
+    assert.equal(state.aiPending, null);
     assert.equal(state.config.aiProvider, "anthropic");
     assert.deepEqual(errors, []);
   });
@@ -352,6 +430,48 @@ try {
     assert.deepEqual(state.permissionRequests, []);
     assert.deepEqual(errors, []);
     assert.deepEqual(externalRequests, []);
+  });
+
+  await check("saved keys are never returned to settings or popup, and preferences need no key re-entry", async () => {
+    const config = { ...defaults, translationMode: "ai", aiProvider: "deepseek", aiBaseUrl: "https://api.deepseek.com/v1", aiApiKey: "fixture-only-private-session-key" };
+    const { page, errors, externalRequests } = await fixture("/options.html", { config });
+    await expect(page.locator("#key-state")).toContainText("Key 已配置");
+    await expect(page.locator("#ai-key")).toHaveValue("");
+    await expect(page.locator("#ai-key")).toBeHidden();
+    await expect(page.locator("#replace-key")).toBeVisible();
+    await page.locator("#retention").selectOption("high");
+    await page.locator("#save").click();
+    await expect(page.locator("#status")).toContainText("已保存");
+    let state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.equal(state.config.aiApiKey, config.aiApiKey);
+    assert.equal(state.config.retention, "high");
+    assert.ok(!("aiApiKey" in state.messages.find((message) => message.type === "ww:config:prepare").config));
+    assert.ok(!JSON.stringify(state.responses).includes(config.aiApiKey));
+    assert.ok(!JSON.stringify(state.responses).includes('"aiApiKey"'));
+    await page.locator("#replace-key").click();
+    await expect(page.locator("#ai-key")).toBeVisible();
+    await page.locator("#ai-key").fill("discarded-new-key");
+    await page.locator("#cancel-key-edit").click();
+    await expect(page.locator("#ai-key")).toHaveValue("");
+    await page.locator("#replace-key").click();
+    await page.locator("#ai-key").fill("replacement-private-session-key");
+    await page.locator("#save").click();
+    await expect(page.locator("#ai-key")).toHaveValue("");
+    await expect(page.locator("#ai-key")).toBeHidden();
+    state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.equal(state.config.aiApiKey, "replacement-private-session-key");
+    assert.ok(!JSON.stringify(state.responses).includes("replacement-private-session-key"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: join(screenshots, "options-configured-key-mobile.png"), fullPage: true });
+    const popup = await fixture("/popup.html", { config });
+    await expect(popup.page.locator("#mode-badge")).toHaveText("AI 翻译");
+    await popup.page.locator("#convert-article").click();
+    await expect.poll(() => popup.page.evaluate(() => window.__extensionUIFixture.closed)).toBe(1);
+    assert.ok(!JSON.stringify(await popup.page.evaluate(() => window.__extensionUIFixture.responses)).includes(config.aiApiKey));
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+    assert.deepEqual(popup.errors, []);
   });
 
   await check("settings clear translation cache only after explicit confirmation", async () => {
@@ -424,17 +544,139 @@ try {
     assert.equal(state.optionsOpened, 0);
     assert.equal(state.config.retention, "high");
     assert.deepEqual(state.injectedScripts, [{ target: { tabId: 42 }, files: ["content.js"] }]);
-    assert.deepEqual(state.tabMessages, [{ tabId: 42, message: { type: "ww:open", scope: "article" } }]);
+    const actions = (messages) => messages.filter(({ message }) => ["ww:open", "ww:restore", "ww:show-translation"].includes(message.type));
+    assert.deepEqual(actions(state.tabMessages), [{ tabId: 42, message: { type: "ww:open", scope: "article" } }]);
     assert.equal(state.openedTabs.length, 0);
     await page.locator("#convert-selection").click();
-    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.tabMessages.length)).toBe(2);
+    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.closed)).toBe(2);
     state = await page.evaluate(() => window.__extensionUIFixture);
-    assert.deepEqual(state.tabMessages[1], { tabId: 42, message: { type: "ww:open", scope: "selection" } });
+    assert.deepEqual(actions(state.tabMessages)[1], { tabId: 42, message: { type: "ww:open", scope: "selection" } });
     assert.equal(state.permissionRequests.length, 0);
+    const preferencesBeforeToggle = state.messages.filter((message) => message.type === "ww:preferences:set").length;
+    await page.locator("#restore").click();
+    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.closed)).toBe(3);
+    await page.locator("#show-translation").click();
+    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.closed)).toBe(4);
+    state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.deepEqual(actions(state.tabMessages).slice(2).map((entry) => entry.message.type), ["ww:restore", "ww:show-translation"]);
+    assert.equal(state.messages.filter((message) => message.type === "ww:preferences:set").length, preferencesBeforeToggle);
     await page.setViewportSize({ width: 390, height: 700 });
     await page.screenshot({ path: join(screenshots, "popup-free.png"), fullPage: true });
     assert.deepEqual(errors, []);
     assert.deepEqual(externalRequests, []);
+  });
+
+  await check("German source and both targets persist without permission or model calls", async () => {
+    const { page, errors, externalRequests } = await fixture("/popup.html");
+    await expect(page.locator("#source-language")).toHaveValue("en");
+    await expect(page.locator('#target-language option[value="en"]')).toBeDisabled();
+    await page.locator("#source-language").selectOption("de");
+    await expect(page.locator('label[for="retention"]')).toHaveText("德语保留密度");
+    await page.locator("#target-language").selectOption("en");
+    await expect(page.locator('label[for="gloss-mode"]')).toHaveText("英语释义");
+    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.config.targetLanguage)).toBe("en");
+    let state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.equal(state.config.sourceLanguage, "de");
+    assert.equal(state.permissionRequests.length, 0);
+    assert.equal(state.messages.some((m) => m.type === "ww:job:start"), false);
+    await page.screenshot({ path: join(screenshots, "popup-german-english.png"), fullPage: true });
+    await page.locator("#source-language").selectOption("en");
+    await expect(page.locator("#target-language")).toHaveValue("zh-CN");
+    await expect.poll(() => page.evaluate(() => window.__extensionUIFixture.config.sourceLanguage)).toBe("en");
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+  });
+
+  await check("popup intrinsic width survives a narrow initial viewport and enlarged display", async () => {
+    // A native popup asks for its preferred size before expanding its viewport.
+    // A normal wide browser page cannot catch a viewport-dependent width loop.
+    const { page, errors, externalRequests } = await fixture("/popup.html", {
+      viewport: { width: 180, height: 600 }, deviceScaleFactor: 2,
+    });
+    await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
+    await page.screenshot({ path: join(screenshots, "popup-intrinsic-start.png"), fullPage: true });
+    const width = await page.locator("body").evaluate((body) => body.getBoundingClientRect().width);
+    assert.ok(width >= 360 && width <= 400, `Popup preferred width collapsed to ${width}px`);
+
+    const textFragments = () => page.evaluate(() => {
+      const selectors = [".brand h1", ".brand p", ".language-pair strong", "#convert-article", "#convert-selection", "#restore", "#settings"];
+      return selectors.flatMap((selector) => [...document.querySelectorAll(selector)].flatMap((element) =>
+        [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()).map((node) => {
+          const range = document.createRange();
+          const start = node.textContent.search(/\S/);
+          range.setStart(node, start);
+          range.setEnd(node, node.textContent.trimEnd().length);
+          return { selector, text: node.textContent.trim(), lines: range.getClientRects().length };
+        }),
+      ));
+    });
+    for (const text of await textFragments()) assert.equal(text.lines, 1, `${text.selector}: ${text.text} wrapped`);
+    for (const zoom of [1, 1.5, 2]) {
+      await page.setViewportSize({ width: Math.ceil(width * zoom), height: 600 });
+      await page.evaluate((zoom) => { document.documentElement.style.zoom = String(zoom); }, zoom);
+      for (const text of await textFragments()) assert.equal(text.lines, 1, `${zoom}x: ${text.text} wrapped`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${zoom}x horizontal overflow`);
+      assert.ok(await page.locator("#translation-service").evaluate((select) => select.getBoundingClientRect().width >= 130), "Service choice is squeezed out");
+      await page.locator("#settings").scrollIntoViewIfNeeded();
+      await page.locator("#settings").click();
+      await expect(page.frameLocator("#settings-frame").locator("#ai-provider")).toBeVisible();
+      assert.ok(await page.locator("body").evaluate((body) => body.scrollWidth <= body.clientWidth), "Embedded settings overflow the popup");
+      await page.locator("#back").click();
+      await expect(page.locator("#translation-view")).toBeVisible();
+      await page.evaluate(() => { document.body.scrollTop = 0; window.scrollTo(0, 0); });
+      await page.screenshot({ path: join(screenshots, `popup-layout-${zoom}x.png`) });
+    }
+    assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
+    const state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.equal(state.tabMessages.filter(({ message }) => message.type === "ww:open").length, 0);
+    assert.equal(state.permissionRequests.length, 0);
+  });
+
+  await check("popup keeps AI setup inside the panel and never returns the saved key to the parent", async () => {
+    const { page, errors } = await fixture("/popup.html");
+    await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
+    await page.locator("#translation-service").selectOption("ai");
+    const settings = page.frameLocator("#settings-frame");
+    await expect(settings.locator("#ai-provider")).toBeVisible();
+    await settings.locator("#ai-provider").selectOption("openai");
+    await settings.locator("#ai-key").fill("fixture-only-popup-secret");
+    await settings.locator("#save").click();
+    await expect(settings.locator("#status")).toContainText("已保存");
+    await expect(settings.locator("#ai-key")).toHaveValue("");
+    await page.setViewportSize({ width: 390, height: 650 });
+    await page.screenshot({ path: join(screenshots, "popup-ai-settings.png"), fullPage: true });
+    await page.locator("#back").click();
+    await expect(page.locator("#mode-badge")).toHaveText("AI 翻译");
+    await expect(page.locator("#settings-frame")).not.toHaveAttribute("src", /options/);
+    const state = await page.evaluate(() => window.__extensionUIFixture);
+    assert.equal(state.optionsOpened, 0);
+    assert.equal(state.openedTabs.length, 0);
+    assert.ok(!JSON.stringify(state.responses).includes("fixture-only-popup-secret"));
+    assert.deepEqual(errors, []);
+  });
+
+  await check("launcher opt-in requests site access in the gesture but never starts a translation; refusal keeps it off", async () => {
+    for (const grantPermission of [true, false]) {
+      const { page, errors } = await fixture("/popup.html", { grantPermission });
+      await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
+      await page.locator("#floating-enabled").check();
+      await expect(page.locator("#status")).toContainText(grantPermission ? "已开启" : "未开启");
+      const state = await page.evaluate(() => window.__extensionUIFixture);
+      assert.equal(state.launcherEnabled, grantPermission);
+      assert.equal(state.messages.filter(m => m.type === "ww:launcher:prepare").length, 1);
+      assert.equal(state.messages.filter(m => m.type === "ww:launcher:permission")[0].granted, grantPermission);
+      assert.equal(state.injectedScripts.length, 0, "The popup must let the worker inject after permission");
+      assert.equal(await page.locator("#floating-enabled").isChecked(), grantPermission);
+      assert.deepEqual(state.permissionRequests[0].origins, ["https://*/*"]);
+      assert.ok(state.permissionRequests[0].gestureTurn && state.permissionRequests[0].userActivation);
+      assert.equal(state.tabMessages.filter(({ message }) => message.type === "ww:open").length, 0);
+      if (grantPermission) {
+        await page.locator("#floating-enabled").uncheck();
+        await expect(page.locator("#status")).toContainText("已关闭");
+      }
+      assert.deepEqual(errors, []);
+    }
   });
 
   await check("the four-step install page copies browser management addresses and fits a mobile screen", async () => {

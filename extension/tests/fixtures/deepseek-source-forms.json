@@ -1,0 +1,462 @@
+[
+  {
+    "blocks": [
+      {
+        "id": "b3",
+        "markdown": "In the past, most of our cognitive and aesthetic processing happened in the space between question and answer. That space is now measured in seconds. The more you use agentic workflows, the more difficult it becomes (though not in the way I think people expected): as the models improve, the percentage of obvious errors is lower. Many (most?) outputs will be well-written and mostly correct, but they won't demand a second look."
+      }
+    ],
+    "generation": {
+      "title": "在答案与问题之间：被压缩的思考空间",
+      "terms": [
+        {
+          "id": "t1",
+          "lemma": "cognitive",
+          "partOfSpeech": "adjective",
+          "meaning": "认知的",
+          "grammar": {
+            "article": "",
+            "plural": "",
+            "infinitive": "",
+            "currentForm": "",
+            "note": "常与 processing、load 等搭配"
+          },
+          "explanation": "cognitive 描述与思考、理解、记忆相关的心智过程，是学术与产品讨论中的高频形容词。",
+          "example": "wws_b3_0",
+          "exampleTranslation": "过去，我们大部分的认知与审美加工都发生在问题与答案之间的那段空间里。",
+          "category": "general"
+        },
+        {
+          "id": "t2",
+          "lemma": "agentic workflows",
+          "partOfSpeech": "phrase",
+          "meaning": "智能体工作流",
+          "grammar": {
+            "article": "",
+            "plural": "",
+            "infinitive": "",
+            "currentForm": "",
+            "note": "复数名词短语，指由 AI agent 自主规划、调用工具完成任务的工作方式"
+          },
+          "explanation": "agentic 来自 agent，强调系统具有自主行动能力；workflows 指一连串任务流程。",
+          "example": "wws_b3_2",
+          "exampleTranslation": "你越多使用 agentic workflows，自我纠正就越难（不过并不是人们预想的那种方式）：随着模型改进，明显错误的比例降低了。",
+          "category": "technical"
+        },
+        {
+          "id": "t3",
+          "lemma": "percentage",
+          "partOfSpeech": "noun",
+          "meaning": "百分比，比例",
+          "grammar": {
+            "article": "a",
+            "plural": "percentages",
+            "infinitive": "",
+            "currentForm": "",
+            "note": "the percentage of … is lower 表示某类事物所占比例更低"
+          },
+          "explanation": "percentage 常用于描述错误率、占比等统计性表述，比 number 更强调相对比例。",
+          "example": "wws_b3_2",
+          "exampleTranslation": "你越多使用 agentic workflows，自我纠正就越难（不过并不是人们预想的那种方式）：随着模型改进，明显错误的比例降低了。",
+          "category": "general"
+        },
+        {
+          "id": "t4",
+          "lemma": "a second look",
+          "partOfSpeech": "phrase",
+          "meaning": "再看一眼，复核",
+          "grammar": {
+            "article": "",
+            "plural": "",
+            "infinitive": "",
+            "currentForm": "",
+            "note": "demand a second look 意为值得再看一遍、需要复核"
+          },
+          "explanation": "second look 强调对输出结果进行二次检查；not demand a second look 表示看起来足够可信，让人不会再去核对。",
+          "example": "wws_b3_4",
+          "exampleTranslation": "许多（也许是大多数？）输出会写得很好且大体正确，但它们不会让你想再看一眼。",
+          "category": "general"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "b3",
+          "segments": [
+            {
+              "type": "text",
+              "text": "过去，我们大部分的"
+            },
+            {
+              "type": "term",
+              "text": "cognitive",
+              "termId": "t1",
+              "meaning": "认知的",
+              "sentence": "wws_b3_0"
+            },
+            {
+              "type": "text",
+              "text": "与审美加工都发生在问题与答案之间的那段空间里。那段空间如今以秒来衡量。你越多使用 "
+            },
+            {
+              "type": "term",
+              "text": "agentic workflows",
+              "termId": "t2",
+              "meaning": "智能体工作流",
+              "sentence": "wws_b3_2"
+            },
+            {
+              "type": "text",
+              "text": "，自我纠正就越难（不过并不是人们预想的那种方式）：随着模型改进，明显错误所占的 "
+            },
+            {
+              "type": "term",
+              "text": "percentage",
+              "termId": "t3",
+              "meaning": "比例",
+              "sentence": "wws_b3_2"
+            },
+            {
+              "type": "text",
+              "text": "降低了。许多（也许是大多数？）输出会写得很好且大体正确，但它们不会让你想 "
+            },
+            {
+              "type": "term",
+              "text": "a second look",
+              "termId": "t4",
+              "meaning": "再看一眼、复核",
+              "sentence": "wws_b3_4"
+            },
+            {
+              "type": "text",
+              "text": "。"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "blocks": [
+      {
+        "id": "b0",
+        "markdown": "# Critical thinking when agents do the work"
+      },
+      {
+        "id": "b1",
+        "markdown": "Back in the day, critical thinking was taught as approaching new info with humble curiosity and a healthy dose of skepticism - take in different views, form your own opinion. Still true, but **increasingly, nothing in my day-to-day forces critical thinking on me now that so much of my work runs through agents.** For the engineers and product people who have fully bought into agentic workflows (running multiple sessions in parallel and expecting the models to improve), I'm here to say: I'm a big fan of these tools. I'm not writing this to advocate for less agentic workflows."
+      },
+      {
+        "id": "b2",
+        "markdown": "My goal is to help you maintain critical thinking in a world where it's easy to offload anything to an agent."
+      }
+    ],
+    "generation": {
+      "title": "当智能体承担工作时，批判性思维如何保持",
+      "terms": [
+        {
+          "id": "t1",
+          "lemma": "critical thinking",
+          "partOfSpeech": "noun",
+          "meaning": "批判性思维",
+          "grammar": {
+            "article": "",
+            "plural": "",
+            "infinitive": "",
+            "currentForm": "",
+            "note": ""
+          },
+          "explanation": "指不轻信、主动质疑并独立判断的思考方式。",
+          "example": "wws_b0_0",
+          "exampleTranslation": "当智能体承担工作时，批判性思维如何保持",
+          "category": "general"
+        },
+        {
+          "id": "t2",
+          "lemma": "agents",
+          "partOfSpeech": "noun",
+          "meaning": "智能体",
+          "grammar": {
+            "article": "",
+            "plural": "agents",
+            "infinitive": "",
+            "currentForm": "agents",
+            "note": "单数 agent，此处指能自主执行任务的 AI 程序。"
+          },
+          "explanation": "在 AI 语境中常指能自主执行多步任务的程序，区别于普通的 chatbot。",
+          "example": "wws_b0_0",
+          "exampleTranslation": "当智能体承担工作时，批判性思维如何保持",
+          "category": "technical"
+        },
+        {
+          "id": "t3",
+          "lemma": "skepticism",
+          "partOfSpeech": "noun",
+          "meaning": "怀疑态度",
+          "grammar": {
+            "article": "",
+            "plural": "",
+            "infinitive": "",
+            "currentForm": "",
+            "note": ""
+          },
+          "explanation": "指对信息先保持审慎、不轻易接受的态度。",
+          "example": "wws_b1_0",
+          "exampleTranslation": "从前，批判性思维被教导成：以谦逊的好奇心和适度的怀疑态度去面对新信息——吸收不同观点，形成自己的看法。",
+          "category": "general"
+        },
+        {
+          "id": "t4",
+          "lemma": "a healthy dose of skepticism",
+          "partOfSpeech": "phrase",
+          "meaning": "适度的怀疑",
+          "grammar": {
+            "article": "a",
+            "plural": "",
+            "infinitive": "",
+            "currentForm": "",
+            "note": ""
+          },
+          "explanation": "dose 作量词，表示某种成分的“适量”。",
+          "example": "wws_b1_0",
+          "exampleTranslation": "从前，批判性思维被教导成：以谦逊的好奇心和适度的怀疑态度去面对新信息——吸收不同观点，形成自己的看法。",
+          "category": "general"
+        },
+        {
+          "id": "t5",
+          "lemma": "forces",
+          "partOfSpeech": "verb",
+          "meaning": "迫使",
+          "grammar": {
+            "article": "",
+            "plural": "",
+            "infinitive": "force",
+            "currentForm": "forces",
+            "note": "第三人称单数"
+          },
+          "explanation": "此处指日常情境不再“逼着”人进行批判性思考。",
+          "example": "wws_b1_1",
+          "exampleTranslation": "这依然成立，但如今我大部分工作都经由智能体处理，日常中已越来越少有什么在迫使我进行批判性思考。",
+          "category": "general"
+        },
+        {
+          "id": "t6",
+          "lemma": "agentic workflows",
+          "partOfSpeech": "noun",
+          "meaning": "智能体工作流",
+          "grammar": {
+            "article": "",
+            "plural": "agentic workflows",
+            "infinitive": "",
+            "currentForm": "agentic workflows",
+            "note": ""
+          },
+          "explanation": "指围绕 AI 智能体搭建、由智能体串联多步执行的工作方式。",
+          "example": "wws_b1_2",
+          "exampleTranslation": "对已经全面采用智能体工作流（并行运行多个会话，并期待模型能自我改进）的工程师和产品人员，我想说：我非常喜欢这些工具。",
+          "category": "technical"
+        },
+        {
+          "id": "t7",
+          "lemma": "in parallel",
+          "partOfSpeech": "phrase",
+          "meaning": "并行地",
+          "grammar": {
+            "article": "",
+            "plural": "",
+            "infinitive": "",
+            "currentForm": "",
+            "note": ""
+          },
+          "explanation": "指多个任务同时进行，而非依次执行。",
+          "example": "wws_b1_2",
+          "exampleTranslation": "对已经全面采用智能体工作流（并行运行多个会话，并期待模型能自我改进）的工程师和产品人员，我想说：我非常喜欢这些工具。",
+          "category": "technical"
+        },
+        {
+          "id": "t8",
+          "lemma": "advocate for",
+          "partOfSpeech": "phrase",
+          "meaning": "倡导、主张",
+          "grammar": {
+            "article": "",
+            "plural": "",
+            "infinitive": "advocate for",
+            "currentForm": "advocate for",
+            "note": ""
+          },
+          "explanation": "后接名词，表示公开支持某个立场或做法。",
+          "example": "wws_b1_3",
+          "exampleTranslation": "我写这篇并不是主张少用智能体工作流。",
+          "category": "general"
+        },
+        {
+          "id": "t9",
+          "lemma": "offload",
+          "partOfSpeech": "verb",
+          "meaning": "转移、卸载（给他人或工具）",
+          "grammar": {
+            "article": "",
+            "plural": "",
+            "infinitive": "offload",
+            "currentForm": "offload",
+            "note": ""
+          },
+          "explanation": "指把任务、思考负担交给别处处理，常与 to 搭配。",
+          "example": "wws_b2_0",
+          "exampleTranslation": "我的目标是帮助你在这个很容易把任何事都 offload 给智能体的世界里，保持批判性思维。",
+          "category": "general"
+        }
+      ],
+      "paragraphs": [
+        {
+          "id": "b0",
+          "segments": [
+            {
+              "type": "text",
+              "text": "# 当"
+            },
+            {
+              "type": "term",
+              "text": "agents",
+              "termId": "t2",
+              "meaning": "智能体",
+              "sentence": "wws_b0_0"
+            },
+            {
+              "type": "text",
+              "text": "承担工作时，"
+            },
+            {
+              "type": "term",
+              "text": "critical thinking",
+              "termId": "t1",
+              "meaning": "批判性思维",
+              "sentence": "wws_b0_0"
+            },
+            {
+              "type": "text",
+              "text": "如何保持"
+            }
+          ]
+        },
+        {
+          "id": "b1",
+          "segments": [
+            {
+              "type": "text",
+              "text": "从前，"
+            },
+            {
+              "type": "term",
+              "text": "critical thinking",
+              "termId": "t1",
+              "meaning": "批判性思维",
+              "sentence": "wws_b1_0"
+            },
+            {
+              "type": "text",
+              "text": "被教导成：以谦逊的好奇心和"
+            },
+            {
+              "type": "term",
+              "text": "a healthy dose of skepticism",
+              "termId": "t4",
+              "meaning": "适度的怀疑",
+              "sentence": "wws_b1_0"
+            },
+            {
+              "type": "text",
+              "text": "去面对新信息——吸收不同观点，形成自己的看法。这依然成立，但如今我大部分工作都经由"
+            },
+            {
+              "type": "term",
+              "text": "agents",
+              "termId": "t2",
+              "meaning": "智能体",
+              "sentence": "wws_b1_1"
+            },
+            {
+              "type": "text",
+              "text": "处理，日常中已越来越少有什么在"
+            },
+            {
+              "type": "term",
+              "text": "forces",
+              "termId": "t5",
+              "meaning": "迫使",
+              "sentence": "wws_b1_1"
+            },
+            {
+              "type": "text",
+              "text": "我进行批判性思考。对已经全面采用"
+            },
+            {
+              "type": "term",
+              "text": "agentic workflows",
+              "termId": "t6",
+              "meaning": "智能体工作流",
+              "sentence": "wws_b1_2"
+            },
+            {
+              "type": "text",
+              "text": "（"
+            },
+            {
+              "type": "term",
+              "text": "in parallel",
+              "termId": "t7",
+              "meaning": "并行地",
+              "sentence": "wws_b1_2"
+            },
+            {
+              "type": "text",
+              "text": "运行多个会话，并期待模型能自我改进）的工程师和产品人员，我想说：我非常喜欢这些工具。我写这篇并不是"
+            },
+            {
+              "type": "term",
+              "text": "advocate for",
+              "termId": "t8",
+              "meaning": "主张、倡导",
+              "sentence": "wws_b1_3"
+            },
+            {
+              "type": "text",
+              "text": "少用智能体工作流。"
+            }
+          ]
+        },
+        {
+          "id": "b2",
+          "segments": [
+            {
+              "type": "text",
+              "text": "我的目标是帮助你在这个很容易把任何事都"
+            },
+            {
+              "type": "term",
+              "text": "offload",
+              "termId": "t9",
+              "meaning": "转移、卸载",
+              "sentence": "wws_b2_0"
+            },
+            {
+              "type": "text",
+              "text": "给"
+            },
+            {
+              "type": "term",
+              "text": "agents",
+              "termId": "t2",
+              "meaning": "智能体",
+              "sentence": "wws_b2_0"
+            },
+            {
+              "type": "text",
+              "text": "的世界里，保持批判性思维。"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

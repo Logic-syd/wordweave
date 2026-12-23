@@ -45,13 +45,20 @@ export class WordCard {
     const topline = ui("div", undefined, "row between");
     const close = button("×", () => this.close(), "quiet close");
     close.setAttribute("aria-label", "关闭词卡");
-    topline.append(ui("span", "ENGLISH · 语境词卡", "muted"), close);
+    topline.append(
+      ui(
+        "span",
+        word.language === "de" ? "DEUTSCH · 语境词卡" : "ENGLISH · 语境词卡",
+        "muted",
+      ),
+      close,
+    );
     const heading = ui("div", undefined, "row between");
     const feedback = ui("p", "", "message");
     feedback.setAttribute("role", "status");
     const speak = button(
       "朗读",
-      () => this.speak(word.lemma, feedback),
+      () => this.speak(word.lemma, word.language, feedback),
       "quiet",
     );
     heading.append(ui("h2", word.lemma), speak);
@@ -88,17 +95,20 @@ export class WordCard {
     if (!card.isConnected) this.root.append(card);
     this.node = card;
   }
-  private speak(text: string, feedback: HTMLElement) {
+  private speak(text: string, language: string, feedback: HTMLElement) {
     if (!("speechSynthesis" in window)) {
       feedback.textContent = "当前浏览器不支持朗读。";
       return;
     }
     const voice = window.speechSynthesis
       .getVoices()
-      .find((voice) => /^en(?:-|_)/i.test(voice.lang));
+      .find((voice) =>
+        new RegExp(`^${language === "de" ? "de" : "en"}(?:-|_|$)`, "i").test(
+          voice.lang,
+        ),
+      );
     if (!voice) {
-      feedback.textContent =
-        "没有可用的英语语音，请在设备设置中安装英语语音包。";
+      feedback.textContent = `没有可用的${language === "de" ? "德语" : "英语"}语音，请在设备设置中安装对应语音包。`;
       return;
     }
     const utterance = new SpeechSynthesisUtterance(text);

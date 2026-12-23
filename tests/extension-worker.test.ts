@@ -59,6 +59,7 @@ type TranslationContext = {
   mode: "free" | "ai";
   retention: string;
   ai?: { baseUrl: string; apiKey: string; model: string };
+  signal?: AbortSignal;
   onPartial?: (article: ArticleDetail) => void;
   onProgress?: (value: {
     stage: string;
@@ -196,6 +197,9 @@ function createWorker(
   const store = options.store ?? {};
   const sessionStore = options.sessionStore ?? {};
   const granted = new Set(options.granted ?? []);
+  let scripts: chrome.scripting.RegisteredContentScript[] = [];
+  const permissionsRemoved: (() => void)[] = [];
+  const permissionsAdded: (() => void)[] = [];
   let handler: Handler | undefined;
   const fetch = vi.fn(async () => {
     throw new Error("Unexpected website request or unmocked transport");
@@ -207,10 +211,13 @@ function createWorker(
         return fixtureArticle(input, context);
       }),
   );
-  const discoverModels = vi.fn(async () => [
-    "fixture-model-a",
-    "fixture-model-b",
-  ]);
+  const discoverModels = vi.fn<
+    (
+      connection: unknown,
+      fetcher: typeof fetch,
+      signal?: AbortSignal,
+    ) => Promise<string[]>
+  >(async () => ["fixture-model-a", "fixture-model-b"]);
   const setAccessLevel = vi.fn(async () => undefined);
   const get = vi.fn(async (keys?: string | string[] | Store | null) => {
     if (keys == null) return structuredClone(store);
@@ -267,6 +274,8 @@ function createWorker(
       },
     },
     permissions: {
+      onAdded: { addListener: (listener: () => void) => { permissionsAdded.push(listener); } },
+      onRemoved: { addListener: (listener: () => void) => { permissionsRemoved.push(listener); } },
       contains: vi.fn(async ({ origins }: { origins: string[] }) =>
         origins.every((origin) => granted.has(origin)),
       ),
@@ -275,7 +284,18 @@ function createWorker(
         return true;
       }),
     },
-    tabs: { create: vi.fn(async (options: { url: string }) => options) },
+    scripting: {
+      executeScript: vi.fn(async () => []),
+      getRegisteredContentScripts: vi.fn(async () => scripts),
+      registerContentScripts: vi.fn(async (values: chrome.scripting.RegisteredContentScript[]) => { scripts.push(...values); }),
+      unregisterContentScripts: vi.fn(async () => { scripts = []; }),
+    },
+    tabs: {
+      create: vi.fn(async (options: { url: string }) => options),
+      get: vi.fn(async (id: number) => ({ id, url: "https://developer.example/react" })),
+      query: vi.fn(async () => [{ id: 7, url: "https://developer.example/react" }]),
+      sendMessage: vi.fn(async () => ({ ok: true })),
+    },
   };
   runInNewContext(workerCode, {
     chrome,
@@ -303,6 +323,8 @@ function createWorker(
     translate,
     discoverModels,
     granted,
+    permissionsRemoved: () => permissionsRemoved.forEach(listener => listener()),
+    permissionsAdded: () => permissionsAdded.forEach(listener => listener()),
     send: (message: unknown, sender: Sender = pageSender) =>
       new Promise<ExtensionResponse>((resolve) => {
         if (!handler) throw new Error("Missing worker message handler");
@@ -311,6 +333,229 @@ function createWorker(
   };
 }
 type Worker = ReturnType<typeof createWorker>;
+
+describe("AI settings permission handoff", () => {
+  const pendingKey = "wordweave.ai.pending";
+  const credentialKey = "wordweave.ai.session";
+  const prepare = (config = aiConfig, requestId = "save-1") => ({ type: "ww:config:prepare", requestId, config });
+  const finish = (granted: boolean, requestId = "save-1") => ({ type: "ww:config:permission", requestId, granted });
+
+  it.each([
+    ["deepseek", "https://api.deepseek.com/v1"],
+    ["openai", "https://api.openai.com/v1"],
+    ["anthropic", "https://api.anthropic.com/v1"],
+    ["xai", "https://api.x.ai/v1"],
+    ["custom", "https://custom.fixture.invalid/v1"],
+  ])("saves %s from the grant event after the popup disappears, without returning or sending the key", async (provider, baseUrl) => {
+    const worker = createWorker();
+    const staged = success(await worker.send(prepare({ ...aiConfig, aiProvider: provider, aiBaseUrl: baseUrl } as typeof aiConfig), uiSender));
+    expect(staged).toMatchObject({ hasApiKey: false, translationMode: "free" });
+    expect(JSON.stringify(staged)).not.toContain(apiKey);
+    expect(JSON.stringify(worker.store)).not.toContain(apiKey);
+    expect(worker.sessionStore[credentialKey]).toBeUndefined();
+    expect(JSON.stringify(worker.sessionStore[pendingKey])).toContain(apiKey);
+    worker.granted.add(`${new URL(baseUrl).origin}/*`);
+    worker.permissionsAdded(); // The popup never sends a permission result.
+    await vi.waitFor(() => expect(worker.sessionStore[credentialKey]).toMatchObject({ aiApiKey: apiKey, aiBaseUrl: baseUrl }));
+    await vi.waitFor(() => expect(worker.sessionStore[pendingKey]).toBeUndefined());
+    const saved = success(await worker.send({ type: "ww:config:get" }, uiSender));
+    expect(saved).toMatchObject({ hasApiKey: true, translationMode: "ai", aiProvider: provider, aiBaseUrl: baseUrl });
+    expect(JSON.stringify(saved)).not.toMatch(/aiApiKey|accessToken|personal-ai-key/);
+    expect(JSON.stringify(worker.store)).not.toContain(apiKey);
+    expect(worker.fetch).not.toHaveBeenCalled();
+    expect(worker.discoverModels).not.toHaveBeenCalled();
+    expect(worker.translate).not.toHaveBeenCalled();
+    expect(success(await worker.send(finish(true), uiSender))).toEqual(saved);
+  });
+
+  it("handles an early/already-held grant and keeps a saved key private on a later preference-only save", async () => {
+    const worker = createWorker({ granted: ["https://api.deepseek.com/*"] });
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ hasApiKey: false, translationMode: "free" });
+    const saved = success(await worker.send(prepare(), uiSender));
+    expect(saved).toMatchObject({ hasApiKey: true });
+    const update: Record<string, unknown> = { ...aiConfig, retention: "high" };
+    delete update.aiApiKey;
+    const result = success(await worker.send(prepare(update as typeof aiConfig, "save-2"), uiSender));
+    expect(result).toMatchObject({ hasApiKey: true, retention: "high" });
+    expect(JSON.stringify(result)).not.toContain(apiKey);
+    expect(worker.sessionStore[pendingKey]).toBeUndefined();
+    expect(worker.discoverModels).not.toHaveBeenCalled();
+  });
+
+  it("resumes after worker suspension, but a browser restart cannot recover a session key", async () => {
+    const worker = createWorker();
+    await worker.send(prepare(), uiSender);
+    const resumed = createWorker({ store: structuredClone(worker.store), sessionStore: structuredClone(worker.sessionStore), granted: ["https://api.deepseek.com/*"] });
+    await vi.waitFor(() => expect(resumed.sessionStore[credentialKey]).toMatchObject({ aiApiKey: apiKey }));
+    expect(resumed.sessionStore[pendingKey]).toBeUndefined();
+    const restarted = createWorker({ store: structuredClone(resumed.store), granted: ["https://api.deepseek.com/*"] });
+    expect(success(await restarted.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ hasApiKey: false });
+  });
+
+  it.each(["denied", "expired", "cleared", "free", "revoked"])("discards a %s staged credential and cannot revive it from a later grant", async (reason) => {
+    const worker = createWorker();
+    await worker.send(prepare(), uiSender);
+    if (reason === "denied") await worker.send(finish(false), uiSender);
+    if (reason === "expired") (worker.sessionStore[pendingKey] as { expiresAt: number }).expiresAt = Date.now() - 1;
+    if (reason === "cleared") await worker.send({ type: "ww:key:clear" }, uiSender);
+    if (reason === "free") await worker.send({ type: "ww:config:set", config: freeConfig }, uiSender);
+    if (reason === "revoked") {
+      worker.permissionsRemoved();
+      await vi.waitFor(() => expect(worker.sessionStore[pendingKey]).toBeUndefined());
+    }
+    worker.granted.add("https://api.deepseek.com/*");
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ translationMode: "free", hasApiKey: false });
+    expect(JSON.stringify(worker.sessionStore)).not.toContain(apiKey);
+    expect(JSON.stringify(worker.store)).not.toContain(apiKey);
+    expect(worker.fetch).not.toHaveBeenCalled();
+  });
+
+  it("validates destination before staging and only the latest request can be completed or cancelled", async () => {
+    const worker = createWorker();
+    for (const msg of [prepare(), finish(true)]) expect(await worker.send(msg)).toMatchObject({ ok: false, status: 403 });
+    expect(await worker.send(prepare({ ...aiConfig, aiProvider: "openai" } as typeof aiConfig), uiSender)).toMatchObject({ ok: false });
+    expect(worker.sessionStore[pendingKey]).toBeUndefined();
+    await worker.send(prepare(), uiSender);
+    const next = { ...aiConfig, aiProvider: "openai", aiBaseUrl: "https://api.openai.com/v1", aiApiKey: "new-fixture-private-key" };
+    await worker.send(prepare(next, "save-2"), uiSender);
+    await worker.send(finish(false), uiSender);
+    worker.granted.add("https://api.deepseek.com/*");
+    worker.permissionsAdded();
+    expect(success(await worker.send(finish(true), uiSender))).toMatchObject({ hasApiKey: false });
+    expect(worker.sessionStore[credentialKey]).toBeUndefined();
+    worker.granted.add("https://api.openai.com/*");
+    worker.permissionsAdded();
+    await vi.waitFor(() => expect(worker.sessionStore[credentialKey]).toMatchObject({ aiApiKey: next.aiApiKey, aiProvider: "openai" }));
+    expect(JSON.stringify(worker.store)).not.toContain(next.aiApiKey);
+  });
+
+  it("fails closed if the staged key cannot be stored, without changing active configuration", async () => {
+    const worker = createWorker({ failSessionStorage: () => true });
+    expect(await worker.send(prepare(), uiSender)).toMatchObject({ ok: false });
+    worker.granted.add("https://api.deepseek.com/*");
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ hasApiKey: false, translationMode: "free" });
+    expect(JSON.stringify(worker.sessionStore)).not.toContain(apiKey);
+    expect(JSON.stringify(worker.store)).not.toContain(apiKey);
+  });
+
+  it("checks actual host access and preserves the existing credential when a replacement is denied", async () => {
+    const worker = createWorker({ granted: ["https://api.deepseek.com/*"] });
+    success(await worker.send(prepare(), uiSender));
+    const replacement = { ...aiConfig, aiProvider: "openai", aiBaseUrl: "https://api.openai.com/v1", aiApiKey: "replacement-fixture-secret" };
+    success(await worker.send(prepare(replacement, "save-2"), uiSender));
+    const notGranted = success(await worker.send(finish(true, "save-2"), uiSender));
+    expect(notGranted).toMatchObject({ aiProvider: "deepseek", hasApiKey: true });
+    expect(worker.sessionStore[credentialKey]).toMatchObject({ aiApiKey: apiKey });
+    success(await worker.send(finish(false, "save-2"), uiSender));
+    expect(worker.sessionStore[pendingKey]).toBeUndefined();
+    worker.granted.add("https://api.openai.com/*");
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ aiProvider: "deepseek", hasApiKey: true });
+    expect(JSON.stringify(worker.sessionStore)).not.toContain(replacement.aiApiKey);
+    expect(worker.fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("optional page launcher", () => {
+  const prepare = { type: "ww:launcher:prepare", requestId: "click-1", tabId: 7 };
+  const pendingKey = "wordweave.launcher.pending";
+  const permissionResult = (granted: boolean, requestId = "click-1") => ({ type: "ww:launcher:permission", requestId, granted });
+
+  it("finishes from the browser grant event after the popup has gone, injecting the original tab without another click", async () => {
+    const worker = createWorker();
+    expect(success(await worker.send(prepare, uiSender))).toEqual({ enabled: false });
+    expect(worker.chrome.scripting.executeScript).not.toHaveBeenCalled();
+    worker.granted.add("https://*/*");
+    worker.permissionsAdded(); // No popup callback or second set message.
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
+    expect(worker.chrome.scripting.executeScript).toHaveBeenCalledWith({ target: { tabId: 7 }, files: ["content.js"] });
+    expect(worker.chrome.tabs.sendMessage).toHaveBeenCalledWith(7, { type: "ww:launcher:show", enabled: true });
+    expect(worker.sessionStore[pendingKey]).toBeUndefined();
+    expect(worker.translate).not.toHaveBeenCalled();
+    expect(worker.fetch).not.toHaveBeenCalled();
+    worker.permissionsAdded();
+    expect(success(await worker.send(permissionResult(true), uiSender))).toEqual({ enabled: true });
+    expect(worker.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
+  });
+
+  it("handles a grant arriving before intent and reuses an existing grant without a second activation", async () => {
+    const worker = createWorker({ granted: ["https://*/*"] });
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: false });
+    expect(success(await worker.send(prepare, uiSender))).toEqual({ enabled: true });
+    expect(success(await worker.send(permissionResult(true), uiSender))).toEqual({ enabled: true });
+    expect(worker.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
+  });
+
+  it("resumes a pending opt-in after worker restart without depending on the popup", async () => {
+    const worker = createWorker();
+    await worker.send(prepare, uiSender);
+    const restarted = createWorker({ store: structuredClone(worker.store), sessionStore: structuredClone(worker.sessionStore), granted: ["https://*/*"] });
+    expect(success(await restarted.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
+    expect(restarted.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
+    expect(restarted.translate).not.toHaveBeenCalled();
+  });
+
+  it.each(["denied", "expired", "disabled"])("does not activate a %s request when a later permission event arrives", async (reason) => {
+    const worker = createWorker();
+    await worker.send(prepare, uiSender);
+    if (reason === "denied") await worker.send(permissionResult(false), uiSender);
+    if (reason === "expired") (worker.sessionStore[pendingKey] as { expiresAt: number }).expiresAt = Date.now() - 1;
+    if (reason === "disabled") await worker.send({ type: "ww:launcher:set", enabled: false }, uiSender);
+    worker.granted.add("https://*/*");
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: false });
+    expect(worker.chrome.scripting.executeScript).not.toHaveBeenCalled();
+    expect(worker.sessionStore[pendingKey]).toBeUndefined();
+  });
+
+  it("rejects page opt-ins and forged grants; stale callbacks cannot cancel a newer user request", async () => {
+    const worker = createWorker();
+    for (const message of [prepare, permissionResult(true)])
+      expect(await worker.send(message)).toMatchObject({ ok: false, status: 403 });
+    expect(await worker.send({ ...prepare, tabId: -1 }, uiSender)).toMatchObject({ ok: false, status: 400 });
+    await worker.send(prepare, uiSender);
+    expect(success(await worker.send(permissionResult(true), uiSender))).toEqual({ enabled: false });
+    await worker.send({ ...prepare, requestId: "click-2" }, uiSender);
+    await worker.send(permissionResult(false), uiSender);
+    worker.granted.add("https://*/*");
+    worker.permissionsAdded();
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
+    expect(worker.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires explicit UI opt-in and permission, registers persistently, and stops injection when disabled", async () => {
+    const worker = createWorker();
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: false });
+    expect(worker.chrome.scripting.registerContentScripts).not.toHaveBeenCalled();
+    expect(await worker.send({ type: "ww:launcher:set", enabled: true })).toMatchObject({ ok: false, status: 403 });
+    expect(await worker.send({ type: "ww:launcher:set", enabled: true }, uiSender)).toMatchObject({ ok: false });
+    worker.granted.add("https://*/*");
+    expect(success(await worker.send({ type: "ww:launcher:set", enabled: true }, uiSender))).toEqual({ enabled: true });
+    expect(worker.chrome.scripting.registerContentScripts).toHaveBeenCalledWith([expect.objectContaining({ matches: ["https://*/*"], js: ["content.js"], allFrames: false, persistAcrossSessions: true })]);
+    expect(worker.translate).not.toHaveBeenCalled();
+    expect(worker.fetch).not.toHaveBeenCalled();
+    const restarted = createWorker({ store: structuredClone(worker.store), granted: ["https://*/*"] });
+    expect(success(await restarted.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
+    expect(restarted.chrome.scripting.registerContentScripts).toHaveBeenCalledTimes(1);
+    expect(success(await worker.send({ type: "ww:launcher:set", enabled: false }, uiSender))).toEqual({ enabled: false });
+    expect(worker.chrome.scripting.unregisterContentScripts).toHaveBeenCalledTimes(1);
+    expect(worker.chrome.tabs.sendMessage).toHaveBeenLastCalledWith(7, { type: "ww:launcher:show", enabled: false });
+  });
+
+  it("hides the launcher and unregisters its script when the user revokes site access", async () => {
+    const worker = createWorker({ store: { "wordweave.launcher.enabled": true }, granted: ["https://*/*"] });
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
+    worker.granted.clear();
+    worker.permissionsRemoved();
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: false });
+    expect(worker.chrome.scripting.unregisterContentScripts).toHaveBeenCalledTimes(1);
+    expect(worker.translate).not.toHaveBeenCalled();
+  });
+});
 function success<T>(response: ExtensionResponse): T {
   expect(response).toMatchObject({ ok: true });
   if (!response.ok) throw new Error(response.error);
@@ -374,6 +619,154 @@ beforeAll(async () => {
 });
 
 describe("local worker transport and authorization", () => {
+  it("returns only credential status to every UI and preserves a key without reading it back", async () => {
+    const worker = createWorker({
+      store: { [configKey]: aiConfig },
+      granted: ["https://api.deepseek.com/*"],
+    });
+    for (const sender of [
+      uiSender,
+      { ...uiSender, url: `chrome-extension://${extensionId}/popup.html` },
+    ]) {
+      const response = await worker.send({ type: "ww:config:get" }, sender);
+      expect(response).toMatchObject({ ok: true, data: { hasApiKey: true } });
+      expect(JSON.stringify(response)).not.toMatch(
+        /aiApiKey|accessToken|personal-ai-key|old-server-token/,
+      );
+    }
+    const settings = success<Record<string, unknown>>(
+      await worker.send({ type: "ww:config:get" }, uiSender),
+    );
+    const response = await worker.send(
+      { type: "ww:config:set", config: { ...settings, retention: "high" } },
+      uiSender,
+    );
+    expect(response).toMatchObject({
+      ok: true,
+      data: { hasApiKey: true, retention: "high" },
+    });
+    expect(JSON.stringify(response)).not.toContain(apiKey);
+    await startAndComplete(worker, { ...startMessage, translationMode: "ai" });
+    expect(worker.translate.mock.calls[0][1].ai?.apiKey).toBe(apiKey);
+    // Omission must never transfer a saved credential to another host.
+    worker.granted.add("https://api.openai.com/*");
+    expect(
+      await worker.send(
+        {
+          type: "ww:config:set",
+          config: {
+            ...settings,
+            aiProvider: "openai",
+            aiBaseUrl: "https://api.openai.com/v1",
+          },
+        },
+        uiSender,
+      ),
+    ).toMatchObject({ ok: false });
+    success(await worker.send({ type: "ww:key:clear" }, uiSender));
+    expect(
+      await worker.send({ type: "ww:config:set", config: settings }, uiSender),
+    ).toMatchObject({ ok: false });
+    expect(JSON.stringify(worker.sessionStore)).not.toContain(apiKey);
+  });
+
+  it.each(["clear", "replace"])(
+    "%s stops active AI work, keeps completed paragraphs and ignores late results",
+    async (action) => {
+      let finish!: () => void;
+      let active!: TranslationContext;
+      const worker = createWorker({
+        store: { [configKey]: aiConfig },
+        granted: ["https://api.deepseek.com/*"],
+        translate: async (input, context) => {
+          active = context;
+          const partial = fixtureArticle(input, context);
+          partial.title = "Completed before cancellation";
+          context.onPartial?.(partial);
+          await new Promise<void>((resolve) => {
+            finish = resolve;
+          });
+          context.onPartial?.({
+            ...partial,
+            title: "Late result must not appear",
+          });
+          return { ...partial, title: "Late completion must not win" };
+        },
+      });
+      const job = success<Job>(
+        await worker.send({ ...startMessage, translationMode: "ai" }),
+      );
+      await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+      const response =
+        action === "clear"
+          ? await worker.send({ type: "ww:key:clear" }, uiSender)
+          : await worker.send(
+              {
+                type: "ww:config:set",
+                config: { ...aiConfig, aiApiKey: "replacement-fixture-key" },
+              },
+              uiSender,
+            );
+      expect(response).toMatchObject({
+        ok: true,
+        data: { hasApiKey: action !== "clear" },
+      });
+      expect(active.signal?.aborted).toBe(true);
+      expect(JSON.stringify(worker.sessionStore)).not.toContain(apiKey);
+      const cancelled = success<Job>(
+        await worker.send({ type: "ww:job:get", id: job.id }),
+      );
+      expect(cancelled).toMatchObject({
+        status: "failed",
+        article: { title: "Completed before cancellation" },
+      });
+      expect(cancelled.error).toContain("已停止");
+      finish();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(
+        success<Job>(await worker.send({ type: "ww:job:get", id: job.id })),
+      ).toMatchObject({
+        status: "failed",
+        article: { title: "Completed before cancellation" },
+      });
+      expect(JSON.stringify(worker.store)).not.toContain(apiKey);
+      expect(JSON.stringify(response)).not.toContain("replacement-fixture-key");
+    },
+  );
+
+  it("cancels model discovery and serializes simultaneous starts with key deletion", async () => {
+    const worker = createWorker({
+      store: { [configKey]: aiConfig },
+      granted: ["https://api.deepseek.com/*"],
+    });
+    let discoverySignal: AbortSignal | undefined;
+    let finish!: () => void;
+    worker.discoverModels.mockImplementation(
+      async (_connection, _fetcher, signal) => {
+        discoverySignal = signal;
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        return ["late-model"];
+      },
+    );
+    const listing = worker.send({ type: "ww:models:list" }, uiSender);
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    const [clear, start] = await Promise.all([
+      worker.send({ type: "ww:key:clear" }, uiSender),
+      worker.send({ ...startMessage, translationMode: "ai" }),
+    ]);
+    expect(clear).toMatchObject({ ok: true });
+    expect(start).toMatchObject({ ok: false });
+    expect(discoverySignal?.aborted).toBe(true);
+    finish();
+    expect(await listing).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("已停止"),
+    });
+    expect(worker.translate).not.toHaveBeenCalled();
+  });
+
   it("defaults fresh and legacy configurations to free without contacting the website", async () => {
     for (const store of [
       {},
@@ -411,6 +804,7 @@ describe("local worker transport and authorization", () => {
     for (const type of [
       "ww:config:get",
       "ww:config:set",
+      "ww:key:clear",
       "ww:status",
       "ww:models:list",
       "ww:cache:clear",
@@ -430,7 +824,7 @@ describe("local worker transport and authorization", () => {
     );
     expect(
       await worker.send({ type: "ww:config:get" }, uiSender),
-    ).toMatchObject({ ok: true, data: { aiApiKey: apiKey } });
+    ).toMatchObject({ ok: true, data: { hasApiKey: true } });
     expect(
       await worker.send({ type: "ww:config:get" }, librarySender),
     ).toMatchObject({ ok: false, status: 403 });
@@ -468,7 +862,7 @@ describe("local worker transport and authorization", () => {
       await restarted.send({ type: "ww:config:get" }, uiSender),
     ).toMatchObject({
       ok: true,
-      data: { aiApiKey: "", accessToken: "", translationMode: "free" },
+      data: { hasApiKey: false, translationMode: "free" },
     });
     expect(
       await restarted.send({ type: "ww:models:list" }, uiSender),
@@ -486,7 +880,7 @@ describe("local worker transport and authorization", () => {
       await worker.send({ type: "ww:config:get" }, uiSender),
     ).toMatchObject({
       ok: true,
-      data: { aiApiKey: apiKey, aiProvider: "deepseek" },
+      data: { hasApiKey: true, aiProvider: "deepseek" },
     });
     expect(JSON.stringify(worker.store)).not.toContain(apiKey);
     expect(JSON.stringify(worker.store)).not.toContain(legacyToken);
@@ -500,7 +894,7 @@ describe("local worker transport and authorization", () => {
     });
     expect(
       await resumed.send({ type: "ww:config:get" }, uiSender),
-    ).toMatchObject({ ok: true, data: { aiApiKey: apiKey } });
+    ).toMatchObject({ ok: true, data: { hasApiKey: true } });
     success(
       await resumed.send({ type: "ww:preferences:set", glossMode: "click" }),
     );
@@ -508,7 +902,10 @@ describe("local worker transport and authorization", () => {
     const restarted = createWorker({ store: worker.store });
     expect(
       await restarted.send({ type: "ww:config:get" }, uiSender),
-    ).toMatchObject({ ok: true, data: { aiApiKey: "", glossMode: "click" } });
+    ).toMatchObject({
+      ok: true,
+      data: { hasApiKey: false, glossMode: "click" },
+    });
     expect(
       await restarted.send({ type: "ww:models:list" }, uiSender),
     ).toMatchObject({ ok: false });
@@ -581,7 +978,7 @@ describe("local worker transport and authorization", () => {
     expect(JSON.stringify(worker.store)).not.toContain(apiKey);
     expect(
       await worker.send({ type: "ww:config:get" }, uiSender),
-    ).toMatchObject({ ok: true, data: { aiApiKey: "" } });
+    ).toMatchObject({ ok: true, data: { hasApiKey: false } });
     expect(
       await worker.send({ ...startMessage, translationMode: "ai" }),
     ).toMatchObject({ ok: false });
@@ -625,12 +1022,16 @@ describe("local worker transport and authorization", () => {
     expect(
       await worker.send({ type: "ww:models:list" }, uiSender),
     ).toMatchObject({ ok: true });
-    expect(worker.discoverModels).toHaveBeenCalledWith({
-      provider: "deepseek",
-      baseUrl: aiConfig.aiBaseUrl,
-      apiKey,
-      model: aiConfig.aiModel,
-    });
+    expect(worker.discoverModels).toHaveBeenCalledWith(
+      {
+        provider: "deepseek",
+        baseUrl: aiConfig.aiBaseUrl,
+        apiKey,
+        model: aiConfig.aiModel,
+      },
+      worker.fetch,
+      expect.any(AbortSignal),
+    );
     await startAndComplete(worker, { ...startMessage, translationMode: "ai" });
     expect(worker.translate).toHaveBeenCalledWith(
       expect.any(Object),
@@ -699,6 +1100,37 @@ describe("local worker transport and authorization", () => {
 });
 
 describe("local worker translation cache", () => {
+  it.each(["google-free-v5-inline-vocabulary-only", "google-free-v6-professional-terms", "google-free-v7-prose-escapes"])("does not reuse a completed translation from old policy %s after updating", async (signature) => {
+    const worker = createWorker();
+    const job = success<Job>(await worker.send(startMessage));
+    await completed(worker, job.id);
+    const cached = worker.store[cacheKey] as {
+      jobs: (Job & { providerSignature: string; fingerprint: string })[];
+    };
+    const old = cached.jobs[0];
+    old.providerSignature = signature;
+    const bytes = await webcrypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(
+        JSON.stringify({
+          signature: old.providerSignature,
+          sourceUrl: startMessage.input.sourceUrl,
+          title: startMessage.input.title,
+          blocks: startMessage.input.blocks,
+          retention: startMessage.retention,
+        }),
+      ),
+    );
+    old.fingerprint = Buffer.from(bytes).toString("hex");
+    const updated = createWorker({ store: worker.store });
+    const next = success<Job>(await updated.send(startMessage));
+    expect(next.id).not.toBe(job.id);
+    await completed(updated, next.id);
+    expect(updated.translate).toHaveBeenCalledTimes(1);
+    expect(success<Job>(await updated.send(startMessage)).id).toBe(next.id);
+    expect(updated.translate).toHaveBeenCalledTimes(1);
+  });
+
   it("responds immediately, coalesces concurrent starts and reuses completed work after restart", async () => {
     let finish!: () => void;
     const pending = new Promise<void>((resolve) => {
@@ -956,4 +1388,96 @@ describe("local worker translation cache", () => {
         .byteLength,
     ).toBeLessThan(3 * 1024 * 1024);
   });
+});
+
+it("persists language choices, separates all three language-pair caches, and preserves them through AI settings updates", async () => {
+  const worker = createWorker();
+  const english = await startAndComplete(worker);
+  for (const targetLanguage of ["zh-CN", "en"]) {
+    expect(
+      await worker.send({
+        type: "ww:preferences:set",
+        sourceLanguage: "de",
+        targetLanguage,
+      }),
+    ).toMatchObject({ ok: true });
+    const result = await startAndComplete(worker);
+    expect(result.id).not.toBe(english.id);
+    expect(worker.translate).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ sourceLanguage: "de", targetLanguage }),
+    );
+  }
+  expect(worker.translate).toHaveBeenCalledTimes(3);
+  expect(
+    await worker.send({ type: "ww:config:set", config: freeConfig }, uiSender),
+  ).toMatchObject({
+    ok: true,
+    data: { sourceLanguage: "de", targetLanguage: "en" },
+  });
+  expect(
+    await worker.send({
+      type: "ww:preferences:set",
+      sourceLanguage: "en",
+      targetLanguage: "en",
+    }),
+  ).toMatchObject({ ok: false });
+  expect(await worker.send({ type: "ww:preferences:get" })).toMatchObject({
+    ok: true,
+    data: { sourceLanguage: "de", targetLanguage: "en" },
+  });
+  await worker.send({
+    type: "ww:preferences:set",
+    sourceLanguage: "en",
+    targetLanguage: "zh-CN",
+  });
+  expect((await startAndComplete(worker)).id).toBe(english.id);
+  expect(worker.translate).toHaveBeenCalledTimes(3);
+});
+
+it("stops old AI work on language changes and refuses stale language requests", async () => {
+  let finish!: () => void;
+  let active!: TranslationContext;
+  const worker = createWorker({
+    store: { [configKey]: aiConfig },
+    granted: ["https://api.deepseek.com/*"],
+    translate: async (input, context) => {
+      active = context;
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      return fixtureArticle(input, context);
+    },
+  });
+  const started = success<Job>(
+    await worker.send({ ...startMessage, translationMode: "ai" }),
+  );
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+  expect(
+    await worker.send({
+      type: "ww:preferences:set",
+      sourceLanguage: "de",
+      targetLanguage: "en",
+    }),
+  ).toMatchObject({ ok: true });
+  expect(active.signal?.aborted).toBe(true);
+  expect(
+    await worker.send({
+      ...startMessage,
+      translationMode: "ai",
+      sourceLanguage: "en",
+      targetLanguage: "zh-CN",
+    }),
+  ).toMatchObject({ ok: false, status: 409 });
+  finish();
+  await vi.waitFor(async () =>
+    expect(
+      success<Job>(await worker.send({ type: "ww:job:get", id: started.id }))
+        .status,
+    ).toBe("failed"),
+  );
+  expect(
+    await worker.send({ type: "ww:job:retry", id: started.id }),
+  ).toMatchObject({ ok: false, status: 409 });
+  expect(worker.translate).toHaveBeenCalledTimes(1);
 });

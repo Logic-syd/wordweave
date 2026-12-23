@@ -23,7 +23,13 @@ const extensionId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const extensionUrl = `chrome-extension://${extensionId}/`;
 const secret = `fixture-only-${randomBytes(24).toString("hex")}`;
 const sentence = "React batches state updates to avoid unnecessary re-renders.";
-const expression = "avoid unnecessary re-renders";
+const expression = "re-renders";
+const professionalSource = "Part of the reason it's hard to self-correct for this is that agentic workflows are pleasant. Getting fast, pleasant, often-correct answers is refreshing in a busy day, but that's also why it's easy to relax your vigilance.";
+// Captured from the real free provider during the 0.4.3 screenshot regression.
+const professionalChinese = "很难自我纠正的部分原因是代理工作流程令人愉快。在忙碌的一天中获得快速、愉快且经常正确的答案会令人耳目一新，但这也是为什么你很容易放松警惕。";
+const punctuationSource = "I'm a big fan of these tools. **My day-to-day work uses agents.** I'm not writing this to advocate for less agentic workflows!";
+const punctuationChinese = "我是这些工具的忠实粉丝。 **我的日常工作使用智能体。** 我写这篇文章并不是为了提倡减少智能体工作流！";
+const densityFixture = JSON.parse(await readFile(path.join(root, "extension/tests/fixtures/density-paragraph.json"), "utf8"));
 const mode = "local-worker-content-harness";
 const checks = [], providerRequests = [], pageMessages = [], accessLevels = [], unexpectedRequests = [], mockErrors = [], workers = [];
 let store = {};
@@ -31,6 +37,8 @@ const sessionStore = {};
 let worker, browser, context, providerServer, fixtureServer, temporary;
 let providerUrl, fixtureUrl, backgroundCode, storageFile;
 let googleMode = "valid", aiMode = "valid";
+let launcherPage, launcherGranted = false, permissionPromptCalls = 0;
+const aiGrantedOrigins = new Set();
 let googleRequests = 0, aiRequests = 0, modelsRequests = 0;
 const uiSender = { id: extensionId, url: `${extensionUrl}options.html` };
 const pageSender = (url) => ({ id: extensionId, url, frameId: 0, tab: { id: 7, url } });
@@ -50,12 +58,20 @@ function noPrivateInput(value) {
     assert.ok(!value.includes(excluded), `Protected/excluded text reached provider: ${excluded}`);
 }
 function googleTranslation(source) {
-  const plain = source.replace(/\\([.\-])/g, "$1");
+  // Do not repair escaped punctuation in the fake service: doing so hid the
+  // production bug where Google preserved the slash but translated the period.
+  const plain = source;
   const dictionary = new Map([
     [sentence, "React 批量处理状态更新，以避免不必要的重新渲染。"],
-    [expression, "避免不必要的重新渲染"], ["state updates", "状态更新"],
+    [expression, "重新渲染"], ["state updates", "状态更新"],
+    [professionalSource, professionalChinese],
+    [punctuationSource, punctuationChinese],
+    [densityFixture.source, densityFixture.translation],
     ["batches state updates", "批量处理状态更新"], ["unnecessary re-renders", "不必要的重新渲染"],
     ["React state updates", "React 状态更新"],
+    ["I missed the last bus, so I walked home in the rain. My neighbor brought me a warm bowl of soup. 😀", "我错过了末班车，只能冒雨走回家。邻居给我送来一碗热汤。😀"],
+    ["That was a kind thing to do. I hope you feel better tomorrow.", "这真是件暖心的事。希望你明天感觉好一些。"],
+    ["The library will stay open until midnight during exam week. Bring your student card.", "考试周期间，图书馆会开放到午夜。请带上你的学生证。"],
   ]);
   if (dictionary.has(plain.trim())) return dictionary.get(plain.trim());
   if (plain.includes(sentence)) return plain.replace(sentence, dictionary.get(sentence));
@@ -67,16 +83,16 @@ function aiGeneration(paragraphs) {
   return {
     title: "本地 AI 测试夹具",
     terms: used ? [{
-      id: "expression", lemma: expression, partOfSpeech: "phrase", meaning: "避免不必要的重新渲染",
-      grammar: { article: "", plural: "", infinitive: "", currentForm: "", note: "avoid 后接名词或动名词。" },
+      id: "expression", lemma: expression, partOfSpeech: "phrase", meaning: "重新渲染",
+      grammar: { article: "", plural: "", infinitive: "", currentForm: "", note: "" },
       explanation: "测试夹具表达说明。", example: sentence,
       exampleTranslation: "React 批量处理状态更新，以避免不必要的重新渲染。", category: "general",
     }] : [],
     paragraphs: paragraphs.map((paragraph) => ({
       id: paragraph.id,
       segments: plain(paragraph.source).includes(sentence) ? [
-        { type: "text", text: "React 会批量处理状态更新，以 " },
-        { type: "term", text: expression, termId: "expression", meaning: "避免不必要的重新渲染", sentence },
+        { type: "text", text: "React 会批量处理状态更新，以避免不必要的 " },
+        { type: "term", text: expression, termId: "expression", meaning: "重新渲染", sentence },
         { type: "text", text: "。" + plain(paragraph.source).replace(sentence, "") },
       ] : [{ type: "text", text: /^#{1,6}\s/.test(paragraph.source) ? paragraph.source : `测试解释：${paragraph.source}` }],
     })),
@@ -105,8 +121,13 @@ async function saveStore(values) {
 }
 function createWorker() {
   let listener, accessLevelSet = false;
+  const permissionsAdded = [], permissionsRemoved = [];
+  let registeredScripts = [];
   const timers = new Set();
   const instance = {
+    grantPageAccess() { launcherGranted = true; permissionsAdded.forEach(fn => fn({ origins: ["https://*/*"] })); },
+    revokePageAccess() { launcherGranted = false; permissionsRemoved.forEach(fn => fn({ origins: ["https://*/*"] })); },
+    grantAiAccess(origin) { aiGrantedOrigins.add(origin); permissionsAdded.forEach(fn => fn({ origins: [origin] })); },
     send(message, sender = uiSender) {
       return new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error(`Worker message timed out: ${message.type}`)), 12000);
@@ -143,10 +164,35 @@ function createWorker() {
       async getBytesInUse() { return Buffer.byteLength(JSON.stringify(store)); },
     } },
     permissions: {
-      contains: async ({ origins }) => origins.every((origin) => ["https://translate.googleapis.com/*", "http://127.0.0.1/*"].includes(origin)),
+      onAdded: { addListener(listener) { permissionsAdded.push(listener); } },
+      onRemoved: { addListener(listener) { permissionsRemoved.push(listener); } },
+      contains: async ({ origins }) => origins.every((origin) => ["https://translate.googleapis.com/*", "http://127.0.0.1/*"].includes(origin) || aiGrantedOrigins.has(origin) || (launcherGranted && origin.startsWith("https://"))),
       remove: async () => true,
     },
-    tabs: { create: async () => ({ id: 8 }) },
+    scripting: {
+      getRegisteredContentScripts: async () => registeredScripts,
+      registerContentScripts: async (scripts) => { registeredScripts.push(...scripts); },
+      unregisterContentScripts: async () => { registeredScripts = []; },
+      executeScript: async ({ target, files }) => {
+        assert.equal(target.tabId, 7); assert.deepEqual(Array.from(files), ["content.js"]);
+        assert.ok(launcherPage);
+        await launcherPage.addScriptTag({ path: path.join(root, "extension/dist/content.js") });
+        return [];
+      },
+    },
+    tabs: {
+      create: async () => ({ id: 8 }),
+      query: async () => launcherPage ? [{ id: 7, url: launcherPage.url() }] : [],
+      get: async (id) => { assert.equal(id, 7); return { id, url: launcherPage.url() }; },
+      sendMessage: async (tabId, message) => {
+        if (!launcherPage) return { ok: true };
+        assert.equal(tabId, 7);
+        return launcherPage.evaluate(({ message, id, base }) => new Promise(resolve => {
+          for (const listener of window.__wordweaveSmokeListeners)
+            listener(message, { id, url: base + "background.js" }, resolve);
+        }), { message, id: extensionId, base: extensionUrl });
+      },
+    },
   };
   runInNewContext(backgroundCode, {
     chrome, fetch: providerFetch, crypto: webcrypto, URL, URLSearchParams, TextEncoder, TextDecoder,
@@ -186,7 +232,10 @@ try {
         const source = url.searchParams.get("q"); assert.ok(source); noPrivateInput(source);
         const selected = googleMode; await delay(selected === "delayed" && source.startsWith("Read the") ? 1200 : 25);
         if (selected === "http-failure") return response.writeHead(503).end(JSON.stringify({ error: `intentional fixture failure ${secret}` }));
-        return response.end(JSON.stringify([[[googleTranslation(source), source, null, null, 1]], null, "en"]));
+        const translated = selected === "damaged-markers" && source.includes("ZXQWW")
+          ? "错误结果中的保护标记已经丢失。"
+          : googleTranslation(source);
+        return response.end(JSON.stringify([[[translated, source, null, null, 1]], null, "en"]));
       }
       if (url.pathname === "/v1/models") {
         modelsRequests++; assert.equal(request.headers.authorization, `Bearer ${secret}`);
@@ -208,13 +257,19 @@ try {
   });
   providerUrl = await listen(providerServer);
   const html = await readFile(path.join(root, "extension/tests/fixtures/article.html"));
-  fixtureServer = createServer((_request, response) => { response.setHeader("Content-Type", "text/html; charset=utf-8"); response.end(html); });
+  const xFeedHtml = await readFile(path.join(root, "extension/tests/fixtures/x-feed.html"));
+  const xArticleHtml = await readFile(process.env.WORDWEAVE_X_SNAPSHOT || path.join(root, "extension/tests/fixtures/x-article.html"));
+  fixtureServer = createServer((request, response) => {
+    response.setHeader("Content-Type", "text/html; charset=utf-8");
+    if (request.url === "/x-article") response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
+    response.end(request.url === "/x-article" ? xArticleHtml : ["/x-feed", "/punctuation", "/density"].includes(request.url) ? xFeedHtml : html);
+  });
   fixtureUrl = await listen(fixtureServer); worker = createWorker();
   const config = await sendData({ type: "ww:config:get" });
-  assert.equal(config.translationMode, "free"); assert.equal(config.aiApiKey, "");
+  assert.equal(config.translationMode, "free"); assert.equal(config.hasApiKey, false); assert.ok(!("aiApiKey" in config));
   const status = await sendData({ type: "ww:status" });
   assert.equal(status.localOnly, true); assert.equal(status.translationMode, "free"); assert.equal(providerRequests.length, 0);
-  for (const type of ["ww:config:get", "ww:config:set", "ww:models:list", "ww:cache:clear"]) {
+  for (const type of ["ww:config:get", "ww:config:set", "ww:models:list", "ww:key:clear", "ww:cache:clear"]) {
     const denied = await worker.send({ type, config }, pageSender(`${fixtureUrl}/article`));
     assert.equal(denied.ok, false); assert.equal(denied.status, 403);
   }
@@ -229,7 +284,7 @@ try {
   });
   await context.exposeBinding("__wordweaveSmokeMessage", async (source, message) => {
     pageMessages.push(structuredClone(message));
-    const response = await worker.send(message, pageSender(source.page.url()));
+    const response = await worker.send(message, source.page.url().startsWith("https://popup.fixture.invalid/") ? { id: extensionId, url: `${extensionUrl}${new URL(source.frame.url()).pathname.slice(1)}` } : pageSender(source.page.url()));
     assert.ok(!JSON.stringify(response).includes(secret), "AI secret leaked to content response"); return response;
   });
   await context.addInitScript(({ id, base }) => {
@@ -244,7 +299,7 @@ try {
   const originalCode = await page.locator("#code").textContent();
   const originalHref = await page.locator("#original-link").getAttribute("href");
   async function openController(selection = false) {
-    if (!(await page.evaluate(() => window.__wordweaveContentInstalled))) await page.addScriptTag({ path: path.join(root, "extension/dist/content.js") });
+    if (!(await page.evaluate(() => window.__wordweaveContentInstalled))) await page.evaluate(await readFile(path.join(root, "extension/dist/content.js"), "utf8"));
     await page.evaluate((scope) => {
       for (const listener of window.__wordweaveSmokeListeners)
         listener({ type: "ww:open", scope }, { id: chrome.runtime.id, url: chrome.runtime.getURL("popup.html") }, () => {});
@@ -283,6 +338,16 @@ try {
   await page.locator("#event-target").click(); await expect(page.locator("body")).toHaveAttribute("data-original-clicks", "1");
   await page.locator("#original-link").click(); await expect(page.locator("body")).toHaveAttribute("data-link-clicked", "yes");
   report("Word card explains expressions without collection controls; restore retains original DOM node identity and event handlers");
+  const beforeToggle = googleRequests;
+  const jobsBeforeToggle = pageMessages.filter((message) => message.type === "ww:job:start").length;
+  await expect(page.getByText("语境 · 原文", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "显示翻译", exact: true }).click();
+  await generate();
+  await expect(page.locator("#target [data-wordweave-learning]")).toHaveCount(1);
+  await restore();
+  assert.equal(googleRequests, beforeToggle);
+  assert.equal(pageMessages.filter((message) => message.type === "ww:job:start").length, jobsBeforeToggle);
+  report("Restore original and Show translation round-trip from the in-page result without new jobs or provider calls");
   const requestsBeforeCache = googleRequests;
   const input = pageMessages.find((message) => message.type === "ww:job:start");
   const duplicates = await Promise.all(Array.from({ length: 5 }, () => sendData(input, pageSender(page.url()))));
@@ -345,6 +410,300 @@ try {
   assert.ok(firstTextMs < completeMs, "Useful text must appear before the full job completes");
   report(`Completed paragraphs appear while a later provider response is pending (local fixture: first text ${firstTextMs} ms, all text ${completeMs} ms)`);
   googleMode = "valid";
+  await page.goto(`${fixtureUrl}/protected-fallback`);
+  googleMode = "damaged-markers";
+  await openController();
+  await expect(page.getByText(/免费翻译改变了链接边界标记/)).toBeVisible({ timeout: 25000 });
+  await expect(page.locator("#protected [data-wordweave-learning]")).toHaveCount(0);
+  await expect(page.locator("#protected code")).toHaveText("setCount((n) => n + 1)");
+  await expect(page.locator("#protected a")).toHaveAttribute("href", originalHref);
+  assert.equal(await page.locator("#code").textContent(), originalCode);
+  googleMode = "valid";
+  await page.getByRole("button", { name: "重试翻译", exact: true }).click(); await generate();
+  await expect(page.locator("#protected [data-wordweave-learning]")).toHaveCount(1);
+  await expect(page.locator("#protected a")).toHaveAttribute("href", new URL(originalHref, fixtureUrl).href);
+  await expect(page.locator("#protected [data-wordweave-learning]")).not.toContainText("错误结果中的保护标记");
+  report("Damaged link boundaries keep original code and links, report incomplete status, and complete after an explicit valid retry");
+  googleMode = "valid";
+  await page.goto(`${fixtureUrl}/x-feed`);
+  await page.evaluate(() => {
+    window.postSpan = document.querySelector("#first-post span");
+    window.postSourceHtml = document.querySelector("#first-post").innerHTML;
+    document.querySelector("#like-post").addEventListener("click", () => { document.body.dataset.likes = "1"; });
+  });
+  const beforeFeed = googleRequests;
+  await openController(); await generate();
+  await expect(page.locator("[data-wordweave-post]")).toHaveCount(2);
+  await expect(page.locator("#first-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("我错过了末班车，只能冒雨走回家。");
+  await expect(page.locator("#first-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("给我送来一碗热汤。");
+  await expect(page.getByRole("button", { name: "查看词卡：neighbor", exact: true })).toHaveCount(0);
+  await expect(page.locator("#reply-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("这真是件暖心的事。");
+  await expect(page.locator("#reply-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("感觉好一些。");
+  assert.equal(googleRequests - beforeFeed, 2);
+  assert.equal(await page.evaluate(() => window.postSpan === document.querySelector("#first-post span") && window.postSourceHtml === document.querySelector("#first-post").innerHTML), true);
+  await page.locator("#like-post").click(); await expect(page.locator("body")).toHaveAttribute("data-likes", "1");
+  const feedInput = pageMessages.filter((message) => message.type === "ww:job:start").at(-1).input;
+  assert.equal(feedInput.blocks.length, 2);
+  assert.ok(!JSON.stringify(feedInput).match(/unsent draft|Notifications|Trending terms|123 views|@alice/));
+  report("X-shaped div/span posts and replies send complete prose, including sentences with no glossary match; native post nodes and buttons remain intact");
+  await expect(page.locator("[data-wordweave-learning]").filter({ hasText: "本段生词" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "查看词卡：soup", exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-wordweave-learning] button[aria-label^="查看词卡："]')).toHaveCount(0);
+  assert.equal(googleRequests - beforeFeed, 2, "Everyday prose must not send glossary requests");
+  report("Everyday X posts stay completely Chinese without padding the vocabulary budget or adding a separate word list");
+  await page.evaluate(() => {
+    const article = document.createElement("article");
+    article.innerHTML = '<div id="new-post" data-testid="tweetText" lang="en"><span>The library will stay open until midnight during exam week. Bring your student card.</span></div>';
+    document.querySelector("section").append(article);
+  });
+  await page.waitForTimeout(250);
+  assert.equal(googleRequests - beforeFeed, 2, "Feed mutations must not silently send new requests");
+  await page.getByRole("button", { name: "展开", exact: true }).click();
+  await page.getByRole("button", { name: "翻译新内容", exact: true }).click(); await generate();
+  assert.equal(googleRequests - beforeFeed, 3);
+  await expect(page.locator("[data-wordweave-post]")).toHaveCount(3);
+  await expect(page.locator("#new-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("周期间，图书馆会开放到");
+  await expect(page.locator("#new-post + [data-wordweave-post] [data-wordweave-learning]")).toContainText("请带上你的学生证。");
+  assert.equal(pageMessages.filter((message) => message.type === "ww:job:start").at(-1).input.blocks.length, 1);
+  await page.screenshot({ path: path.join(results, "x-feed-translated.png"), fullPage: true });
+  await restore();
+  await expect(page.locator("[data-wordweave-post]")).toHaveCount(0);
+  await page.getByRole("button", { name: "显示翻译", exact: true }).click();
+  await expect(page.locator("[data-wordweave-post]")).toHaveCount(3);
+  assert.equal(googleRequests - beforeFeed, 3);
+  await page.evaluate(() => { document.querySelector("#first-post span").firstChild.nodeValue = "This post has been edited by its author."; });
+  await expect(page.locator("#first-post + [data-wordweave-post]")).toHaveCount(0);
+  await restore();
+  await page.getByRole("button", { name: "显示翻译", exact: true }).click();
+  await expect(page.locator("#first-post + [data-wordweave-post]")).toHaveCount(0);
+  await expect(page.locator("[data-wordweave-post]")).toHaveCount(2);
+  await expect(page.locator("#first-post")).toContainText("This post has been edited by its author.");
+  assert.equal(googleRequests - beforeFeed, 3);
+  report("Explicitly translating newly loaded posts sends only the new post; display toggles reuse all batches, and an edited/recycled post discards its stale translation");
+  await page.goto(`${fixtureUrl}/floating`);
+  const floatingOriginal = await page.locator("article").innerHTML();
+  const beforeFloating = googleRequests;
+  await page.evaluate(await readFile(path.join(root, "extension/dist/content.js"), "utf8"));
+  await page.evaluate(() => {
+    for (const listener of window.__wordweaveSmokeListeners)
+      listener({ type: "ww:launcher:show", enabled: true }, { id: chrome.runtime.id, url: chrome.runtime.getURL("popup.html") }, () => {});
+  });
+  await expect(page.getByRole("button", { name: "语境：翻译本页", exact: true })).toBeVisible();
+  await page.locator(".launcher-button").dispatchEvent("click");
+  await page.waitForTimeout(100);
+  assert.equal(googleRequests, beforeFloating, "Displaying the launcher and synthetic page clicks must not send text");
+  await page.locator(".launcher-button").click();
+  await expect(page.locator('.launcher-button[data-state="translated"]')).toBeVisible({ timeout: 25000 });
+  await expect(page.locator(".panel")).toBeHidden();
+  const afterFloating = googleRequests;
+  assert.ok(afterFloating > beforeFloating);
+  await page.locator(".launcher-button").click();
+  await expect(page.locator('.launcher-button[data-state="original"]')).toBeVisible();
+  assert.equal(await page.locator("article").innerHTML(), floatingOriginal);
+  await page.locator(".launcher-button").click();
+  await expect(page.locator('.launcher-button[data-state="translated"]')).toBeVisible();
+  assert.equal(googleRequests, afterFloating, "Floating view toggles must reuse existing translations");
+  await page.screenshot({ path: path.join(results, "floating-button.png") });
+  await page.getByRole("button", { name: "本页隐藏悬浮按钮", exact: true }).click();
+  await expect(page.locator(".launcher")).toBeHidden();
+  report("Floating launcher sends nothing before a trusted click, translates once, restores/reuses the original result, keeps the panel quiet, and can be dismissed");
+  await page.goto(`${fixtureUrl}/x-article`);
+  const longArticleOriginal = await page.locator('[data-testid="twitterArticleReadView"]').innerHTML();
+  const longArticleCode = await page.locator('pre').allTextContents();
+  const longArticleTitle = await page.locator('[data-testid="twitter-article-title"]').textContent();
+  const beforeArticleJobs = pageMessages.filter((m) => m.type === "ww:job:start").length;
+  await openController(); await generate();
+  const articleInputs = pageMessages.filter((m) => m.type === "ww:job:start").slice(beforeArticleJobs).map((m) => m.input);
+  const articleBlocks = articleInputs.flatMap((i) => i.blocks);
+  const expectedArticleBlocks = process.env.WORDWEAVE_X_SNAPSHOT ? 102 : 6;
+  assert.equal(articleBlocks.length, expectedArticleBlocks);
+  assert.equal(articleInputs.length, process.env.WORDWEAVE_X_SNAPSHOT ? 2 : 1);
+  assert.ok(articleInputs.every((i) => i.blocks.length <= 80 && i.blocks.reduce((n, b) => n + b.markdown.length, 0) <= 20000));
+  assert.equal(new Set(articleBlocks.map((b) => b.id)).size, expectedArticleBlocks);
+  await expect(page.locator('[data-wordweave-learning]')).toHaveCount(expectedArticleBlocks);
+  assert.equal(await page.locator('[data-testid="twitter-article-title"]').textContent(), longArticleTitle);
+  assert.deepEqual(await page.locator('pre').allTextContents(), longArticleCode);
+  assert.doesNotMatch(articleBlocks.map((b) => b.markdown).join("\n"), /^(#+ (Article|What's happening|Trending now|Conversation)|Private unsent draft|A reply outside)/m);
+  const beforeArticleToggle = googleRequests;
+  await restore();
+  assert.equal(await page.locator('[data-testid="twitterArticleReadView"]').innerHTML(), longArticleOriginal);
+  await page.getByRole("button", { name: "显示翻译", exact: true }).click();
+  await expect(page.locator('[data-wordweave-learning]')).toHaveCount(expectedArticleBlocks);
+  assert.equal(googleRequests, beforeArticleToggle);
+  // Screenshot caret hiding can add an empty style attribute to readonly
+  // Draft editors. Capture after checking exact source restoration.
+  await page.screenshot({ path: path.join(results, "x-article-translated.png") });
+  report(`X long article translates all ${expectedArticleBlocks} blocks in ${articleInputs.length} batch(es), keeps native DOM/code, excludes sidebar/replies, and reuses results on display toggle (${process.env.WORDWEAVE_X_SNAPSHOT ? "independent saved real-page HTML" : "authored DOM fixture"}; provider responses mocked)`);
+  await page.goto(`${fixtureUrl}/professional-terms`);
+  await page.evaluate((source) => {
+    const paragraph = document.createElement("p");
+    paragraph.id = "professional-paragraph";
+    paragraph.textContent = source;
+    document.querySelector("article").replaceChildren(paragraph);
+  }, professionalSource);
+  const beforeProfessional = googleRequests;
+  await openController(); await generate();
+  const professional = page.locator("#professional-paragraph [data-wordweave-learning]");
+  await expect(professional).toContainText("自我纠正");
+  await expect(professional).toContainText("很容易放松");
+  await expect(professional.getByRole("button", { name: "查看词卡：vigilance", exact: true })).toHaveCount(1);
+  await expect(professional.getByRole("button", { name: "查看词卡：agentic workflows", exact: true })).toHaveCount(1);
+  await expect(professional.locator('button[aria-label^="查看词卡："]')).toHaveCount(2);
+  await expect(professional).not.toContainText("self");
+  await expect(professional).not.toContainText("relax");
+  await page.screenshot({ path: path.join(results, "professional-terms.png") });
+  await professional.getByRole("button", { name: "查看词卡：agentic workflows", exact: true }).click();
+  const professionalCard = page.getByRole("dialog", { name: "词卡：agentic workflows", exact: true });
+  await expect(professionalCard).toContainText(professionalSource.split(". ")[0] + ".");
+  await expect(professionalCard.locator(".meaning")).toContainText("代理工作流程");
+  assert.equal(googleRequests - beforeProfessional, 1);
+  report("Screenshot paragraph mixes whole agentic workflows and vigilance into Chinese; self-correct and relax stay Chinese, with no extra vocabulary request");
+  await page.goto(`${fixtureUrl}/punctuation`);
+  await page.evaluate(() => {
+    const strong = document.createElement("strong");
+    strong.textContent = "My day-to-day work uses agents.";
+    document.querySelector("#first-post").replaceChildren(
+      document.createTextNode("I'm a big fan of these tools. "), strong,
+      document.createTextNode(" I'm not writing this to advocate for less agentic workflows!"),
+    );
+    document.querySelector("#reply-post").closest("article").remove();
+  });
+  const punctuationOriginal = await page.locator("#first-post").innerHTML();
+  const beforePunctuation = googleRequests;
+  await openController(); await generate();
+  const punctuated = page.locator("#first-post + [data-wordweave-post] [data-wordweave-learning]");
+  await expect(punctuated).toContainText("我是这些工具的忠实粉丝。");
+  await expect(punctuated).toContainText("我写这篇文章并不是为了");
+  await expect(punctuated).toContainText("减少");
+  await expect(punctuated).toContainText("！");
+  await expect(punctuated).not.toContainText("\\");
+  await expect(punctuated.locator("strong")).toContainText("我的日常工作使用");
+  await expect(punctuated.getByRole("button", { name: "查看词卡：agentic workflows", exact: true })).toHaveCount(1);
+  assert.equal(await page.locator("#first-post").innerHTML(), punctuationOriginal);
+  assert.ok(pageMessages.filter((message) => message.type === "ww:job:start").at(-1).input.blocks[0].markdown.includes(String.raw`tools\.`));
+  assert.equal(googleRequests - beforePunctuation, 1);
+  await page.screenshot({ path: path.join(results, "punctuation-translation.png"), fullPage: true });
+  report("X DOM extraction keeps safe Markdown escaping internally, but translated Chinese punctuation has no stray slash; bold formatting, professional terms and original DOM survive");
+  await page.goto(`${fixtureUrl}/density`);
+  await page.evaluate((source) => {
+    document.querySelector("#first-post").textContent = source;
+    document.querySelector("#reply-post").closest("article").remove();
+  }, densityFixture.source);
+  const densityOriginal = await page.locator("#first-post").innerHTML();
+  const beforeDensity = googleRequests;
+  await openController(); await generate();
+  const mixed = page.locator("#first-post + [data-wordweave-post] [data-wordweave-learning]");
+  await expect(mixed.locator('button[aria-label^="查看词卡："]')).toHaveCount(6);
+  for (const word of ["recording", "delegated", "invest", "reasoning"])
+    await expect(mixed.getByRole("button", { name: `查看词卡：${word}`, exact: true })).toBeVisible();
+  await expect(mixed).toContainText("这也不总是一个问题");
+  await expect(mixed).toContainText("我会再做同样的事情");
+  await expect(mixed).not.toContainText("本段生词");
+  assert.equal(googleRequests - beforeDensity, 1);
+  assert.equal(await page.locator("#first-post").innerHTML(), densityOriginal);
+  await page.screenshot({ path: path.join(results, "density-translation.png"), fullPage: true });
+  await restore();
+  await page.getByRole("button", { name: "显示翻译", exact: true }).click();
+  await expect(mixed.locator('button[aria-label^="查看词卡："]')).toHaveCount(6);
+  assert.equal(googleRequests - beforeDensity, 1);
+  report("User's 113-word paragraph shows six English expressions across the Chinese translation at medium, preserves original DOM, and toggles without extra provider calls");
+  // Model the popup's destruction by closing its actual Chromium page while
+  // the mocked permission promise is unresolved. The real worker/content bundles
+  // must finish from onAdded, without any permission callback from that page.
+  await context.route("https://launcher.fixture.invalid/**", route => route.fulfill({ contentType: "text/html", body: html }));
+  await context.route("https://popup.fixture.invalid/**", async route => {
+    const name = new URL(route.request().url()).pathname.slice(1);
+    if (!["popup.html", "popup.js", "options.html", "options.js", "ui.css", "icons/icon.svg"].includes(name))
+      return route.fulfill({ status: 404, body: "" });
+    const contentType = name.endsWith(".js") ? "application/javascript" : name.endsWith(".css") ? "text/css" : name.endsWith(".svg") ? "image/svg+xml" : "text/html";
+    return route.fulfill({ contentType, body: await readFile(path.join(root, "extension/dist", name)) });
+  });
+  await context.exposeBinding("__launcherPermissionPrompt", (_source, details) => {
+    assert.deepEqual(details.origins, ["https://*/*"]);
+    assert.equal(details.userActivation, true);
+    permissionPromptCalls++;
+    return new Promise(() => {}); // Never resolve into the destroyed popup.
+  });
+  launcherPage = await context.newPage();
+  await launcherPage.goto("https://launcher.fixture.invalid/article");
+  const popup = await context.newPage();
+  await popup.addInitScript(() => {
+    chrome.tabs = {
+      query: async () => [{ id: 7, url: "https://launcher.fixture.invalid/article", title: "One-click launcher regression" }],
+      sendMessage: async () => ({ ok: true, data: { phase: "original", hasResult: false } }),
+    };
+    chrome.permissions = { request: options => window.__launcherPermissionPrompt({ ...options, userActivation: navigator.userActivation.isActive }) };
+  });
+  await popup.goto("https://popup.fixture.invalid/popup.html");
+  const beforeGrant = providerRequests.length;
+  await popup.locator("#floating-enabled").check();
+  await until(() => sessionStore["wordweave.launcher.pending"], "launcher intent persisted before popup destruction");
+  await expect(launcherPage.locator(".launcher-button")).toHaveCount(0);
+  assert.notEqual(store["wordweave.launcher.enabled"], true);
+  await popup.close();
+  worker.grantPageAccess();
+  await expect(launcherPage.locator(".launcher-button")).toBeVisible();
+  await expect(launcherPage.locator(".panel")).toBeHidden();
+  assert.equal((await sendData({ type: "ww:launcher:get" })).enabled, true);
+  assert.equal(permissionPromptCalls, 1);
+  assert.equal(providerRequests.length, beforeGrant);
+  await launcherPage.screenshot({ path: path.join(results, "launcher-after-permission.png") });
+  await sendData({ type: "ww:launcher:set", enabled: false });
+  await expect(launcherPage.locator(".launcher")).toBeHidden();
+  assert.equal(providerRequests.length, beforeGrant);
+  report("One checkbox click persists opt-in; after destroying the popup, a grant event makes the floating button visible on the original page without any callback, second click, or translation request");
+  // Repeat with a real options iframe and a fixture credential. The browser
+  // page is destroyed before permission returns; only the worker can finish.
+  worker.revokePageAccess();
+  await sendData({ type: "ww:key:clear" });
+  let aiPermissionPrompts = 0;
+  await context.exposeBinding("__aiPermissionPrompt", (_source, details) => {
+    assert.deepEqual(details.origins, ["https://api.deepseek.com/*"]);
+    assert.equal(details.userActivation, true);
+    aiPermissionPrompts++;
+    return new Promise(() => {});
+  });
+  async function aiSettingsPopup() {
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      chrome.tabs = {
+        query: async () => [{ id: 7, url: "https://launcher.fixture.invalid/article", title: "AI permission regression" }],
+        sendMessage: async () => ({ ok: true, data: { phase: "original", hasResult: false } }),
+      };
+      chrome.permissions = { request: options => window.__aiPermissionPrompt({ ...options, userActivation: navigator.userActivation.isActive }) };
+    });
+    await page.goto("https://popup.fixture.invalid/popup.html");
+    return page;
+  }
+  const keyPopup = await aiSettingsPopup();
+  await keyPopup.locator("#translation-service").selectOption("ai");
+  const settings = keyPopup.frameLocator("#settings-frame");
+  await settings.locator("#ai-provider").selectOption("deepseek");
+  await settings.locator("#ai-key").fill(secret);
+  const requestsBeforeSave = providerRequests.length;
+  await settings.locator("#save").click();
+  await until(() => sessionStore["wordweave.ai.pending"], "AI settings handed to worker before popup destruction");
+  await expect(settings.locator("#ai-key")).toHaveValue("");
+  assert.equal(sessionStore["wordweave.ai.session"], undefined);
+  assert.ok(!JSON.stringify(store).includes(secret));
+  await keyPopup.close();
+  worker.grantAiAccess("https://api.deepseek.com/*");
+  await until(() => sessionStore["wordweave.ai.session"]?.aiApiKey === secret && !sessionStore["wordweave.ai.pending"], "AI grant completes without a popup callback or config read");
+  const reopened = await aiSettingsPopup();
+  await expect(reopened.locator("#mode-badge")).toHaveText("AI 翻译");
+  await expect(reopened.locator("#translation-service")).toHaveValue("ai");
+  await reopened.locator("#settings").click();
+  const reopenedSettings = reopened.frameLocator("#settings-frame");
+  await expect(reopenedSettings.locator("#key-state")).toContainText("Key 已配置");
+  await expect(reopenedSettings.locator("#ai-key")).toHaveValue("");
+  await expect(reopenedSettings.locator("#ai-key")).toBeHidden();
+  await reopened.screenshot({ path: path.join(results, "ai-after-permission.png"), fullPage: true });
+  assert.equal(aiPermissionPrompts, 1);
+  assert.equal(pageMessages.filter(message => message.type === "ww:config:prepare").length, 1);
+  assert.equal(providerRequests.length, requestsBeforeSave);
+  assert.ok(!JSON.stringify(store).includes(secret));
+  await reopened.close();
+  report("AI key entered once survives popup destruction: the permission event saves it in trusted session storage, reopening shows configured with an empty hidden input, and saving makes zero provider requests");
   assert.ok(!JSON.stringify(store["wordweave.translation.cache"]).includes(secret)); assert.deepEqual(mockErrors, []); assert.deepEqual(unexpectedRequests, []); assert.ok(accessLevels.length >= 2);
   assert.ok(providerRequests.every((request) => request.origin === "https://translate.googleapis.com" || request.origin === providerUrl));
   const summary = {

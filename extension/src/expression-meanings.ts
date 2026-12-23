@@ -1,5 +1,45 @@
 /** Conservative matches in an existing Chinese translation, never word-for-word replacement. */
 const meanings: Record<string, string[]> = {
+  "critical thinking": ["批判性思维", "批判性思考"],
+  "cognitive load": ["认知负荷", "认知负担"],
+  "confirmation bias": ["确认偏误", "确认偏差", "证实偏见"],
+  "attention span": ["注意力持续时间", "注意力跨度"],
+  "learning curve": ["学习曲线"],
+  "agentic workflow": [
+    "智能体工作流",
+    "智能体工作流程",
+    "代理工作流",
+    "代理工作流程",
+    "代理式工作流",
+    "代理式工作流程",
+  ],
+  "autonomous agent": ["自主智能体", "自主代理"],
+  "large language model": ["大型语言模型", "大语言模型", "大型语言模式"],
+  "language model": ["语言模型"],
+  "retrieval-augmented generation": ["检索增强生成", "检索增强型生成"],
+  "prompt injection": ["提示注入", "提示词注入"],
+  "prompt engineering": ["提示工程", "提示词工程"],
+  "context window": ["上下文窗口"],
+  "generative ai": ["生成式人工智能", "生成式 AI", "生成式AI"],
+  "model hallucination": ["模型幻觉"],
+  "tool calling": ["工具调用"],
+  "neural network": ["神经网络"],
+  "machine learning": ["机器学习"],
+  "deep learning": ["深度学习"],
+  "reinforcement learning": ["强化学习"],
+  "fine-tuning": ["微调"],
+  "re-render": ["重新渲染", "重渲染"],
+  "opportunity cost": ["机会成本"],
+  "compound interest": ["复利"],
+  "cash flow": ["现金流", "现金流量"],
+  "marginal cost": ["边际成本"],
+  "confidence interval": ["置信区间"],
+  "statistical significance": ["统计显著性", "统计学意义"],
+  "standard deviation": ["标准差"],
+  "selection bias": ["选择偏差", "选择偏倚"],
+  "randomized controlled trial": ["随机对照试验", "随机对照实验"],
+  "working memory": ["工作记忆"],
+  "executive function": ["执行功能"],
   "state update": ["状态更新"],
   "race condition": ["竞态条件", "竞争条件"],
   "side effect": ["副作用"],
@@ -94,50 +134,108 @@ const meanings: Record<string, string[]> = {
   "state management": ["状态管理"],
   "business logic": ["业务逻辑"],
   "technical debt": ["技术债务", "技术债"],
-  "best practice": ["最佳实践"],
-  "common pitfall": ["常见陷阱"],
-  "root cause": ["根本原因"],
-  "implementation detail": ["实现细节"],
+  "release note": ["发布说明", "发行说明", "版本说明", "更新说明"],
+  "release candidate": ["候选版本", "发布候选版"],
+  "regression test": ["回归测试"],
+  "phased rollout": ["分阶段发布", "分阶段上线", "分阶段推出"],
   "backward compatibility": ["向后兼容性", "向后兼容"],
   "backwards compatibility": ["向后兼容性", "向后兼容"],
   "breaking change": ["破坏性更改", "重大更改", "破坏性变更"],
-  "trade-off": ["权衡", "取舍"],
-  "trade off": ["权衡", "取舍"],
-  "under the hood": ["底层", "内部机制"],
-  "out of the box": ["开箱即用"],
-  "in practice": ["在实践中", "实际上"],
-  "in contrast": ["相比之下", "相反"],
-  "as a result": ["因此", "结果"],
-  "in other words": ["换句话说"],
-  "on the other hand": ["另一方面"],
-  "at the same time": ["与此同时", "同时"],
-  "for instance": ["例如"],
-  "for example": ["例如"],
 };
+
+// Match whole concepts first, including plural and space/hyphen variants. Word
+// boundaries alone would match "self" inside "self-correct" or part of a name.
+const learningMeanings: Record<string, string[]> = {
+  "recording location": ["录制地点", "录音地点", "拍摄地点"],
+  "manual review": ["人工审核", "手动审查", "人工审查"],
+  "manually review": ["手动审查", "人工审核", "手动查看", "人工审查"],
+  "similarly-rated": ["类似评级的", "评分相近的", "评级相似的"],
+  "informed decision": ["明智的决定", "知情决策", "明智决策"],
+  "decision making": ["决策制定", "决策"],
+  "critical assessment": ["批判性评估", "审慎评估"],
+  "underlying assumption": ["潜在假设", "基本假设", "隐含假设"],
+  "supporting evidence": ["支持证据", "佐证", "支持性证据"],
+  "unintended consequence": ["意想不到的后果", "非预期后果", "意外后果"],
+  "long-term impact": ["长期影响"],
+  "short-term gain": ["短期收益", "短期利益"],
+  "professional judgment": ["专业判断"],
+  "professional judgement": ["专业判断"],
+  "career development": ["职业发展", "职业生涯发展"],
+  "risk assessment": ["风险评估"],
+  "mutual understanding": ["相互理解", "互相理解"],
+  "constructive feedback": ["建设性反馈", "建设性的反馈"],
+  "practical implication": ["实际影响", "实践意义"],
+  "trade-off": ["权衡", "取舍"],
+  "take responsibility": ["承担责任", "负责"],
+  "draw a conclusion": ["得出结论"],
+  "draw conclusions": ["得出结论"],
+  "weigh the evidence": ["权衡证据", "评估证据"],
+  "make assumptions": ["做出假设", "作出假设"],
+  "deal with": ["处理", "应对", "承担"],
+};
+const variants = new Map<string, string[]>();
+const categories = new Map<string, "technical" | "general">();
+for (const [phrase, senses] of Object.entries({
+  ...learningMeanings,
+  ...meanings,
+})) {
+  const normalized = phrase.replace(/-/g, " ");
+  variants.set(normalized, senses);
+  categories.set(
+    normalized,
+    Object.hasOwn(meanings, phrase) ? "technical" : "general",
+  );
+  const plural = /[^aeiou]y$/.test(normalized)
+    ? normalized.replace(/y$/, "ies")
+    : normalized + "s";
+  variants.set(plural, senses);
+  categories.set(plural, categories.get(normalized)!);
+}
+// These expressions do not form plurals by adding "s" to the final word.
+for (const [phrase, senses] of Object.entries({
+  "safe to ship": ["安全发布", "安全上线", "安全交付"],
+  "safe to deploy": ["安全部署", "安全上线"],
+  "ready to deploy": ["准备好部署", "已准备好部署"],
+})) {
+  variants.set(phrase, senses);
+  categories.set(phrase, "technical");
+}
+for (const possessive of ["your", "our", "their", "his", "her", "my"]) {
+  const phrase = "relax " + possessive + " vigilance";
+  variants.set(phrase, ["放松警惕", "放松戒备"]);
+  categories.set(phrase, "general");
+}
+// Standalone programming modifier. No fabricated plural "asyncs".
+variants.set("async", ["异步"]);
+categories.set("async", "technical");
+export const learningExpressionPattern = new RegExp(
+  "(?<![\\w'’\\-])(?:" +
+    [...variants.keys()]
+      .sort((a, b) => b.length - a.length)
+      .map((phrase) =>
+        phrase
+          .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+          .replace(/ /g, "[\\s\\-]+"),
+      )
+      .join("|") +
+    ")(?![\\w'’\\-])",
+  "gi",
+);
+
 export function expressionMeanings(expression: string): string[] {
-  const text = expression.toLowerCase();
-  const avoid = text.match(/^avoid(?:s|ed|ing)? unnecessary (.+)$/);
-  if (avoid) {
-    const objects: Record<string, string[]> = {
-      "re-renders": ["重新渲染", "重渲染"],
-      renders: ["渲染"],
-      requests: ["请求"],
-      work: ["工作"],
-      updates: ["更新"],
-      complexity: ["复杂性", "复杂度"],
-    };
-    return (objects[avoid[1]] ?? []).map((object) => `避免不必要的${object}`);
-  }
-  if (/^introduc(?:e|es|ed|ing) (?:a )?breaking changes?$/.test(text))
-    return ["引入破坏性更改", "引入重大更改", "引入破坏性变更"];
-  if (/^tak(?:e|es|ing) advantage of$/.test(text)) return ["利用"];
-  if (/^tak(?:e|es|ing) into account$/.test(text)) return ["考虑到", "考虑"];
-  if (/^keep(?:s|ing)? in mind$/.test(text)) return ["记住", "牢记"];
-  if (/^keep(?:s|ing)? track of$/.test(text)) return ["跟踪", "追踪", "记录"];
+  return variants.get(expression.toLowerCase().replace(/[\s-]+/g, " ")) ?? [];
+}
+
+/** Only explicit variants of one dictionary entry, not coincidentally similar
+ * Chinese meanings. Singular/plural variants share that entry's array. */
+export function sameLearningExpression(left: string, right: string) {
+  const entry = expressionMeanings(left);
+  return entry.length > 0 && entry === expressionMeanings(right);
+}
+
+export function expressionCategory(expression: string) {
   return (
-    meanings[text] ??
-    meanings[text.replace(/ies$/, "y")] ??
-    meanings[text.replace(/s$/, "")] ??
-    []
+    categories.get(expression.toLowerCase().replace(/[\s-]+/g, " ")) ??
+    "general"
   );
 }

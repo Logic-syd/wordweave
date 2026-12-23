@@ -11,7 +11,12 @@ export type SourceBlock = {
   original: string;
   masked: string;
   protected: Record<string, string>;
+  linkBoundaries?: { open: string; close: string }[];
 };
+export function isLiteral(block: SourceBlock) {
+  return ["code", "html", "definition", "thematicBreak"].includes(block.kind);
+}
+
 type Node = {
   type: string;
   position?: { start: { offset?: number }; end: { offset?: number } };
@@ -19,6 +24,7 @@ type Node = {
   depth?: number;
   ordered?: boolean;
   url?: string;
+  title?: string | null;
   value?: string;
 };
 function tree(markdown: string): Root {
@@ -38,9 +44,23 @@ export function englishProseWordCount(blocks: SourceBlock[]): number {
 }
 // Model text must not introduce executable markup or new outbound resources.
 // Comparing raw protected nodes also prevents a model from adding extra code.
-function protectedMarkup(markdown: string) {
+function protectedMarkup(markdown: string, translateLinkLabels = false) {
   const values: string[] = [];
   function visit(node: Node) {
+    // GFM can infer a bare address after unescaping punctuation. Those links
+    // have no source range, but their destination must still be validated.
+    if (node.type === "link" && (translateLinkLabels || !node.position)) {
+      values.push(
+        JSON.stringify([
+          "link",
+          node.url,
+          node.title ?? null,
+          !!toString(node as RootContent).trim(),
+        ]),
+      );
+      node.children?.forEach(visit);
+      return;
+    }
     if (
       [
         "code",
@@ -68,14 +88,86 @@ export function assertNoGeneratedMarkup(markdown: string) {
   if (protectedMarkup(markdown).length)
     throw new Error("生成短文不得包含 HTML、代码或外部链接与图片");
 }
-export function parseSource(source: string): SourceBlock[] {
+// GFM's second pass can promote "www\.example\.org" to a positionless
+// link. Match its visible text inside the current inline run, retaining the
+// raw offsets so the original escapes are protected and restored verbatim.
+function protectInferredLinks(
+  source: string,
+  from: number,
+  to: number,
+  run: Node[],
+  protect: (start: number, end: number) => string,
+) {
+  const offsets: number[] = [];
+  let plain = "";
+  for (let i = from; i < to; i++) {
+    offsets.push(i);
+    if (source[i] === "\\" && /[!-/:-@\[-`{-~]/.test(source[i + 1] ?? "")) i++;
+    plain += source[i];
+  }
+  offsets.push(to);
+  // Match the whole run once. Identical domains may occur multiple times,
+  // or also be part of a word that GFM did not recognize as a URL.
+  const parts = run.map((node) => toString(node as RootContent));
+  const text = parts.join("");
+  let at = plain.indexOf(text);
+  if (!text || at < 0 || plain.indexOf(text, at + 1) >= 0)
+    throw new Error("无法定位原文网址，已停止发送本段。");
+  run.forEach((node, i) => {
+    const end = at + parts[i].length;
+    if (node.type === "link") protect(offsets[at], offsets[end]);
+    at = end;
+  });
+}
+
+export function parseSource(
+  source: string,
+  options: {
+    translateLinkLabels?: boolean;
+    protectLinkAddresses?: boolean;
+  } = {},
+): SourceBlock[] {
   const root = tree(source);
   return root.children.map((node: RootContent, index) => {
     const start = node.position!.start.offset!;
     const original = source.slice(start, node.position!.end.offset!);
     const protectedParts: Record<string, string> = {};
     const ranges: { start: number; end: number; token: string }[] = [];
+    const linkBoundaries: { open: string; close: string }[] = [];
+    function protect(s: number, e: number) {
+      const token = `⟦PROTECTED_${index}_${ranges.length}⟧`;
+      protectedParts[token] = source.slice(s, e);
+      ranges.push({ start: s - start, end: e - start, token });
+      return token;
+    }
     function visit(n: Node) {
+      // Extension prose: expose link wording to the same sentence translation,
+      // while keeping the exact URL/title syntax opaque and locally restored.
+      const labelEnd = n.children?.at(-1)?.position?.end.offset;
+      const linkStart = n.position?.start.offset;
+      if (
+        options.translateLinkLabels &&
+        n.type === "link" &&
+        linkStart !== undefined &&
+        labelEnd !== undefined &&
+        source[linkStart] === "[" &&
+        source.slice(labelEnd, labelEnd + 2) === "](" &&
+        // A visible URL is not prose. Protect its exact Markdown (including
+        // escapes) as one unit so a plain-text retry cannot turn it into a
+        // new automatic link or send the address to the translator.
+        !(
+          options.protectLinkAddresses &&
+          /^(?:https?:\/\/|www\.|mailto:)\S+$/i.test(
+            toString(n as RootContent).trim(),
+          )
+        )
+      ) {
+        const open = protect(linkStart, linkStart + 1);
+        n.children?.forEach(visit);
+        const close = protect(labelEnd, n.position!.end.offset!);
+        linkBoundaries.push({ open, close });
+        return;
+      }
       if (
         [
           "code",
@@ -90,10 +182,27 @@ export function parseSource(source: string): SourceBlock[] {
       ) {
         const s = n.position!.start.offset!,
           e = n.position!.end.offset!;
-        const token = `⟦PROTECTED_${index}_${ranges.length}⟧`;
-        protectedParts[token] = source.slice(s, e);
-        ranges.push({ start: s - start, end: e - start, token });
-      } else n.children?.forEach(visit);
+        protect(s, e);
+      } else if (n.children) {
+        let cursor = n.position?.start.offset ?? start;
+        for (let i = 0; i < n.children.length;) {
+          const child = n.children[i];
+          if (child.position) {
+            visit(child);
+            cursor = child.position.end.offset!;
+            i++;
+            continue;
+          }
+          const first = i;
+          while (i < n.children.length && !n.children[i].position) i++;
+          const run = n.children.slice(first, i);
+          if (run.some((item) => item.type === "link")) {
+            const end =
+              n.children[i]?.position?.start.offset ?? n.position!.end.offset!;
+            protectInferredLinks(source, cursor, end, run, protect);
+          }
+        }
+      }
     }
     visit(node as Node);
     let masked = original;
@@ -106,6 +215,7 @@ export function parseSource(source: string): SourceBlock[] {
       original,
       masked,
       protected: protectedParts,
+      ...(linkBoundaries.length ? { linkBoundaries } : {}),
     };
   });
 }
@@ -122,6 +232,47 @@ function structure(markdown: string) {
   }
   return JSON.stringify(shape(tree(markdown) as Node));
 }
+// The repair planner must reject the same malformed pairs as the final check.
+// Complete pairs may move as units when the sentence is reordered.
+export function hasBrokenLinkBoundaries(block: SourceBlock, text: string) {
+  const pairs = block.linkBoundaries;
+  if (!pairs?.length) return false;
+  return pairs.some(({ open, close }) => {
+    const start = text.indexOf(open);
+    const end = text.indexOf(close);
+    return (
+      start < 0 ||
+      end <= start ||
+      text.lastIndexOf(open) !== start ||
+      text.lastIndexOf(close) !== end ||
+      !text.slice(start + open.length, end).trim() ||
+      pairs.some((other) => {
+        const at = text.indexOf(other.open);
+        return at > start && at < end;
+      })
+    );
+  });
+}
+
+// The retry planner and the final renderer must agree on missing, duplicate
+// and invented tokens. Count each occurrence once, even in a long paragraph.
+export function protectedTokenError(block: SourceBlock, text: string) {
+  const seen = new Set<string>();
+  for (const token of text.match(/⟦PROTECTED_\d+_\d+⟧/g) ?? []) {
+    if (!Object.hasOwn(block.protected, token)) return "未知保护标记";
+    if (seen.has(token)) return "代码或链接保护标记丢失或重复";
+    seen.add(token);
+  }
+  if (seen.size !== Object.keys(block.protected).length)
+    return "代码或链接保护标记丢失或重复";
+}
+
+export class MarkdownStructureError extends Error {
+  constructor(readonly blockId: string) {
+    super("Markdown 标题、列表或段落结构被改变");
+  }
+}
+
 export function restoreAndValidate(
   result: Generation,
   blocks: SourceBlock[],
@@ -133,12 +284,7 @@ export function restoreAndValidate(
   const paragraphs = result.paragraphs.map((p, i) => {
     const block = blocks[i];
     if (p.id !== block.id) throw new Error("段落顺序或对应 ID 不一致");
-    if (
-      block.kind === "code" ||
-      block.kind === "html" ||
-      block.kind === "definition" ||
-      block.kind === "thematicBreak"
-    ) {
+    if (isLiteral(block)) {
       return {
         id: block.id,
         original: block.original,
@@ -146,20 +292,16 @@ export function restoreAndValidate(
       };
     }
     const text = plainSegments(p.segments);
-    for (const token of Object.keys(block.protected)) {
-      if (text.split(token).length !== 2)
-        throw new Error("代码或链接保护标记丢失或重复");
-      if (p.segments.some((s) => s.type === "term" && s.text.includes(token)))
-        throw new Error("保护标记不可作为学习词");
-    }
+    const issue = protectedTokenError(block, text);
+    if (issue) throw new Error(issue);
     if (
-      /⟦PROTECTED_\d+_\d+⟧/.test(
-        text.replace(/⟦PROTECTED_\d+_\d+⟧/g, (token) =>
-          token in block.protected ? "" : token,
-        ),
+      p.segments.some(
+        (s) => s.type === "term" && /⟦PROTECTED_\d+_\d+⟧/.test(s.text),
       )
     )
-      throw new Error("未知保护标记");
+      throw new Error("保护标记不可作为学习词");
+    if (hasBrokenLinkBoundaries(block, text))
+      throw new Error("链接边界保护标记错位或链接文字为空");
     const restore = (text: string) =>
       text.replace(
         /⟦PROTECTED_\d+_\d+⟧/g,
@@ -174,10 +316,17 @@ export function restoreAndValidate(
       if (s.type === "term" && !ids.has(s.termId))
         throw new Error("出现未声明的词条");
     if (structure(plainSegments(segments)) !== structure(block.original))
-      throw new Error("Markdown 标题、列表或段落结构被改变");
+      throw new MarkdownStructureError(block.id);
     if (
-      JSON.stringify(protectedMarkup(plainSegments(segments))) !==
-      JSON.stringify(protectedMarkup(block.original))
+      JSON.stringify(
+        protectedMarkup(
+          plainSegments(segments),
+          !!block.linkBoundaries?.length,
+        ),
+      ) !==
+      JSON.stringify(
+        protectedMarkup(block.original, !!block.linkBoundaries?.length),
+      )
     )
       throw new Error("模型新增或改变了 HTML、代码、链接或图片，已拒绝保存");
     return { ...p, original: block.original, segments };
