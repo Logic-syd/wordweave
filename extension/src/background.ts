@@ -1,5 +1,8 @@
 import {
   DEFAULT_CONFIG,
+  MAX_BLOCKS,
+  MAX_CHARACTERS,
+  MAX_PAGE_BATCHES,
   normalizeAIBaseUrl,
   aiPermissionPattern,
   type ArticleInput,
@@ -12,7 +15,16 @@ import {
   type Retention,
   type TranslationMode,
 } from "./protocol";
-import { translateArticle, discoverModels } from "./translation";
+import {
+  listNotebook,
+  mergeNotebook,
+  notebookCard,
+  notebookIdentities,
+  notebookSource,
+  type NotebookSource,
+} from "./notebook-store";
+import { discoverModels } from "./translation";
+import { translateJobArticle } from "./retry-article";
 import {
   APPEARANCE_KEY,
   readAppearance,
@@ -34,7 +46,6 @@ const CREDENTIAL_KEY = "wordweave.ai.session";
 const PENDING_AI_KEY = "wordweave.ai.pending";
 // The old article library is left untouched; translations use a separate evictable cache.
 const CACHE_KEY = "wordweave.translation.cache";
-const MAX_ENTRIES = 20;
 const MAX_BYTES = 3 * 1024 * 1024;
 const workerId = crypto.randomUUID();
 type LocalJob = JobRecord &
@@ -44,6 +55,8 @@ type LocalJob = JobRecord &
     translationMode: TranslationMode;
     fingerprint: string;
     providerSignature: string;
+    /** Only follow-up jobs share cache capacity. Independent starts keep their own slot. */
+    readingGroupId?: string;
     touched: number;
     workerId: string;
     runToken: string | null;
@@ -328,9 +341,81 @@ async function cache(): Promise<TranslationCache> {
     return { version: 1, jobs: [] };
   return saved as unknown as TranslationCache;
 }
+
+// MV3 can stop the worker between displaying a paragraph and clicking a
+// word. Checkpoint only cards actually sent to a reader. Session storage is
+// restricted to trusted extension contexts and never used as a notebook.
+const cardKey = (id: string) => `wordweave.translation.cards.${id}`;
+type CardCheckpoint = { current: NotebookSource[]; previous: NotebookSource[] };
+const retryCards = new WeakMap<LocalJob, NotebookSource[]>();
+async function checkpointCards(job: LocalJob, current: NotebookSource[]) {
+  try {
+    const previous = retryCards.get(job) ?? [];
+    await chrome.storage.session.set({
+      [cardKey(job.id)]: { current, previous },
+    });
+  } catch {
+    // A full session store must not interrupt translation or trigger a retry.
+  }
+}
+async function forgetCards(id: string) {
+  await chrome.storage.session.remove(cardKey(id)).catch(() => undefined);
+}
+async function interruptedCards(id: string): Promise<CardCheckpoint> {
+  const key = cardKey(id);
+  const saved = await chrome.storage.session.get(key).catch(() => undefined);
+  const value = saved?.[key];
+  if (
+    !record(value) ||
+    !Array.isArray(value.current) ||
+    !Array.isArray(value.previous)
+  )
+    return { current: [], previous: [] };
+  return { current: value.current, previous: value.previous };
+}
+
+const groupId = (job: LocalJob) => job.readingGroupId ?? job.id;
+
+// Keep separate job IDs for word cards and retries. Together these windows
+// occupy no more source text than one ordinary translation would have.
+function readingGroup(
+  jobs: LocalJob[],
+  previous: LocalJob,
+  input: ArticleInput,
+  id: string,
+) {
+  const group = groupId(previous);
+  const blocks = [...input.blocks];
+  for (const job of jobs)
+    if (groupId(job) === group) blocks.push(...job.input.blocks);
+  return blocks.length <= MAX_BLOCKS &&
+    blocks.reduce((sum, block) => sum + block.markdown.length, 0) <=
+      MAX_CHARACTERS
+    ? group
+    : id;
+}
+
 async function persist(value: TranslationCache, keepId?: string) {
+  const evicted: string[] = [];
+  if (value.jobs.length > MAX_PAGE_BATCHES) {
+    const priority = (job: LocalJob) =>
+      job.status === "running" || job.id === keepId
+        ? Number.MAX_SAFE_INTEGER
+        : job.touched;
+    const newest = [...value.jobs].sort((a, b) => priority(b) - priority(a));
+    const keep = new Set<string>();
+    for (const job of newest) {
+      keep.add(groupId(job));
+      if (keep.size === MAX_PAGE_BATCHES) break;
+    }
+    value.jobs = value.jobs.filter((job) => {
+      if (keep.has(groupId(job))) return true;
+      evicted.push(job.id);
+      return false;
+    });
+  }
+  // The byte limit remains absolute, even inside a single reading group.
   while (
-    value.jobs.length > MAX_ENTRIES ||
     new TextEncoder().encode(JSON.stringify(value)).byteLength > MAX_BYTES
   ) {
     const candidate = value.jobs
@@ -339,8 +424,7 @@ async function persist(value: TranslationCache, keepId?: string) {
     if (!candidate)
       throw new RequestError("当前翻译占用的缓存过大，请选取较短正文。", 413);
     value.jobs = value.jobs.filter((job) => job.id !== candidate.id);
-    liveResults.delete(candidate.id);
-    persistenceFailures.delete(candidate.id);
+    evicted.push(candidate.id);
   }
   try {
     await chrome.storage.local.set({ [CACHE_KEY]: value });
@@ -349,6 +433,11 @@ async function persist(value: TranslationCache, keepId?: string) {
       "浏览器存储空间不足或写入失败。请在设置中清除翻译缓存后重试。",
       507,
     );
+  }
+  for (const id of evicted) {
+    liveResults.delete(id);
+    persistenceFailures.delete(id);
+    await forgetCards(id);
   }
 }
 async function initialize() {
@@ -450,12 +539,14 @@ async function digest(value: string): Promise<string> {
     byte.toString(16).padStart(2, "0"),
   ).join("");
 }
+const notebookId = async (identity: string) =>
+  (await digest(identity)).slice(0, 32);
 async function providerSignature(value: ExtensionConfig) {
   return value.translationMode === "free"
-    ? `google-free-v10-german:${JSON.stringify(translationLanguages(value))}`
+    ? `google-free-v14-grammar:${JSON.stringify(translationLanguages(value))}`
     : digest(
         JSON.stringify({
-          provider: `native-providers-v9-german:${value.aiProvider}`,
+          provider: `native-providers-v14-grammar:${value.aiProvider}`,
           ...translationLanguages(value),
           baseUrl: normalizeAIBaseUrl(value.aiBaseUrl),
           model: value.aiModel.trim(),
@@ -485,7 +576,7 @@ function validateInput(
     typeof value.sourceUrl !== "string" ||
     !Array.isArray(value.blocks) ||
     value.blocks.length < 1 ||
-    value.blocks.length > 80
+    value.blocks.length > MAX_BLOCKS
   )
     throw new RequestError(
       "文章参数无效：最多 80 段、20,000 个字符，标题最多 120 个字符。",
@@ -519,7 +610,7 @@ function validateInput(
     seen.add(block.id);
     length += block.markdown.length;
   }
-  if (length > 20_000)
+  if (length > MAX_CHARACTERS)
     throw new RequestError(
       "正文超过 20,000 个字符，请选中较短的一节再转换。",
       400,
@@ -595,7 +686,10 @@ async function stopAiRequests(message = stoppedMessage) {
       if (index >= 0) data.jobs[index] = job;
     }
     await persist(data);
-    for (const job of stopped) persistenceFailures.delete(job.id);
+    for (const job of stopped) {
+      persistenceFailures.delete(job.id);
+      if (job.article) await forgetCards(job.id);
+    }
   } catch {
     // Cancellation still takes effect if cache storage is full or unavailable.
     // On restart, the existing lease recovery marks these runs as failed.
@@ -612,26 +706,31 @@ async function execute(
     const ai =
       job.translationMode === "ai" ? await aiConfigured(value) : undefined;
     signal?.throwIfAborted();
-    const article = await translateArticle(job.input, {
-      id: job.id,
-      mode: job.translationMode,
-      ...translationLanguages(job),
-      retention: job.retention,
-      ...(ai ? { ai, signal } : {}),
-      onProgress: (progress) => {
-        if (signal?.aborted) return;
-        liveResults.set(job.id, { ...liveResults.get(job.id), progress });
+    const article = await translateJobArticle(
+      job.input,
+      {
+        id: job.id,
+        mode: job.translationMode,
+        ...translationLanguages(job),
+        retention: job.retention,
+        continuation: !!job.readingGroupId,
+        ...(ai ? { ai, signal } : {}),
+        onProgress: (progress) => {
+          if (signal?.aborted) return;
+          liveResults.set(job.id, { ...liveResults.get(job.id), progress });
+        },
+        onPartial: (article) => {
+          if (signal?.aborted) return;
+          const previous = liveResults.get(job.id);
+          liveResults.set(job.id, {
+            ...previous,
+            article,
+            revision: (previous?.revision ?? job.revision ?? 0) + 1,
+          });
+        },
       },
-      onPartial: (article) => {
-        if (signal?.aborted) return;
-        const previous = liveResults.get(job.id);
-        liveResults.set(job.id, {
-          ...previous,
-          article,
-          revision: (previous?.revision ?? job.revision ?? 0) + 1,
-        });
-      },
-    });
+      job.article,
+    );
     signal?.throwIfAborted();
     if (
       article.id !== job.id ||
@@ -660,6 +759,7 @@ async function execute(
       await persist(data, job.id);
       Object.assign(job, current);
       liveResults.delete(job.id);
+      await forgetCards(job.id);
     });
   } catch (error) {
     if (signal?.aborted) return; // Cancellation was recorded by stopAiRequests().
@@ -671,11 +771,17 @@ async function execute(
           (item) => item.id === job.id && item.runToken === runToken,
         );
         if (!current) return;
+        // A later failure must not discard earlier validated paragraphs.
+        // Persist once at termination, with the original failed status.
+        const partial = liveResults.get(job.id);
+        if (partial?.article) Object.assign(current, partial);
         current.status = "failed";
         current.runToken = null;
         current.error = safeError(error, value);
-        await persist(data);
+        await persist(data, job.id);
         Object.assign(job, current);
+        liveResults.delete(job.id);
+        if (current.article) await forgetCards(job.id);
       });
     } catch {
       // The failure must be visible now even if the disk refuses its status
@@ -704,6 +810,7 @@ async function startJob(
   value: ExtensionConfig,
   input: ArticleInput,
   level: Retention,
+  previousJobId?: string,
 ) {
   const signature = await providerSignature(value);
   const fingerprint = await digest(
@@ -717,6 +824,18 @@ async function startJob(
   );
   // Caller holds serial() across configuration read, persistence and registration.
   const data = await cache();
+  // Reading can pause for minutes. A different provider, model or account
+  // needs a new user action, even when both services use the same AI mode.
+  const previous =
+    previousJobId !== undefined ? findJob(data, previousJobId) : undefined;
+  if (previous) {
+    if (previous.input.sourceUrl !== input.sourceUrl)
+      throw new RequestError("网页已切换，请重新识别正文。", 403);
+    if (previous.status !== "succeeded" || persistenceFailures.has(previous.id))
+      throw new RequestError("上一批未完成，请先完成上一批翻译。", 409);
+    if (previous.providerSignature !== signature)
+      throw new RequestError("翻译设置已更改，请重新识别正文。", 409);
+  }
   const existing = data.jobs.find((entry) => entry.fingerprint === fingerprint);
   if (existing)
     return {
@@ -730,8 +849,12 @@ async function startJob(
     ).length >= 2
   )
     throw new RequestError("已有两篇文章正在翻译，请等待完成后再试。", 429);
+  const id = `local_${crypto.randomUUID()}`;
   const job: LocalJob = {
-    id: `local_${crypto.randomUUID()}`,
+    id,
+    ...(previous
+      ? { readingGroupId: readingGroup(data.jobs, previous, input, id) }
+      : {}),
     status: "running",
     input,
     retention: level,
@@ -812,7 +935,17 @@ async function handle(
   const info =
     message.type === "ww:appearance:get" &&
     extensionSender(sender, ["privacy.html", "usage.html"]);
-  if (!trusted && !page && !info)
+  const notebook =
+    (sender.frameId ?? 0) === 0 && extensionSender(sender, ["notebook.html"]);
+  const notebookAction =
+    notebook &&
+    [
+      "ww:notebook:list",
+      "ww:notebook:merge",
+      "ww:notebook:remove",
+      "ww:appearance:get",
+    ].includes(message.type);
+  if (!trusted && !page && !info && !notebookAction)
     throw new RequestError("此消息来源不受信任。", 403);
   if (
     [
@@ -835,6 +968,57 @@ async function handle(
   await initialize();
   const msg = message as ExtensionMessage;
   switch (msg.type) {
+    case "ww:notebook:list":
+    case "ww:notebook:merge":
+    case "ww:notebook:remove": {
+      if (!notebook) throw new RequestError("请在生词本页面管理生词。", 403);
+      if (msg.type === "ww:notebook:list") return serial(listNotebook);
+      if (msg.type === "ww:notebook:merge")
+        return serial(() => mergeNotebook(msg.entries, notebookId));
+      identifier(msg.id);
+      await serial(() => notebookCard([msg.id], false));
+      return null;
+    }
+    case "ww:notebook:open":
+      if (!page) throw new RequestError("请从文章页打开生词本。", 403);
+      await chrome.tabs.create({ url: chrome.runtime.getURL("notebook.html") });
+      return null;
+    case "ww:notebook:state":
+    case "ww:notebook:set": {
+      if (!page) throw new RequestError("请从文章页操作词卡。", 403);
+      identifier(msg.jobId);
+      identifier(msg.occurrenceId);
+      identifier(msg.vocabularyId);
+      if (msg.type === "ww:notebook:set" && typeof msg.saved !== "boolean")
+        throw new RequestError("收藏状态无效。", 400);
+      return serial(async () => {
+        const job =
+          activeJobs.get(msg.jobId) ?? findJob(await cache(), msg.jobId);
+        assertJobPage(job, sender, false);
+        const article = liveResults.get(job.id)?.article ?? job.article;
+        const matches = (item: NotebookSource) =>
+          item.id === msg.occurrenceId &&
+          item.vocabularyId === msg.vocabularyId;
+        let occurrence: NotebookSource | undefined =
+          article?.version?.occurrences.find(matches);
+        if (!occurrence && job.status !== "succeeded") {
+          const { current, previous } = await interruptedCards(job.id);
+          occurrence = current.find(matches) ?? previous.find(matches);
+        }
+        if (!occurrence)
+          throw new RequestError("词卡已失效，请重新翻译本段。", 404);
+        // Ignore all page-supplied vocabulary text. Only this verified occurrence
+        // can be saved, queried or removed by a content script.
+        const ids = await Promise.all(
+          notebookIdentities(occurrence).map(notebookId),
+        );
+        return notebookCard(
+          ids,
+          msg.type === "ww:notebook:set" ? msg.saved : undefined,
+          occurrence,
+        );
+      });
+    }
     case "ww:appearance:get":
       return serial(loadAppearance);
     case "ww:appearance:set":
@@ -973,13 +1157,16 @@ async function handle(
       if (running.size)
         throw new RequestError("正在翻译，请完成后再清除缓存。");
       await serial(async () => {
+        const { jobs } = await cache();
         await persist({ version: 1, jobs: [] });
         liveResults.clear();
         persistenceFailures.clear();
+        await Promise.all(jobs.map((job) => forgetCards(job.id)));
       });
       return null;
     case "ww:job:start": {
       if (!page) throw new RequestError("请从文章网页启动转换。", 403);
+      if (msg.previousJobId !== undefined) identifier(msg.previousJobId);
       if (!retention(msg.retention))
         throw new RequestError("原文词保留量无效。", 400);
       return serial(async () => {
@@ -1001,6 +1188,7 @@ async function handle(
           await translationConfig(value),
           validateInput(msg.input, sender),
           msg.retention,
+          msg.previousJobId,
         );
       });
     }
@@ -1013,7 +1201,16 @@ async function handle(
         (!Number.isSafeInteger(msg.afterRevision) || msg.afterRevision < 0)
       )
         throw new RequestError("翻译进度编号无效。", 400);
-      return publicJob(job, msg.afterRevision);
+      const result = publicJob(job, msg.afterRevision);
+      const cards = result.article?.version?.occurrences;
+      if (result.status === "running" && cards?.length) {
+        await serial(async () => {
+          // A terminal write or retry may have won the race with this poll.
+          if (activeJobs.get(job.id) === job && job.status === "running")
+            await checkpointCards(job, cards.map(notebookSource));
+        });
+      }
+      return result;
     }
     case "ww:job:retry": {
       identifier(msg.id);
@@ -1040,15 +1237,29 @@ async function handle(
           ).length >= 2
         )
           throw new RequestError("已有两篇文章正在翻译，请稍后重试。", 429);
-        liveResults.delete(job.id);
-        job.article = undefined;
-        job.revision = (job.revision ?? 0) + 1;
+        // Keep verified AI rows on disk while retrying. Other tabs can still
+        // display those rows, even if the worker stops before a new response.
+        const previous = liveResults.get(job.id)?.article ?? job.article;
+        job.article = job.translationMode === "ai" ? previous : undefined;
+        if (!job.article) {
+          const cards =
+            previous?.version?.occurrences.map(notebookSource) ??
+            (await interruptedCards(job.id)).current;
+          if (cards.length) {
+            retryCards.set(job, cards);
+            await checkpointCards(job, []);
+          }
+        }
+        job.revision =
+          (liveResults.get(job.id)?.revision ?? job.revision ?? 0) + 1;
         job.status = "running";
         job.error = undefined;
+        job.progress = undefined;
         job.workerId = workerId;
         job.runToken = crypto.randomUUID();
         job.touched = Date.now();
         await persist(data);
+        liveResults.delete(job.id);
         persistenceFailures.delete(job.id);
         launch(job, value);
         return { id: job.id, status: job.status };

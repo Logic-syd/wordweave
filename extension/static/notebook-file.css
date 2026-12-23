@@ -1,0 +1,47 @@
+#import-file {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--ww-strong);
+}
+#import-file + #export {
+  margin-left: 0;
+}
+#notebook-file-dialog ul {
+  margin: 14px 0;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--ww-subtle);
+}
+#notebook-file-dialog li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+#notebook-file-dialog li + li {
+  border-top: 1px solid var(--ww-line);
+}
+#notebook-file-dialog li span:first-child {
+  color: var(--ww-strong);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+#notebook-file-dialog li span:last-child {
+  color: var(--ww-muted);
+  margin-left: auto;
+  text-align: right;
+}
+@media (max-width: 500px) {
+  .brand:has(#import-file) {
+    flex-wrap: wrap;
+  }
+  .brand:has(#import-file) > div {
+    flex: 1 0 calc(100% - 60px);
+  }
+  #import-file,
+  #import-file + #export {
+    flex: 1;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+}

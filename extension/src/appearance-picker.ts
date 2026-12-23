@@ -45,7 +45,7 @@ export function bindAppearancePicker() {
   modes.append(ui("legend", "显示模式"));
   const status = ui("p");
   status.id = "appearance-status";
-  status.setAttribute("role", "status");
+  status.setAttribute("role", "alert");
   dialog.append(header, palettes, modes, status);
   document.body.append(dialog);
 
@@ -68,10 +68,7 @@ export function bindAppearancePicker() {
     input.addEventListener("change", async () => {
       // A mode change must not hide a failed theme save, or vice versa.
       const request = ++revisions[key];
-      if (pending === 0) {
-        status.classList.remove("error");
-        status.textContent = "正在保存…";
-      }
+      if (pending === 0) status.textContent = "";
       pending++;
       try {
         await update({ [key]: value });
@@ -79,12 +76,9 @@ export function bindAppearancePicker() {
         if (request !== revisions[key]) return;
         // bindAppearancePage has already restored the previous selection.
         if (!dialog.open) opener.closest("header")!.after(status);
-        status.classList.add("error");
         status.textContent = "外观保存失败，未保存的选项已恢复。请重试。";
       } finally {
         pending--;
-        if (pending === 0 && !status.classList.contains("error"))
-          status.textContent = "已保存";
       }
     });
     inputs.push(input);
@@ -115,8 +109,6 @@ export function bindAppearancePicker() {
     toggle.addEventListener("click", () => {
       opener = toggle;
       dialog.append(status);
-      if (pending === 0 && !status.classList.contains("error"))
-        status.textContent = "选择后自动保存";
       dialog.showModal();
     });
   }

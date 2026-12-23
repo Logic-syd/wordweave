@@ -1,6 +1,7 @@
 /** Actual extractor, translation and renderer with explicit provider fixtures.
  * No native extension, CNBC live DOM or paid requests. */
 import assert from "node:assert/strict";
+import pages from "./fixtures/reading-pages.json" with { type: "json" };
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -11,8 +12,11 @@ const temporary = await mkdtemp(path.join(tmpdir(), "wordweave-linked-prose-"));
 const bundle = path.join(temporary, "links.js");
 await build({
   stdin: {
-    contents:
-      'export { extractPage } from "./extension/src/extract"; export { ReadingReplacement } from "./extension/src/render"; export { translateArticle } from "./extension/src/translation";',
+    contents: `
+      export { extractPage } from "./extension/src/extract";
+      export { ReadingReplacement } from "./extension/src/render";
+      export { translateArticle } from "./extension/src/translation";
+      export { draftBlockText } from "./extension/tests/draft-block.mjs";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -38,14 +42,14 @@ async function fixture(body) {
     viewport: { width: 1000, height: 760 },
   });
   await page.route("**/*", (route) =>
-    route.request().url() === "https://links.test/article"
+    route.request().url() === pages.cnbc.url
       ? route.fulfill({
           contentType: "text/html; charset=utf-8",
           body: `<!doctype html><meta charset="utf-8"><style>body{padding:32px;font:22px/1.8 system-ui}h2{font-size:30px}</style><article>${body}</article>`,
         })
       : route.abort(),
   );
-  await page.goto("https://links.test/article");
+  await page.goto(pages.cnbc.url);
   await page.addScriptTag({ path: bundle });
   return page;
 }
@@ -213,7 +217,9 @@ try {
           async (_url, init) => {
             const block = JSON.parse(JSON.parse(init.body).messages[1].content)
               .blocks[0];
-            const [open, close] = block.text.match(/⟦PROTECTED_\d+_\d+⟧/g);
+            const [open, close] = WWLinks.draftBlockText(block).match(
+              /⟦PROTECTED_\d+_\d+⟧/g,
+            );
             const sentence = block.sentences[0].id;
             const content = {
               title: "链接词卡",
@@ -279,7 +285,7 @@ try {
         .locator("[data-wordweave-learning] a button[data-occurrence]")
         .click();
       assert.equal(await page.evaluate(() => cardsOpened), 1);
-      assert.equal(page.url(), "https://links.test/article");
+      assert.equal(page.url(), pages.cnbc.url);
       await page.close();
     },
   );

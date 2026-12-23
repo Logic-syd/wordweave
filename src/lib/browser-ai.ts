@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { chatReply, claudeReply, parseModelJson } from "./model-reply";
+import { OFFICIAL_AI_PROVIDERS, providerForBaseUrl } from "./ai-providers";
 import { AppError } from "./app-error";
 import { ContentRefusalError, isContentRefusal } from "./model-refusal";
 import { ModelRequestError, providerRequestError } from "./model-errors";
@@ -9,27 +11,12 @@ import type { GenerationModel } from "./generation-engine";
 
 const CONFIG_KEY = "wordweave.browser-ai.v1";
 export const BROWSER_AI_PROVIDERS = {
-  openai: { label: "GPT · OpenAI", baseUrl: "https://api.openai.com/v1" },
-  anthropic: {
-    label: "Claude · Anthropic",
-    baseUrl: "https://api.anthropic.com/v1",
-  },
-  xai: { label: "Grok · xAI", baseUrl: "https://api.x.ai/v1" },
-  deepseek: { label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1" },
+  ...OFFICIAL_AI_PROVIDERS,
   custom: { label: "自定义 / Custom · OpenAI compatible", baseUrl: "" },
 } as const;
 export type BrowserAiProvider = keyof typeof BROWSER_AI_PROVIDERS;
 export function browserAiProvider(baseUrl: string): BrowserAiProvider | "" {
-  const base = baseUrl.trim().replace(/\/+$/, "");
-  if (!base) return "";
-  for (const [id, value] of Object.entries(BROWSER_AI_PROVIDERS)) {
-    if (
-      base === value.baseUrl ||
-      (id === "deepseek" && base === "https://api.deepseek.com")
-    )
-      return id as BrowserAiProvider;
-  }
-  return "custom";
+  return providerForBaseUrl(baseUrl.trim());
 }
 export const browserAiSchema = z.object({
   baseUrl: z.string().trim().max(1000),
@@ -173,14 +160,7 @@ export async function browserCompletion(
     if (isContentRefusal(body)) throw new ContentRefusalError();
     if (!response.ok) throw providerRequestError(response, body);
     if (anthropic) {
-      const envelope = z
-        .object({
-          stop_reason: z.string(),
-          content: z.array(
-            z.object({ type: z.string(), text: z.string().optional() }),
-          ),
-        })
-        .parse(body);
+      const envelope = claudeReply.parse(body);
       if (envelope.stop_reason === "refusal") throw new ContentRefusalError();
       if (envelope.stop_reason === "max_tokens")
         throw new ModelRequestError(
@@ -199,22 +179,9 @@ export async function browserCompletion(
         .trim();
       if (isContentRefusal({ choices: [{ message: { content } }] }))
         throw new ContentRefusalError();
-      return JSON.parse(
-        content.replace(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/i, "$1"),
-      );
+      return parseModelJson(content);
     }
-    const envelope = z
-      .object({
-        choices: z
-          .array(
-            z.object({
-              finish_reason: z.string().nullish(),
-              message: z.object({ content: z.string().nullish() }),
-            }),
-          )
-          .min(1),
-      })
-      .parse(body);
+    const envelope = chatReply.parse(body);
     if (envelope.choices[0].finish_reason === "length")
       throw new ModelRequestError(
         "回复被长度限制截断，请缩短材料后重试。",
@@ -226,7 +193,7 @@ export async function browserCompletion(
       !envelope.choices[0].message.content
     )
       throw new AppError("模型未返回完整的结构化回复，请重试。", 502);
-    return JSON.parse(envelope.choices[0].message.content);
+    return parseModelJson(envelope.choices[0].message.content);
   } catch (error) {
     if (error instanceof AppError) throw error;
     // JSON parser errors may quote the provider's raw content. Do not echo it.

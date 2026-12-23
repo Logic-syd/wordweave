@@ -66,7 +66,7 @@ function aiResult(init: RequestInit | undefined) {
       (message: { role: string }) => message.role === "user",
     ).content,
   ) as {
-    blocks: { id: string; text: string }[];
+    blocks: { id: string; protectedTokens?: string[] }[];
   };
   return {
     title: "学习版",
@@ -76,7 +76,7 @@ function aiResult(init: RequestInit | undefined) {
       segments: [
         {
           type: "text",
-          text: `这段中文保留原文含义。${(block.text.match(/⟦PROTECTED_\d+_\d+⟧/g) ?? []).join(" ")}`,
+          text: `这段中文保留原文含义。${(block.protectedTokens ?? []).join(" ")}`,
         },
       ],
     })),
@@ -915,6 +915,25 @@ describe("extension direct BYOK AI", () => {
       "未通过",
     );
     expect(alwaysBad).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a small follow-up viewport in one model call, with all source IDs intact", async () => {
+    const blocks = Array.from({ length: 4 }, (_, i) => ({
+      id: "b" + (21 + i),
+      markdown: "An English sentence about testing. ".repeat(14),
+    }));
+    const fetcher = vi.fn<typeof fetch>(async (_url, init) =>
+      envelope(aiResult(init)),
+    );
+    const result = await translateArticle(
+      { ...input(), blocks },
+      { ...ai, continuation: true },
+      fetcher,
+    );
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(result.version!.paragraphs.map((p) => p.sourceId)).toEqual(
+      blocks.map((b) => b.id),
+    );
   });
 
   it("retries only the failed chunk and returns every source block in original order", async () => {

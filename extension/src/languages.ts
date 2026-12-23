@@ -1,5 +1,13 @@
-export type SourceLanguage = "en" | "de";
-export type TargetLanguage = "zh-CN" | "en";
+// Runtime validation and cross-language regression tests consume the same list.
+export const supportedLanguagePairs = [
+  { sourceLanguage: "en", targetLanguage: "zh-CN" },
+  { sourceLanguage: "de", targetLanguage: "zh-CN" },
+  { sourceLanguage: "de", targetLanguage: "en" },
+] as const;
+export type SourceLanguage =
+  (typeof supportedLanguagePairs)[number]["sourceLanguage"];
+export type TargetLanguage =
+  (typeof supportedLanguagePairs)[number]["targetLanguage"];
 export type LanguagePair = {
   sourceLanguage: SourceLanguage;
   targetLanguage: TargetLanguage;
@@ -10,9 +18,11 @@ export function translationLanguages(
   const sourceLanguage = value.sourceLanguage ?? "en";
   const targetLanguage = value.targetLanguage ?? "zh-CN";
   if (
-    !["en", "de"].includes(sourceLanguage) ||
-    !["zh-CN", "en"].includes(targetLanguage) ||
-    sourceLanguage === targetLanguage
+    !supportedLanguagePairs.some(
+      (pair) =>
+        pair.sourceLanguage === sourceLanguage &&
+        pair.targetLanguage === targetLanguage,
+    )
   )
     throw new Error("请选择英语→中文、德语→中文或德语→英语。");
   return { sourceLanguage, targetLanguage };

@@ -1,11 +1,10 @@
-import { toString } from "mdast-util-to-string";
-import { unified } from "unified";
-import remarkParse from "remark-parse";
-import remarkGfm from "remark-gfm";
 import {
-  sourceContainsSentence,
-  type SourceBlock,
-} from "../../src/lib/markdown";
+  citationSources,
+  matchSourceCitation,
+  readable,
+  restoreCitation,
+} from "../../src/lib/translation-source";
+import { parseSource, type SourceBlock } from "../../src/lib/markdown";
 import type { Generation, Segment } from "../../src/lib/schemas";
 import { TranslationError } from "./translation-network";
 import { learningWord } from "./learning-words";
@@ -14,13 +13,6 @@ import {
   sameLearningExpression,
 } from "./expression-meanings";
 
-const parser = unified().use(remarkParse).use(remarkGfm);
-const readable = (text: string) => toString(parser.parse(text));
-const restore = (text: string, block: SourceBlock) =>
-  text.replace(
-    /⟦PROTECTED_\d+_\d+⟧/g,
-    (token) => block.protected[token] ?? token,
-  );
 const typography = (text: string) =>
   text
     .replace(/[‘’]/g, "'")
@@ -38,27 +30,6 @@ export class CitationError extends TranslationError {
   }
 }
 
-/** IDs avoid asking the model to copy the same long, formatted sentence for
- * every vocabulary occurrence. All references are resolved locally, in scope. */
-export function citationSources(
-  blocks: SourceBlock[],
-  sourceLanguage: "en" | "de" = "en",
-) {
-  const segmenter = new Intl.Segmenter(sourceLanguage, {
-    granularity: "sentence",
-  });
-  return blocks.map((block) => ({
-    block,
-    sourceLanguage,
-    sentences: Array.from(
-      segmenter.segment(readable(block.masked)),
-      (part, i) => ({
-        id: `wws_${block.id}_${i}`,
-        text: part.segment.trim(),
-      }),
-    ).filter((sentence) => sentence.text),
-  }));
-}
 type CitationSource = ReturnType<typeof citationSources>[number];
 
 /** Match complete source forms, tolerating typography only. No stemming,
@@ -83,22 +54,33 @@ function formPattern(
 }
 
 function quoteFromSource(quote: string, source: CitationSource) {
-  const wanted = typography(readable(restore(quote, source.block)));
+  const restored = restoreCitation(quote, source.block);
+  const plain = readable(restored);
+  // Comparing labels alone could turn a fabricated URL into an accepted quote.
+  if (
+    restored !== plain &&
+    parseSource(restored).some(
+      (block) => Object.keys(block.protected).length,
+    ) &&
+    !matchSourceCitation(source.block, restored, source.sourceLanguage)
+  )
+    return quote;
+  const wanted = typography(plain);
   const candidates = source.sentences.filter(
-    ({ text }) => typography(readable(restore(text, source.block))) === wanted,
+    ({ text }) =>
+      typography(readable(restoreCitation(text, source.block))) === wanted,
   );
   // Only formatting-equivalent full sentences may be repaired. The original
   // validator still rejects invented, paraphrased or cross-paragraph quotes.
   return candidates.length === 1 ? candidates[0].text : quote;
 }
 
-export function citationMatchesSource(source: string, sentence: string) {
-  const plain = readable(sentence);
-  return (
-    !!plain.trim() &&
-    (sourceContainsSentence(source, sentence) ||
-      sourceContainsSentence(source, plain))
-  );
+export function citationMatchesSource(
+  source: SourceBlock,
+  sentence: string,
+  language: "en" | "de",
+) {
+  return !!matchSourceCitation(source, sentence, language);
 }
 
 export function citationContainsForm(sentence: string, form: string) {

@@ -92,6 +92,15 @@ strong{font-weight:650}
 .panel.collapsed .panel-body{display:none}
 .panel-body{margin-top:12px}
 .word-card{top:24px;max-height:calc(100vh - 48px);overflow:auto;width:360px;overflow-wrap:anywhere}
+.notebook-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.notebook-actions .quiet{color:var(--ww-strong);font-size:13px;margin-left:auto}
+.notebook-actions .message{flex-basis:100%;margin:0}
+.notebook-actions .message:empty{display:none}
+.bookmark{display:flex;align-items:center;justify-content:center;gap:6px;min-width:132px;color:var(--ww-on-strong);background:var(--ww-strong);border-color:transparent;font-size:13px;font-weight:600}
+.bookmark:hover{background:color-mix(in srgb,var(--ww-strong) 90%,var(--ww-text))}
+.bookmark[aria-pressed=true]{color:var(--ww-strong);background:var(--ww-tint)}
+.bookmark svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round}
+.bookmark[aria-pressed=true] svg{fill:currentColor}
 .word-card .meaning{font-size:17px;font-weight:550;margin-top:10px}
 .section{padding-top:12px;margin-top:12px;border-top:1px solid var(--ww-line)}
 .sentence{font-size:15px;margin-top:5px;overflow-wrap:anywhere}

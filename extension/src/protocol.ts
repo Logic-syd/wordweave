@@ -1,9 +1,21 @@
-import type { ArticleDetail, UserWord } from "../../src/lib/types";
+import type {
+  ArticleDetail as SharedArticle,
+  UserWord,
+} from "../../src/lib/types";
+import type { NotebookEntry } from "../../src/lib/notebook-transfer";
 import type { AIProvider } from "./providers";
 import type { LanguagePair } from "./languages";
 import type { Appearance } from "./appearance";
 
-export type { ArticleDetail, UserWord };
+export const MAX_BLOCKS = 80;
+export const MAX_CHARACTERS = 20_000;
+export const MAX_PAGE_BATCHES = 20;
+
+export type { UserWord };
+export type ArticleDetail = SharedArticle & {
+  /** Local rendering policy for translations whose original links must stay visible. */
+  parallelSourceIds?: string[];
+};
 
 export type Retention = "low" | "medium" | "high";
 export type GlossMode = "all" | "first" | "click";
@@ -51,7 +63,24 @@ export type ArticleInput = {
   sourceUrl: string;
   blocks: { id: string; markdown: string }[];
 };
+export type { NotebookEntry };
+export type NotebookSnapshot = {
+  entries: NotebookEntry[];
+  bytes: number;
+  maxBytes: number;
+};
+type CardReference = {
+  jobId: string;
+  occurrenceId: string;
+  vocabularyId: string;
+};
 export type ExtensionMessage =
+  | ({ type: "ww:notebook:state" } & CardReference)
+  | ({ type: "ww:notebook:set"; saved: boolean } & CardReference)
+  | { type: "ww:notebook:open" }
+  | { type: "ww:notebook:list" }
+  | { type: "ww:notebook:merge"; entries: NotebookEntry[] }
+  | { type: "ww:notebook:remove"; id: string }
   | { type: "ww:appearance:get" }
   | { type: "ww:appearance:set"; patch: Partial<Appearance> }
   | { type: "ww:config:get" }
@@ -78,6 +107,8 @@ export type ExtensionMessage =
   | {
       type: "ww:job:start";
       input: ArticleInput;
+      /** Follow-up batches must keep the original page and translation service. */
+      previousJobId?: string;
       retention: Retention;
       translationMode?: TranslationMode;
       sourceLanguage?: LanguagePair["sourceLanguage"];

@@ -1,7 +1,12 @@
-import { toString } from "mdast-util-to-string";
-import { unified } from "unified";
-import remarkParse from "remark-parse";
-import type { SourceBlock } from "../../src/lib/markdown";
+import { checkPair } from "../../src/lib/term-alignment";
+import {
+  citationSources,
+  restoreCitation,
+  sentenceParts,
+  expressionBudget,
+  readable,
+} from "../../src/lib/translation-source";
+import { isLiteral, type SourceBlock } from "../../src/lib/markdown";
 import type { Segment, Term } from "../../src/lib/schemas";
 import type { Retention } from "./protocol";
 import {
@@ -10,7 +15,7 @@ import {
   learningExpressionPattern,
 } from "./expression-meanings";
 import { learningWord, professionalWord } from "./learning-words";
-import { keepAIExpression } from "./retention-policy";
+import { keepAIExpression } from "../../src/lib/english-policy";
 import {
   germanExpressions,
   germanWordPattern,
@@ -23,13 +28,12 @@ import {
   type LanguagePair,
 } from "./languages";
 
-const parser = unified().use(remarkParse);
 const wordPattern = /(?<![\w'’\-])[A-Za-z]+(?:[-'’][A-Za-z]+)*(?![\w'’\-])/g;
 function prose(block: SourceBlock) {
-  return toString(parser.parse(block.masked)).replace(
-    /⟦PROTECTED_\d+_\d+⟧/g,
-    " ",
-  );
+  return unmaskSpaces(readable(block.masked));
+}
+function unmaskSpaces(value: string) {
+  return value.replace(/⟦PROTECTED_\d+_\d+⟧/g, " ");
 }
 export function retentionDensity(
   block: SourceBlock,
@@ -41,22 +45,21 @@ export function retentionDensity(
       pair.sourceLanguage === "de" ? germanWordPattern : wordPattern,
     ),
   ].length;
-  const interval = { low: 35, medium: 20, high: 12 }[retention];
+  const budget = expressionBudget(wordCount, retention);
   const target = wordCount
     ? Math.min(
-        Math.max(
-          { low: 1, medium: 2, high: 3 }[retention],
-          Math.ceil(wordCount / interval),
-        ),
+        Math.max({ low: 1, medium: 2, high: 3 }[retention], budget.target),
         Math.max(1, Math.ceil(wordCount / 4)),
       )
     : 0;
-  return { wordCount, interval, target };
+  return { ...budget, target };
 }
 
 type Candidate = {
   text: string;
   sentence: string;
+  sentenceIndex: number;
+  sentenceCount: number;
   lemma: string;
   meanings: string[];
   partOfSpeech: Term["partOfSpeech"];
@@ -66,6 +69,27 @@ type Candidate = {
   wordIndex: number;
   score: number;
 };
+
+// The curated phrase lists can also align a draft without loading the
+// general-purpose word dictionary or guessing the sense of a single word.
+export function curatedExpressions(text: string, pair: LanguagePair) {
+  if (pair.sourceLanguage === "de")
+    return germanExpressions(text, pair.targetLanguage);
+  return Array.from(text.matchAll(learningExpressionPattern), (match) => {
+    const category = expressionCategory(match[0]);
+    return {
+      match,
+      lemma: match[0].toLowerCase(),
+      meanings: expressionMeanings(match[0]),
+      partOfSpeech:
+        match[0].toLowerCase() === "async"
+          ? ("adjective" as const)
+          : ("phrase" as const),
+      category,
+      score: category === "technical" ? 100 : 70,
+    };
+  });
+}
 
 export function selectExpressions(
   block: SourceBlock,
@@ -80,12 +104,32 @@ export function selectExpressions(
       languages.sourceLanguage === "de" ? germanWordPattern : wordPattern,
     ),
   ];
-  const sentences = Array.from(
-    new Intl.Segmenter(languages.sourceLanguage, {
-      granularity: "sentence",
-    }).segment(toString(parser.parse(block.original))),
-    (part) => part.segment.trim(),
-  );
+  // Locate the occurrence in the same masked prose used by the word matcher.
+  // Restoring Markdown before computing offsets would shift every later match.
+  let cursor = 0;
+  const sentences = citationSources(
+    [block],
+    languages.sourceLanguage,
+  )[0].sentences.map(({ text: masked }, index) => {
+    const part = unmaskSpaces(masked);
+    const start = text.indexOf(part, cursor);
+    const end = start + part.length;
+    cursor = end;
+    const restored = restoreCitation(masked, block);
+    return {
+      index,
+      start,
+      end,
+      sentence: restored === masked ? masked : readable(restored),
+    };
+  });
+  const locate = (match: RegExpMatchArray) =>
+    sentences.find(
+      (part) =>
+        part.start >= 0 &&
+        part.start <= match.index! &&
+        match.index! + match[0].length <= part.end,
+    );
   const found: Candidate[] = [];
   const add = (
     match: RegExpMatchArray,
@@ -94,7 +138,9 @@ export function selectExpressions(
       "lemma" | "meanings" | "partOfSpeech" | "category" | "score"
     >,
   ) => {
-    const sentence = sentences.find((part) => part.includes(match[0]));
+    const part = locate(match);
+    if (!part) return;
+    const { sentence } = part;
     if (!sentence || sentence.length > 1200 || !keep(match[0], sentence))
       return;
     const start = match.index!;
@@ -102,34 +148,21 @@ export function selectExpressions(
       ...word,
       text: match[0],
       sentence,
+      sentenceIndex: part.index,
+      sentenceCount: sentences.length,
       start,
       end: start + match[0].length,
       wordIndex: words.filter((w) => w.index! < start).length,
     });
   };
-  if (languages.sourceLanguage === "de") {
-    for (const { match, ...word } of germanExpressions(
-      text,
-      languages.targetLanguage,
-    ))
-      add(match, word);
-    return found;
-  }
-  for (const match of text.matchAll(learningExpressionPattern)) {
-    const category = expressionCategory(match[0]);
-    add(match, {
-      lemma: match[0].toLowerCase(),
-      meanings: expressionMeanings(match[0]),
-      partOfSpeech: "phrase",
-      category,
-      score: category === "technical" ? 100 : 70,
-    });
-  }
+  for (const { match, ...expression } of curatedExpressions(text, languages))
+    add(match, expression);
+  if (languages.sourceLanguage === "de") return found;
   for (const match of words) {
     const professional = professionalWord(match[0]);
     const word = professional ?? learningWord(match[0]);
     if (!word) continue;
-    const sentence = sentences.find((part) => part.includes(match[0]));
+    const sentence = locate(match)?.sentence;
     if (/^[A-Z]/.test(match[0]) && !sentence?.startsWith(match[0])) continue;
     add(match, {
       ...word,
@@ -157,8 +190,7 @@ export function retainLearningExpressions(
   label: "免费翻译" | "本地补充",
   pair: Partial<LanguagePair> = {},
 ): { segments: Segment[]; terms: Term[] } {
-  if (["code", "html", "definition", "thematicBreak"].includes(block.kind))
-    return { segments, terms: [] };
+  if (isLiteral(block)) return { segments, terms: [] };
   const languages = translationLanguages(pair);
   const density = retentionDensity(block, retention, languages);
   const candidates = selectExpressions(block, languages);
@@ -190,6 +222,16 @@ export function retainLearningExpressions(
   }
   if (existing.length >= density.target) return { segments, terms: [] };
   const matches: Match[] = [];
+  const translated =
+    languages.targetLanguage === "en" ? text.toLowerCase() : text;
+  // Offsets must refer to the unmodified draft, even with Unicode case folding.
+  if (translated.length !== text.length) return { segments, terms: [] };
+  const targets = Array.from(
+    sentenceParts(
+      text,
+      new Intl.Segmenter(languages.targetLanguage, { granularity: "sentence" }),
+    ),
+  );
   for (const candidate of candidates) {
     if (
       existing.some(
@@ -202,6 +244,7 @@ export function retainLearningExpressions(
     const peers = candidates.filter(
       (c) => c.text.toLowerCase() === candidate.text.toLowerCase(),
     );
+    const alternatives: Match[] = [];
     for (const [sense, meaning] of [...new Set(candidate.meanings)].entries()) {
       if (
         meaning.length < 2 ||
@@ -211,8 +254,6 @@ export function retainLearningExpressions(
       )
         continue;
       const positions: number[] = [];
-      const translated =
-        languages.targetLanguage === "en" ? text.toLowerCase() : text;
       const needle =
         languages.targetLanguage === "en" ? meaning.toLowerCase() : meaning;
       let start = translated.indexOf(needle);
@@ -233,25 +274,51 @@ export function retainLearningExpressions(
       start = positions[index];
       const end = start + meaning.length;
       if (existing.some((e) => overlaps(e, { start, end }))) continue;
-      matches.push({
+      const part = targets[candidate.sentenceIndex];
+      if (
+        targets.length === candidate.sentenceCount &&
+        (start < part.index || end > part.index + part.segment.length)
+      )
+        continue;
+      if (
+        checkPair(
+          candidate.sentence,
+          targets.length === candidate.sentenceCount ? part.segment : text,
+          text.slice(0, start),
+          { text: candidate.text, anchor: meaning },
+          { ...languages, knownMeanings: () => candidate.meanings },
+        )
+      )
+        continue;
+      alternatives.push({
         start,
         end,
         candidate,
-        meaning,
+        meaning: text.slice(start, end),
         score: candidate.score - Math.min(sense, 8) * 2,
       });
     }
+    // Accept nested glosses at one location (工作流 / 工作流程). Multiple
+    // unrelated locations for different senses have no reliable alignment.
+    const span = alternatives.sort(
+      (a, b) => b.meaning.length - a.meaning.length,
+    )[0];
+    if (
+      span &&
+      alternatives.every((a) => span.start <= a.start && span.end >= a.end)
+    )
+      matches.push(span);
   }
-  // Prefer the complete translated expression (e.g. 代理工作流程 over 代理工作流)
-  // so choosing an earlier dictionary sense cannot leave a stray Chinese suffix.
+  // A phrase outranks its component words only when both sides align.
   const aligned = matches.filter(
     (m) =>
       !matches.some(
         (other) =>
-          other.candidate === m.candidate &&
+          other.candidate.start <= m.candidate.start &&
+          other.candidate.end >= m.candidate.end &&
           other.start <= m.start &&
           other.end >= m.end &&
-          other.end - other.start > m.end - m.start,
+          other.candidate.text.length > m.candidate.text.length,
       ),
   );
   const chosen: Match[] = [];

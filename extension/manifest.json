@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "语境 · 在网页里学英语",
-  "version": "1.1.2",
-  "description": "翻译英语或德语网页，在中文或英语译文中保留有用的原文表达。默认免费，可选使用自己的 AI Key。",
+  "version": "1.4.16",
+  "description": "翻译英语或德语网页，在中文或英语译文中保留有用的原文表达。点击词卡可加入本机生词本。默认免费，可选使用自己的 AI Key。",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["https://translate.googleapis.com/*"],
@@ -35,5 +35,5 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
   },
-  "homepage_url": "https://github.com/Logic-syd/wordweave/blob/extension-v1.0.0/extension/README.md"
+  "homepage_url": "https://weavie.netlify.app/"
 }

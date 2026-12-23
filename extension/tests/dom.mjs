@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { checkLongWeb } from "./long-web.mjs";
+import pages from "./fixtures/reading-pages.json" with { type: "json" };
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "esbuild";
@@ -10,7 +12,7 @@ const bundle = join(temporary, "dom.js");
 await build({
   stdin: {
     contents:
-      'export { translateArticle } from "./extension/src/translation"; export { extractPage } from "./extension/src/extract"; export { ReadingReplacement } from "./extension/src/render"; export { WordCard } from "./extension/src/word-card"; export { parseSource } from "./src/lib/markdown";',
+      'export { translateArticle } from "./extension/src/translation"; export { extractPage, splitExtraction } from "./extension/src/extract"; export { ReadingReplacement } from "./extension/src/render"; export { WordCard } from "./extension/src/word-card"; export { parseSource } from "./src/lib/markdown";',
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -54,6 +56,17 @@ async function check(name, action) {
   console.log(`✓ ${name}`);
 }
 try {
+  await check("a Google Sheets canvas does not send the editor or menus for article translation", async () => {
+    const page = await fixture(
+      await readFile("extension/tests/fixtures/sheets-canvas.html", "utf8"),
+      pages.sheets.url,
+    );
+    await assert.rejects(
+      page.evaluate(() => WWDom.extractPage("article")),
+      /Google 表格.*画布/,
+    );
+    await page.close();
+  });
   await check(
     "a trusted popup action starts translation once without a second confirmation; spoofed senders cannot start it",
     async () => {
@@ -113,7 +126,7 @@ try {
     },
   );
   await check(
-    "word card offers meaning and pronunciation without collection or learning-state controls",
+    "standalone word card without a translation job offers pronunciation but cannot write to the notebook",
     async () => {
       const page = await fixture(
         '<article><p>A paragraph with a word.</p></article><button id="trigger">Open word</button>',
@@ -146,7 +159,7 @@ try {
         const card = new WWDom.WordCard(root, () => {});
         card.open(occurrence, document.querySelector("#trigger"));
       });
-      assert.equal(await page.getByRole("button", { name: /收藏|想学|认识|暂不学习/ }).count(), 0);
+      assert.equal(await page.getByRole("button", { name: /加入生词本|已加入|想学|认识|暂不学习/ }).count(), 0);
       assert.equal(await page.getByRole("button", { name: "朗读", exact: true }).count(), 1);
       assert.equal(await page.getByRole("dialog").textContent().then((text) => text.includes("避免不必要的重新渲染")), true);
       await page.getByRole("button", { name: "关闭词卡", exact: true }).click();
@@ -249,34 +262,11 @@ try {
     await page.close();
   });
 
-  await check(
-    "oversized inputs fail explicitly instead of truncating",
-    async () => {
-      const page = await fixture(
-        `<article>${Array.from({ length: 81 }, () => "<p>A complete English paragraph.</p>").join("")}</article>`,
-      );
-      const error = await page.evaluate(() => {
-        try {
-          WWDom.extractPage("article");
-        } catch (error) {
-          return error.message;
-        }
-      });
-      assert.match(error, /81 段/);
-      assert.match(error, /没有被截断/);
-      await page.setContent(
-        `<main><p>${"React state ".repeat(2000)}</p></main>`,
-      );
-      const characterError = await page.evaluate(() => {
-        try {
-          WWDom.extractPage("article");
-        } catch (error) {
-          return error.message;
-        }
-      });
-      assert.match(characterError, /20,000/);
-      await page.close();
-    },
+  await checkLongWeb(
+    check,
+    browser,
+    await readFile(bundle, "utf8"),
+    await readFile(contentBundle, "utf8"),
   );
   await check(
     "in-place replacement renders safe code/link/terms, click-only mode hides glosses, original nodes retain events",
@@ -606,7 +596,7 @@ try {
       await command("ww:restore");
       await command("ww:show-translation");
       await page.evaluate(() => window.finishStart());
-      if (failure) await page.getByRole("button", { name: "重试免费翻译", exact: true }).waitFor({ state: "visible" });
+      if (failure) await page.getByRole("button", { name: "重新翻译", exact: true }).waitFor({ state: "visible" });
       else await page.locator("[data-wordweave-learning]").waitFor({ state: "visible" });
       assert.equal(await page.evaluate(() => window.jobStarts), 1);
       assert.equal(await page.getByText("语境 · 正在翻译", { exact: true }).count(), 0);
@@ -683,6 +673,191 @@ try {
     assert.deepEqual(await page.evaluate(() => window.spoken), { text: "Zuverlässigkeit", lang: "de-DE" });
     await page.close();
   });
+
+  await check(
+    "WW-FORUM-002: comment openings render once before later paragraphs and restore in place",
+    async () => {
+      const page = await fixture(
+        '<div class="commtext">Read <a href="/item?id=1">more</a> using <code>map()</code><p>Detail</p></div>' +
+          '<div class="commtext">Yes</div><div class="commtext" hidden>Collapsed text</div>' +
+          '<div class="commtext" contenteditable="true">Private draft</div><div class="reply">Reply</div>',
+        "https://news.ycombinator.com",
+      );
+      const result = await page.evaluate(async () => {
+        history.replaceState(null, "", "/item?id=8863");
+        const comment = document.querySelector(".commtext");
+        const link = comment.querySelector("a");
+        let clicked = false;
+        link.onclick = (event) => {
+          event.preventDefault();
+          clicked = true;
+        };
+        const before = document.body.innerHTML;
+        const select = (node) => {
+          const selection = getSelection();
+          selection.selectAllChildren(node);
+          return WWDom.extractPage("selection").blocks.map((b) => b.markdown);
+        };
+        const later = select(comment.querySelector("p"));
+        const { blocks } = WWDom.extractPage("article");
+        const view = new WWDom.ReadingReplacement(
+          blocks,
+          {
+            version: {
+              occurrences: [],
+              paragraphs: blocks.map(({ id }) => ({
+                sourceId: id,
+                segments: [{ type: "text", text: "Translation " + id }],
+              })),
+            },
+          },
+          "click",
+          () => {},
+        );
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const order = Array.from(
+          document.querySelectorAll("[data-wordweave-learning]"),
+          (node) => node.dataset.wordweaveLearning,
+        );
+        const placed = comment
+          .querySelector("code")
+          .nextElementSibling?.hasAttribute("data-wordweave-post");
+        let second;
+        try {
+          second = WWDom.extractPage("article").blocks.length;
+        } catch (err) {
+          if (!err.message.includes("没有找到尚未翻译")) throw err;
+          second = 0;
+        }
+        view.setView("original");
+        const hidden = comment.querySelector(
+          "[data-wordweave-post] [data-wordweave-learning]",
+        )?.hidden;
+        view.setView("learning");
+        const skipped = view.restore();
+        comment.querySelector("a").click();
+        return {
+          inputs: blocks.map((b) => b.markdown),
+          later,
+          order,
+          placed,
+          hidden,
+          clicked,
+          second,
+          skipped,
+          restored: document.body.innerHTML === before,
+        };
+      });
+      assert.deepEqual(result, {
+        inputs: [
+          "Read [more](<https://news.ycombinator.com/item?id=1>) using `map()`",
+          "Detail",
+          "Yes",
+        ],
+        later: ["Detail"],
+        order: ["b0", "b1", "b2"],
+        placed: true,
+        hidden: true,
+        clicked: true,
+        second: 0,
+        skipped: 0,
+        restored: true,
+      });
+      await page.close();
+    },
+  );
+
+  await check(
+    "WW-FORUM-002: similar hosts and non-discussion paths keep normal extraction",
+    async () => {
+      for (const host of ["news.ycombinator.com", "news.ycombinator.com.example.org"]) {
+        const page = await fixture(
+          '<div class="commtext">Unrelated interface text</div><p>Visible article</p>',
+          "https://" + host,
+        );
+        const result = await page.evaluate(() => {
+          if (location.hostname.endsWith(".org"))
+            history.replaceState(null, "", "/item?id=8863");
+          return WWDom.extractPage("article").blocks.map((b) => b.markdown);
+        });
+        assert.deepEqual(result, ["Visible article"]);
+        await page.close();
+      }
+    },
+  );
+
+  await check(
+    "WW-FORUM-002: a stale opening never attaches to a changed link or comment",
+    async () => {
+      const page = await fixture(
+        '<div class="commtext">Read the <a href="/first">source</a><p>Later</p></div>',
+        "https://news.ycombinator.com",
+      );
+      const result = await page.evaluate(() => {
+        history.replaceState(null, "", "/item?id=1");
+        getSelection().selectAllChildren(document.querySelector("a"));
+        const { blocks } = WWDom.extractPage("selection");
+        document.querySelector("a").href = "/edited";
+        const view = new WWDom.ReadingReplacement(
+          blocks,
+          {
+            version: {
+              occurrences: [],
+              paragraphs: [
+                {
+                  sourceId: blocks[0].id,
+                  segments: [{ type: "text", text: "Stale" }],
+                },
+              ],
+            },
+          },
+          "click",
+          () => {},
+        );
+        return [
+          blocks.length,
+          view.skipped,
+          document.querySelectorAll("[data-wordweave-post]").length,
+        ];
+      });
+      assert.deepEqual(result, [1, 1, 0]);
+      await page.close();
+    },
+  );
+
+  await check(
+    "WW-FORUM-002: 71 HN openings plus 69 paragraphs keep their order across batches",
+    async () => {
+      const thread = Array.from({ length: 71 }, (_, i) => [
+        "Opening " + i,
+        ...Array.from(
+          { length: i < 40 ? 0 : i < 47 ? 3 : 2 },
+          (_, j) => `Detail ${i} part ${j}`,
+        ),
+      ]);
+      const page = await fixture(
+        thread
+          .map(
+            ([lead, ...rest]) =>
+              `<div class="commtext">${lead}${rest.map((text) => `<p>${text}</p>`).join("")}</div>`,
+          )
+          .join(""),
+        "https://news.ycombinator.com",
+      );
+      const batches = await page.evaluate(() => {
+        history.replaceState(null, "", "/item?id=8863");
+        return WWDom.splitExtraction(WWDom.extractPage("article")).map((batch) =>
+          batch.blocks.map((b) => b.markdown),
+        );
+      });
+      assert.deepEqual(
+        batches.map((batch) => batch.length),
+        [80, 60],
+      );
+      assert.deepEqual(batches.flat(), thread.flat());
+      await page.close();
+    },
+  );
 
   console.log(`${passed} extension DOM browser checks passed.`);
 } finally {

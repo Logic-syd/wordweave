@@ -1,0 +1,179 @@
+{
+  "headings": [7, 15, 23, 33, 41, 51, 57, 63],
+  "listItems": [64, 65, 66, 67, 68, 69, 70, 71],
+  "inline": {
+    "1": [{ "offset": 191, "length": 117 }],
+    "5": [{ "offset": 0, "length": 97 }],
+    "7": [{ "offset": 0, "length": 34 }],
+    "9": [
+      {
+        "offset": 285,
+        "length": 19,
+        "href": "https://addyosmani.com/blog/cognitive-surrender/"
+      }
+    ],
+    "10": [
+      {
+        "offset": 40,
+        "length": 27,
+        "href": "https://ssrn.com/abstract_id=6097646"
+      }
+    ],
+    "11": [
+      {
+        "offset": 162,
+        "length": 20,
+        "href": "https://margaretstorey.com/blog/2026/02/09/cognitive-debt/"
+      },
+      {
+        "offset": 323,
+        "length": 18,
+        "href": "https://addyosmani.com/blog/comprehension-debt/"
+      }
+    ],
+    "12": [
+      {
+        "offset": 129,
+        "length": 39,
+        "href": "https://claude.dev/blog/solving-code-review-at-anthropic/"
+      },
+      {
+        "offset": 346,
+        "length": 21,
+        "href": "https://addyosmani.com/blog/intent-debt/"
+      }
+    ],
+    "13": [{ "offset": 0, "length": 157 }],
+    "15": [{ "offset": 0, "length": 26 }],
+    "16": [
+      {
+        "offset": 303,
+        "length": 35,
+        "href": "https://addyo.substack.com/p/critical-thinking-during-the-age"
+      }
+    ],
+    "17": [
+      { "offset": 0, "length": 43 },
+      {
+        "offset": 428,
+        "length": 15,
+        "href": "https://claude.com/blog/a-field-guide-to-claude-fable-finding-your-unknowns"
+      }
+    ],
+    "18": [{ "offset": 0, "length": 63 }],
+    "19": [{ "offset": 0, "length": 48 }],
+    "20": [{ "offset": 0, "length": 57 }],
+    "21": [{ "offset": 0, "length": 66 }],
+    "22": [{ "offset": 0, "length": 31 }],
+    "23": [{ "offset": 0, "length": 23 }],
+    "24": [
+      {
+        "offset": 73,
+        "length": 65,
+        "href": "https://addyo.substack.com/p/agentic-verification"
+      },
+      {
+        "offset": 452,
+        "length": 38,
+        "href": "https://x.com/bcherny/status/2007179861115511237"
+      }
+    ],
+    "26": [{ "offset": 0, "length": 69 }],
+    "30": [
+      {
+        "offset": 117,
+        "length": 53,
+        "href": "https://claude.dev/blog/solving-code-review-at-anthropic/"
+      }
+    ],
+    "32": [{ "offset": 0, "length": 117 }],
+    "33": [{ "offset": 0, "length": 45 }],
+    "35": [
+      {
+        "offset": 56,
+        "length": 58,
+        "href": "https://addyo.substack.com/p/the-80-problem-in-agentic-coding"
+      }
+    ],
+    "36": [
+      {
+        "offset": 448,
+        "length": 47,
+        "href": "https://claude.com/blog/a-field-guide-to-claude-fable-finding-your-unknowns"
+      }
+    ],
+    "37": [{ "offset": 0, "length": 99 }],
+    "39": [
+      {
+        "offset": 88,
+        "length": 21,
+        "href": "https://addyosmani.com/blog/orchestration-tax/"
+      }
+    ],
+    "40": [{ "offset": 0, "length": 96 }],
+    "41": [{ "offset": 0, "length": 23 }],
+    "43": [
+      {
+        "offset": 330,
+        "length": 11,
+        "href": "https://oreillyradar.substack.com/p/the-intent-debt"
+      }
+    ],
+    "44": [{ "offset": 0, "length": 140 }],
+    "46": [
+      {
+        "offset": 126,
+        "length": 13,
+        "href": "https://pubmed.ncbi.nlm.nih.gov/40389440/"
+      }
+    ],
+    "49": [{ "offset": 0, "length": 126 }],
+    "50": [
+      {
+        "offset": 132,
+        "length": 15,
+        "href": "https://addyo.substack.com/p/agentic-verification"
+      }
+    ],
+    "51": [{ "offset": 0, "length": 47 }],
+    "53": [
+      {
+        "offset": 257,
+        "length": 34,
+        "href": "https://addyo.substack.com/p/code-review-in-the-age-of-ai"
+      }
+    ],
+    "54": [
+      {
+        "offset": 247,
+        "length": 18,
+        "href": "https://www.anthropic.com/research/how-ai-is-transforming-work-at-anthropic"
+      }
+    ],
+    "56": [{ "offset": 0, "length": 78 }],
+    "57": [{ "offset": 0, "length": 26 }],
+    "59": [
+      {
+        "offset": 122,
+        "length": 34,
+        "href": "https://addyosmani.com/blog/cognitive-surrender/"
+      },
+      {
+        "offset": 295,
+        "length": 42,
+        "href": "https://addyo.substack.com/p/avoiding-skill-atrophy-in-the-age"
+      }
+    ],
+    "62": [{ "offset": 0, "length": 95 }],
+    "63": [{ "offset": 0, "length": 22 }],
+    "64": [{ "offset": 0, "length": 15 }],
+    "65": [{ "offset": 0, "length": 43 }],
+    "66": [{ "offset": 0, "length": 18 }],
+    "67": [{ "offset": 0, "length": 30 }],
+    "68": [{ "offset": 0, "length": 18 }],
+    "69": [{ "offset": 0, "length": 36 }],
+    "70": [{ "offset": 0, "length": 18 }],
+    "71": [{ "offset": 0, "length": 27 }],
+    "72": [{ "offset": 274, "length": 79 }]
+  }
+}

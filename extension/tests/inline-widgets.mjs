@@ -1,6 +1,7 @@
 /** Actual extractor/renderer in Chromium, authored news markup and explicit
  * translated-text fixtures. No provider calls; not a live CNBC/MV3 test. */
 import assert from "node:assert/strict";
+import pages from "./fixtures/reading-pages.json" with { type: "json" };
 import { mkdtemp, readFile, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -44,11 +45,11 @@ async function fixture() {
     viewport: { width: 1200, height: 900 },
   });
   await page.route("**/*", (route) =>
-    route.request().url() === "http://news.test/article"
+    route.request().url() === pages.cnbc.url
       ? route.fulfill({ contentType: "text/html; charset=utf-8", body: html })
       : route.abort(),
   );
-  await page.goto("http://news.test/article");
+  await page.goto(pages.cnbc.url);
   await page.addScriptTag({ path: bundle });
   return page;
 }

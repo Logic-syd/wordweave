@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
-import { z } from "zod";
+import { chatReply, parseModelJson } from "./model-reply";
 import { db, userScope } from "./db";
 import { AppError } from "./errors";
 import { ContentRefusalError, isContentRefusal } from "./model-refusal";
@@ -20,16 +20,6 @@ export function modelConfigured() {
     process.env.LLM_MODEL,
   );
 }
-const envelopeSchema = z.object({
-  choices: z
-    .array(
-      z.object({
-        finish_reason: z.string().nullish(),
-        message: z.object({ content: z.string().nullish() }),
-      }),
-    )
-    .min(1),
-});
 async function modelCall(
   instruction: string,
   data: unknown,
@@ -96,7 +86,7 @@ async function modelCall(
     );
     if (isContentRefusal(body)) throw new ContentRefusalError();
     if (!response.ok) throw providerRequestError(response, body);
-    const envelope = envelopeSchema.parse(body);
+    const envelope = chatReply.parse(body);
     if (envelope.choices?.[0]?.finish_reason === "length")
       throw new ModelRequestError(
         "模型回复被输出长度上限截断，请缩短文章或减少学习表达后重试。",
@@ -105,7 +95,7 @@ async function modelCall(
       );
     const content = envelope.choices?.[0]?.message?.content;
     if (typeof content !== "string") throw new Error("模型未返回结构化文本");
-    return generationSchema.parse(JSON.parse(content));
+    return generationSchema.parse(parseModelJson(content));
   } catch (error) {
     if (signal?.aborted)
       throw new AppError(

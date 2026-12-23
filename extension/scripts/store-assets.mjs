@@ -27,7 +27,7 @@ const temporary = await mkdtemp(path.join(tmpdir(), "wordweave-store-assets-"));
 await build({
   stdin: {
     contents:
-      'export { extractPage } from "./extension/src/extract"; export { ReadingReplacement } from "./extension/src/render"; export { WordCard } from "./extension/src/word-card"; export { UI_STYLE } from "./extension/src/ui";',
+      'export { extractPage } from "./extension/src/extract"; export { ReadingReplacement } from "./extension/src/render"; export { WordCard } from "./extension/src/word-card"; export { UI_STYLE } from "./extension/src/ui"; export { bindAppearance } from "./extension/src/appearance";',
     resolveDir: path.resolve(root, ".."),
     loader: "ts",
   },
@@ -119,17 +119,28 @@ try {
       occurrence.sourceId = ids.get(occurrence.sourceId);
     const host = document.createElement("div");
     host.dataset.wordweaveUi = "";
+    WWStore.bindAppearance(host);
     document.documentElement.append(host);
     const shadow = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = WWStore.UI_STYLE;
     shadow.append(style);
+    // Record the normal unsaved-word state without touching a real notebook.
+    window.chrome = {
+      runtime: {
+        sendMessage: async (message) => {
+          if (message.type === "ww:notebook:state")
+            return { ok: true, data: { saved: false } };
+          throw new Error("Unexpected notebook screenshot action");
+        },
+      },
+    };
     const card = new WWStore.WordCard(shadow);
     const replacement = new WWStore.ReadingReplacement(
       extraction.blocks,
       article,
       "first",
-      (word, trigger) => card.open(word, trigger),
+      (word, trigger) => card.open(word, trigger, "store-demo"),
     );
     return { paragraphs: replacement.count, wordCards: replacement.wordCount };
   }, record.article);
@@ -141,6 +152,7 @@ try {
     .getByRole("button", { name: "查看词卡：cognitive load", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toContainText("cognitive load");
+  await expect(page.getByRole("button", { name: "加入生词本" })).toBeEnabled();
   await page.screenshot({ path: path.join(output, "word-card-1280x800.png") });
 
   // Only initial extension state is bridged; native permissions are not tested.
@@ -148,6 +160,8 @@ try {
     window.chrome = {
       runtime: {
         sendMessage: async (message) => {
+          if (message.type === "ww:appearance:get")
+            return { ok: true, data: { theme: "sakura", mode: "system" } };
           if (message.type === "ww:config:get")
             return {
               ok: true,
@@ -210,6 +224,10 @@ try {
     "popup.js",
     "options.js",
     "appearance-info.js",
+    "notebook.js",
+    "notebook.html",
+    "notebook.css",
+    "notebook-file.css",
     "ui.css",
     "popup.html",
     "options.html",
@@ -232,7 +250,7 @@ try {
           .digest("hex"),
         displayed,
         controls:
-          "Shipped popup.html/popup.js/ui.css inside a local presentation frame; initial chrome.* reads bridged to empty free-mode settings. No credentials or account data.",
+          "Shipped popup.html/popup.js/ui.css inside a local presentation frame. Initial chrome.* reads use default free-mode settings, default appearance and an empty notebook. No credentials or account data.",
         promo:
           "Existing project sprite and factual product copy rendered locally.",
         shippedFilesSha256: hashes,

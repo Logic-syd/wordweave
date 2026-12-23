@@ -1,8 +1,12 @@
 import { build } from "esbuild";
-import { webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { runInNewContext } from "node:vm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { ExtensionResponse } from "../extension/src/protocol";
+import { translateArticle } from "../extension/src/translation";
+import type {
+  ExtensionResponse,
+  NotebookSnapshot,
+} from "../extension/src/protocol";
 import type { ArticleDetail } from "../src/lib/types";
 
 let workerCode = "";
@@ -58,6 +62,7 @@ type TranslationContext = {
   id: string;
   mode: "free" | "ai";
   retention: string;
+  continuation?: boolean;
   ai?: { baseUrl: string; apiKey: string; model: string };
   signal?: AbortSignal;
   onPartial?: (article: ArticleDetail) => void;
@@ -269,13 +274,30 @@ function createWorker(
           for (const key of typeof keys === "string" ? [keys] : keys)
             delete store[key];
         },
-        getBytesInUse: async () =>
-          new TextEncoder().encode(JSON.stringify(store)).length,
+        getBytesInUse: vi.fn(async (keys?: string | string[] | null) => {
+          const names = keys == null ? Object.keys(store) : [keys].flat();
+          let bytes = 0;
+          for (const key of new Set(names)) {
+            if (Object.hasOwn(store, key))
+              bytes += new TextEncoder().encode(
+                key + JSON.stringify(store[key]),
+              ).byteLength;
+          }
+          return bytes;
+        }),
       },
     },
     permissions: {
-      onAdded: { addListener: (listener: () => void) => { permissionsAdded.push(listener); } },
-      onRemoved: { addListener: (listener: () => void) => { permissionsRemoved.push(listener); } },
+      onAdded: {
+        addListener: (listener: () => void) => {
+          permissionsAdded.push(listener);
+        },
+      },
+      onRemoved: {
+        addListener: (listener: () => void) => {
+          permissionsRemoved.push(listener);
+        },
+      },
       contains: vi.fn(async ({ origins }: { origins: string[] }) =>
         origins.every((origin) => granted.has(origin)),
       ),
@@ -287,13 +309,24 @@ function createWorker(
     scripting: {
       executeScript: vi.fn(async () => []),
       getRegisteredContentScripts: vi.fn(async () => scripts),
-      registerContentScripts: vi.fn(async (values: chrome.scripting.RegisteredContentScript[]) => { scripts.push(...values); }),
-      unregisterContentScripts: vi.fn(async () => { scripts = []; }),
+      registerContentScripts: vi.fn(
+        async (values: chrome.scripting.RegisteredContentScript[]) => {
+          scripts.push(...values);
+        },
+      ),
+      unregisterContentScripts: vi.fn(async () => {
+        scripts = [];
+      }),
     },
     tabs: {
       create: vi.fn(async (options: { url: string }) => options),
-      get: vi.fn(async (id: number) => ({ id, url: "https://developer.example/react" })),
-      query: vi.fn(async () => [{ id: 7, url: "https://developer.example/react" }]),
+      get: vi.fn(async (id: number) => ({
+        id,
+        url: "https://developer.example/react",
+      })),
+      query: vi.fn(async () => [
+        { id: 7, url: "https://developer.example/react" },
+      ]),
       sendMessage: vi.fn(async () => ({ ok: true })),
     },
   };
@@ -323,8 +356,9 @@ function createWorker(
     translate,
     discoverModels,
     granted,
-    permissionsRemoved: () => permissionsRemoved.forEach(listener => listener()),
-    permissionsAdded: () => permissionsAdded.forEach(listener => listener()),
+    permissionsRemoved: () =>
+      permissionsRemoved.forEach((listener) => listener()),
+    permissionsAdded: () => permissionsAdded.forEach((listener) => listener()),
     send: (message: unknown, sender: Sender = pageSender) =>
       new Promise<ExtensionResponse>((resolve) => {
         if (!handler) throw new Error("Missing worker message handler");
@@ -337,8 +371,16 @@ type Worker = ReturnType<typeof createWorker>;
 describe("AI settings permission handoff", () => {
   const pendingKey = "wordweave.ai.pending";
   const credentialKey = "wordweave.ai.session";
-  const prepare = (config = aiConfig, requestId = "save-1") => ({ type: "ww:config:prepare", requestId, config });
-  const finish = (granted: boolean, requestId = "save-1") => ({ type: "ww:config:permission", requestId, granted });
+  const prepare = (config = aiConfig, requestId = "save-1") => ({
+    type: "ww:config:prepare",
+    requestId,
+    config,
+  });
+  const finish = (granted: boolean, requestId = "save-1") => ({
+    type: "ww:config:permission",
+    requestId,
+    granted,
+  });
 
   it.each([
     ["deepseek", "https://api.deepseek.com/v1"],
@@ -346,37 +388,72 @@ describe("AI settings permission handoff", () => {
     ["anthropic", "https://api.anthropic.com/v1"],
     ["xai", "https://api.x.ai/v1"],
     ["custom", "https://custom.fixture.invalid/v1"],
-  ])("saves %s from the grant event after the popup disappears, without returning or sending the key", async (provider, baseUrl) => {
-    const worker = createWorker();
-    const staged = success(await worker.send(prepare({ ...aiConfig, aiProvider: provider, aiBaseUrl: baseUrl } as typeof aiConfig), uiSender));
-    expect(staged).toMatchObject({ hasApiKey: false, translationMode: "free" });
-    expect(JSON.stringify(staged)).not.toContain(apiKey);
-    expect(JSON.stringify(worker.store)).not.toContain(apiKey);
-    expect(worker.sessionStore[credentialKey]).toBeUndefined();
-    expect(JSON.stringify(worker.sessionStore[pendingKey])).toContain(apiKey);
-    worker.granted.add(`${new URL(baseUrl).origin}/*`);
-    worker.permissionsAdded(); // The popup never sends a permission result.
-    await vi.waitFor(() => expect(worker.sessionStore[credentialKey]).toMatchObject({ aiApiKey: apiKey, aiBaseUrl: baseUrl }));
-    await vi.waitFor(() => expect(worker.sessionStore[pendingKey]).toBeUndefined());
-    const saved = success(await worker.send({ type: "ww:config:get" }, uiSender));
-    expect(saved).toMatchObject({ hasApiKey: true, translationMode: "ai", aiProvider: provider, aiBaseUrl: baseUrl });
-    expect(JSON.stringify(saved)).not.toMatch(/aiApiKey|accessToken|personal-ai-key/);
-    expect(JSON.stringify(worker.store)).not.toContain(apiKey);
-    expect(worker.fetch).not.toHaveBeenCalled();
-    expect(worker.discoverModels).not.toHaveBeenCalled();
-    expect(worker.translate).not.toHaveBeenCalled();
-    expect(success(await worker.send(finish(true), uiSender))).toEqual(saved);
-  });
+  ])(
+    "saves %s from the grant event after the popup disappears, without returning or sending the key",
+    async (provider, baseUrl) => {
+      const worker = createWorker();
+      const staged = success(
+        await worker.send(
+          prepare({
+            ...aiConfig,
+            aiProvider: provider,
+            aiBaseUrl: baseUrl,
+          } as typeof aiConfig),
+          uiSender,
+        ),
+      );
+      expect(staged).toMatchObject({
+        hasApiKey: false,
+        translationMode: "free",
+      });
+      expect(JSON.stringify(staged)).not.toContain(apiKey);
+      expect(JSON.stringify(worker.store)).not.toContain(apiKey);
+      expect(worker.sessionStore[credentialKey]).toBeUndefined();
+      expect(JSON.stringify(worker.sessionStore[pendingKey])).toContain(apiKey);
+      worker.granted.add(`${new URL(baseUrl).origin}/*`);
+      worker.permissionsAdded(); // The popup never sends a permission result.
+      await vi.waitFor(() =>
+        expect(worker.sessionStore[credentialKey]).toMatchObject({
+          aiApiKey: apiKey,
+          aiBaseUrl: baseUrl,
+        }),
+      );
+      await vi.waitFor(() =>
+        expect(worker.sessionStore[pendingKey]).toBeUndefined(),
+      );
+      const saved = success(
+        await worker.send({ type: "ww:config:get" }, uiSender),
+      );
+      expect(saved).toMatchObject({
+        hasApiKey: true,
+        translationMode: "ai",
+        aiProvider: provider,
+        aiBaseUrl: baseUrl,
+      });
+      expect(JSON.stringify(saved)).not.toMatch(
+        /aiApiKey|accessToken|personal-ai-key/,
+      );
+      expect(JSON.stringify(worker.store)).not.toContain(apiKey);
+      expect(worker.fetch).not.toHaveBeenCalled();
+      expect(worker.discoverModels).not.toHaveBeenCalled();
+      expect(worker.translate).not.toHaveBeenCalled();
+      expect(success(await worker.send(finish(true), uiSender))).toEqual(saved);
+    },
+  );
 
   it("handles an early/already-held grant and keeps a saved key private on a later preference-only save", async () => {
     const worker = createWorker({ granted: ["https://api.deepseek.com/*"] });
     worker.permissionsAdded();
-    expect(success(await worker.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ hasApiKey: false, translationMode: "free" });
+    expect(
+      success(await worker.send({ type: "ww:config:get" }, uiSender)),
+    ).toMatchObject({ hasApiKey: false, translationMode: "free" });
     const saved = success(await worker.send(prepare(), uiSender));
     expect(saved).toMatchObject({ hasApiKey: true });
     const update: Record<string, unknown> = { ...aiConfig, retention: "high" };
     delete update.aiApiKey;
-    const result = success(await worker.send(prepare(update as typeof aiConfig, "save-2"), uiSender));
+    const result = success(
+      await worker.send(prepare(update as typeof aiConfig, "save-2"), uiSender),
+    );
     expect(result).toMatchObject({ hasApiKey: true, retention: "high" });
     expect(JSON.stringify(result)).not.toContain(apiKey);
     expect(worker.sessionStore[pendingKey]).toBeUndefined();
@@ -386,48 +463,93 @@ describe("AI settings permission handoff", () => {
   it("resumes after worker suspension, but a browser restart cannot recover a session key", async () => {
     const worker = createWorker();
     await worker.send(prepare(), uiSender);
-    const resumed = createWorker({ store: structuredClone(worker.store), sessionStore: structuredClone(worker.sessionStore), granted: ["https://api.deepseek.com/*"] });
-    await vi.waitFor(() => expect(resumed.sessionStore[credentialKey]).toMatchObject({ aiApiKey: apiKey }));
+    const resumed = createWorker({
+      store: structuredClone(worker.store),
+      sessionStore: structuredClone(worker.sessionStore),
+      granted: ["https://api.deepseek.com/*"],
+    });
+    await vi.waitFor(() =>
+      expect(resumed.sessionStore[credentialKey]).toMatchObject({
+        aiApiKey: apiKey,
+      }),
+    );
     expect(resumed.sessionStore[pendingKey]).toBeUndefined();
-    const restarted = createWorker({ store: structuredClone(resumed.store), granted: ["https://api.deepseek.com/*"] });
-    expect(success(await restarted.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ hasApiKey: false });
+    const restarted = createWorker({
+      store: structuredClone(resumed.store),
+      granted: ["https://api.deepseek.com/*"],
+    });
+    expect(
+      success(await restarted.send({ type: "ww:config:get" }, uiSender)),
+    ).toMatchObject({ hasApiKey: false });
   });
 
-  it.each(["denied", "expired", "cleared", "free", "revoked"])("discards a %s staged credential and cannot revive it from a later grant", async (reason) => {
-    const worker = createWorker();
-    await worker.send(prepare(), uiSender);
-    if (reason === "denied") await worker.send(finish(false), uiSender);
-    if (reason === "expired") (worker.sessionStore[pendingKey] as { expiresAt: number }).expiresAt = Date.now() - 1;
-    if (reason === "cleared") await worker.send({ type: "ww:key:clear" }, uiSender);
-    if (reason === "free") await worker.send({ type: "ww:config:set", config: freeConfig }, uiSender);
-    if (reason === "revoked") {
-      worker.permissionsRemoved();
-      await vi.waitFor(() => expect(worker.sessionStore[pendingKey]).toBeUndefined());
-    }
-    worker.granted.add("https://api.deepseek.com/*");
-    worker.permissionsAdded();
-    expect(success(await worker.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ translationMode: "free", hasApiKey: false });
-    expect(JSON.stringify(worker.sessionStore)).not.toContain(apiKey);
-    expect(JSON.stringify(worker.store)).not.toContain(apiKey);
-    expect(worker.fetch).not.toHaveBeenCalled();
-  });
+  it.each(["denied", "expired", "cleared", "free", "revoked"])(
+    "discards a %s staged credential and cannot revive it from a later grant",
+    async (reason) => {
+      const worker = createWorker();
+      await worker.send(prepare(), uiSender);
+      if (reason === "denied") await worker.send(finish(false), uiSender);
+      if (reason === "expired")
+        (worker.sessionStore[pendingKey] as { expiresAt: number }).expiresAt =
+          Date.now() - 1;
+      if (reason === "cleared")
+        await worker.send({ type: "ww:key:clear" }, uiSender);
+      if (reason === "free")
+        await worker.send(
+          { type: "ww:config:set", config: freeConfig },
+          uiSender,
+        );
+      if (reason === "revoked") {
+        worker.permissionsRemoved();
+        await vi.waitFor(() =>
+          expect(worker.sessionStore[pendingKey]).toBeUndefined(),
+        );
+      }
+      worker.granted.add("https://api.deepseek.com/*");
+      worker.permissionsAdded();
+      expect(
+        success(await worker.send({ type: "ww:config:get" }, uiSender)),
+      ).toMatchObject({ translationMode: "free", hasApiKey: false });
+      expect(JSON.stringify(worker.sessionStore)).not.toContain(apiKey);
+      expect(JSON.stringify(worker.store)).not.toContain(apiKey);
+      expect(worker.fetch).not.toHaveBeenCalled();
+    },
+  );
 
   it("validates destination before staging and only the latest request can be completed or cancelled", async () => {
     const worker = createWorker();
-    for (const msg of [prepare(), finish(true)]) expect(await worker.send(msg)).toMatchObject({ ok: false, status: 403 });
-    expect(await worker.send(prepare({ ...aiConfig, aiProvider: "openai" } as typeof aiConfig), uiSender)).toMatchObject({ ok: false });
+    for (const msg of [prepare(), finish(true)])
+      expect(await worker.send(msg)).toMatchObject({ ok: false, status: 403 });
+    expect(
+      await worker.send(
+        prepare({ ...aiConfig, aiProvider: "openai" } as typeof aiConfig),
+        uiSender,
+      ),
+    ).toMatchObject({ ok: false });
     expect(worker.sessionStore[pendingKey]).toBeUndefined();
     await worker.send(prepare(), uiSender);
-    const next = { ...aiConfig, aiProvider: "openai", aiBaseUrl: "https://api.openai.com/v1", aiApiKey: "new-fixture-private-key" };
+    const next = {
+      ...aiConfig,
+      aiProvider: "openai",
+      aiBaseUrl: "https://api.openai.com/v1",
+      aiApiKey: "new-fixture-private-key",
+    };
     await worker.send(prepare(next, "save-2"), uiSender);
     await worker.send(finish(false), uiSender);
     worker.granted.add("https://api.deepseek.com/*");
     worker.permissionsAdded();
-    expect(success(await worker.send(finish(true), uiSender))).toMatchObject({ hasApiKey: false });
+    expect(success(await worker.send(finish(true), uiSender))).toMatchObject({
+      hasApiKey: false,
+    });
     expect(worker.sessionStore[credentialKey]).toBeUndefined();
     worker.granted.add("https://api.openai.com/*");
     worker.permissionsAdded();
-    await vi.waitFor(() => expect(worker.sessionStore[credentialKey]).toMatchObject({ aiApiKey: next.aiApiKey, aiProvider: "openai" }));
+    await vi.waitFor(() =>
+      expect(worker.sessionStore[credentialKey]).toMatchObject({
+        aiApiKey: next.aiApiKey,
+        aiProvider: "openai",
+      }),
+    );
     expect(JSON.stringify(worker.store)).not.toContain(next.aiApiKey);
   });
 
@@ -436,7 +558,9 @@ describe("AI settings permission handoff", () => {
     expect(await worker.send(prepare(), uiSender)).toMatchObject({ ok: false });
     worker.granted.add("https://api.deepseek.com/*");
     worker.permissionsAdded();
-    expect(success(await worker.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ hasApiKey: false, translationMode: "free" });
+    expect(
+      success(await worker.send({ type: "ww:config:get" }, uiSender)),
+    ).toMatchObject({ hasApiKey: false, translationMode: "free" });
     expect(JSON.stringify(worker.sessionStore)).not.toContain(apiKey);
     expect(JSON.stringify(worker.store)).not.toContain(apiKey);
   });
@@ -444,115 +568,233 @@ describe("AI settings permission handoff", () => {
   it("checks actual host access and preserves the existing credential when a replacement is denied", async () => {
     const worker = createWorker({ granted: ["https://api.deepseek.com/*"] });
     success(await worker.send(prepare(), uiSender));
-    const replacement = { ...aiConfig, aiProvider: "openai", aiBaseUrl: "https://api.openai.com/v1", aiApiKey: "replacement-fixture-secret" };
+    const replacement = {
+      ...aiConfig,
+      aiProvider: "openai",
+      aiBaseUrl: "https://api.openai.com/v1",
+      aiApiKey: "replacement-fixture-secret",
+    };
     success(await worker.send(prepare(replacement, "save-2"), uiSender));
-    const notGranted = success(await worker.send(finish(true, "save-2"), uiSender));
-    expect(notGranted).toMatchObject({ aiProvider: "deepseek", hasApiKey: true });
-    expect(worker.sessionStore[credentialKey]).toMatchObject({ aiApiKey: apiKey });
+    const notGranted = success(
+      await worker.send(finish(true, "save-2"), uiSender),
+    );
+    expect(notGranted).toMatchObject({
+      aiProvider: "deepseek",
+      hasApiKey: true,
+    });
+    expect(worker.sessionStore[credentialKey]).toMatchObject({
+      aiApiKey: apiKey,
+    });
     success(await worker.send(finish(false, "save-2"), uiSender));
     expect(worker.sessionStore[pendingKey]).toBeUndefined();
     worker.granted.add("https://api.openai.com/*");
     worker.permissionsAdded();
-    expect(success(await worker.send({ type: "ww:config:get" }, uiSender))).toMatchObject({ aiProvider: "deepseek", hasApiKey: true });
-    expect(JSON.stringify(worker.sessionStore)).not.toContain(replacement.aiApiKey);
+    expect(
+      success(await worker.send({ type: "ww:config:get" }, uiSender)),
+    ).toMatchObject({ aiProvider: "deepseek", hasApiKey: true });
+    expect(JSON.stringify(worker.sessionStore)).not.toContain(
+      replacement.aiApiKey,
+    );
     expect(worker.fetch).not.toHaveBeenCalled();
   });
 });
 
 describe("optional page launcher", () => {
-  const prepare = { type: "ww:launcher:prepare", requestId: "click-1", tabId: 7 };
+  const prepare = {
+    type: "ww:launcher:prepare",
+    requestId: "click-1",
+    tabId: 7,
+  };
   const pendingKey = "wordweave.launcher.pending";
-  const permissionResult = (granted: boolean, requestId = "click-1") => ({ type: "ww:launcher:permission", requestId, granted });
+  const permissionResult = (granted: boolean, requestId = "click-1") => ({
+    type: "ww:launcher:permission",
+    requestId,
+    granted,
+  });
 
   it("finishes from the browser grant event after the popup has gone, injecting the original tab without another click", async () => {
     const worker = createWorker();
-    expect(success(await worker.send(prepare, uiSender))).toEqual({ enabled: false });
+    expect(success(await worker.send(prepare, uiSender))).toEqual({
+      enabled: false,
+    });
     expect(worker.chrome.scripting.executeScript).not.toHaveBeenCalled();
     worker.granted.add("https://*/*");
     worker.permissionsAdded(); // No popup callback or second set message.
-    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
-    expect(worker.chrome.scripting.executeScript).toHaveBeenCalledWith({ target: { tabId: 7 }, files: ["content.js"] });
-    expect(worker.chrome.tabs.sendMessage).toHaveBeenCalledWith(7, { type: "ww:launcher:show", enabled: true });
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({
+      enabled: true,
+    });
+    expect(worker.chrome.scripting.executeScript).toHaveBeenCalledWith({
+      target: { tabId: 7 },
+      files: ["content.js"],
+    });
+    expect(worker.chrome.tabs.sendMessage).toHaveBeenCalledWith(7, {
+      type: "ww:launcher:show",
+      enabled: true,
+    });
     expect(worker.sessionStore[pendingKey]).toBeUndefined();
     expect(worker.translate).not.toHaveBeenCalled();
     expect(worker.fetch).not.toHaveBeenCalled();
     worker.permissionsAdded();
-    expect(success(await worker.send(permissionResult(true), uiSender))).toEqual({ enabled: true });
+    expect(
+      success(await worker.send(permissionResult(true), uiSender)),
+    ).toEqual({ enabled: true });
     expect(worker.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
   });
 
   it("handles a grant arriving before intent and reuses an existing grant without a second activation", async () => {
     const worker = createWorker({ granted: ["https://*/*"] });
     worker.permissionsAdded();
-    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: false });
-    expect(success(await worker.send(prepare, uiSender))).toEqual({ enabled: true });
-    expect(success(await worker.send(permissionResult(true), uiSender))).toEqual({ enabled: true });
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({
+      enabled: false,
+    });
+    expect(success(await worker.send(prepare, uiSender))).toEqual({
+      enabled: true,
+    });
+    expect(
+      success(await worker.send(permissionResult(true), uiSender)),
+    ).toEqual({ enabled: true });
     expect(worker.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
   });
 
   it("resumes a pending opt-in after worker restart without depending on the popup", async () => {
     const worker = createWorker();
     await worker.send(prepare, uiSender);
-    const restarted = createWorker({ store: structuredClone(worker.store), sessionStore: structuredClone(worker.sessionStore), granted: ["https://*/*"] });
-    expect(success(await restarted.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
+    const restarted = createWorker({
+      store: structuredClone(worker.store),
+      sessionStore: structuredClone(worker.sessionStore),
+      granted: ["https://*/*"],
+    });
+    expect(success(await restarted.send({ type: "ww:launcher:get" }))).toEqual({
+      enabled: true,
+    });
     expect(restarted.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
     expect(restarted.translate).not.toHaveBeenCalled();
   });
 
-  it.each(["denied", "expired", "disabled"])("does not activate a %s request when a later permission event arrives", async (reason) => {
-    const worker = createWorker();
-    await worker.send(prepare, uiSender);
-    if (reason === "denied") await worker.send(permissionResult(false), uiSender);
-    if (reason === "expired") (worker.sessionStore[pendingKey] as { expiresAt: number }).expiresAt = Date.now() - 1;
-    if (reason === "disabled") await worker.send({ type: "ww:launcher:set", enabled: false }, uiSender);
-    worker.granted.add("https://*/*");
-    worker.permissionsAdded();
-    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: false });
-    expect(worker.chrome.scripting.executeScript).not.toHaveBeenCalled();
-    expect(worker.sessionStore[pendingKey]).toBeUndefined();
-  });
+  it.each(["denied", "expired", "disabled"])(
+    "does not activate a %s request when a later permission event arrives",
+    async (reason) => {
+      const worker = createWorker();
+      await worker.send(prepare, uiSender);
+      if (reason === "denied")
+        await worker.send(permissionResult(false), uiSender);
+      if (reason === "expired")
+        (worker.sessionStore[pendingKey] as { expiresAt: number }).expiresAt =
+          Date.now() - 1;
+      if (reason === "disabled")
+        await worker.send(
+          { type: "ww:launcher:set", enabled: false },
+          uiSender,
+        );
+      worker.granted.add("https://*/*");
+      worker.permissionsAdded();
+      expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({
+        enabled: false,
+      });
+      expect(worker.chrome.scripting.executeScript).not.toHaveBeenCalled();
+      expect(worker.sessionStore[pendingKey]).toBeUndefined();
+    },
+  );
 
   it("rejects page opt-ins and forged grants; stale callbacks cannot cancel a newer user request", async () => {
     const worker = createWorker();
     for (const message of [prepare, permissionResult(true)])
-      expect(await worker.send(message)).toMatchObject({ ok: false, status: 403 });
-    expect(await worker.send({ ...prepare, tabId: -1 }, uiSender)).toMatchObject({ ok: false, status: 400 });
+      expect(await worker.send(message)).toMatchObject({
+        ok: false,
+        status: 403,
+      });
+    expect(
+      await worker.send({ ...prepare, tabId: -1 }, uiSender),
+    ).toMatchObject({ ok: false, status: 400 });
     await worker.send(prepare, uiSender);
-    expect(success(await worker.send(permissionResult(true), uiSender))).toEqual({ enabled: false });
+    expect(
+      success(await worker.send(permissionResult(true), uiSender)),
+    ).toEqual({ enabled: false });
     await worker.send({ ...prepare, requestId: "click-2" }, uiSender);
     await worker.send(permissionResult(false), uiSender);
     worker.granted.add("https://*/*");
     worker.permissionsAdded();
-    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({
+      enabled: true,
+    });
     expect(worker.chrome.scripting.executeScript).toHaveBeenCalledTimes(1);
   });
 
   it("requires explicit UI opt-in and permission, registers persistently, and stops injection when disabled", async () => {
     const worker = createWorker();
-    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: false });
-    expect(worker.chrome.scripting.registerContentScripts).not.toHaveBeenCalled();
-    expect(await worker.send({ type: "ww:launcher:set", enabled: true })).toMatchObject({ ok: false, status: 403 });
-    expect(await worker.send({ type: "ww:launcher:set", enabled: true }, uiSender)).toMatchObject({ ok: false });
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({
+      enabled: false,
+    });
+    expect(
+      worker.chrome.scripting.registerContentScripts,
+    ).not.toHaveBeenCalled();
+    expect(
+      await worker.send({ type: "ww:launcher:set", enabled: true }),
+    ).toMatchObject({ ok: false, status: 403 });
+    expect(
+      await worker.send({ type: "ww:launcher:set", enabled: true }, uiSender),
+    ).toMatchObject({ ok: false });
     worker.granted.add("https://*/*");
-    expect(success(await worker.send({ type: "ww:launcher:set", enabled: true }, uiSender))).toEqual({ enabled: true });
-    expect(worker.chrome.scripting.registerContentScripts).toHaveBeenCalledWith([expect.objectContaining({ matches: ["https://*/*"], js: ["content.js"], allFrames: false, persistAcrossSessions: true })]);
+    expect(
+      success(
+        await worker.send({ type: "ww:launcher:set", enabled: true }, uiSender),
+      ),
+    ).toEqual({ enabled: true });
+    expect(worker.chrome.scripting.registerContentScripts).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          matches: ["https://*/*"],
+          js: ["content.js"],
+          allFrames: false,
+          persistAcrossSessions: true,
+        }),
+      ],
+    );
     expect(worker.translate).not.toHaveBeenCalled();
     expect(worker.fetch).not.toHaveBeenCalled();
-    const restarted = createWorker({ store: structuredClone(worker.store), granted: ["https://*/*"] });
-    expect(success(await restarted.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
-    expect(restarted.chrome.scripting.registerContentScripts).toHaveBeenCalledTimes(1);
-    expect(success(await worker.send({ type: "ww:launcher:set", enabled: false }, uiSender))).toEqual({ enabled: false });
-    expect(worker.chrome.scripting.unregisterContentScripts).toHaveBeenCalledTimes(1);
-    expect(worker.chrome.tabs.sendMessage).toHaveBeenLastCalledWith(7, { type: "ww:launcher:show", enabled: false });
+    const restarted = createWorker({
+      store: structuredClone(worker.store),
+      granted: ["https://*/*"],
+    });
+    expect(success(await restarted.send({ type: "ww:launcher:get" }))).toEqual({
+      enabled: true,
+    });
+    expect(
+      restarted.chrome.scripting.registerContentScripts,
+    ).toHaveBeenCalledTimes(1);
+    expect(
+      success(
+        await worker.send(
+          { type: "ww:launcher:set", enabled: false },
+          uiSender,
+        ),
+      ),
+    ).toEqual({ enabled: false });
+    expect(
+      worker.chrome.scripting.unregisterContentScripts,
+    ).toHaveBeenCalledTimes(1);
+    expect(worker.chrome.tabs.sendMessage).toHaveBeenLastCalledWith(7, {
+      type: "ww:launcher:show",
+      enabled: false,
+    });
   });
 
   it("hides the launcher and unregisters its script when the user revokes site access", async () => {
-    const worker = createWorker({ store: { "wordweave.launcher.enabled": true }, granted: ["https://*/*"] });
-    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: true });
+    const worker = createWorker({
+      store: { "wordweave.launcher.enabled": true },
+      granted: ["https://*/*"],
+    });
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({
+      enabled: true,
+    });
     worker.granted.clear();
     worker.permissionsRemoved();
-    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({ enabled: false });
-    expect(worker.chrome.scripting.unregisterContentScripts).toHaveBeenCalledTimes(1);
+    expect(success(await worker.send({ type: "ww:launcher:get" }))).toEqual({
+      enabled: false,
+    });
+    expect(
+      worker.chrome.scripting.unregisterContentScripts,
+    ).toHaveBeenCalledTimes(1);
     expect(worker.translate).not.toHaveBeenCalled();
   });
 });
@@ -595,6 +837,7 @@ beforeAll(async () => {
     write: false,
     format: "iife",
     platform: "browser",
+    conditions: ["worker"],
     target: "chrome116",
     plugins: [
       {
@@ -636,18 +879,26 @@ describe("extension appearance", () => {
     for (const sender of [popup, uiSender, pageSender, ...infoPages])
       expect(success(await worker.send(get, sender))).toEqual(defaults);
     for (const sender of [pageSender, ...infoPages]) {
-      expect(await worker.send(set({ mode: "dark" }), sender)).toMatchObject(denied);
-      expect(await worker.send({ type: "ww:config:get" }, sender)).toMatchObject(denied);
+      expect(await worker.send(set({ mode: "dark" }), sender)).toMatchObject(
+        denied,
+      );
+      expect(
+        await worker.send({ type: "ww:config:get" }, sender),
+      ).toMatchObject(denied);
     }
     for (const sender of infoPages)
-      expect(await worker.send({ type: "ww:preferences:get" }, sender)).toMatchObject(denied);
+      expect(
+        await worker.send({ type: "ww:preferences:get" }, sender),
+      ).toMatchObject(denied);
     for (const sender of [
       librarySender,
       { ...popup, id: "another-extension" },
       { ...pageSender, frameId: 1 },
     ]) {
       expect(await worker.send(get, sender)).toMatchObject(denied);
-      expect(await worker.send(set({ theme: "mist" }), sender)).toMatchObject(denied);
+      expect(await worker.send(set({ theme: "mist" }), sender)).toMatchObject(
+        denied,
+      );
     }
     expect(success(await worker.send(get, popup))).toEqual(defaults);
     expect(worker.chrome.tabs.sendMessage).not.toHaveBeenCalled();
@@ -657,31 +908,45 @@ describe("extension appearance", () => {
     { saved: null, expected: defaults },
     { saved: "pine", expected: defaults },
     {
-      saved: { theme: "url(https://example.invalid)", mode: "dark", aiApiKey: apiKey },
+      saved: {
+        theme: "url(https://example.invalid)",
+        mode: "dark",
+        aiApiKey: apiKey,
+      },
       expected: { theme: "sakura", mode: "dark" },
     },
     {
       saved: { theme: "graphite", mode: ["light"] },
       expected: { theme: "graphite", mode: "system" },
     },
-  ])("repairs only invalid fields from local storage (case %#)", async ({ saved, expected }) => {
-    const worker = createWorker({ store: { [key]: saved } });
-    expect(success(await worker.send(get))).toEqual(expected);
-    expect(worker.fetch).not.toHaveBeenCalled();
-  });
+  ])(
+    "repairs only invalid fields from local storage (case %#)",
+    async ({ saved, expected }) => {
+      const worker = createWorker({ store: { [key]: saved } });
+      expect(success(await worker.send(get))).toEqual(expected);
+      expect(worker.fetch).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects malformed, empty or mixed-validity patches without saving or broadcasting", async () => {
     const saved = { theme: "pine", mode: "light" };
     const worker = createWorker({ store: { [key]: saved } });
     for (const patch of [
-      undefined, null, [], {}, "mist",
+      undefined,
+      null,
+      [],
+      {},
+      "mist",
       { theme: "constructor" },
       { mode: "auto", theme: "mist" },
       { mode: "dark", theme: null },
       { theme: "mist", css: "background:red" },
       { mode: "dark", aiApiKey: apiKey },
     ]) {
-      expect(await worker.send(set(patch), uiSender)).toMatchObject({ ok: false, status: 400 });
+      expect(await worker.send(set(patch), uiSender)).toMatchObject({
+        ok: false,
+        status: 400,
+      });
     }
     expect(success(await worker.send(get))).toEqual(saved);
     expect(worker.store[key]).toEqual(saved);
@@ -692,8 +957,11 @@ describe("extension appearance", () => {
     const worker = createWorker();
     const first = { theme: "mist", mode: "light" };
     expect(success(await worker.send(set(first), popup))).toEqual(first);
-    expect(success(await worker.send(set({ theme: "pine" }), uiSender))).toEqual({
-      theme: "pine", mode: "light",
+    expect(
+      success(await worker.send(set({ theme: "pine" }), uiSender)),
+    ).toEqual({
+      theme: "pine",
+      mode: "light",
     });
     const responses = await Promise.all([
       worker.send(set({ theme: "graphite" }), popup),
@@ -704,7 +972,9 @@ describe("extension appearance", () => {
     expect(worker.store[key]).toEqual(final);
     const restarted = createWorker({ store: structuredClone(worker.store) });
     expect(success(await restarted.send(get))).toEqual(final);
-    expect(success(await restarted.send(set(defaults), uiSender))).toEqual(defaults);
+    expect(success(await restarted.send(set(defaults), uiSender))).toEqual(
+      defaults,
+    );
   });
 
   it("notifies all tabs despite a missing receiver and leaves credentials and translations intact", async () => {
@@ -723,13 +993,20 @@ describe("extension appearance", () => {
       { id: 7, url: pageSender.url },
       { id: 22, url: "https://another.example/" },
     ]);
-    sendMessage.mockRejectedValueOnce(new Error("Receiving end does not exist."));
+    sendMessage.mockRejectedValueOnce(
+      new Error("Receiving end does not exist."),
+    );
     const appearance = { theme: "pine", mode: "system" };
-    expect(success(await worker.send(set({ theme: "pine" }), popup))).toEqual(appearance);
+    expect(success(await worker.send(set({ theme: "pine" }), popup))).toEqual(
+      appearance,
+    );
     await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2));
     expect(query).toHaveBeenCalledWith({});
     for (const id of [7, 22])
-      expect(sendMessage).toHaveBeenCalledWith(id, { type: "ww:appearance:changed", appearance });
+      expect(sendMessage).toHaveBeenCalledWith(id, {
+        type: "ww:appearance:changed",
+        appearance,
+      });
     expect(worker.store).toEqual({ ...local, [key]: appearance });
     expect(worker.sessionStore).toEqual(session);
     expect(worker.translate).not.toHaveBeenCalled();
@@ -1219,37 +1496,874 @@ describe("local worker transport and authorization", () => {
   });
 });
 
-describe("local worker translation cache", () => {
-  it.each(["google-free-v5-inline-vocabulary-only", "google-free-v6-professional-terms", "google-free-v7-prose-escapes"])("does not reuse a completed translation from old policy %s after updating", async (signature) => {
-    const worker = createWorker();
-    const job = success<Job>(await worker.send(startMessage));
-    await completed(worker, job.id);
-    const cached = worker.store[cacheKey] as {
-      jobs: (Job & { providerSignature: string; fingerprint: string })[];
+describe("private local notebook", () => {
+  const notebook = {
+    id: extensionId,
+    url: `chrome-extension://${extensionId}/notebook.html`,
+  };
+  const list = { type: "ww:notebook:list" };
+  const remove = (id: string) => ({ type: "ww:notebook:remove", id });
+  const read = async (worker: Worker) =>
+    success<NotebookSnapshot>(await worker.send(list, notebook));
+  const merge = (entries: unknown) => ({ type: "ww:notebook:merge", entries });
+  const imported = {
+    id: "0".repeat(32),
+    language: "en",
+    lemma: "batch state updates",
+    form: "batches state updates",
+    meaning: "批量处理状态更新",
+    partOfSpeech: "phrase",
+    sentence: "React batches state updates.",
+    savedAt: 12,
+  };
+  const hash = (fields: string[]) =>
+    createHash("sha256")
+      .update(JSON.stringify(fields))
+      .digest("hex")
+      .slice(0, 32);
+  const card = (job: Job) => {
+    const occurrence = job.article!.version!.occurrences[0];
+    const ref = {
+      jobId: job.id,
+      occurrenceId: occurrence.id,
+      vocabularyId: occurrence.vocabularyId,
     };
-    const old = cached.jobs[0];
-    old.providerSignature = signature;
-    const bytes = await webcrypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(
-        JSON.stringify({
-          signature: old.providerSignature,
-          sourceUrl: startMessage.input.sourceUrl,
-          title: startMessage.input.title,
-          blocks: startMessage.input.blocks,
-          retention: startMessage.retention,
-        }),
-      ),
-    );
-    old.fingerprint = Buffer.from(bytes).toString("hex");
-    const updated = createWorker({ store: worker.store });
-    const next = success<Job>(await updated.send(startMessage));
-    expect(next.id).not.toBe(job.id);
-    await completed(updated, next.id);
-    expect(updated.translate).toHaveBeenCalledTimes(1);
-    expect(success<Job>(await updated.send(startMessage)).id).toBe(next.id);
-    expect(updated.translate).toHaveBeenCalledTimes(1);
+    return {
+      state: { type: "ww:notebook:state", ...ref },
+      set: (saved: boolean) => ({ type: "ww:notebook:set", ...ref, saved }),
+    };
+  };
+
+  const saveFromPage = async (
+    worker: Worker,
+    markdown: string,
+    title = startMessage.input.title,
+  ) => {
+    const job = await startAndComplete(worker, {
+      ...startMessage,
+      input: { ...startMessage.input, title, blocks: [{ id: "b0", markdown }] },
+    });
+    success(await worker.send(card(job).set(true)));
+  };
+
+  it("only lets the top-level notebook merge valid batches and rejects them as a whole", async () => {
+    const worker = createWorker();
+    for (const sender of [
+      pageSender,
+      librarySender,
+      uiSender,
+      { ...notebook, frameId: 1 },
+      { ...notebook, id: "b".repeat(32) },
+      { ...notebook, url: pageSender.url + "/notebook.html" },
+    ])
+      expect(await worker.send(merge([imported]), sender)).toMatchObject({
+        ok: false,
+        status: 403,
+      });
+    for (const invalid of [
+      null,
+      { language: "fr" },
+      { id: "../config" },
+      { meaning: " " },
+      { partOfSpeech: "script" },
+      { sentence: "😀".repeat(201) },
+      { savedAt: -1 },
+      {
+        form: "太".repeat(250),
+        meaning: "长".repeat(300),
+        sentence: "词".repeat(200),
+      },
+    ])
+      expect(
+        await worker.send(
+          merge([imported, invalid && { ...imported, ...invalid }]),
+          notebook,
+        ),
+      ).toMatchObject({ ok: false });
+    for (const invalid of [null, {}, Array(32769)])
+      expect(await worker.send(merge(invalid), notebook)).toMatchObject({
+        ok: false,
+      });
+    expect(success(await worker.send(merge([]), notebook))).toEqual({
+      added: 0,
+      duplicates: 0,
+    });
+    expect((await read(worker)).entries).toEqual([]);
+    expect(worker.chrome.storage.local.set).not.toHaveBeenCalled();
   });
+
+  it("merges multiple buckets in one write using locally hashed senses and drops metadata and unsafe contexts", async () => {
+    const worker = createWorker();
+    const batch = merge([
+      {
+        ...imported,
+        title: "hidden",
+        aiApiKey: apiKey,
+        user: { status: "KNOWN" },
+      },
+      { ...imported, lemma: "Ｂatch  state updates", savedAt: 40 },
+      {
+        ...imported,
+        meaning: "分组更新",
+        sentence: "[click](https://private.invalid)",
+      },
+      { ...imported, lemma: "react", sentence: "Read `privateMethod()` here." },
+      {
+        ...imported,
+        lemma: "test",
+        sentence: "See https://private.invalid/secret.",
+      },
+    ]);
+    const results = await Promise.all([
+      worker.send(batch, notebook),
+      worker.send(batch, notebook),
+    ]);
+    expect(results.map((value) => success(value))).toEqual([
+      { added: 4, duplicates: 1 },
+      { added: 0, duplicates: 5 },
+    ]);
+    const writes = worker.chrome.storage.local.set.mock.calls;
+    expect(writes).toHaveLength(1);
+    expect(Object.keys(writes[0][0]).length).toBeGreaterThan(1);
+    const saved = await read(worker);
+    expect(saved.entries).toHaveLength(4);
+    expect(saved.entries).toContainEqual({
+      ...imported,
+      id: hash(["en", imported.lemma, imported.partOfSpeech, imported.meaning]),
+    });
+    expect(new Set(saved.entries.map((entry) => entry.id)).size).toBe(4);
+    expect(JSON.stringify(saved.entries)).not.toMatch(
+      /hidden|aiApiKey|KNOWN|private|secret/,
+    );
+    expect(worker.fetch).not.toHaveBeenCalled();
+    expect(worker.translate).not.toHaveBeenCalled();
+    const first = card(await startAndComplete(worker));
+    expect(success(await worker.send(first.state))).toEqual({ saved: true });
+    success(await worker.send(first.set(true)));
+    expect(await read(worker)).toEqual(saved);
+  });
+
+  it("preserves old German IDs, recognizes article variants and removes the same sense from a card", async () => {
+    const id = (lemma: string) => hash(["de", lemma, "noun", "房子"]);
+    const legacy = {
+      ...imported,
+      id: id("das haus"),
+      language: "de",
+      lemma: "das Haus",
+      form: "Häuser",
+      partOfSpeech: "noun",
+      meaning: "房子",
+      sentence: "Die Häuser sind alt.",
+    };
+    const worker = createWorker({
+      store: { ["wordweave.notebook.v1." + legacy.id.slice(0, 2)]: [legacy] },
+      translate: async (input, context) => {
+        const article = fixtureArticle(input, context);
+        const occurrence = article.version!.occurrences[0];
+        article.language = occurrence.word.language = "de";
+        occurrence.word.lemma = input.title;
+        occurrence.form = "Haus";
+        occurrence.meaning = occurrence.word.meaning = legacy.meaning;
+        occurrence.word.partOfSpeech = "noun";
+        return article;
+      },
+    });
+    const first = card(
+      await startAndComplete(worker, {
+        ...startMessage,
+        input: { ...startMessage.input, title: "Haus" },
+      }),
+    );
+    const request = merge([
+      { ...legacy, id: imported.id, lemma: "Haus", savedAt: 42 },
+    ]);
+    expect(success(await worker.send(request, notebook))).toEqual({
+      added: 0,
+      duplicates: 1,
+    });
+    expect(success(await worker.send(first.state))).toEqual({ saved: true });
+    success(await worker.send(first.set(true)));
+    expect((await read(worker)).entries).toEqual([legacy]);
+    success(await worker.send(first.set(false)));
+    expect((await read(worker)).entries).toEqual([]);
+    expect(success(await worker.send(request, notebook))).toEqual({
+      added: 1,
+      duplicates: 0,
+    });
+    const second = card(
+      await startAndComplete(worker, {
+        ...startMessage,
+        input: { ...startMessage.input, title: "das Haus" },
+      }),
+    );
+    expect(success(await worker.send(second.state))).toEqual({ saved: true });
+    success(await worker.send(second.set(true)));
+    expect((await read(worker)).entries).toMatchObject([
+      { id: id("haus"), savedAt: 42 },
+    ]);
+    success(await worker.send(second.set(false)));
+    expect((await read(worker)).entries).toEqual([]);
+  });
+
+  it("preserves existing buckets if a multi-row merge exceeds budget or storage fails", async () => {
+    const worker = createWorker();
+    success(await worker.send(merge([imported]), notebook));
+    const saved = await read(worker);
+    const batch = merge([
+      { ...imported, lemma: "new expression" },
+      { ...imported, lemma: "other expression" },
+    ]);
+    const storage = worker.chrome.storage.local;
+    storage.set.mockClear();
+    storage.getBytesInUse.mockResolvedValueOnce(saved.maxBytes - 300);
+    expect(await worker.send(batch, notebook)).toMatchObject({ ok: false });
+    expect(storage.set).not.toHaveBeenCalled();
+    expect(await read(worker)).toEqual(saved);
+    storage.set.mockRejectedValueOnce(new Error("QUOTA_BYTES"));
+    expect(await worker.send(batch, notebook)).toMatchObject({ ok: false });
+    expect(storage.set).toHaveBeenCalledTimes(1);
+    expect(await read(worker)).toEqual(saved);
+    expect(success(await worker.send(batch, notebook))).toEqual({
+      added: 2,
+      duplicates: 0,
+    });
+  });
+
+  it("saves one compact card across concurrent clicks, repeated articles, cache clearing and worker restarts", async () => {
+    const legacy = { words: [{ favorite: true, lemma: "legacy" }] };
+    const worker = createWorker({ store: { [legacyLibraryKey]: legacy } });
+    const first = card(await startAndComplete(worker));
+    expect(success(await worker.send(first.state))).toEqual({ saved: false });
+    expect((await read(worker)).entries).toEqual([]);
+    const replies = await Promise.all([
+      worker.send(first.set(true)),
+      worker.send(first.set(true)),
+    ]);
+    for (const reply of replies)
+      expect(success(reply)).toEqual({ saved: true });
+    const saved = await read(worker);
+    expect(saved.entries).toEqual([
+      {
+        id: expect.any(String),
+        savedAt: expect.any(Number),
+        language: "en",
+        lemma: "batch state updates",
+        form: "batch state updates",
+        meaning: "批量处理状态更新",
+        partOfSpeech: "phrase",
+        sentence: startMessage.input.blocks[0].markdown,
+      },
+    ]);
+    expect(saved.bytes).toBeGreaterThan(0);
+    expect(saved.maxBytes).toBe(4 * 1024 * 1024);
+    const keys = Object.keys(worker.store).filter((key) =>
+      key.startsWith("wordweave.notebook."),
+    );
+    expect(keys.length).toBeGreaterThan(0);
+    expect(saved.bytes).toBe(
+      await worker.chrome.storage.local.getBytesInUse(keys),
+    );
+    expect(JSON.stringify(keys.map((key) => worker.store[key]))).not.toMatch(
+      /developer\.example|React state|sourceBlocks|aiApiKey|一组更新合并处理|original|favorite/,
+    );
+    const second = card(
+      await startAndComplete(worker, {
+        ...startMessage,
+        input: { ...startMessage.input, title: "Revisited" },
+      }),
+    );
+    expect(second.state.vocabularyId).not.toBe(first.state.vocabularyId);
+    expect(success(await worker.send(second.state))).toEqual({ saved: true });
+    success(await worker.send(second.set(true)));
+    expect(await read(worker)).toEqual(saved);
+    const restarted = createWorker({ store: structuredClone(worker.store) });
+    expect(success(await restarted.send(first.state))).toEqual({ saved: true });
+    success(await restarted.send({ type: "ww:cache:clear" }, uiSender));
+    expect(await read(restarted)).toEqual(saved);
+    expect(await restarted.send(first.set(false))).toMatchObject({ ok: false });
+    success(await restarted.send(remove(saved.entries[0].id), notebook));
+    expect((await read(restarted)).entries).toEqual([]);
+    expect(restarted.store[legacyLibraryKey]).toEqual(legacy);
+    expect(worker.fetch).not.toHaveBeenCalled();
+    expect(restarted.fetch).not.toHaveBeenCalled();
+    expect(restarted.translate).not.toHaveBeenCalled();
+  });
+
+  it("only accepts IDs belonging to the caller's translated article and gates the notebook separately", async () => {
+    const worker = createWorker();
+    const { state, set } = card(await startAndComplete(worker));
+    for (const invalid of [
+      { occurrenceId: "invented" },
+      { vocabularyId: "invented" },
+      { jobId: "invented" },
+      { saved: "yes" },
+      { occurrenceId: "../config" },
+    ])
+      expect(await worker.send({ ...set(true), ...invalid })).toMatchObject({
+        ok: false,
+      });
+    for (const sender of [
+      otherPage(),
+      { ...pageSender, frameId: 2 },
+      uiSender,
+      notebook,
+    ]) {
+      for (const action of [state, set(true)])
+        expect(await worker.send(action, sender)).toMatchObject({ ok: false });
+    }
+    expect((await read(worker)).entries).toEqual([]);
+    success(await worker.send(set(true)));
+    const [entry] = (await read(worker)).entries;
+    for (const sender of [pageSender, uiSender, librarySender]) {
+      for (const action of [list, remove(entry.id)])
+        expect(await worker.send(action, sender)).toMatchObject({ ok: false });
+    }
+    expect(
+      await worker.send({ type: "ww:config:get" }, notebook),
+    ).toMatchObject({ ok: false });
+    expect(await worker.send(remove("../../config"), notebook)).toMatchObject({
+      ok: false,
+    });
+    expect(success(await worker.send(state))).toEqual({ saved: true });
+    expect(success(await worker.send(set(false)))).toEqual({ saved: false });
+    expect((await read(worker)).entries).toEqual([]);
+    expect(worker.fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps old entries when the 4 MiB budget or browser quota blocks a new meaning", async () => {
+    const worker = createWorker({
+      translate: async (input, context) => {
+        const article = fixtureArticle(input, context);
+        if (input.title === "Second sense") {
+          const occurrence = article.version!.occurrences[0];
+          occurrence.meaning = occurrence.word.meaning = "分批更新状态";
+        }
+        return article;
+      },
+    });
+    const first = card(await startAndComplete(worker));
+    success(await worker.send(first.set(true)));
+    const second = card(
+      await startAndComplete(worker, {
+        ...startMessage,
+        input: { ...startMessage.input, title: "Second sense" },
+      }),
+    );
+    const saved = await read(worker);
+    const bytes = worker.chrome.storage.local.getBytesInUse;
+    const usual = bytes.getMockImplementation()!;
+    bytes.mockResolvedValue(saved.maxBytes);
+    expect(await worker.send(second.set(true))).toMatchObject({ ok: false });
+    bytes.mockImplementation(usual);
+    expect(await read(worker)).toEqual(saved);
+    worker.chrome.storage.local.set.mockRejectedValueOnce(
+      new Error("QUOTA_BYTES"),
+    );
+    expect(await worker.send(second.set(true))).toMatchObject({ ok: false });
+    expect(await read(worker)).toEqual(saved);
+    success(await worker.send(second.set(true)));
+    expect((await read(worker)).entries).toHaveLength(2);
+  });
+
+  it("only keeps visible context around the selected term, excluding code and link destinations", async () => {
+    const worker = createWorker();
+    const markdown =
+      "See [the guide](https://example.org/private?access=test) and `privateMethod()` to batch state updates. More at https://private.example/ref.";
+    await saveFromPage(worker, markdown);
+    const [entry] = (await read(worker)).entries;
+    expect(entry.sentence).toContain("the guide");
+    expect(entry.sentence).toContain("batch state updates");
+    expect(JSON.stringify(entry)).not.toMatch(
+      /https|example\.org|private|access=test|\x60/,
+    );
+  });
+
+  it("separates English and German entries but deduplicates inflections with the same lemma and meaning", async () => {
+    const worker = createWorker({
+      translate: async (input, context) => {
+        const article = fixtureArticle(input, context);
+        const occurrence = article.version!.occurrences[0];
+        const language = input.title === "English" ? "en" : "de";
+        article.language = occurrence.word.language = language;
+        occurrence.form = input.blocks[0].markdown.split(" ")[0];
+        occurrence.word.lemma = language === "en" ? "test" : "Test";
+        occurrence.meaning = occurrence.word.meaning = "测试";
+        occurrence.word.partOfSpeech = "noun";
+        return article;
+      },
+    });
+    for (const [title, markdown] of [
+      ["English", "Tests can catch regressions."],
+      ["German", "Tests helfen bei der Fehlersuche."],
+      ["German", "Test der neuen Software."],
+    ]) {
+      success(
+        await worker.send({
+          type: "ww:preferences:set",
+          sourceLanguage: title === "English" ? "en" : "de",
+        }),
+      );
+      await saveFromPage(worker, markdown, title);
+    }
+    const { entries } = await read(worker);
+    expect(entries.map((entry) => entry.language).sort()).toEqual(["de", "en"]);
+    expect(entries.find((entry) => entry.language === "de")).toMatchObject({
+      lemma: "Test",
+      form: "Tests",
+    });
+  });
+
+  it("bounds long contexts by Unicode code points without losing the clicked expression", async () => {
+    const worker = createWorker();
+    const markdown = `microbatch state updates ${"😀".repeat(300)} to batch state updates efficiently ${"😀".repeat(300)}.`;
+    await saveFromPage(worker, markdown);
+    const [entry] = (await read(worker)).entries;
+    expect([...entry.sentence].length).toBeLessThanOrEqual(200);
+    expect(entry.sentence).toContain("to batch state updates efficiently");
+    expect(entry.sentence).not.toContain("microbatch");
+    expect(entry.sentence).not.toMatch(/[\ud800-\udfff\ufffd]/u);
+  });
+
+  it("rejects oversized entries without leaving any partial record", async () => {
+    const worker = createWorker({
+      translate: async (input, context) => {
+        const article = fixtureArticle(input, context);
+        article.version!.occurrences[0].meaning = "过长".repeat(400);
+        return article;
+      },
+    });
+    const { set } = card(await startAndComplete(worker));
+    expect(await worker.send(set(true))).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("内容过长"),
+    });
+    expect(await read(worker)).toMatchObject({ entries: [], bytes: 0 });
+  });
+
+  it("keeps the first card usable after 22 reading windows and evicts them as one cache entry", async () => {
+    const worker = createWorker();
+    const first = await startAndComplete(worker);
+    let last = first;
+    for (let i = 1; i < 22; i++) {
+      const request = {
+        ...startMessage,
+        previousJobId: last.id,
+        input: {
+          ...startMessage.input,
+          blocks: [{ id: `b${i}`, markdown: `Paragraph number ${i}.` }],
+        },
+      };
+      last = await startAndComplete(worker, request);
+    }
+    const resumed = createWorker({ store: worker.store });
+    const independent = (index: number) =>
+      startAndComplete(resumed, {
+        ...startMessage,
+        input: { ...startMessage.input, title: `Independent request ${index}` },
+      });
+    for (let i = 1; i < 20; i++) await independent(i);
+    expect(success(await resumed.send(card(first).set(true)))).toEqual({
+      saved: true,
+    });
+    expect(success(await resumed.send(card(last).state))).toEqual({
+      saved: true,
+    });
+
+    await independent(20);
+    for (const job of [first, last])
+      expect(
+        await resumed.send({ type: "ww:job:get", id: job.id }),
+      ).toMatchObject({
+        ok: false,
+        status: 404,
+      });
+    expect((await read(resumed)).entries).toHaveLength(1);
+  });
+
+  it("can save a displayed word while later paragraphs are still translating", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const worker = createWorker({
+      translate: async (input, context) => {
+        const article = fixtureArticle(input, context);
+        context.onPartial?.(article);
+        await pending;
+        return article;
+      },
+    });
+    const { id } = success<Job>(await worker.send(startMessage));
+    try {
+      const partial = success<Job>(
+        await worker.send({ type: "ww:job:get", id }),
+      );
+      expect(partial.status).toBe("running");
+      success(await worker.send(card(partial).set(true)));
+    } finally {
+      finish();
+    }
+    const ready = card(await completed(worker, id));
+    expect(success(await worker.send(ready.state))).toEqual({ saved: true });
+  });
+
+  it("keeps verified cards when another paragraph fails, including after a cold start", async () => {
+    const worker = createWorker({
+      translate: async (input, context) => {
+        context.onPartial?.(fixtureArticle(input, context));
+        throw new Error("another paragraph failed");
+      },
+    });
+    const { id } = success<Job>(await worker.send(startMessage));
+    const get = { type: "ww:job:get", id };
+    await vi.waitFor(async () =>
+      expect(success<Job>(await worker.send(get)).status).toBe("failed"),
+    );
+    const visible = success<Job>(await worker.send(get));
+    const ref = card(visible);
+    const restarted = createWorker({ store: structuredClone(worker.store) });
+    expect(success(await restarted.send(ref.state))).toEqual({ saved: false });
+    expect(success(await restarted.send(get))).toEqual(visible);
+    expect(
+      (await restarted.send({ ...ref.set(true), vocabularyId: "fake" })).ok,
+    ).toBe(false);
+    expect((await read(restarted)).entries).toHaveLength(0);
+    success(await restarted.send(ref.set(true)));
+    success(await restarted.send(ref.set(true)));
+    expect((await read(restarted)).entries).toHaveLength(1);
+    expect(restarted.translate).not.toHaveBeenCalled();
+  });
+
+  it("recovers a visible card if the worker stops mid-translation, without trusting the page", async () => {
+    const worker = createWorker({
+      translate: async (input, context) => {
+        context.onPartial?.(fixtureArticle(input, context));
+        return new Promise(() => {});
+      },
+    });
+    const { id } = success<Job>(await worker.send(startMessage));
+    const visible = success<Job>(await worker.send({ type: "ww:job:get", id }));
+    expect(visible.status).toBe("running");
+    const ref = card(visible);
+    const writes = worker.chrome.storage.session.set.mock.calls.length;
+    await worker.send({
+      type: "ww:job:get",
+      id,
+      afterRevision: visible.revision,
+    });
+    expect(worker.chrome.storage.session.set).toHaveBeenCalledTimes(writes);
+    const restarted = createWorker({
+      store: structuredClone(worker.store),
+      sessionStore: structuredClone(worker.sessionStore),
+    });
+    expect(success(await restarted.send(ref.state))).toEqual({ saved: false });
+    expect(await restarted.send(ref.set(true), otherPage())).toMatchObject({
+      status: 403,
+    });
+    for (const forged of [{ occurrenceId: "fake" }, { vocabularyId: "fake" }])
+      expect(
+        await restarted.send({ ...ref.set(true), ...forged }),
+      ).toMatchObject({ status: 404 });
+    expect((await read(restarted)).entries).toHaveLength(0);
+    success(await restarted.send({ ...ref.set(true), meaning: "fake" }));
+    expect((await read(restarted)).entries[0].meaning).toBe("批量处理状态更新");
+    success(await restarted.send({ type: "ww:cache:clear" }, uiSender));
+    expect(restarted.sessionStore).toEqual({});
+    expect(await restarted.send(ref.set(false))).toMatchObject({ status: 404 });
+    expect((await read(restarted)).entries).toHaveLength(1);
+    expect(restarted.translate).not.toHaveBeenCalled();
+  });
+
+  it("keeps the previous tab's card valid during an out-of-order retry, then drops it", async () => {
+    let retry = false;
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const worker = createWorker({
+      translate: async (input, context) => {
+        const article = fixtureArticle(input, context);
+        if (!retry) {
+          context.onPartial?.(article);
+          throw new Error("another paragraph failed");
+        }
+        article.version!.occurrences[0].id = "other-occurrence";
+        context.onPartial?.(article);
+        await pending;
+        return article;
+      },
+    });
+    const { id } = success<Job>(await worker.send(startMessage));
+    const get = { type: "ww:job:get", id };
+    await vi.waitFor(async () =>
+      expect(success<Job>(await worker.send(get)).status).toBe("failed"),
+    );
+    const ref = card(success<Job>(await worker.send(get)));
+    const otherTab = { ...pageSender, tab: { ...pageSender.tab, id: 8 } };
+    retry = true;
+    success(await worker.send({ type: "ww:job:retry", id }, otherTab));
+    try {
+      const partial = success<Job>(await worker.send(get, otherTab));
+      expect(partial.status).toBe("running");
+      expect(card(partial).state.occurrenceId).toBe("other-occurrence");
+      expect(success(await worker.send(ref.set(true)))).toEqual({
+        saved: true,
+      });
+    } finally {
+      finish();
+    }
+    const final = await completed(worker, id);
+    expect(worker.sessionStore).toEqual({});
+    expect(await worker.send(ref.set(false))).toMatchObject({ status: 404 });
+    expect(success(await worker.send(card(final).state))).toEqual({
+      saved: true,
+    });
+  });
+
+  it("still translates and saves when the session checkpoint cannot be written", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const worker = createWorker({
+      failSessionStorage: () => true,
+      translate: async (input, context) => {
+        const article = fixtureArticle(input, context);
+        context.onPartial?.(article);
+        await pending;
+        return article;
+      },
+    });
+    const { id } = success<Job>(await worker.send(startMessage));
+    try {
+      const visible = success<Job>(
+        await worker.send({ type: "ww:job:get", id }),
+      );
+      success(await worker.send(card(visible).set(true)));
+    } finally {
+      finish();
+    }
+    expect(
+      success(await worker.send(card(await completed(worker, id)).state)),
+    ).toEqual({ saved: true });
+    expect(worker.translate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("local worker translation cache", () => {
+  const nextBatch = (previousJobId: string) => ({
+    ...startMessage,
+    previousJobId,
+    input: {
+      ...startMessage.input,
+      blocks: [{ id: "b2", markdown: "React schedules another render." }],
+    },
+  });
+
+  it("resumes reading after worker sleep and coalesces duplicate requests for the next batch", async () => {
+    const granted = ["https://api.deepseek.com/*"];
+    const worker = createWorker({ granted });
+    success(
+      await worker.send({ type: "ww:config:set", config: aiConfig }, uiSender),
+    );
+    const first = await startAndComplete(worker, {
+      ...startMessage,
+      translationMode: "ai",
+    });
+    const resumed = createWorker({
+      granted,
+      store: worker.store,
+      sessionStore: worker.sessionStore,
+    });
+    const next = { ...nextBatch(first.id), translationMode: "ai" };
+    const [a, b] = await Promise.all([resumed.send(next), resumed.send(next)]);
+    const id = success<Job>(a).id;
+    expect(id).not.toBe(first.id);
+    expect(success<Job>(b).id).toBe(id);
+    await completed(resumed, id);
+    expect(resumed.translate).toHaveBeenCalledTimes(1);
+    expect(worker.translate.mock.calls[0][1].continuation).toBe(false);
+    expect(resumed.translate.mock.calls[0][1].continuation).toBe(true);
+    expect(resumed.translate.mock.calls[0][0].blocks).toEqual(
+      next.input.blocks,
+    );
+  });
+
+  it.each(["blocks", "characters"])(
+    "starts a fresh cache entry after the exact %s limit",
+    async (limit) => {
+      const worker = createWorker();
+      const first = await startAndComplete(worker);
+      const remaining =
+        limit === "blocks"
+          ? Array.from({ length: 79 }, (_, i) => ({
+              id: `b${i + 1}`,
+              markdown: `Paragraph ${i}.`,
+            }))
+          : [
+              {
+                id: "b1",
+                markdown: "x".repeat(
+                  20_000 - startMessage.input.blocks[0].markdown.length,
+                ),
+              },
+            ];
+      const exact = {
+        ...nextBatch(first.id),
+        input: { ...startMessage.input, blocks: remaining },
+      };
+      const second = await startAndComplete(worker, exact);
+      const third = await startAndComplete(worker, nextBatch(second.id));
+      const cache = worker.store[cacheKey] as {
+        jobs: (Job & { readingGroupId?: string })[];
+      };
+      expect(
+        cache.jobs.find((job) => job.id === second.id)?.readingGroupId,
+      ).toBe(first.id);
+      expect(
+        cache.jobs.find((job) => job.id === third.id)?.readingGroupId,
+      ).toBe(third.id);
+    },
+  );
+
+  it("still enforces the 3 MiB byte limit within a group of small inputs", async () => {
+    const worker = createWorker({
+      translate: async (input, context) => ({
+        ...fixtureArticle(input, context),
+        sourceText: "x".repeat(1_600_000),
+      }),
+    });
+    const first = await startAndComplete(worker);
+    await startAndComplete(worker, nextBatch(first.id));
+    expect(
+      await worker.send({ type: "ww:job:get", id: first.id }),
+    ).toMatchObject({ ok: false, status: 404 });
+    expect(
+      new TextEncoder().encode(JSON.stringify(worker.store[cacheKey]))
+        .byteLength,
+    ).toBeLessThanOrEqual(3 * 1024 * 1024);
+  });
+
+  it("stops automatic batches after changing the AI model, key or destination", async () => {
+    const worker = createWorker({
+      granted: ["https://api.deepseek.com/*", "https://api.openai.com/*"],
+    });
+    success(
+      await worker.send({ type: "ww:config:set", config: aiConfig }, uiSender),
+    );
+    const first = await startAndComplete(worker, {
+      ...startMessage,
+      translationMode: "ai",
+    });
+    const next = { ...nextBatch(first.id), translationMode: "ai" };
+    for (const config of [
+      { ...aiConfig, aiModel: "fixture-model-b" },
+      { ...aiConfig, aiApiKey: "replacement-key" },
+      {
+        ...aiConfig,
+        aiProvider: "openai",
+        aiBaseUrl: "https://api.openai.com/v1",
+        aiApiKey: "openai-fixture",
+      },
+    ]) {
+      success(await worker.send({ type: "ww:config:set", config }, uiSender));
+      expect(await worker.send(next)).toMatchObject({
+        ok: false,
+        status: 409,
+        error: expect.stringContaining("重新识别正文"),
+      });
+    }
+    expect(worker.translate).toHaveBeenCalledTimes(1);
+    expect(worker.discoverModels).not.toHaveBeenCalled();
+    expect(worker.fetch).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed, other-page and cleared reading checkpoints before starting a batch", async () => {
+    const worker = createWorker();
+    const first = await startAndComplete(worker);
+    const next = nextBatch(first.id);
+    const other = otherPage();
+    expect(await worker.send(nextBatch(""))).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+    expect(
+      await worker.send(
+        { ...next, input: { ...next.input, sourceUrl: other.url } },
+        other,
+      ),
+    ).toMatchObject({ ok: false, status: 403 });
+    success(await worker.send({ type: "ww:cache:clear" }, uiSender));
+    expect(await worker.send(next)).toMatchObject({ ok: false, status: 404 });
+    expect(worker.translate).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not skip over a running or failed batch when continuing to read", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const worker = createWorker({
+      translate: async () => {
+        await pending;
+        throw new Error("Translation failed");
+      },
+    });
+    const { id } = success<Job>(await worker.send(startMessage));
+    expect(await worker.send(nextBatch(id))).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+    finish();
+    await vi.waitFor(async () =>
+      expect(
+        success<Job>(await worker.send({ type: "ww:job:get", id })).status,
+      ).toBe("failed"),
+    );
+    expect(await worker.send(nextBatch(id))).toMatchObject({
+      ok: false,
+      status: 409,
+    });
+    expect(worker.translate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    "google-free-v5-inline-vocabulary-only",
+    "google-free-v6-professional-terms",
+    "google-free-v7-prose-escapes",
+  ])(
+    "does not reuse a completed translation from old policy %s after updating",
+    async (signature) => {
+      const worker = createWorker();
+      const job = success<Job>(await worker.send(startMessage));
+      await completed(worker, job.id);
+      const cached = worker.store[cacheKey] as {
+        jobs: (Job & { providerSignature: string; fingerprint: string })[];
+      };
+      const old = cached.jobs[0];
+      old.providerSignature = signature;
+      const bytes = await webcrypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(
+          JSON.stringify({
+            signature: old.providerSignature,
+            sourceUrl: startMessage.input.sourceUrl,
+            title: startMessage.input.title,
+            blocks: startMessage.input.blocks,
+            retention: startMessage.retention,
+          }),
+        ),
+      );
+      old.fingerprint = Buffer.from(bytes).toString("hex");
+      const updated = createWorker({ store: worker.store });
+      const next = success<Job>(await updated.send(startMessage));
+      expect(next.id).not.toBe(job.id);
+      await completed(updated, next.id);
+      expect(updated.translate).toHaveBeenCalledTimes(1);
+      expect(success<Job>(await updated.send(startMessage)).id).toBe(next.id);
+      expect(updated.translate).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("responds immediately, coalesces concurrent starts and reuses completed work after restart", async () => {
     let finish!: () => void;
@@ -1341,6 +2455,187 @@ describe("local worker translation cache", () => {
     ).toMatchObject({ ok: true });
     await completed(worker, job.id);
     expect(worker.translate).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries only missing AI rows across restarts and preserves linked translations, order and card IDs", async () => {
+    // Real parser, chunker, citations and AI validation. Each row is large
+    // enough to be its own request. b1 fails *after* b0 and b2 were accepted.
+    const terms = ["mental model", "critical thinking", "agentic workflows"];
+    const meanings = ["心智模型", "批判性思维", "智能体工作流"];
+    const blocks = terms.map((term, i) => ({
+      id: "b" + i,
+      markdown:
+        `This report explains ${term} in detail. ` +
+        (i === 2 ? "" : `[Read more](https://reference.invalid/${i}) `) +
+        "Check each answer carefully before making a decision. ".repeat(32),
+    }));
+    const requests: string[][] = [];
+    let fail = true;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const provider: typeof fetch = async (_, init) => {
+      const { messages } = JSON.parse(String(init?.body));
+      const rows: { id: string }[] = JSON.parse(messages[1].content).blocks;
+      requests.push(rows.map((r) => r.id));
+      if (fail && rows.some((r) => r.id === "b1")) {
+        await held;
+        return Response.json({}, { status: 401 });
+      }
+      // Omit both link markers for each linked row, exercising the internal
+      // automatic single-row recovery on both sides of an explicit retry.
+      const paragraphs = rows.map(({ id }) => {
+        const index = Number(id.slice(1));
+        const chinese =
+          "这份报告详细介绍了" + meanings[index] + "。请仔细核对所有答案。";
+        return {
+          id,
+          chinese,
+          candidates: [
+            {
+              text: terms[index],
+              lemma: terms[index],
+              anchor: meanings[index],
+              sentence: `wws_${id}_0`,
+              category: "technical",
+              partOfSpeech: "noun",
+              explanation: "本段中的技术概念。",
+              exampleTranslation: chinese,
+            },
+          ],
+        };
+      });
+      return Response.json({
+        choices: [
+          {
+            finish_reason: "stop",
+            message: {
+              content: JSON.stringify({ title: "示例", paragraphs }),
+            },
+          },
+        ],
+      });
+    };
+    const options = {
+      granted: ["https://api.deepseek.com/*"],
+      translate: (input: ArticleInput, context: TranslationContext) =>
+        translateArticle(
+          input,
+          context as Parameters<typeof translateArticle>[1],
+          provider,
+        ),
+    };
+    const worker = createWorker({
+      ...options,
+      store: { [configKey]: aiConfig },
+    });
+    const { id } = success<Job>(
+      await worker.send({
+        ...startMessage,
+        translationMode: "ai",
+        input: { ...startMessage.input, blocks },
+      }),
+    );
+    const get = { type: "ww:job:get", id };
+    try {
+      await vi.waitFor(async () => {
+        const pending = success<Job>(await worker.send(get));
+        expect(
+          pending.article?.version?.paragraphs.map((p) => p.sourceId),
+        ).toEqual(["b0", "b2"]);
+      });
+    } finally {
+      release();
+    }
+    await vi.waitFor(async () =>
+      expect(success<Job>(await worker.send(get)).status).toBe("failed"),
+    );
+    const prior = success<Job>(await worker.send(get)).article!;
+    expect(prior).toMatchObject({ parallelSourceIds: ["b0"] });
+    expect(prior.version!.occurrences.map((o) => o.form)).toEqual([
+      terms[0],
+      terms[2],
+    ]);
+    requests.length = 0;
+    const retry = { type: "ww:job:retry", id };
+    success(await worker.send(retry));
+    await vi.waitFor(async () =>
+      expect(success<Job>(await worker.send(get))).toMatchObject({
+        status: "failed",
+        article: prior,
+      }),
+    );
+    expect(requests).toEqual([["b1"]]);
+    fail = false;
+    requests.length = 0;
+    const restarted = createWorker({
+      ...options,
+      store: structuredClone(worker.store),
+      sessionStore: structuredClone(worker.sessionStore),
+    });
+    expect(await restarted.send(retry, otherPage())).toMatchObject({
+      status: 403,
+    });
+    expect(requests).toEqual([]);
+    await Promise.all([
+      restarted.send({
+        ...retry,
+        completedSourceIds: ["b1"],
+        input: { blocks: [] },
+      }),
+      restarted.send(retry),
+    ]);
+    const article = (await completed(restarted, id)).article!;
+    expect(requests).toEqual([["b1"], ["b1"]]);
+    expect(article.sourceBlocks).toEqual(prior.sourceBlocks);
+    expect(article).toMatchObject({ parallelSourceIds: ["b0", "b1"] });
+    const { paragraphs, occurrences, coverage } = article.version!;
+    expect(paragraphs.map((p) => p.id)).toEqual(
+      blocks.map((_, i) => `${id}-p${i}`),
+    );
+    expect([paragraphs[0], paragraphs[2]]).toEqual(prior.version!.paragraphs);
+    expect(occurrences.map((o) => o.form)).toEqual(terms);
+    expect(coverage.newWords).toEqual(terms);
+    expect([occurrences[0], occurrences[2]]).toEqual(
+      prior.version!.occurrences,
+    );
+    const segments = paragraphs.flatMap((p) =>
+      p.segments.filter((s) => s.type === "term"),
+    );
+    expect(new Set(segments.map((s) => s.termId)).size).toBe(3);
+    expect(new Set(occurrences.map((o) => o.id)).size).toBe(3);
+    segments.forEach((s, i) =>
+      expect(s).toMatchObject({ occurrenceId: occurrences[i].id }),
+    );
+  });
+
+  it("persists an already complete AI result on retry without buying another translation", async () => {
+    let quotaExceeded = false;
+    const worker = createWorker({
+      store: { [configKey]: aiConfig },
+      granted: ["https://api.deepseek.com/*"],
+      failStorage: () => quotaExceeded,
+      translate: async (input, context) => {
+        const verified = fixtureArticle(input, context);
+        context.onPartial?.(verified);
+        quotaExceeded = true;
+        return verified;
+      },
+    });
+    const { id } = success<Job>(
+      await worker.send({ ...startMessage, translationMode: "ai" }),
+    );
+    const get = { type: "ww:job:get", id };
+    await vi.waitFor(async () =>
+      expect(success<Job>(await worker.send(get)).status).toBe("failed"),
+    );
+    const verified = success<Job>(await worker.send(get)).article!;
+    quotaExceeded = false;
+    success(await worker.send({ type: "ww:job:retry", id }));
+    expect((await completed(worker, id)).article).toEqual(verified);
+    expect(worker.translate).toHaveBeenCalledOnce();
+    expect(worker.fetch).not.toHaveBeenCalled();
   });
 
   it("isolates mode/provider/model/key/retention caches and rejects retry with changed provider settings", async () => {

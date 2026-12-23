@@ -4,6 +4,7 @@ import type { TargetLanguage } from "./languages";
 // Small, hand-maintained alignment lexicon, not a stemmer or a translation
 // service. Only an exact source form AND an unambiguous translated span qualify.
 // Noun capitalization and umlauts are preserved in the actual source form.
+// A fourth column shares the lemma when an inflection needs its own glosses.
 const entries = [
   [
     "künstliche Intelligenz|künstlichen Intelligenz",
@@ -31,12 +32,48 @@ const entries = [
     "critical thinking",
   ],
   ["Datenschutz", "数据保护|隐私保护", "data protection|privacy"],
+  [
+    "Datenschutzrichtlinie",
+    "隐私政策|数据保护政策",
+    "privacy policy|data protection policy",
+  ],
+  [
+    "Datenschutzrichtlinien",
+    "隐私政策|数据保护政策",
+    "privacy policies|data protection policies",
+    "Datenschutzrichtlinie",
+  ],
+  [
+    "Datenschutzerklärung",
+    "隐私声明|数据保护声明",
+    "privacy notice|privacy statement",
+  ],
+  [
+    "Datenschutzerklärungen",
+    "隐私声明|数据保护声明",
+    "privacy notices|privacy statements",
+    "Datenschutzerklärung",
+  ],
   ["Datensicherheit", "数据安全", "data security"],
   ["Datenbank|Datenbanken", "数据库", "database|databases"],
   ["Datenverarbeitung", "数据处理", "data processing"],
   ["Datenanalyse", "数据分析", "data analysis"],
   ["Schnittstelle|Schnittstellen", "接口", "interface|interfaces"],
   ["Quellcode|Quellcodes", "源代码", "source code"],
+  ["Dokumentation|Dokumentationen", "文档", "documentation"],
+  ["Anleitung", "指南|说明书", "guide|instructions|manual"],
+  ["Anleitungen", "指南|说明书", "guides|instructions|manuals", "Anleitung"],
+  [
+    "Bedienungsanleitung",
+    "使用说明书|操作指南",
+    "user manual|operating instructions",
+  ],
+  [
+    "Bedienungsanleitungen",
+    "使用说明书|操作指南",
+    "user manuals|operating instructions",
+    "Bedienungsanleitung",
+  ],
   ["Verschlüsselung", "加密", "encryption"],
   ["Authentifizierung", "身份验证|认证", "authentication"],
   [
@@ -116,6 +153,15 @@ const entries = [
   ["Verhandlung|Verhandlungen", "谈判", "negotiation|negotiations"],
   ["Vereinbarung|Vereinbarungen", "协议|约定", "agreement|agreements"],
   ["Frist|Fristen", "截止日期|期限", "deadline|deadlines"],
+  ["Lieferzeit", "交货时间|交付时间|配送时间|送达时间", "delivery time"],
+  [
+    "Lieferzeiten",
+    "交货时间|交付时间|配送时间|送达时间",
+    "delivery times",
+    "Lieferzeit",
+  ],
+  ["Freigabe", "批准|核准", "approval"],
+  ["Freigaben", "批准|核准", "approvals", "Freigabe"],
   [
     "Genehmigung|Genehmigungen",
     "批准|许可",
@@ -133,6 +179,26 @@ const entries = [
   ["Wissenschaft", "科学", "science"],
   ["Technologie|Technologien", "技术", "technology|technologies"],
   ["Algorithmus|Algorithmen", "算法", "algorithm|algorithms"],
+  ["Aufstellung", "阵容", "lineup|line-up"],
+  ["Aufstellungen", "阵容", "lineups|line-ups", "Aufstellung"],
+  ["Startaufstellung", "首发阵容", "starting lineup|starting line-up"],
+  [
+    "Startaufstellungen",
+    "首发阵容",
+    "starting lineups|starting line-ups",
+    "Startaufstellung",
+  ],
+  ["Torwart", "守门员|门将", "goalkeeper|goalie"],
+  ["Elfmeter", "点球", "penalty kick|penalty kicks|penalty|penalties"],
+  ["Elfmeters", "点球", "penalty kick|penalty", "Elfmeter"],
+  ["Elfmetern", "点球", "penalty kicks|penalties", "Elfmeter"],
+  ["Gift|Gifts|Giftes", "毒药|毒物", "poison"],
+  ["Gifte|Giften", "毒药|毒物", "poisons", "Gift"],
+  ["Patient", "患者|病人", "patient"],
+  // Weak masculine noun: "dem Patienten" is singular, "den Patienten" can be plural.
+  ["Patienten", "患者|病人", "patients|patient", "Patient"],
+  ["Patientin", "患者|病人", "patient"],
+  ["Patientinnen", "患者|病人", "patients", "Patientin"],
   [
     "berücksichtigen|berücksichtigt",
     "考虑|顾及",
@@ -204,35 +270,37 @@ export function keepGermanExpression(form: string, sentence: string) {
   ).test(sentence);
 }
 export function germanExpressions(text: string, target: TargetLanguage) {
-  return entries.flatMap(([forms, zh, en]) => {
+  return entries.flatMap(([forms, zh, en, lemma]) => {
+    const partOfSpeech: Term["partOfSpeech"] = forms.includes(" ")
+      ? "phrase"
+      : /^[A-ZÄÖÜ]/.test(forms)
+        ? "noun"
+        : "other";
     const pattern = forms
       .split("|")
       .map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
       .join("|");
+    const technical =
+      /(?:daten|schnitt|code|verschlüssel|authent|nebenläufig|fehler|neuron|intelligenz|lernen|skalier|algorithm|benutzer)/i.test(
+        forms,
+      );
     return [
       ...text.matchAll(
         new RegExp(
-          `(?<![\\p{L}\\p{N}_'’‐‑-])(?:${pattern})(?![\\p{L}\\p{N}_'’‐‑-])`,
+          `(?<![\\p{L}\\p{M}\\p{N}_'’‐‑-])(?:${pattern})(?![\\p{L}\\p{M}\\p{N}_'’‐‑-])`,
           "giu",
         ),
       ),
-    ].map((match) => ({
-      match,
-      lemma: forms.split("|")[0],
-      meanings: (target === "en" ? en : zh).split("|"),
-      partOfSpeech: (forms.includes(" ")
-        ? "phrase"
-        : /^[A-ZÄÖÜ]/.test(forms)
-          ? "noun"
-          : "other") as Term["partOfSpeech"],
-      category: "general" as Term["category"],
-      score:
-        /(?:daten|schnitt|code|verschlüssel|authent|nebenläufig|fehler|neuron|intelligenz|lernen|skalier|algorithm|benutzer)/i.test(
-          forms,
-        )
-          ? 100
-          : 55,
-    }));
+    ]
+      .filter((match) => partOfSpeech !== "noun" || /^[A-ZÄÖÜ]/.test(match[0]))
+      .map((match) => ({
+        match,
+        lemma: lemma ?? forms.split("|")[0],
+        meanings: (target === "en" ? en : zh).split("|"),
+        partOfSpeech,
+        category: (technical ? "technical" : "general") as Term["category"],
+        score: technical ? 100 : 55,
+      }));
   });
 }
 

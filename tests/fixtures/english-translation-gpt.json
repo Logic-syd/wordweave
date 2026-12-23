@@ -1,0 +1,34 @@
+{
+  "source": "Automated regression tests help engineers catch unexpected changes before a new release reaches users. A phased rollout limits the impact of a problem and gives the team time to respond.",
+  "draft": {
+    "title": "自动化回归测试与分阶段发布",
+    "paragraphs": [
+      {
+        "id": "b0",
+        "chinese": "自动化回归测试帮助工程师在新版本发布给用户之前发现意外的变化。分阶段发布可以限制问题的影响，并为团队争取响应时间。",
+        "candidates": [
+          {
+            "text": "Automated regression tests",
+            "anchor": "自动化回归测试",
+            "sentence": "wws_b0_0",
+            "lemma": "Automated regression tests",
+            "partOfSpeech": "noun",
+            "category": "technical",
+            "explanation": "自动进行的回归测试，用于检查软件更新是否引入了新的错误。",
+            "exampleTranslation": "自动化回归测试帮助工程师在新版本发布给用户之前发现意外的变化。"
+          },
+          {
+            "text": "phased rollout",
+            "anchor": "分阶段发布",
+            "sentence": "wws_b0_1",
+            "lemma": "phased rollout",
+            "partOfSpeech": "noun",
+            "category": "technical",
+            "explanation": "逐步开放新功能或版本的发布策略。",
+            "exampleTranslation": "分阶段发布可以限制问题的影响，并为团队争取响应时间。"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,237 @@
+{
+  "name": "Wordweave · L1 翻译回归分流演练",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b3fea549-d197-48a3-a0e8-2a212b9b3242",
+      "name": "手动演练",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 内置两次 L1 回放的精简数据。改为 true 可模拟新增漏选。\nconst simulateMiss = false;\nconst previous = {\"schema\":1,\"kind\":\"fixture\",\"suite\":\"adc5f1017c7a2332\",\"version\":\"1.4.14\",\"retention\":\"medium\",\"passed\":true,\"groups\":[{\"provider\":\"openai\",\"direction\":\"英译中\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"openai\",\"direction\":\"德译中\",\"total\":6,\"targets\":4,\"hits\":4,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"openai\",\"direction\":\"德译英\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"deepseek\",\"direction\":\"英译中\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"deepseek\",\"direction\":\"德译中\",\"total\":6,\"targets\":4,\"hits\":4,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"deepseek\",\"direction\":\"德译英\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"google\",\"direction\":\"英译中\",\"total\":6,\"targets\":5,\"hits\":2,\"missed\":[\"E1\",\"E4\",\"E5\"],\"failed\":[],\"requestError\":false},{\"provider\":\"google\",\"direction\":\"德译中\",\"total\":6,\"targets\":4,\"hits\":0,\"missed\":[\"C1\",\"C2\",\"C5\",\"C6\"],\"failed\":[],\"requestError\":false},{\"provider\":\"google\",\"direction\":\"德译英\",\"total\":6,\"targets\":5,\"hits\":0,\"missed\":[\"G1\",\"G2\",\"G4\",\"G5\",\"G6\"],\"failed\":[],\"requestError\":false}]};\nconst current = {\"schema\":1,\"kind\":\"fixture\",\"suite\":\"adc5f1017c7a2332\",\"version\":\"1.4.15\",\"retention\":\"medium\",\"passed\":true,\"groups\":[{\"provider\":\"openai\",\"direction\":\"英译中\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"openai\",\"direction\":\"德译中\",\"total\":6,\"targets\":4,\"hits\":4,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"openai\",\"direction\":\"德译英\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"deepseek\",\"direction\":\"英译中\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"deepseek\",\"direction\":\"德译中\",\"total\":6,\"targets\":4,\"hits\":4,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"deepseek\",\"direction\":\"德译英\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"google\",\"direction\":\"英译中\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"google\",\"direction\":\"德译中\",\"total\":6,\"targets\":4,\"hits\":4,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"google\",\"direction\":\"德译英\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false}]};\nif (simulateMiss) {\n  const group = current.groups.find(g => g.provider === 'google' && g.direction === '英译中');\n  group.hits--; group.missed.push('E2');\n}\nreturn [{json: {previous, current}}];"
+      },
+      "id": "885f5cc9-def9-4f13-a26d-5b17d17abc1f",
+      "name": "两版离线摘要",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Input: one item with two offline summary.json objects, previous and current.\nconst { previous, current } = $input.first().json;\nconst result = (status, subject, lines) => [{\n  json: {\n    status,\n    subject: \"Wordweave L1 · \" + subject,\n    text: lines.join(\"\\n\"),\n    urgent: status === \"blocked\" || status === \"invalid\",\n    needsReview: status === \"review\"\n  }\n}];\n\nconst key = (g) => g.provider + \" · \" + g.direction;\nconst count = n => Number.isSafeInteger(n) && n >= 0;\nconst ids = a => Array.isArray(a) && a.every(id => /^[A-Z][0-9]+$/.test(id)) && new Set(a).size === a.length;\nfunction valid(m) {\n  return m?.schema === 1 && m.kind === \"fixture\" &&\n    /^[a-f0-9]{16}$/.test(m.suite) && /^\\d+(\\.\\d+){2,3}$/.test(m.version) &&\n    m.retention === \"medium\" && typeof m.passed === \"boolean\" &&\n    Array.isArray(m.groups) && m.groups.length === 9 &&\n    m.groups.every(g => g && [\"openai\",\"deepseek\",\"google\"].includes(g.provider) &&\n      [\"英译中\",\"德译中\",\"德译英\"].includes(g.direction) &&\n      count(g.total) && g.total > 0 && count(g.targets) && g.targets <= g.total &&\n      count(g.hits) && ids(g.missed) && ids(g.failed) &&\n      g.hits + g.missed.length <= g.targets &&\n      g.hits + g.missed.length + g.failed.length >= g.targets &&\n      typeof g.requestError === \"boolean\") &&\n    new Set(m.groups.map(key)).size === m.groups.length;\n}\n\nif (!valid(current))\n  return result(\"invalid\", \"检查本次摘要\", [\"缺少完整的离线评测数据，请查看 Actions 日志。\"]);\nconst failures = current.groups.filter(g => g.failed.length || g.requestError);\nif (!current.passed || failures.length)\n  return result(\"blocked\", current.version + \" 硬性检查失败\", [\n    \"请查看 L1 详细报告，检查未通过的段落或请求次数。\",\n    ...failures.map(g => [key(g), ...g.failed, g.requestError ? \"请求异常\" : \"\"].join(\" \").trim())\n  ]);\n\nif (!valid(previous) || !previous.passed || previous.suite !== current.suite ||\n    previous.groups.some(g => g.failed.length || g.requestError))\n  return result(\"review\", \"需要确认基线\", [\"请选择相同题库、通过硬性检查的版本作为基线。\"]);\nconst changes = [], misses = [];\nfor (const g of current.groups) {\n  const b = previous.groups.find(other => key(other) === key(g));\n  if (!b || b.targets !== g.targets || b.total !== g.total)\n    return result(\"review\", \"分组不可比\", [\"请检查题库、方向和样本量。\"]);\n  const lost = g.missed.filter(id => !b.missed.includes(id));\n  if (lost.length) misses.push(key(g) + \" 新漏选 \" + lost.join(\"、\"));\n  if (lost.length || g.hits !== b.hits)\n    changes.push(key(g) + \" \" + b.hits + \"/\" + b.targets + \" → \" + g.hits + \"/\" + g.targets);\n}\nreturn result(misses.length ? \"review\" : \"ok\",\n  current.version + (misses.length ? \" 有新增漏选\" : \" 无新增异常\"),\n  [\"离线题库 \" + current.suite + \" · \" + previous.version + \" → \" + current.version,\n   ...misses, ...changes,\n   \"固定回包仅用于验证插件处理，不代表线上模型翻译效果。\"]);\n"
+      },
+      "id": "210e7347-bc3b-4450-b9c7-b5af9cabd9c5",
+      "name": "按题号和方向对比",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ed37cc0f-3b1d-472c-9ba4-9d8962d12f8b",
+              "leftValue": "={{ $json.urgent }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "81131dde-e1c2-48a8-8670-5bc5b5a01809",
+      "name": "检查失败或摘要缺失",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6591e6bc-e59c-40e3-9eb6-09997f58f543",
+              "leftValue": "={{ $json.needsReview }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1fbf0541-537d-4209-959d-e670b5fbc284",
+      "name": "需要人工复核",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        320
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "993324f6-0181-4342-b12e-203a06d1df12",
+      "name": "立即提醒预览",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        40
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "41a31024-901a-43c5-8a3e-ace0400afa66",
+      "name": "加入复核清单预览",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c5a330de-4e7b-41c0-ac2a-4126a424c8dc",
+      "name": "无需提醒",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "width": 650,
+        "height": 225,
+        "color": 5,
+        "content": "## Wordweave · L1 翻译回归演练\n点击 Execute Workflow，查看终点的 subject 与 text。\n\n将「两版离线摘要」中的 simulateMiss 改为 true 可演练新增漏选 E2。\n\n本模板仅演示分流。无需授权，无外部请求或邮件。后续可以替换数据源，输入 previous 和 current 两份离线 summary.json。"
+      },
+      "id": "a0adbf1d-2fa1-4183-8609-4889e5b45e00",
+      "name": "如何试用",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -180
+      ]
+    }
+  ],
+  "connections": {
+    "手动演练": {
+      "main": [
+        [
+          {
+            "node": "两版离线摘要",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "两版离线摘要": {
+      "main": [
+        [
+          {
+            "node": "按题号和方向对比",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "按题号和方向对比": {
+      "main": [
+        [
+          {
+            "node": "检查失败或摘要缺失",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "检查失败或摘要缺失": {
+      "main": [
+        [
+          {
+            "node": "立即提醒预览",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "需要人工复核",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "需要人工复核": {
+      "main": [
+        [
+          {
+            "node": "加入复核清单预览",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "无需提醒",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

@@ -617,9 +617,12 @@ try {
   });
 
   await check("German source and both targets persist without permission or model calls", async () => {
-    const { page, errors, externalRequests } = await fixture("/popup.html");
+    const { page, errors, externalRequests } = await fixture("/popup.html", { viewport: { width: 370, height: 600 }, deviceScaleFactor: 2 });
     await expect(page.locator("#source-language")).toHaveValue("en");
+    await expect(page.locator("#source-language option")).toHaveText(["English", "Deutsch"]);
+    await expect(page.locator("#target-language option")).toHaveText(["简体中文", "English"]);
     await expect(page.locator('#target-language option[value="en"]')).toBeDisabled();
+    await page.screenshot({ path: join(screenshots, "popup-english-chinese.png"), fullPage: true, animations: "disabled" });
     await page.locator("#source-language").selectOption("de");
     await expect(page.locator('label[for="retention"]')).toHaveText("德语保留密度");
     await page.locator("#target-language").selectOption("en");
@@ -690,6 +693,8 @@ try {
     await page.locator("[data-mode-choice=light]").check();
     await expect(root).toHaveAttribute("data-ww-scheme", "light");
     await expect(root).toHaveCSS("color-scheme", "light");
+    await expect(page.locator("#appearance-status")).toBeHidden();
+    await page.screenshot({ path: join(screenshots, "appearance-picker-light.png"), animations: "disabled" });
     await page.locator("[data-mode-choice=dark]").check();
     await page.emulateMedia({ colorScheme: "light" });
     await expect(root).toHaveAttribute("data-ww-scheme", "dark");
@@ -720,15 +725,20 @@ try {
       // Simulate delayed local storage events and responses arriving out of order.
       window.__extensionStorageListeners.clear();
       const send = chrome.runtime.sendMessage;
+      const responses = [];
       chrome.runtime.sendMessage = async (message) => {
-        const reply = await send(message);
-        if (message.patch?.theme) await new Promise(resolve => setTimeout(resolve, 70));
-        return reply;
+        const response = send(message).then(async (reply) => {
+          if (message.patch?.theme) await new Promise(resolve => setTimeout(resolve, 70));
+          return reply;
+        });
+        responses.push(response);
+        return response;
       };
       document.querySelector("[data-theme-choice=pine]").click();
       document.querySelector("[data-mode-choice=dark]").click();
+      return Promise.all(responses);
     });
-    await expect(page.locator("#appearance-status")).toHaveText("已保存");
+    await expect(page.locator("#appearance-status")).toBeHidden();
     await expect(page.locator("html")).toHaveAttribute("data-ww-theme", "pine");
     await expect(page.locator("html")).toHaveAttribute("data-ww-scheme", "dark");
     for (const file of ["privacy.html", "usage.html"]) {
@@ -776,6 +786,7 @@ try {
     await expect(page.locator("html")).toHaveAttribute("data-ww-theme", "pine");
     await page.evaluate(() => { window.__extensionUIFixture.failAppearanceSave = true; });
     await page.locator("[data-theme-choice=mist]").click();
+    await expect(page.locator("#appearance-status")).toBeVisible();
     await expect(page.locator("#appearance-status")).toContainText("外观保存失败");
     await expect(page.locator("[data-theme-choice=pine]")).toBeChecked();
     await expect(page.locator("html")).toHaveAttribute("data-ww-theme", "pine");
@@ -784,7 +795,7 @@ try {
     assert.ok(!JSON.stringify([state.messages, state.responses]).includes(config.aiApiKey));
     await page.evaluate(() => { window.__extensionUIFixture.failAppearanceSave = false; });
     await page.locator("[data-theme-choice=mist]").check();
-    await expect(page.locator("#appearance-status")).toHaveText("已保存");
+    await expect(page.locator("#appearance-status")).toBeHidden();
     await expect(page.locator("html")).toHaveAttribute("data-ww-theme", "mist");
     await page.locator("#appearance-close").click();
     await expect(page.locator("#key-state")).toContainText("Key 已配置");
@@ -1043,20 +1054,26 @@ try {
     for (const grantPermission of [true, false]) {
       const { page, errors } = await fixture("/popup.html", { grantPermission });
       await expect(page.locator("#mode-badge")).toHaveText("免费翻译");
-      await page.locator("#floating-enabled").check();
+      // A refused permission can revert the switch before Playwright's
+      // check() verifies the transient checked state. Assert the settled UI.
+      const toggle = page.locator("#floating-enabled");
+      await expect(toggle).not.toBeChecked();
+      await toggle.click();
       await expect(page.locator("#status")).toContainText(grantPermission ? "已开启" : "未开启");
+      await expect(toggle).toBeChecked({ checked: grantPermission });
       const state = await page.evaluate(() => window.__extensionUIFixture);
       assert.equal(state.launcherEnabled, grantPermission);
       assert.equal(state.messages.filter(m => m.type === "ww:launcher:prepare").length, 1);
       assert.equal(state.messages.filter(m => m.type === "ww:launcher:permission")[0].granted, grantPermission);
       assert.equal(state.injectedScripts.length, 0, "The popup must let the worker inject after permission");
-      assert.equal(await page.locator("#floating-enabled").isChecked(), grantPermission);
+      assert.equal(state.permissionRequests.length, 1);
       assert.deepEqual(state.permissionRequests[0].origins, ["https://*/*"]);
       assert.ok(state.permissionRequests[0].gestureTurn && state.permissionRequests[0].userActivation);
       assert.equal(state.tabMessages.filter(({ message }) => message.type === "ww:open").length, 0);
       if (grantPermission) {
-        await page.locator("#floating-enabled").uncheck();
+        await toggle.click();
         await expect(page.locator("#status")).toContainText("已关闭");
+        await expect(toggle).not.toBeChecked();
       }
       assert.deepEqual(errors, []);
     }
