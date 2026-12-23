@@ -2,6 +2,7 @@
 // are written to the public tracker. Never quote a job's output or title.
 const titles = {
   "term-id": "翻译分块因词条 ID 格式不合规而重复生成",
+  "publication-partial": "检查时仅发布一篇（1/2）",
   "publication-missing": "定时发布延迟，检查时当天文章仍缺失",
   integrity: "公开文章与清单校验失败",
   health: "无法完成公开文章检查",
@@ -19,6 +20,8 @@ const titles = {
 export function classify(run, job, logs) {
   if ([run.conclusion, job?.conclusion].includes("timed_out")) return "timeout";
   if (run.path.endsWith("daily-reading-health.yml")) {
+    if (logs.includes("Partial publication (1/2)"))
+      return "publication-partial";
     if (logs.includes("has not been published")) return "publication-missing";
     if (
       /checksum|does not match the manifest|incomplete or has a different date/i.test(
