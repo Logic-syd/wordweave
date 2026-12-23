@@ -38,7 +38,12 @@ let worker, browser, context, providerServer, fixtureServer, temporary;
 let providerUrl, fixtureUrl, backgroundCode, storageFile;
 let googleMode = "valid", aiMode = "valid";
 let launcherPage, launcherGranted = false, permissionPromptCalls = 0;
+let launcherInjections = 0;
 const aiGrantedOrigins = new Set();
+const hasHostAccess = ({ origins }) => origins.every((origin) =>
+  ["https://translate.googleapis.com/*", "http://127.0.0.1/*"].includes(origin) ||
+  aiGrantedOrigins.has(origin) || (launcherGranted && origin.startsWith("https://")),
+);
 let googleRequests = 0, aiRequests = 0, modelsRequests = 0;
 const uiSender = { id: extensionId, url: `${extensionUrl}options.html` };
 const pageSender = (url) => ({ id: extensionId, url, frameId: 0, tab: { id: 7, url } });
@@ -128,6 +133,7 @@ function createWorker() {
     grantPageAccess() { launcherGranted = true; permissionsAdded.forEach(fn => fn({ origins: ["https://*/*"] })); },
     revokePageAccess() { launcherGranted = false; permissionsRemoved.forEach(fn => fn({ origins: ["https://*/*"] })); },
     grantAiAccess(origin) { aiGrantedOrigins.add(origin); permissionsAdded.forEach(fn => fn({ origins: [origin] })); },
+    revokeAiAccess(origin) { aiGrantedOrigins.delete(origin); permissionsRemoved.forEach(fn => fn({ origins: [origin] })); },
     send(message, sender = uiSender) {
       return new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error(`Worker message timed out: ${message.type}`)), 12000);
@@ -166,7 +172,7 @@ function createWorker() {
     permissions: {
       onAdded: { addListener(listener) { permissionsAdded.push(listener); } },
       onRemoved: { addListener(listener) { permissionsRemoved.push(listener); } },
-      contains: async ({ origins }) => origins.every((origin) => ["https://translate.googleapis.com/*", "http://127.0.0.1/*"].includes(origin) || aiGrantedOrigins.has(origin) || (launcherGranted && origin.startsWith("https://"))),
+      contains: async (options) => hasHostAccess(options),
       remove: async () => true,
     },
     scripting: {
@@ -174,6 +180,7 @@ function createWorker() {
       registerContentScripts: async (scripts) => { registeredScripts.push(...scripts); },
       unregisterContentScripts: async () => { registeredScripts = []; },
       executeScript: async ({ target, files }) => {
+        launcherInjections++;
         assert.equal(target.tabId, 7); assert.deepEqual(Array.from(files), ["content.js"]);
         assert.ok(launcherPage);
         await launcherPage.addScriptTag({ path: path.join(root, "extension/dist/content.js") });
@@ -331,6 +338,33 @@ try {
   assert.equal(await card.getByRole("button", { name: /收藏|想学|认识/ }).count(), 0);
   await expect(card.getByRole("button", { name: "朗读", exact: true })).toBeVisible();
   await page.screenshot({ path: path.join(results, "desktop-word-card.png"), fullPage: true });
+  launcherPage = page;
+  const host = page.locator("[data-wordweave-ui]");
+  const originalTerm = await term.first().elementHandle();
+  const readingState = () => page.evaluate(() => ({
+    top: scrollY, root: document.documentElement.getAttribute("style"),
+    article: document.querySelector("article").innerHTML,
+  }));
+  const beforeTheme = await readingState();
+  const beforeRequests = providerRequests.length;
+  const initialUnderline = await term.first().evaluate(node => getComputedStyle(node).borderBottomColor);
+  await sendData({ type: "ww:appearance:set", patch: { theme: "pine", mode: "dark" } });
+  await expect(host).toHaveAttribute("data-ww-theme", "pine");
+  await expect(host).toHaveAttribute("data-ww-scheme", "dark");
+  await expect(card).toBeVisible();
+  await expect(card).toHaveCSS("background-color", "rgb(36, 37, 44)");
+  assert.notEqual(await term.first().evaluate(node => getComputedStyle(node).borderBottomColor), initialUnderline);
+  assert.equal(await originalTerm.evaluate(node => node.isConnected), true);
+  assert.deepEqual(await readingState(), beforeTheme);
+  await sendData({ type: "ww:appearance:set", patch: { theme: "sakura", mode: "system" } });
+  await expect(host).toHaveAttribute("data-ww-scheme", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(host).toHaveAttribute("data-ww-scheme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(host).toHaveAttribute("data-ww-scheme", "light");
+  assert.equal(providerRequests.length, beforeRequests);
+  launcherPage = undefined;
+  report("Changing appearance updates the open card and translated terms in place without touching the website, scroll or provider");
   await card.getByRole("button", { name: "关闭词卡" }).click();
   await page.getByRole("button", { name: "切换本段原文与学习版" }).first().click(); await expect(page.locator("h1")).toContainText("React state updates"); await restore();
   assert.equal((await page.locator("article").innerHTML()).replaceAll(' style=""', ""), originalHtml.replaceAll(' style=""', ""));
@@ -618,6 +652,7 @@ try {
     const contentType = name.endsWith(".js") ? "application/javascript" : name.endsWith(".css") ? "text/css" : name.endsWith(".svg") ? "image/svg+xml" : "text/html";
     return route.fulfill({ contentType, body: await readFile(path.join(root, "extension/dist", name)) });
   });
+  await context.exposeBinding("__hasHostAccess", (_source, options) => hasHostAccess(options));
   await context.exposeBinding("__launcherPermissionPrompt", (_source, details) => {
     assert.deepEqual(details.origins, ["https://*/*"]);
     assert.equal(details.userActivation, true);
@@ -632,7 +667,10 @@ try {
       query: async () => [{ id: 7, url: "https://launcher.fixture.invalid/article", title: "One-click launcher regression" }],
       sendMessage: async () => ({ ok: true, data: { phase: "original", hasResult: false } }),
     };
-    chrome.permissions = { request: options => window.__launcherPermissionPrompt({ ...options, userActivation: navigator.userActivation.isActive }) };
+    chrome.permissions = {
+      contains: options => window.__hasHostAccess(options),
+      request: options => window.__launcherPermissionPrompt({ ...options, userActivation: navigator.userActivation.isActive }),
+    };
   });
   await popup.goto("https://popup.fixture.invalid/popup.html");
   const beforeGrant = providerRequests.length;
@@ -648,41 +686,91 @@ try {
   assert.equal(permissionPromptCalls, 1);
   assert.equal(providerRequests.length, beforeGrant);
   await launcherPage.screenshot({ path: path.join(results, "launcher-after-permission.png") });
+  const injectionsBeforeAppearance = launcherInjections;
+  await sendData({ type: "ww:appearance:set", patch: { theme: "mist", mode: "light" } });
+  await expect(launcherPage.locator(".launcher-button")).toHaveCSS("background-color", "rgb(168, 204, 248)");
+  await expect(launcherPage.locator(".panel")).toBeHidden();
+  assert.equal(launcherInjections, injectionsBeforeAppearance);
+  assert.equal(permissionPromptCalls, 1);
+  assert.equal(providerRequests.length, beforeGrant);
+  report("The floating button follows a theme change without a new permission, injection or translation");
   await sendData({ type: "ww:launcher:set", enabled: false });
   await expect(launcherPage.locator(".launcher")).toBeHidden();
   assert.equal(providerRequests.length, beforeGrant);
   report("One checkbox click persists opt-in; after destroying the popup, a grant event makes the floating button visible on the original page without any callback, second click, or translation request");
-  // Repeat with a real options iframe and a fixture credential. The browser
-  // page is destroyed before permission returns; only the worker can finish.
   worker.revokePageAccess();
-  await sendData({ type: "ww:key:clear" });
-  let aiPermissionPrompts = 0;
+  let aiPermissionPrompts = 0, deniedPrompts = 0;
   await context.exposeBinding("__aiPermissionPrompt", (_source, details) => {
-    assert.deepEqual(details.origins, ["https://api.deepseek.com/*"]);
     assert.equal(details.userActivation, true);
+    if (details.origins[0] === "https://api.openai.com/*") {
+      deniedPrompts++;
+      return false;
+    }
+    assert.deepEqual(details.origins, ["https://api.deepseek.com/*"]);
+    if (aiGrantedOrigins.has(details.origins[0])) return true;
     aiPermissionPrompts++;
     return new Promise(() => {});
   });
   async function aiSettingsPopup() {
     const page = await context.newPage();
     await page.addInitScript(() => {
+      window.__popupMessages = [];
+      window.__saveSignals = [];
+      window.__popupActions = [];
+      window.addEventListener("message", event => window.__popupMessages.push(event.data));
+      window.addEventListener("ww-ai-saved", event => window.__saveSignals.push(event.detail ?? null), true);
+      chrome.scripting = { executeScript: async () => { window.__popupActions.push("inject"); return []; } };
       chrome.tabs = {
         query: async () => [{ id: 7, url: "https://launcher.fixture.invalid/article", title: "AI permission regression" }],
-        sendMessage: async () => ({ ok: true, data: { phase: "original", hasResult: false } }),
+        sendMessage: async (_id, message) => {
+          if (message.type !== "ww:page-state") window.__popupActions.push(message.type);
+          return { ok: true, data: { phase: "original", hasResult: false } };
+        },
       };
-      chrome.permissions = { request: options => window.__aiPermissionPrompt({ ...options, userActivation: navigator.userActivation.isActive }) };
+      chrome.permissions = {
+        contains: options => window.__hasHostAccess(options),
+        request: options => window.__aiPermissionPrompt({ ...options, userActivation: navigator.userActivation.isActive }),
+      };
     });
     await page.goto("https://popup.fixture.invalid/popup.html");
+    await expect(page.locator("#floating-enabled")).toBeEnabled();
     return page;
   }
-  const keyPopup = await aiSettingsPopup();
-  await keyPopup.locator("#translation-service").selectOption("ai");
-  const settings = keyPopup.frameLocator("#settings-frame");
-  await settings.locator("#ai-provider").selectOption("deepseek");
-  await settings.locator("#ai-key").fill(secret);
+  // The earlier localhost fixture retained its session key in free mode.
+  // Reusing the same target must not open settings or probe the provider.
+  const localPopup = await aiSettingsPopup();
+  const beforeProbe = providerRequests.length;
+  await expect(localPopup.locator("#translation-service")).toHaveValue("free");
+  await localPopup.locator("#translation-service").selectOption("custom");
+  await expect(localPopup.locator("#mode-badge")).toHaveText("AI 翻译");
+  await expect(localPopup.locator("#settings-view")).toBeHidden();
+  await localPopup.locator("#settings").click();
+  const localSettings = localPopup.frameLocator("#settings-frame");
+  await expect(localSettings.locator("#ai-provider")).toHaveValue("custom");
+  await expect(localSettings.locator("#key-state")).toBeVisible();
+  await expect(localSettings.locator("#key-state")).toContainText("Key 已配置");
+  assert.equal(providerRequests.length, beforeProbe);
+  await localSettings.locator("#test").click();
+  await expect(localSettings.locator("#status")).toContainText("连接成功");
+  assert.deepEqual(providerRequests.slice(beforeProbe), [{ origin: providerUrl, pathname: "/v1/models", hasAuthorization: true }]);
+  await localPopup.close();
+  report("Switching from free to the saved endpoint reuses its session key. Only an explicit connection test lists models on the local fixture");
+
+  // The real options iframe hands the credential to the worker before Chrome
+  // can destroy the popup. Only the permission event will complete this save.
+  await sendData({ type: "ww:key:clear" });
   const requestsBeforeSave = providerRequests.length;
+  const keyPopup = await aiSettingsPopup();
+  await keyPopup.locator("#translation-service").selectOption("deepseek");
+  const settings = keyPopup.frameLocator("#settings-frame");
+  await expect(settings.locator("#ai-provider")).toHaveValue("deepseek");
+  await expect(settings.locator("#ai-base-url")).toHaveValue("https://api.deepseek.com/v1");
+  await expect(settings.locator("#ai-model")).toHaveValue("");
+  await settings.locator("#ai-key").fill(secret);
+  await expect(settings.locator("#test:visible:enabled")).toHaveCount(0);
   await settings.locator("#save").click();
   await until(() => sessionStore["wordweave.ai.pending"], "AI settings handed to worker before popup destruction");
+  await until(() => aiPermissionPrompts === 1, "DeepSeek permission request started from the save gesture");
   await expect(settings.locator("#ai-key")).toHaveValue("");
   assert.equal(sessionStore["wordweave.ai.session"], undefined);
   assert.ok(!JSON.stringify(store).includes(secret));
@@ -691,10 +779,14 @@ try {
   await until(() => sessionStore["wordweave.ai.session"]?.aiApiKey === secret && !sessionStore["wordweave.ai.pending"], "AI grant completes without a popup callback or config read");
   const reopened = await aiSettingsPopup();
   await expect(reopened.locator("#mode-badge")).toHaveText("AI 翻译");
-  await expect(reopened.locator("#translation-service")).toHaveValue("ai");
+  await expect(reopened.locator("#translation-service")).toHaveValue("deepseek");
   await reopened.locator("#settings").click();
   const reopenedSettings = reopened.frameLocator("#settings-frame");
+  await expect(reopenedSettings.locator("#ai-provider")).toHaveValue("deepseek");
+  await expect(reopenedSettings.locator("#key-state")).toBeVisible();
   await expect(reopenedSettings.locator("#key-state")).toContainText("Key 已配置");
+  await expect(reopenedSettings.locator("#test")).toBeVisible();
+  await expect(reopenedSettings.locator("#test")).toBeEnabled();
   await expect(reopenedSettings.locator("#ai-key")).toHaveValue("");
   await expect(reopenedSettings.locator("#ai-key")).toBeHidden();
   await reopened.screenshot({ path: path.join(results, "ai-after-permission.png"), fullPage: true });
@@ -704,6 +796,66 @@ try {
   assert.ok(!JSON.stringify(store).includes(secret));
   await reopened.close();
   report("AI key entered once survives popup destruction: the permission event saves it in trusted session storage, reopening shows configured with an empty hidden input, and saving makes zero provider requests");
+
+  // A browser restart drops session storage but retains preferences and host
+  // grants. The main translation button must offer key entry before injection.
+  worker.close();
+  for (const key of Object.keys(sessionStore)) delete sessionStore[key];
+  store = JSON.parse(await readFile(storageFile, "utf8"));
+  worker = createWorker();
+  const restarted = await aiSettingsPopup();
+  await expect(restarted.locator("#translation-service")).toHaveValue("deepseek");
+  await expect(restarted.locator("#convert-article")).toContainText("补填 Key");
+  await restarted.locator("#convert-article").click();
+  const resumed = restarted.frameLocator("#settings-frame");
+  await expect(resumed.locator("#ai-provider")).toHaveValue("deepseek");
+  await expect(resumed.locator("#ai-key")).toBeVisible();
+  await expect(resumed.locator("#ai-key")).toHaveValue("");
+  await expect(resumed.locator("#key-state")).toBeHidden();
+  await expect(resumed.locator("#test:visible:enabled")).toHaveCount(0);
+  await resumed.locator("#ai-provider").selectOption("openai");
+  await resumed.locator("#ai-key").fill(secret);
+  await resumed.locator("#save").click();
+  await expect(resumed.locator("#status.error")).toBeVisible();
+  await expect(resumed.locator("#save")).toBeEnabled();
+  await expect(restarted.locator("#settings-view")).toBeVisible();
+  assert.equal(deniedPrompts, 1);
+  assert.equal(sessionStore["wordweave.ai.pending"], undefined);
+  assert.equal(sessionStore["wordweave.ai.session"], undefined);
+  assert.equal((await sendData({ type: "ww:config:get" })).aiProvider, "deepseek");
+
+  await resumed.locator("#ai-provider").selectOption("deepseek");
+  await expect(resumed.locator("#ai-key")).toHaveValue("");
+  await resumed.locator("#ai-key").fill(secret);
+  await resumed.locator("#save").click();
+  await expect(restarted.locator("#translation-view")).toBeVisible();
+  await expect(restarted.locator("#settings-view")).toBeHidden();
+  await expect(restarted.locator("#status")).toContainText("已保存");
+  await expect(restarted.locator("#convert-article")).not.toContainText("补填 Key");
+  await expect(restarted.locator("#translation-service")).toHaveValue("deepseek");
+  assert.equal(aiPermissionPrompts, 1);
+  assert.equal(sessionStore["wordweave.ai.pending"], undefined);
+  assert.ok(sessionStore["wordweave.ai.session"]?.aiApiKey === secret);
+  assert.equal((await sendData({ type: "ww:config:get" })).hasApiKey, true);
+  assert.deepEqual(await restarted.evaluate(() => window.__saveSignals), [null], "Saving should notify the parent once with no payload");
+  assert.ok(!JSON.stringify(await restarted.evaluate(() => window.__popupMessages)).includes(secret), "Iframe sent the key to its parent");
+  assert.deepEqual(await restarted.evaluate(() => window.__popupActions), []);
+  assert.equal(providerRequests.length, requestsBeforeSave);
+  assert.ok(!JSON.stringify(store).includes(secret));
+  await restarted.close();
+  report("After a browser restart the main action opens key entry. Denial leaves settings editable; saving to an already granted host returns to the popup without exposing the key, injecting scripts or contacting a provider");
+
+  worker.revokeAiAccess("https://api.deepseek.com/*");
+  const revoked = await aiSettingsPopup();
+  await expect(revoked.locator("#convert-article")).toContainText("重新授权");
+  await revoked.locator("#convert-article").click();
+  const revokedKeyState = revoked.frameLocator("#settings-frame").locator("#key-state");
+  await expect(revokedKeyState).toBeVisible();
+  await expect(revokedKeyState).toContainText("Key 已配置");
+  assert.deepEqual(await revoked.evaluate(() => window.__popupActions), []);
+  assert.equal(providerRequests.length, requestsBeforeSave);
+  await revoked.close();
+  report("Revoking host permission keeps the session key and routes the main action to reauthorization before any translation");
   assert.ok(!JSON.stringify(store["wordweave.translation.cache"]).includes(secret)); assert.deepEqual(mockErrors, []); assert.deepEqual(unexpectedRequests, []); assert.ok(accessLevels.length >= 2);
   assert.ok(providerRequests.every((request) => request.origin === "https://translate.googleapis.com" || request.origin === providerUrl));
   const summary = {

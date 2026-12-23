@@ -580,6 +580,7 @@ try {
           if (message.type === "ww:launcher:get") return { ok: true, data: { enabled: false } };
           if (message.type === "ww:preferences:get") return { ok: true, data: { retention: "medium", glossMode: "first", translationMode: "free" } };
           if (message.type === "ww:job:start") { window.jobStarts++; input = message.input; return { ok: true, data: { id: "j1", status: "running" } }; }
+          if (message.type !== "ww:job:get") return { ok: true, data: {} };
           if (++polls === 1) return { ok: true, data: { id: "j1", status: "running", article: result(), revision: 1 } };
           if (polls > 2) return { ok: true, data: { id: "j1", status: "succeeded", article: result(true), revision: 2 } };
           return new Promise((resolve) => { window.finishPoll = () => resolve({ ok: true, data: { id: "j1", status: "succeeded", article: result(true), revision: 2 } }); });

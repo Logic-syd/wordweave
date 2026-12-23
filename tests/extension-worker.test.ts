@@ -618,6 +618,126 @@ beforeAll(async () => {
   workerCode = result.outputFiles[0].text;
 });
 
+describe("extension appearance", () => {
+  const key = "wordweave.appearance";
+  const defaults = { theme: "sakura", mode: "system" };
+  const get = { type: "ww:appearance:get" };
+  const set = (patch: unknown) => ({ type: "ww:appearance:set", patch });
+  const senderFor = (file: string) => ({
+    id: extensionId,
+    url: `chrome-extension://${extensionId}/${file}`,
+  });
+  const popup = senderFor("popup.html");
+  const infoPages = [senderFor("privacy.html"), senderFor("usage.html")];
+
+  it("allows top-level content and info pages to read appearance without granting settings access", async () => {
+    const worker = createWorker();
+    const denied = { ok: false, status: 403 };
+    for (const sender of [popup, uiSender, pageSender, ...infoPages])
+      expect(success(await worker.send(get, sender))).toEqual(defaults);
+    for (const sender of [pageSender, ...infoPages]) {
+      expect(await worker.send(set({ mode: "dark" }), sender)).toMatchObject(denied);
+      expect(await worker.send({ type: "ww:config:get" }, sender)).toMatchObject(denied);
+    }
+    for (const sender of infoPages)
+      expect(await worker.send({ type: "ww:preferences:get" }, sender)).toMatchObject(denied);
+    for (const sender of [
+      librarySender,
+      { ...popup, id: "another-extension" },
+      { ...pageSender, frameId: 1 },
+    ]) {
+      expect(await worker.send(get, sender)).toMatchObject(denied);
+      expect(await worker.send(set({ theme: "mist" }), sender)).toMatchObject(denied);
+    }
+    expect(success(await worker.send(get, popup))).toEqual(defaults);
+    expect(worker.chrome.tabs.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { saved: null, expected: defaults },
+    { saved: "pine", expected: defaults },
+    {
+      saved: { theme: "url(https://example.invalid)", mode: "dark", aiApiKey: apiKey },
+      expected: { theme: "sakura", mode: "dark" },
+    },
+    {
+      saved: { theme: "graphite", mode: ["light"] },
+      expected: { theme: "graphite", mode: "system" },
+    },
+  ])("repairs only invalid fields from local storage (case %#)", async ({ saved, expected }) => {
+    const worker = createWorker({ store: { [key]: saved } });
+    expect(success(await worker.send(get))).toEqual(expected);
+    expect(worker.fetch).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed, empty or mixed-validity patches without saving or broadcasting", async () => {
+    const saved = { theme: "pine", mode: "light" };
+    const worker = createWorker({ store: { [key]: saved } });
+    for (const patch of [
+      undefined, null, [], {}, "mist",
+      { theme: "constructor" },
+      { mode: "auto", theme: "mist" },
+      { mode: "dark", theme: null },
+      { theme: "mist", css: "background:red" },
+      { mode: "dark", aiApiKey: apiKey },
+    ]) {
+      expect(await worker.send(set(patch), uiSender)).toMatchObject({ ok: false, status: 400 });
+    }
+    expect(success(await worker.send(get))).toEqual(saved);
+    expect(worker.store[key]).toEqual(saved);
+    expect(worker.chrome.tabs.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("merges popup and options changes, including concurrent edits, across worker restarts", async () => {
+    const worker = createWorker();
+    const first = { theme: "mist", mode: "light" };
+    expect(success(await worker.send(set(first), popup))).toEqual(first);
+    expect(success(await worker.send(set({ theme: "pine" }), uiSender))).toEqual({
+      theme: "pine", mode: "light",
+    });
+    const responses = await Promise.all([
+      worker.send(set({ theme: "graphite" }), popup),
+      worker.send(set({ mode: "dark" }), uiSender),
+    ]);
+    for (const response of responses) expect(response.ok).toBe(true);
+    const final = { theme: "graphite", mode: "dark" };
+    expect(worker.store[key]).toEqual(final);
+    const restarted = createWorker({ store: structuredClone(worker.store) });
+    expect(success(await restarted.send(get))).toEqual(final);
+    expect(success(await restarted.send(set(defaults), uiSender))).toEqual(defaults);
+  });
+
+  it("notifies all tabs despite a missing receiver and leaves credentials and translations intact", async () => {
+    const worker = createWorker({
+      store: { [configKey]: aiConfig },
+      granted: ["https://api.deepseek.com/*"],
+    });
+    await startAndComplete(worker, { ...startMessage, translationMode: "ai" });
+    const local = structuredClone(worker.store);
+    const session = structuredClone(worker.sessionStore);
+    expect(local[cacheKey]).toBeDefined();
+    expect(session["wordweave.ai.session"]).toMatchObject({ aiApiKey: apiKey });
+    worker.translate.mockClear();
+    const { query, sendMessage } = worker.chrome.tabs;
+    query.mockResolvedValueOnce([
+      { id: 7, url: pageSender.url },
+      { id: 22, url: "https://another.example/" },
+    ]);
+    sendMessage.mockRejectedValueOnce(new Error("Receiving end does not exist."));
+    const appearance = { theme: "pine", mode: "system" };
+    expect(success(await worker.send(set({ theme: "pine" }), popup))).toEqual(appearance);
+    await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2));
+    expect(query).toHaveBeenCalledWith({});
+    for (const id of [7, 22])
+      expect(sendMessage).toHaveBeenCalledWith(id, { type: "ww:appearance:changed", appearance });
+    expect(worker.store).toEqual({ ...local, [key]: appearance });
+    expect(worker.sessionStore).toEqual(session);
+    expect(worker.translate).not.toHaveBeenCalled();
+    expect(worker.discoverModels).not.toHaveBeenCalled();
+    expect(worker.fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("local worker transport and authorization", () => {
   it("returns only credential status to every UI and preserves a key without reading it back", async () => {
     const worker = createWorker({

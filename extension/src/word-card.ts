@@ -54,12 +54,12 @@ export class WordCard {
       close,
     );
     const heading = ui("div", undefined, "row between");
-    const feedback = ui("p", "", "message");
+    const feedback = ui("p", "", "message error");
     feedback.setAttribute("role", "status");
     const speak = button(
       "朗读",
       () => this.speak(word.lemma, word.language, feedback),
-      "quiet",
+      "quiet speak",
     );
     heading.append(ui("h2", word.lemma), speak);
     card.append(topline, heading, ui("p", occurrence.meaning, "meaning"));

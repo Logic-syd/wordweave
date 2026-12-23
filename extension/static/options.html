@@ -10,11 +10,21 @@
   <body class="options">
     <main class="settings-card">
       <header class="brand">
-        <img src="icons/icon-48.png" width="48" height="48" alt="" />
+        <span class="brand-mark" aria-hidden="true"></span>
         <div>
           <h1>想怎么翻译？</h1>
           <p>默认免费，无需账号。</p>
         </div>
+        <button
+          id="appearance-toggle"
+          class="appearance-toggle"
+          type="button"
+          title="外观"
+          aria-label="外观"
+          aria-haspopup="dialog"
+        >
+          <span>外观</span>
+        </button>
       </header>
       <form id="config-form">
         <fieldset class="mode-picker">
@@ -40,26 +50,14 @@
           服务不可用时会提示，不会自动切换到付费 AI。
         </p>
         <section id="ai-settings" hidden>
-          <div class="field">
-            <label for="ai-provider">接口地址（Base URL）</label>
-            <select
-              id="ai-provider"
-              aria-describedby="base-address-preview provider-help"
-            >
-              <option value="">选择常用 API 地址</option>
-              <option value="openai">GPT · OpenAI — api.openai.com</option>
-              <option value="anthropic">Claude — api.anthropic.com</option>
-              <option value="xai">Grok — api.x.ai</option>
-              <option value="deepseek">DeepSeek — api.deepseek.com</option>
-              <option value="custom">其他地址，手动填写…</option>
+          <div class="field provider-field">
+            <label for="ai-provider">AI 服务商</label>
+            <select id="ai-provider" aria-describedby="ai-destination">
+              <option value="" disabled>选择你的 Key 所属的服务商</option>
             </select>
-            <p id="base-address-preview" class="api-base-preview" hidden></p>
-            <p class="help" id="provider-help">
-              选择常用地址即可；列表里没有，再选择「其他地址」。
-            </p>
           </div>
           <div class="field" id="custom-base-field" hidden>
-            <label for="ai-base-url">自定义接口地址</label>
+            <label for="ai-base-url">自定义接口地址（Base URL）</label>
             <input
               id="ai-base-url"
               type="url"
@@ -69,22 +67,15 @@
               aria-describedby="custom-base-help ai-destination"
             />
             <p class="help" id="custom-base-help">
-              使用 OpenAI 兼容接口；这个地址的服务商会接收 Key 和待译正文。
+              仅填写可信的 OpenAI 兼容接口，接收方将获得 Key 和待译正文。
             </p>
           </div>
-          <div class="credential-notice" id="credential-privacy">
-            <strong>Key 不会上传到语境服务器。</strong>
-            <p>
-              使用 AI 时，Key
-              和待译内容直接发送给你选择的服务商，不交给正在阅读的网页。
-            </p>
-            <p class="help">
-              Key 仅保留在本次浏览器会话，保存后不回显。
-              重启浏览器、更新或重新加载插件后需要重新填写；本机存储不等于绝对安全。
-            </p>
-          </div>
-          <p id="key-state" class="help" role="status">尚未配置 Key</p>
-          <div class="button-row">
+          <p id="ai-destination" class="api-destination" aria-live="polite">
+            <span id="destination-label"></span>
+            <span id="base-address-preview" hidden></span>
+          </p>
+          <div class="key-toolbar">
+            <p id="key-state" class="help" role="status" hidden></p>
             <button id="replace-key" class="text-button" type="button" hidden>
               替换 Key
             </button>
@@ -94,12 +85,17 @@
               type="button"
               hidden
             >
-              保留已保存的 Key
+              取消替换
             </button>
           </div>
           <div class="field" id="key-entry">
-            <label for="ai-key">你的 API Key</label
-            ><input
+            <div class="key-label">
+              <label for="ai-key">API Key</label>
+              <a id="get-key" target="_blank" rel="noopener noreferrer" hidden
+                >获取 Key ↗</a
+              >
+            </div>
+            <input
               id="ai-key"
               type="password"
               autocomplete="off"
@@ -108,13 +104,12 @@
               aria-describedby="credential-privacy ai-destination"
               placeholder="把 Key 粘贴在这里"
             />
-            <p class="help">API 费用由服务商收取，与聊天会员订阅分开。</p>
+            <p id="key-replacement" class="help" hidden>
+              保存后将替换当前服务的 Key。
+            </p>
           </div>
-          <p id="ai-destination" class="api-destination" aria-live="polite">
-            请求发送至：选择服务商后显示
-          </p>
           <details class="advanced">
-            <summary>模型设置（可选）</summary>
+            <summary>模型<span id="model-choice">自动选择</span></summary>
             <div class="advanced-body">
               <div class="field">
                 <label for="ai-model">模型名称</label
@@ -127,11 +122,18 @@
                   spellcheck="false"
                 /><datalist id="model-list"></datalist>
                 <p class="help">
-                  留空会从服务商模型列表选择。可在测试连接后自行选择，费用以服务商为准。
+                  留空时，首次翻译会查询可用模型。若服务不支持查询，请填写模型名称。
                 </p>
               </div>
             </div>
           </details>
+          <div class="credential-notice" id="credential-privacy">
+            <strong>Key 仅保留在本次浏览器会话。</strong>
+            <span
+              >重启浏览器或重载插件后需补填。翻译时 Key
+              和正文直发所选服务商，不会上传到语境服务器。</span
+            >
+          </div>
         </section>
         <div class="preferences-grid">
           <div class="field">
@@ -155,9 +157,8 @@
           </div>
         </div>
         <section id="api-use-notice" class="api-use-notice" hidden>
-          <p>API 费用、限流和数据处理按服务商规则执行。译文仅供学习参考。</p>
           <details>
-            <summary>使用须知</summary>
+            <summary>使用须知<span>API 单独计费，译文仅供参考</span></summary>
             <ul>
               <li>
                 服务商决定价格、额度和可用性；长文分段及重试可能增加请求，已发送的请求仍可能计费。
@@ -179,7 +180,7 @@
             >
           </details>
         </section>
-        <div class="button-row">
+        <div class="button-row save-actions">
           <button class="primary" type="submit" id="save" disabled>
             使用免费翻译</button
           ><button id="test" type="button" hidden>测试连接</button>

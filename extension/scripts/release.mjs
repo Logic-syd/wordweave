@@ -17,6 +17,7 @@ const expected = new Set([
   "content.js",
   "popup.js",
   "options.js",
+  "appearance-info.js",
   "popup.html",
   "options.html",
   "privacy.html",

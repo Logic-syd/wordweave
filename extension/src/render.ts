@@ -2,6 +2,7 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import type { RootContent, PhrasingContent } from "mdast";
 import type { OccurrenceView } from "../../src/lib/types";
+import { DEFAULT_APPEARANCE, themeById, type ThemeId } from "./appearance";
 import {
   POST_SELECTOR,
   blockSnapshot,
@@ -23,7 +24,23 @@ type DomRecord = {
   observer?: MutationObserver;
 };
 const parser = unified().use(remarkParse);
-const textStyle = `:host{font:inherit;color:inherit;line-height:inherit}a{color:inherit;text-decoration:underline;text-underline-offset:.16em}code{font-family:ui-monospace,monospace;font-size:.88em;background:rgba(120,120,120,.1);padding:.08em .2em;border-radius:3px}.term{display:inline}button{all:unset;font:inherit;cursor:pointer;color:inherit;border-bottom:1px dashed #b3748a;border-radius:2px}button:hover{background:#f9e5ed}button:focus-visible{outline:2px solid #ad5677;outline-offset:3px}.gloss{color:#7d6b73;font-size:.88em;font-weight:400}button.term-toggle{display:inline-block;font:11px/1.8 system-ui,sans-serif;color:#7b6670;margin-left:8px;border:0;padding:0 4px}`;
+// Text lives on the site's background, which may be different from the UI's
+// color scheme. Mix the theme with the surrounding text instead of assuming
+// either a light or a dark page.
+const textStyle = `
+:host{font:inherit!important;color:inherit!important}
+:host([hidden]){display:none!important}
+a{color:inherit;text-decoration:underline;text-underline-offset:.16em}
+code{font-family:ui-monospace,monospace;font-size:.88em;background:color-mix(in srgb,currentColor 8%,transparent);padding:.08em .2em;border-radius:3px}
+.term{display:inline}
+button{all:unset;font:inherit;cursor:pointer;color:inherit;border-bottom:1px dashed color-mix(in srgb,var(--ww-reading-accent) 80%,currentColor);border-radius:2px}
+button:hover{background:color-mix(in srgb,var(--ww-reading-accent) 20%,transparent)}
+button:focus-visible,a:focus-visible{outline:2px solid color-mix(in srgb,currentColor 45%,var(--ww-reading-accent));outline-offset:3px}
+.gloss,button.term-toggle{color:color-mix(in srgb,currentColor 70%,var(--ww-reading-accent));opacity:.82}
+.gloss{font-size:.88em;font-weight:400}
+button.term-toggle{display:inline-block;font-size:clamp(11px,.76em,14px);line-height:1.8;font-weight:500;margin-left:8px;border:0;padding:0 4px}
+button.term-toggle:is(:hover,:focus-visible){opacity:1;color:inherit}
+`;
 
 function element<K extends keyof HTMLElementTagNameMap>(
   name: K,
@@ -158,6 +175,9 @@ function markdownFragment(
 }
 
 export class ReadingReplacement {
+  private readonly textSheet = new CSSStyleSheet();
+  private theme?: ThemeId;
+  private separator = "currentColor";
   private records: DomRecord[] = [];
   private processed = new Set<string>();
   private view: "learning" | "original" = "learning";
@@ -182,7 +202,23 @@ export class ReadingReplacement {
     ) => void,
   ) {
     this.glossMode = glossMode;
+    this.setTheme(DEFAULT_APPEARANCE.theme);
     this.append(article);
+  }
+  setTheme(theme: ThemeId) {
+    if (this.theme === theme) return;
+    this.theme = theme;
+    const { swatch, ink } = themeById(theme);
+    const accent = `color-mix(in srgb,${swatch} 55%,${ink})`;
+    // Both shadow roots share this sheet, even in a detached translation
+    // fragment. Updating host attributes would invalidate innerHTML snapshots.
+    this.textSheet.replaceSync(
+      `:host{--ww-reading-accent:${accent}!important}${textStyle}`,
+    );
+    this.separator = `color-mix(in srgb,${accent} 85%,currentColor)`;
+    for (const { postHost } of this.records) {
+      if (postHost) postHost.style.borderLeftColor = this.separator;
+    }
   }
   append(article: ArticleDetail) {
     if (!article.version) throw new Error("学习版本尚未生成。");
@@ -204,7 +240,7 @@ export class ReadingReplacement {
         const host = element("span");
         host.dataset.wordweaveLearning = block.id;
         const shadow = host.attachShadow({ mode: "open" });
-        shadow.append(element("style", textStyle));
+        shadow.adoptedStyleSheets = [this.textSheet];
         const terms = new Map<string, () => Node>();
         const nonce = Array.from(
           crypto.getRandomValues(new Uint32Array(4)),
@@ -237,10 +273,12 @@ export class ReadingReplacement {
           postHost.dataset.wordweavePost = block.id;
           postHost.dataset.wordweaveUi = "";
           const style = getComputedStyle(block.element);
-          postHost.style.cssText =
-            "display:block;margin:8px 0;padding:0 0 0 10px;border-left:2px solid #c48ba0;overflow-wrap:anywhere;";
+          postHost.style.cssText = `display:block;margin:8px 0;padding:0 0 0 10px;border-left:2px solid ${this.separator};overflow-wrap:anywhere;`;
           postHost.style.font = style.font;
           postHost.style.color = style.color;
+          // A sibling translation needs the post's own background when its
+          // color scheme differs from the surrounding page.
+          postHost.style.backgroundColor = style.backgroundColor;
           postHost.style.lineHeight = style.lineHeight;
           (block.openingEnd ?? block.element).after(postHost);
           toggle.textContent = "隐藏翻译";
@@ -263,7 +301,8 @@ export class ReadingReplacement {
         // Keep the toggle outside the generated content, also when showing original.
         const toggleHost = element("span");
         const toggleShadow = toggleHost.attachShadow({ mode: "open" });
-        toggleShadow.append(element("style", textStyle), toggle);
+        toggleShadow.adoptedStyleSheets = [this.textSheet];
+        toggleShadow.append(toggle);
         toggleHost.dataset.wordweaveToggle = block.id;
         parent.append(toggleHost);
         record.currentSnapshot = blockSnapshot(block);

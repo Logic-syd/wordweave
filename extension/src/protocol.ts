@@ -1,6 +1,7 @@
 import type { ArticleDetail as SharedArticle, UserWord } from "../../src/lib/types";
 import type { AIProvider } from "./providers";
 import type { LanguagePair } from "./languages";
+import type { Appearance } from "./appearance";
 
 export const MAX_BLOCKS = 80;
 export const MAX_CHARACTERS = 20_000;
@@ -58,6 +59,8 @@ export type ArticleInput = {
   blocks: { id: string; markdown: string }[];
 };
 export type ExtensionMessage =
+  | { type: "ww:appearance:get" }
+  | { type: "ww:appearance:set"; patch: Partial<Appearance> }
   | { type: "ww:config:get" }
   | { type: "ww:config:set"; config: ExtensionConfigUpdate }
   | {
@@ -95,6 +98,7 @@ export type PageState = {
   hasResult: boolean;
 };
 export type ContentMessage =
+  | { type: "ww:appearance:changed"; appearance: Appearance }
   | { type: "ww:open"; scope: "article" | "selection" }
   | { type: "ww:restore" }
   | { type: "ww:show-translation" }

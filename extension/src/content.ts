@@ -1,6 +1,12 @@
 import { blockSnapshot, extractPage, splitExtraction, type Extraction } from "./extract";
 import { translationLanguages, type LanguagePair } from "./languages";
 import { ReadingReplacement } from "./render";
+import {
+  bindAppearance,
+  DEFAULT_APPEARANCE,
+  readAppearance,
+  type Appearance,
+} from "./appearance";
 import { WordCard } from "./word-card";
 import { button, ui, UI_STYLE, spriteIcon } from "./ui";
 import { FloatingButton, FLOATING_STYLE } from "./floating-button";
@@ -23,6 +29,8 @@ declare global {
 
 class ContentController {
   private root: ShadowRoot;
+  private readonly paintAppearance: (value: Appearance) => void;
+  private appearance?: Appearance;
   private panel = ui("section", undefined, "panel");
   private body = ui("div", undefined, "panel-body stack");
   private title = ui("strong", "语境 · 网页学习");
@@ -65,6 +73,7 @@ class ContentController {
     // The host carries no credential or model data into the page's DOM.
     host.style.cssText =
       "all:initial!important;position:fixed!important;z-index:2147483647!important;pointer-events:none!important;";
+    this.paintAppearance = bindAppearance(host);
     this.root = host.attachShadow({ mode: "open" });
     this.root.append(
       ui(
@@ -112,11 +121,26 @@ class ContentController {
     this.root.append(this.launcher.element);
     document.documentElement.append(host);
     this.panel.hidden = true;
+    void sendMessage<Appearance>({ type: "ww:appearance:get" })
+      .then((value) => {
+        if (!this.appearance) this.applyAppearance(value);
+      })
+      .catch(() => undefined);
     void sendMessage<{ enabled: boolean }>({ type: "ww:launcher:get" })
       .then(({ enabled }) => {
         if (this.launcherRevision === 0) this.showLauncher(enabled);
       })
       .catch(() => undefined);
+  }
+  applyAppearance(value: Appearance) {
+    const next = readAppearance(value);
+    const changed = this.appearance?.theme !== next.theme;
+    this.appearance = next;
+    this.paintAppearance(next);
+    if (changed) {
+      this.replacement?.setTheme(next.theme);
+      for (const entry of this.history) entry.replacement?.setTheme(next.theme);
+    }
   }
   showLauncher(enabled: boolean) {
     this.launcherRevision++;
@@ -348,7 +372,7 @@ class ContentController {
     if (this.busy && this.jobId) void this.poll();
   }
   private makeReplacement(extraction: Extraction, article: ArticleDetail) {
-    return new ReadingReplacement(
+    const replacement = new ReadingReplacement(
       extraction.blocks,
       article,
       this.prefs.glossMode,
@@ -357,6 +381,8 @@ class ContentController {
         this.card.open(occurrence, trigger);
       },
     );
+    replacement.setTheme(this.appearance?.theme ?? DEFAULT_APPEARANCE.theme);
+    return replacement;
   }
   private get translatedCount() {
     return (
@@ -819,6 +845,9 @@ if (!window.__wordweaveContentInstalled) {
         return false;
       if (message.type === "ww:page-state") {
         respond({ ok: true, data: controller.pageState() });
+      } else if (message.type === "ww:appearance:changed") {
+        controller.applyAppearance(message.appearance);
+        respond({ ok: true, data: null });
       } else if (
         message.type === "ww:launcher:show" &&
         typeof message.enabled === "boolean"
