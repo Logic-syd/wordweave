@@ -101,7 +101,7 @@ npm run db:check -- --schema
 
 本机旧数据库可用 `docker compose up -d db` 启动；连接示例 `postgresql://wordweave:wordweave_local@localhost:5432/wordweave?schema=public`。数据目录默认 `../.wordweave/postgres`，不要删除。`npm run setup` / `npm run local` 是保留的 Docker／数据库启动流程；`npm run db:seed` 可补回旧数据库的两篇演示，不是公开范文的必需步骤。不要在已有数据的库上执行 `migrate reset`。
 
-插件 `extension/` 专注**英文网页翻译**，默认免费翻译，AI 用插件用户自己的 Key；不带文章库、不与网站同步、不需要邀请码。开发安装：`npm run extension:dev`，然后 Chrome → `chrome://extensions` → 开发者模式 → 加载 `extension/dist/`。不生成商店 ZIP。详见[插件中英说明](extension/README.md)。
+[语境插件](extension/README.md)支持英译中、德译中和德译英，按阅读位置翻译长文。用户可选择免费翻译或自己的 AI Key，点击词卡即可保存到本机生词本，并可用 JSON 备份。当前版本未开放网站配对。开发时运行 `npm run extension:dev`，再到 `chrome://extensions` 加载 `extension/dist/`。参见[回归流程](docs/extension-regression-workflow.md)和[发布说明](docs/extension-release.md)。
 
 `workbench/` 是保留的独立旧听说工作台（SQLite / D1），不是公开版入口。默认请使用主网站 `/listen` 与 `/speak`；旧工作台仍用自己的服务端配置，不能作为公开 BYOK 版本直接对外部署。[独立工作台说明](workbench/README.md)。
 
@@ -205,7 +205,7 @@ Server-funded AI endpoints are **disabled by default**, even with `LLM_API_KEY` 
 
 For an existing database, set server-side `DATABASE_URL`, then run `npm run db:generate`, `npm run db:migrate` and `npm run db:check -- --schema`. The old local PostgreSQL can run through `docker compose up -d db`, with persistent data at `../.wordweave/postgres`. `setup`, `local` and `db:seed` remain legacy database helpers. Do not reset a database containing personal records.
 
-The independent `extension/` focuses on English web-page translation: free translation by default, optional user-supplied AI key, no article library, invitation or website synchronization. Build an unpacked test version with `npm run extension:dev`, then load `extension/dist/` at `chrome://extensions`. This does not generate a store ZIP. See the [bilingual extension README](extension/README.md).
+The [browser extension](extension/README.md) translates English into Chinese and German into Chinese or English as you read. Choose free translation or supply your own AI key. Save words to the local notebook and back them up as JSON. Website pairing is disabled in this version. For development, run `npm run extension:dev` and load `extension/dist/` at `chrome://extensions`. See the [regression guide](docs/extension-regression-workflow.md) and [release notes](docs/extension-release.md).
 
 `workbench/` is the retained standalone SQLite/D1 app, not the public BYOK entry. Prefer `/listen` and `/speak` on the main website. The old standalone app still uses server-side configuration and must not be treated as the public BYOK site. See [workbench documentation](workbench/README.md).
 

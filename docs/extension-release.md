@@ -1,5 +1,41 @@
 # 语境插件：自测与发布准备
 
+## 1.4.16 发布候选
+
+完整源码位于 `release/extension-1.4.16`。这个分支从 `main` 的 `6badf8f` 开始，整合了德语翻译、四款皮肤、自带 Key 设置、本机生词本和 JSON 备份、按阅读位置翻译及站点适配。网站配对保留为未开放功能。版本号以 [manifest.json](../extension/manifest.json) 为准。
+
+| 分支 | 用途 |
+| --- | --- |
+| `release/extension-1.4.16` | 本次整合、复测和提交给 `main` 审查的候选版本 |
+| `integration/extension-translation-1416` | 翻译模块和论坛修复的整合记录，清单仍为 1.1.0 |
+| `backup/extension-1.4.16` | 整合前的插件源码快照，网页与每日任务仍为旧版本 |
+| `daily-content` | 每日文章数据，独立于插件发布 |
+
+### 验证候选版本
+
+在仓库根目录用 Node.js 24 和锁定依赖运行。插件回归使用离线响应，浏览器测试使用本机 Chromium。网页自带 Key 测试使用本地模拟服务。
+
+```sh
+npm ci
+npm run db:generate
+npx playwright install chromium
+export CHROMIUM_PATH="$(node -p "require('@playwright/test').chromium.executablePath()")"
+npm run typecheck
+npm run test:unit
+npm run test:extension:check
+npm run test:extension:forums -- --strict
+npm run build:web
+npm run test:byok:browser
+```
+
+- 本机有三份独立页面存档时，给 `test:extension:check` 追加 `-- --require-snapshots`，要求存档齐全并校验哈希。公开仓库仅包含夹具和存档清单。详见[插件回归流程](extension-regression-workflow.md)。
+- 共享翻译或 Markdown 逻辑变更时，同时检查网页导入和每日阅读。保留 [论坛问题](extension-prelaunch-bugs.md) 和 [嵌词问题](extension-term-alignment.md) 的历史复现记录。真实模型的翻译自然度另按[评测说明](extension-translation-evaluation.md)复核。
+- 用 `npm run extension:release` 在本地生成候选 ZIP 和商店资料。提交前核对版本、隐私说明及校验记录。合并 PR 和 Chrome 商店提审是独立操作。
+
+### 后续分支
+
+合入 `main` 后，从更新后的主线创建短期功能或修复分支。建议将已确认的发布提交标为 `extension-vX.Y.Z`，通过 GitHub Releases 保存对应安装包和校验文件。历史 `downloads/*` 分支保留供旧链接使用。
+
 ## 2026-12-03 链接文字参与整句翻译（1.0.3 自测候选）
 
 - 复现原因：原来把整个 Markdown 链接替换为保护标记，链接中的 `said on Wednesday` 不会发给翻译服务；服务在周围中文补上「表示」，恢复链接后就会出现英文报道用语与中文重复。词卡替换中文时也可能把前后英文单词粘成 `NSAwarning`。
