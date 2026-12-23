@@ -36,6 +36,7 @@ export function planRetentionParagraphs(
   additionalWordsNeeded: number,
   unprotectedOnly = false,
   removableWords = Infinity,
+  validationFeedback?: string,
 ) {
   if (!additionalWordsNeeded) return [];
   const reducing = additionalWordsNeeded < 0;
@@ -57,6 +58,29 @@ export function planRetentionParagraphs(
   });
   // Give the editor a bounded, concrete set of paragraphs instead of expecting
   // it to infer a whole-article density repair from a single local review issue.
+  let paragraphLimit = 8;
+  let remaining = Math.ceil(Math.abs(additionalWordsNeeded) * 1.1);
+  // A bounded retry starts from the original draft. Allow for the English
+  // left above the ceiling on the previous attempt, within the same floor.
+  if (reducing && validationFeedback) {
+    const match =
+      /^The revised (\d+) English words must be within (\d+)–(\d+)\./.exec(
+        validationFeedback,
+      );
+    if (
+      match &&
+      Number(match[3]) - Number(match[2]) ===
+        removableWords + additionalWordsNeeded
+    ) {
+      const excess = Number(match[1]) - Number(match[3]);
+      if (excess > 0) {
+        remaining += excess;
+        // The first eight may already target zero English. Allow up to four
+        // more unprotected paragraphs within the existing retry and budget.
+        paragraphLimit = 12;
+      }
+    }
+  }
   const selected = candidates
     .sort((a, b) =>
       reducing
@@ -64,11 +88,10 @@ export function planRetentionParagraphs(
         : a.currentEnglishWords / a.sourceWords -
           b.currentEnglishWords / b.sourceWords,
     )
-    .slice(0, 8)
+    .slice(0, paragraphLimit)
     .map((p) => ({ ...p, additional: 0 }));
-  let remaining = Math.ceil(Math.abs(additionalWordsNeeded) * 1.1);
   // For large cuts, give the editor whole paragraphs to translate instead
-  // of asking it to estimate fractional reductions across eight paragraphs.
+  // of asking it to estimate fractional reductions across many paragraphs.
   if (reducing) remaining = Math.min(remaining, removableWords);
   if (reducing && remaining >= 30) {
     for (const paragraph of selected) {
@@ -301,6 +324,7 @@ export async function reviseDailyVersion(
         additionalWordsNeeded || -removedWordsNeeded,
         true,
         Math.max(0, currentWords - revision.minimum),
+        revision.densityOnly ? validationFeedback : undefined,
       ),
     };
     const named = revision.densityOnly
