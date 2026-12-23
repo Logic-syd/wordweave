@@ -10,6 +10,8 @@ const meanings: Record<string, string[]> = {
     "智能体工作流程",
     "代理工作流",
     "代理工作流程",
+    "代理式工作流",
+    "代理式工作流程",
   ],
   "autonomous agent": ["自主智能体", "自主代理"],
   "large language model": ["大型语言模型", "大语言模型", "大型语言模式"],

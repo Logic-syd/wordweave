@@ -198,3 +198,28 @@ it("WW-FORUM-001: a mismatched anchor with no verified alternative never supplie
   expect(await render("We use asyncio.", "我们用异步框架。", english,
     [{ text: "async", anchor: "异步" }])).toEqual([]);
 });
+
+it("recovers the E2 term locally after the proposed span swallows the Chinese verb", async () => {
+  const source = "We use an agent in agentic workflows.";
+  const target = "我们在代理式工作流中使用代理。";
+  const cards = await render(source, target, english, [
+    {
+      text: "agent in agentic workflows",
+      sentence: "wws_p_0",
+      anchor: "代理式工作流中使用代理",
+      lemma: "agent",
+      partOfSpeech: "phrase",
+      category: "technical",
+      explanation: "自动化流程中的代理模块",
+      exampleTranslation: target,
+    },
+  ]);
+  expect(cards).toMatchObject([
+    {
+      form: "agentic workflows",
+      meaning: "代理式工作流",
+      sentence: source,
+      word: { exampleTranslation: target },
+    },
+  ]);
+});

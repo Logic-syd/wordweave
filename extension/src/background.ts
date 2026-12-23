@@ -446,10 +446,10 @@ async function digest(value: string): Promise<string> {
 }
 async function providerSignature(value: ExtensionConfig) {
   return value.translationMode === "free"
-    ? `google-free-v10-german:${JSON.stringify(translationLanguages(value))}`
+    ? `google-free-v14-grammar:${JSON.stringify(translationLanguages(value))}`
     : digest(
         JSON.stringify({
-          provider: `native-providers-v9-german:${value.aiProvider}`,
+          provider: `native-providers-v14-grammar:${value.aiProvider}`,
           ...translationLanguages(value),
           baseUrl: normalizeAIBaseUrl(value.aiBaseUrl),
           model: value.aiModel.trim(),
