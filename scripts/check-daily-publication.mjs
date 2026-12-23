@@ -126,6 +126,16 @@ export async function checkDailyPublication({
     throw new Error(
       "The published edition is incomplete or has a different date.",
     );
+  // A single approved article stays readable, but the daily target is two.
+  if (edition.articles.length === 1)
+    return {
+      published: false,
+      partial: true,
+      articles: 1,
+      date,
+      latest,
+      reason: `${date} 部分发布 (1/2) / Partial publication (1/2). 已上线一篇，另一篇尚未发布。`,
+    };
   return { published: true, date, articles: edition.articles.length, latest };
 }
 
@@ -144,10 +154,12 @@ async function main() {
       token: process.env.GITHUB_TOKEN,
     });
     const text = result.published
-      ? `${date}: ${result.articles} validated articles are available in the public feed.`
-      : result.pending
-        ? `等待生成 / Waiting for publication: ${result.reason}\nRun: ${result.runUrl}`
-        : `每日阅读未更新 / Daily reading not published: ${result.reason}\nInspect: https://github.com/${repository}/actions/workflows/daily-reading.yml`;
+      ? `${date} 发布完成 (2/2) / Both articles are available in the public feed.`
+      : result.partial
+        ? result.reason
+        : result.pending
+          ? `等待生成 / Waiting for publication: ${result.reason}\nRun: ${result.runUrl}`
+          : `每日阅读未更新 / Daily reading not published: ${result.reason}\nInspect: https://github.com/${repository}/actions/workflows/daily-reading.yml`;
     console.log(text);
     if (process.env.GITHUB_STEP_SUMMARY)
       appendFileSync(
@@ -156,7 +168,9 @@ async function main() {
       );
     if (!result.published && !result.pending) {
       if (workflow)
-        console.error(`::error title=每日阅读未发布::${result.reason}`);
+        console.error(
+          `::error title=${result.partial ? "每日阅读部分发布 (1/2)" : "每日阅读未发布"}::${result.reason}`,
+        );
       process.exitCode = 1;
     }
   } catch (error) {

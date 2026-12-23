@@ -97,3 +97,13 @@ it("ignores spoofed markers, rejects unrelated runs and handles missing logs", a
   await reportFailure(client, repo, "2", "");
   expect(issues.create).toHaveBeenCalledTimes(1);
 });
+
+it("distinguishes partial publication from missing or corrupt editions", () => {
+  expect(
+    classify(
+      { ...run, path: ".github/workflows/daily-reading-health.yml" },
+      job,
+      "Partial publication (1/2)",
+    ),
+  ).toBe("publication-partial");
+});

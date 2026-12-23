@@ -166,3 +166,32 @@ it("uses the Berlin day across midnight and rejects impossible requested dates",
   ).rejects.toThrow("Invalid publication date");
   expect(fetcher).not.toHaveBeenCalled();
 });
+
+it("reports a checksum-valid single article as partial until the second arrives", async () => {
+  const partial = JSON.stringify({ date, articles: [{ id: "one" }] });
+  const fetcher = vi.fn<typeof fetch>(async (url) =>
+    String(url).includes("index.json")
+      ? file(
+          JSON.stringify({
+            schemaVersion: 1,
+            editions: [
+              {
+                date,
+                sha256: createHash("sha256").update(partial).digest("hex"),
+              },
+            ],
+          }),
+        )
+      : file(partial),
+  );
+  expect(
+    await checkDailyPublication({ date, token: "fixture-key", fetcher, now }),
+  ).toMatchObject({
+    published: false,
+    partial: true,
+    articles: 1,
+    date,
+    reason: expect.stringContaining("1/2"),
+  });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
