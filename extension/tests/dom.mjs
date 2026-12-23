@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { checkLongWeb } from "./long-web.mjs";
+import pages from "./fixtures/reading-pages.json" with { type: "json" };
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "esbuild";
@@ -54,30 +56,17 @@ async function check(name, action) {
   console.log(`✓ ${name}`);
 }
 try {
-  await check("WW-FORUM-001: clipped Discourse headings stay out of public replies", async () => {
-    const page = await fixture(`<main>
-      <style>
-        .clipped { position:absolute; width:1px; height:1px; overflow:hidden }
-        .inset { clip-path:inset(0 100% 100% 0) }
-      </style>
-      <h2 class="sr-only clipped inset" aria-hidden="false">Post by a reader</h2>
-      <p>Visible reply</p>
-      <div class="clipped" style="clip:rect(0,0,0,0)"><h2>Reader announcement</h2></div>
-      <h2 class="sr-only">Visible topic</h2>
-      <p style="font-size:10px">Small print</p>
-      <p style="margin-top:4000px">Later reply</p>
-    </main>`);
-    try {
-      const blocks = await page.evaluate(() =>
-        WWDom.extractPage("article").blocks.map((b) => b.markdown),
-      );
-      assert.deepEqual(blocks, ["Visible reply", "## Visible topic", "Small print", "Later reply"]);
-      assert.equal(await page.locator(".clipped").count(), 2);
-    } finally {
-      await page.close();
-    }
+  await check("a Google Sheets canvas does not send the editor or menus for article translation", async () => {
+    const page = await fixture(
+      await readFile("extension/tests/fixtures/sheets-canvas.html", "utf8"),
+      pages.sheets.url,
+    );
+    await assert.rejects(
+      page.evaluate(() => WWDom.extractPage("article")),
+      /Google 表格.*画布/,
+    );
+    await page.close();
   });
-
   await check(
     "a trusted popup action starts translation once without a second confirmation; spoofed senders cannot start it",
     async () => {
@@ -137,7 +126,7 @@ try {
     },
   );
   await check(
-    "word card offers meaning and pronunciation without collection or learning-state controls",
+    "standalone word card without a translation job offers pronunciation but cannot write to the notebook",
     async () => {
       const page = await fixture(
         '<article><p>A paragraph with a word.</p></article><button id="trigger">Open word</button>',
@@ -170,7 +159,7 @@ try {
         const card = new WWDom.WordCard(root, () => {});
         card.open(occurrence, document.querySelector("#trigger"));
       });
-      assert.equal(await page.getByRole("button", { name: /收藏|想学|认识|暂不学习/ }).count(), 0);
+      assert.equal(await page.getByRole("button", { name: /加入生词本|已加入|想学|认识|暂不学习/ }).count(), 0);
       assert.equal(await page.getByRole("button", { name: "朗读", exact: true }).count(), 1);
       assert.equal(await page.getByRole("dialog").textContent().then((text) => text.includes("避免不必要的重新渲染")), true);
       await page.getByRole("button", { name: "关闭词卡", exact: true }).click();
@@ -273,34 +262,11 @@ try {
     await page.close();
   });
 
-  await check(
-    "oversized inputs fail explicitly instead of truncating",
-    async () => {
-      const page = await fixture(
-        `<article>${Array.from({ length: 81 }, () => "<p>A complete English paragraph.</p>").join("")}</article>`,
-      );
-      const error = await page.evaluate(() => {
-        try {
-          WWDom.extractPage("article");
-        } catch (error) {
-          return error.message;
-        }
-      });
-      assert.match(error, /81 段/);
-      assert.match(error, /没有被截断/);
-      await page.setContent(
-        `<main><p>${"React state ".repeat(2000)}</p></main>`,
-      );
-      const characterError = await page.evaluate(() => {
-        try {
-          WWDom.extractPage("article");
-        } catch (error) {
-          return error.message;
-        }
-      });
-      assert.match(characterError, /20,000/);
-      await page.close();
-    },
+  await checkLongWeb(
+    check,
+    browser,
+    await readFile(bundle, "utf8"),
+    await readFile(contentBundle, "utf8"),
   );
   await check(
     "in-place replacement renders safe code/link/terms, click-only mode hides glosses, original nodes retain events",
@@ -630,7 +596,7 @@ try {
       await command("ww:restore");
       await command("ww:show-translation");
       await page.evaluate(() => window.finishStart());
-      if (failure) await page.getByRole("button", { name: "重试免费翻译", exact: true }).waitFor({ state: "visible" });
+      if (failure) await page.getByRole("button", { name: "重新翻译", exact: true }).waitFor({ state: "visible" });
       else await page.locator("[data-wordweave-learning]").waitFor({ state: "visible" });
       assert.equal(await page.evaluate(() => window.jobStarts), 1);
       assert.equal(await page.getByText("语境 · 正在翻译", { exact: true }).count(), 0);

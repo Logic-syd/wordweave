@@ -1,11 +1,10 @@
+import {
+  OFFICIAL_AI_PROVIDERS,
+  providerForBaseUrl,
+} from "../../src/lib/ai-providers";
+
 export const AI_PROVIDERS = {
-  openai: { label: "GPT · OpenAI", baseUrl: "https://api.openai.com/v1" },
-  anthropic: {
-    label: "Claude · Anthropic",
-    baseUrl: "https://api.anthropic.com/v1",
-  },
-  xai: { label: "Grok · xAI", baseUrl: "https://api.x.ai/v1" },
-  deepseek: { label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1" },
+  ...OFFICIAL_AI_PROVIDERS,
   custom: { label: "自定义 · OpenAI 兼容", baseUrl: "" },
 } as const;
 export type AIProvider = keyof typeof AI_PROVIDERS;
@@ -15,15 +14,8 @@ export function isAIProvider(value: unknown): value is AIProvider {
 /** Existing configurations retain their provider; new installations make no selection. */
 export function inferAIProvider(baseUrl: string): AIProvider | "" {
   if (!baseUrl.trim()) return "";
-  const value = baseUrl.replace(/\/+$/, "");
-  for (const [id, provider] of Object.entries(AI_PROVIDERS))
-    if (
-      provider.baseUrl &&
-      (value === provider.baseUrl ||
-        (id === "deepseek" && value === "https://api.deepseek.com"))
-    )
-      return id as AIProvider;
-  return "custom";
+  // Only a blank extension setting means "no selection".
+  return providerForBaseUrl(baseUrl) || "custom";
 }
 export function validateProvider(
   provider: AIProvider | "",

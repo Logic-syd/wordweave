@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>X article with semantic blocks</title>
+    <style>
+      .contents {
+        display: contents;
+      }
+      .flex {
+        display: flex;
+      }
+      .flex-col {
+        flex-direction: column;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- The virtual row and post shell follow the user's Elements screenshot.
+         The contents branch was collapsed. Its internals are a reconstruction. -->
+    <main>
+      <div role="status" data-top-chrome-follow></div>
+      <ul style="height: 22466px; width: 100%; position: relative">
+        <li
+          data-index="0"
+          style="
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform: translateY(0);
+            width: 100%;
+          "
+        >
+          <div class="contents">
+            <div tabindex="-1" data-navigation-stop>
+              <article class="flex flex-col gap-1">
+                <div class="@container/post flex flex-col gap-2">
+                  <div class="flex flex-col gap-3">
+                    <div class="flex gap-2">
+                      <div class="flex min-w-0 flex-1 flex-col">
+                        <div class="flex items-start justify-between gap-2">
+                          <span>Author account</span><button>Follow</button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="contents">
+                      <div data-article-part="cover">
+                        <img alt="Article cover" />
+                      </div>
+                      <h1 data-article-part="title">
+                        Critical thinking when agents do the work
+                      </h1>
+                      <div data-article-part="byline">
+                        Author and reading time
+                      </div>
+                      <div data-article-part="body">
+                        <style>
+                          .unused {
+                            color: red;
+                          }
+                        </style>
+                        <div class="x-article-body">
+                          <div class="contents">
+                            <p id="lead">
+                              My goal is to help you maintain
+                              <strong>critical thinking</strong> in a world
+                              where it's easy to offload anything to an agent.
+                            </p>
+                            <h3>One useful question</h3>
+                            <ul>
+                              <li>
+                                Check the
+                                <a href="/reference">evidence</a> first.
+                              </li>
+                              <li>Explain the decision in your own words.</li>
+                            </ul>
+                            <div class="x-article-code">
+                              <span>Example code which must stay local</span>
+                              <pre>console.log("code")</pre>
+                            </div>
+                            <div data-slot="embedded-tweet-frame">
+                              <p>Embedded quote</p>
+                            </div>
+                            <div role="link" data-href="/someone/status/10">
+                              <article><p>Quoted post</p></article>
+                            </div>
+                            <p id="end">Read the answer again.</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <section class="bg-secondary flex flex-col">
+                      <p>Unrelated information after the article.</p>
+                    </section>
+                    <div class="flex flex-col gap-3 empty:hidden"></div>
+                    <div class="text-secondary flex shrink items-center">
+                      <div data-engagement-action="like">Like</div>
+                    </div>
+                  </div>
+                </div>
+                <div contenteditable="true"><p>Unsent reply</p></div>
+              </article>
+            </div>
+          </div>
+        </li>
+        <li data-index="1" style="position: absolute; top: 2000px">
+          <article><p>Another post</p></article>
+        </li>
+      </ul>
+      <aside><p>Trending in Germany</p></aside>
+    </main>
+  </body>
+</html>

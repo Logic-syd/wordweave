@@ -22,6 +22,7 @@ type DomRecord = {
   toggle: HTMLButtonElement;
   postHost?: HTMLElement;
   observer?: MutationObserver;
+  reattaching?: boolean;
 };
 const parser = unified().use(remarkParse);
 // Text lives on the site's background, which may be different from the UI's
@@ -182,16 +183,20 @@ export class ReadingReplacement {
   private processed = new Set<string>();
   private view: "learning" | "original" = "learning";
   private occurrences = new Map<string, OccurrenceView>();
-  private first = new Map<string, string>();
   private clicked = new Set<string>();
   private glosses: {
+    source: HTMLElement;
+    first: boolean;
     node: HTMLElement;
     occurrence: OccurrenceView;
     button: HTMLButtonElement;
   }[] = [];
   private glossMode: GlossMode;
   private route = location.href;
-  skipped = 0;
+  private skippedIds = new Set<string>();
+  get skipped() {
+    return this.skippedIds.size;
+  }
   constructor(
     private blocks: ExtractedBlock[],
     article: ArticleDetail,
@@ -232,11 +237,12 @@ export class ReadingReplacement {
       for (const block of this.blocks) {
         const paragraph = paragraphs.get(block.id);
         if (!paragraph || this.processed.has(block.id)) continue;
-        this.processed.add(block.id);
         if (!block.element.isConnected || blockSnapshot(block) !== block.snapshot) {
-          this.skipped++;
+          this.skippedIds.add(block.id);
           continue;
         }
+        this.processed.add(block.id);
+        this.skippedIds.delete(block.id);
         const host = element("span");
         host.dataset.wordweaveLearning = block.id;
         const shadow = host.attachShadow({ mode: "open" });
@@ -250,7 +256,7 @@ export class ReadingReplacement {
           .map((segment: SavedSegment, index) => {
             if (segment.type !== "term") return segment.text;
             const marker = `\uE000${nonce}_${index}\uE001`;
-            terms.set(marker, () => this.makeTerm(segment));
+            terms.set(marker, () => this.makeTerm(segment, block.element));
             return marker;
           })
           .join("");
@@ -319,10 +325,7 @@ export class ReadingReplacement {
           // Feed cells can be edited/reused in place. Discard the stale result,
           // never overwrite the website's newer text, and never auto-send it.
           const observer = new MutationObserver(() => {
-            if (this.intact(record)) return;
-            postHost.remove();
-            observer.disconnect();
-            this.skipped++;
+            if (!this.sourceMatches(record)) this.discardPost(record);
           });
           observer.observe(block.element, {
             childList: true,
@@ -335,20 +338,68 @@ export class ReadingReplacement {
         if (this.view === "original") this.swap(record, "original");
       }
     });
-    // Chunks may arrive out of order. "First" follows document order, not network order.
-    preservePosition(this.blocks, () => {
-      this.first.clear();
-      for (const block of this.blocks) {
-        for (const { occurrence } of this.glosses) {
-          if (
-            occurrence.sourceId === block.id &&
-            !this.first.has(occurrence.vocabularyId)
-          )
-            this.first.set(occurrence.vocabularyId, occurrence.id);
-        }
+    preservePosition(this.blocks, () =>
+      ReadingReplacement.orderGlosses([this]),
+    );
+  }
+  // A reader may visit the middle first. Compare paragraph hosts because
+  // terms in separate shadow roots have no shared document order.
+  static orderGlosses(views: ReadingReplacement[]) {
+    const first = new Map<string, ReadingReplacement["glosses"][number]>();
+    for (const view of views) {
+      for (const gloss of view.glosses) {
+        const id = gloss.occurrence.vocabularyId;
+        const earlier = first.get(id);
+        if (
+          !gloss.source.isConnected ||
+          view.skippedIds.has(gloss.occurrence.sourceId)
+        )
+          continue;
+        if (
+          !earlier ||
+          gloss.source.compareDocumentPosition(earlier.source) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+        )
+          first.set(id, gloss);
       }
-      this.updateGlosses();
-    });
+    }
+    for (const view of views) {
+      for (const gloss of view.glosses)
+        gloss.first = first.get(gloss.occurrence.vocabularyId) === gloss;
+      view.updateGlosses();
+    }
+  }
+  private discardPost(record: DomRecord) {
+    record.observer?.disconnect();
+    record.postHost?.remove();
+    this.skippedIds.add(record.block.id);
+  }
+  // X can remove our sibling while keeping the exact original paragraph.
+  // Reuse only our own nodes, never a new/recycled source or a stale result.
+  reconcileXPosts() {
+    for (const record of this.records) {
+      const { postHost, block } = record;
+      if (!postHost || block.openingEnd || this.skippedIds.has(block.id)) continue;
+      if (!this.sourceMatches(record)) {
+        this.discardPost(record);
+      } else if (
+        !postHost.parentNode &&
+        postHost.contains(record.learningNode) &&
+        !block.element.nextElementSibling?.hasAttribute("data-wordweave-post")
+      ) {
+        // A site observer may be actively rejecting inserted siblings. Avoid
+        // a mutation loop that would prevent the page from painting.
+        if (record.reattaching) {
+          this.discardPost(record);
+          continue;
+        }
+        record.reattaching = true;
+        block.element.after(postHost);
+        requestAnimationFrame(() => {
+          record.reattaching = false;
+        });
+      }
+    }
   }
   get count() {
     return this.records.filter((record) => this.intact(record)).length;
@@ -368,15 +419,11 @@ export class ReadingReplacement {
       sources.has(occurrence.sourceId),
     ).length;
   }
-  private makeTerm(segment: SavedSegment) {
+  private makeTerm(segment: SavedSegment, source: HTMLElement) {
     const occurrence = segment.occurrenceId
       ? this.occurrences.get(segment.occurrenceId)
       : undefined;
     if (!occurrence) return document.createTextNode(segment.text);
-    // Determine "first" from paragraphs actually placed on the page, not the
-    // database's occurrence order or a paragraph skipped after a SPA update.
-    if (!this.first.has(occurrence.vocabularyId))
-      this.first.set(occurrence.vocabularyId, occurrence.id);
     const wrapper = element("span");
     wrapper.className = "term";
     const button = element("button", segment.text);
@@ -385,6 +432,9 @@ export class ReadingReplacement {
     button.setAttribute("aria-label", `查看词卡：${segment.text}`);
     button.addEventListener("click", (event) => {
       event.preventDefault();
+      // The card can reveal saved state. Do not let a page probe it by clicking
+      // every term programmatically in our open shadow DOM.
+      if (!event.isTrusted) return;
       this.clicked.add(occurrence.id);
       this.updateGlosses();
       this.openWord(occurrence, button);
@@ -392,19 +442,31 @@ export class ReadingReplacement {
     const gloss = element("span", `（${occurrence.meaning}）`);
     gloss.className = "gloss";
     wrapper.append(button, gloss);
-    this.glosses.push({ node: gloss, occurrence, button });
+    this.glosses.push({
+      node: gloss,
+      occurrence,
+      button,
+      source,
+      first: false,
+    });
     return wrapper;
   }
-  private intact(record: DomRecord) {
+  private sourceMatches(record: DomRecord) {
     return (
       location.href === this.route &&
       record.block.element.isConnected &&
+      blockSnapshot(record.block) === record.currentSnapshot
+    );
+  }
+  private intact(record: DomRecord) {
+    return (
       (!record.postHost ||
         (record.postHost.isConnected &&
           (record.block.openingEnd
             ? record.postHost.previousSibling === record.block.openingEnd
-            : record.postHost.previousElementSibling === record.block.element))) &&
-      blockSnapshot(record.block) === record.currentSnapshot
+            : record.postHost.previousElementSibling === record.block.element) &&
+          record.postHost.contains(record.learningNode))) &&
+      this.sourceMatches(record)
     );
   }
   private swap(record: DomRecord, target: "learning" | "original") {
@@ -441,13 +503,13 @@ export class ReadingReplacement {
     preservePosition(this.blocks, () => this.updateGlosses());
   }
   private updateGlosses() {
-    for (const { node, occurrence } of this.glosses) {
-      node.hidden = !(
+    for (const { node, occurrence, first } of this.glosses) {
+      const hidden = !(
         this.glossMode === "all" ||
-        (this.glossMode === "first" &&
-          this.first.get(occurrence.vocabularyId) === occurrence.id) ||
+        (this.glossMode === "first" && first) ||
         (this.glossMode === "click" && this.clicked.has(occurrence.id))
       );
+      if (node.hidden !== hidden) node.hidden = hidden;
     }
   }
   restore() {
@@ -472,7 +534,7 @@ export class ReadingReplacement {
     this.records = [];
     this.glosses = [];
     this.processed.clear();
-    this.first.clear();
+    this.skippedIds.clear();
     return skipped;
   }
 }

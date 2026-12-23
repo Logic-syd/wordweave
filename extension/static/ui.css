@@ -531,13 +531,37 @@ html.popup-document {
   font-size: 11px;
   color: var(--ww-muted);
 }
+.popup .brand-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .popup .badge {
   flex: 0 0 auto;
+  margin-left: 0;
   font-size: 11px;
   font-weight: 550;
   color: var(--ww-strong);
   background: var(--ww-tint);
-  padding: 5px 9px;
+  padding: 2px 7px;
+}
+.popup .notebook-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 20px;
+  background: var(--ww-subtle);
+  color: var(--ww-strong);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.popup .notebook-link:hover {
+  background: var(--ww-tint);
 }
 .language-pair {
   display: grid;
@@ -795,6 +819,14 @@ html.popup-document {
   color: var(--ww-muted);
   text-decoration: none;
 }
+.popup-footer .web-vocabulary {
+  color: var(--ww-strong);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.popup-footer a:hover {
+  text-decoration: underline;
+}
 .popup-policy-links {
   display: flex;
   align-items: center;
@@ -985,7 +1017,7 @@ button.appearance-toggle:hover,
 }
 #appearance-dialog {
   margin: auto;
-  padding: 18px 20px 14px;
+  padding: 18px 20px 20px;
   width: 332px;
   max-width: calc(100% - 24px);
   border: 1px solid var(--ww-line);
@@ -1081,12 +1113,12 @@ button.appearance-toggle:hover,
 }
 #appearance-status {
   margin: 14px 0 0;
-  color: var(--ww-muted);
+  color: var(--ww-danger);
   font-size: 12px;
   text-align: center;
 }
-#appearance-status.error {
-  color: var(--ww-danger);
+#appearance-status:empty {
+  display: none;
 }
 .settings-navigation + #appearance-status {
   margin: 0;
