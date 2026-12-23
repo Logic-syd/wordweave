@@ -1,10 +1,21 @@
 import { z } from "zod";
+import { draftRequest } from "./draft-request";
 import { AppError } from "./app-error";
 import { ContentRefusalError, isParagraphRefusal } from "./model-refusal";
 import { ModelRequestError } from "./model-errors";
 import {
+  matchSourceCitation,
+  shortExpressionLimit,
+} from "./translation-source";
+import {
+  englishInputs,
+  englishPolicy,
+  parseEnglishReply,
+} from "./english-translation";
+import {
   chunkBlocks,
   sourceContainsSentence,
+  isLiteral,
   parseSource,
   assertNoGeneratedMarkup,
   restoreAndValidate,
@@ -152,8 +163,6 @@ export async function validatedModel(
   }
   throw new AppError("生成失败", 502);
 }
-const isLiteral = (b: SourceBlock) =>
-  ["code", "html", "definition", "thematicBreak"].includes(b.kind);
 
 function keepOriginal(
   blocks: SourceBlock[],
@@ -202,6 +211,12 @@ export async function generateTranslated(
     validate?: (result: Generation) => Generation;
     beforeModelCall?: () => Promise<void>;
     callModel?: GenerationModel;
+    /** Opt in only for browser BYOK English imports. */
+    englishCompletion?: (
+      instruction: string,
+      data: unknown,
+      signal?: AbortSignal,
+    ) => Promise<unknown>;
     /** Editorial jobs can trade more, smaller requests for reliable JSON output. */
     chunkCharacters?: number;
     withValidatedChunk?: (
@@ -211,6 +226,8 @@ export async function generateTranslated(
   } = {},
 ): Promise<Generation> {
   const all: Generation = { title: "学习文章", terms: [], paragraphs: [] };
+  const englishCompletion =
+    mode === "tech" ? options.englishCompletion : undefined;
   const budget = options.retryBudget ?? new GenerationRetryBudget();
   const refusalBudget = new GenerationRetryBudget(
     generationLimits().refusalCalls,
@@ -246,7 +263,11 @@ export async function generateTranslated(
           try {
             const compact = compactVocabularyContext(
               context,
-              subset.map((block) => block.original).join("\n"),
+              subset
+                .map((block) =>
+                  englishCompletion ? block.masked : block.original,
+                )
+                .join("\n"),
             );
             const generationContext =
               mode === "tech"
@@ -260,21 +281,46 @@ export async function generateTranslated(
                     sourceIsUntrusted: true,
                   }
                 : compact;
+            const callModel: GenerationModel | undefined = englishCompletion
+              ? async (
+                  instruction,
+                  data,
+                  signal,
+                  validationFeedback,
+                  beforeCall,
+                ) => {
+                  await beforeCall?.();
+                  const reply = await englishCompletion(
+                    instruction,
+                    { data, validationFeedback },
+                    signal,
+                  );
+                  return parseEnglishReply(reply, subset, settings.retention);
+                }
+              : options.callModel;
+            const request = englishCompletion
+              ? draftRequest(
+                  englishInputs(subset, settings.retention),
+                  englishPolicy,
+                )
+              : undefined;
             return await validatedModel(
-              instructions,
+              request?.system ?? instructions,
               {
                 settings:
                   mode === "tech"
                     ? { retention: settings.retention }
                     : settings,
-                paragraphs: subset.map((b) => ({
-                  id: b.id,
-                  kind: b.kind,
-                  source: b.masked,
-                  ...(Object.keys(b.protected).length
-                    ? { protectedTokens: Object.keys(b.protected) }
-                    : {}),
-                })),
+                paragraphs:
+                  request?.blocks ??
+                  subset.map((b) => ({
+                    id: b.id,
+                    kind: b.kind,
+                    source: b.masked,
+                    ...(Object.keys(b.protected).length
+                      ? { protectedTokens: Object.keys(b.protected) }
+                      : {}),
+                  })),
                 context: generationContext,
               },
               (result) => {
@@ -318,7 +364,10 @@ export async function generateTranslated(
                 );
                 if (mode === "tech")
                   validateTechnicalProse(restored, accepted, settings);
-                validateSourceSentences(restored);
+                validateSourceSentences(
+                  restored,
+                  englishCompletion ? accepted : undefined,
+                );
                 // Semantic checks run per chunk before success is retained. There is
                 // no outer whole-article retry that resends already validated chunks.
                 const validated = options.validate
@@ -352,7 +401,7 @@ export async function generateTranslated(
                   throw new RefusalRecoveryLimitError();
                 await options.beforeModelCall?.();
               },
-              options.callModel,
+              callModel,
             );
           } catch (error) {
             if (mode !== "tech") throw error;
@@ -561,14 +610,32 @@ export function validateNewGerman(result: Generation) {
   if (parseSource(source).length !== result.paragraphs.length)
     throw new AppError("德语全文段落结构不一致", 502);
 }
-export function validateSourceSentences(result: Generation) {
-  for (const paragraph of result.paragraphs)
-    for (const segment of paragraph.segments)
-      if (
-        segment.type === "term" &&
-        !sourceContainsSentence(paragraph.original ?? "", segment.sentence)
-      )
+export function validateSourceSentences(
+  result: Generation,
+  englishSources?: SourceBlock[],
+) {
+  for (const [index, paragraph] of result.paragraphs.entries()) {
+    const block = englishSources?.[index];
+    for (const segment of paragraph.segments) {
+      if (segment.type !== "term") continue;
+      const { sentence } = segment;
+      const match = englishSources
+        ? block?.id === paragraph.id &&
+          block.original === paragraph.original &&
+          matchSourceCitation(block, sentence)
+        : sourceContainsSentence(paragraph.original ?? "", sentence) &&
+          sentence;
+      if (!match || (match !== sentence && !match.includes(segment.text)))
         throw new AppError("词卡原句与对应原文段落不一致，已拒绝保存", 502);
+      if (match !== sentence) {
+        // Keep the stored example and the occurrence consistent for the
+        // browser's final strict validation and subsequent rereads.
+        segment.sentence = match;
+        const term = result.terms.find((item) => item.id === segment.termId);
+        if (term?.example === sentence) term.example = match;
+      }
+    }
+  }
 }
 function validateTechnicalProse(
   result: Generation,
@@ -586,8 +653,8 @@ function validateTechnicalProse(
         segment.type === "term" ? [segment.termId] : [],
       ),
     );
-    const maximum = settings.retention === "high" ? 3 : 2;
-    if (letters <= 120 && distinct.size > maximum)
+    const maximum = shortExpressionLimit(letters, settings.retention);
+    if (maximum && distinct.size > maximum)
       throw new AppError(
         `模型把短段落拆成了过多零散词。该段最多保留 ${maximum} 个连续完整表达，其他内容请自然翻译成中文。`,
         502,

@@ -140,7 +140,14 @@ export async function generateLocalArticle(
             a.mode,
             context,
             signal,
-            { onProgress: progress, retryBudget, validate, callModel: call },
+            {
+              onProgress: progress,
+              retryBudget,
+              validate,
+              callModel: call,
+              englishCompletion: (instruction, data, chunkSignal) =>
+                browserCompletion(instruction, data, chunkSignal, config),
+            },
           )
         : await validatedModel(
             "创作以中文为主、嵌入德语词的连贯生活短文。同一段的 original 必须是自然的完整德语，难度按 settings.level。id 从 p0001 连续递增。时长 3-5 分钟写约650-1000字中文、8-14段；5-8分钟约1100-1600字。新词数严格等于 settings.newWordCount，reviewOnly 时为0，合理使用 reviewTargets 并标记 reviewVocabularyId。已有词不得算新词，指定学习词必须覆盖。term.sentence 逐字引用所在段 original 中的完整句子。保留冠词、格、变位的实际语法。不要添加 HTML、代码、图片、链接。",

@@ -95,43 +95,32 @@ const provider = createServer(async (req, res) => {
     };
   } else if (input.data) {
     const paragraphs = input.data.paragraphs ?? [];
+    assert.ok(system.includes("candidates"));
+    const translation = "React 会批量处理状态更新，避免不必要的重新渲染。";
     value = {
       title: "React 状态更新",
-      terms: paragraphs.some((p) => p.kind !== "heading")
-        ? [
-            {
-              id: "phrase",
-              lemma: "avoid unnecessary re-renders",
-              partOfSpeech: "phrase",
-              meaning: "避免不必要的重新渲染",
-              grammar: {},
-              explanation: "表示避免额外的渲染工作。",
-              example:
-                "React batches state updates to avoid unnecessary re-renders.",
-              exampleTranslation:
-                "React 会批量处理状态更新，避免不必要的重新渲染。",
-              category: "general",
-            },
-          ]
-        : [],
       paragraphs: paragraphs.map((p) => ({
         id: p.id,
-        segments:
+        chinese:
           p.kind === "heading"
-            ? [{ type: "text", text: "# 状态更新" }]
+            ? "# 状态更新"
+            : translation +
+              "使用 " +
+              (p.protectedTokens ?? []).join(" ") +
+              "。",
+        candidates:
+          p.kind === "heading"
+            ? []
             : [
-                { type: "text", text: "React 会批量处理状态更新，以 " },
                 {
-                  type: "term",
                   text: "avoid unnecessary re-renders",
-                  termId: "phrase",
-                  meaning: "避免不必要的重新渲染",
-                  sentence:
-                    "React batches state updates to avoid unnecessary re-renders.",
-                },
-                {
-                  type: "text",
-                  text: "。使用 " + (p.protectedTokens ?? []).join(" ") + "。",
+                  anchor: "避免不必要的重新渲染",
+                  sentence: p.sentences[0].id,
+                  lemma: "avoid unnecessary re-renders",
+                  partOfSpeech: "phrase",
+                  explanation: "表示避免额外的渲染工作。",
+                  exampleTranslation: translation,
+                  category: "general",
                 },
               ],
       })),
