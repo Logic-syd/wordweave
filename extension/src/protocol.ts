@@ -1,8 +1,15 @@
-import type { ArticleDetail, UserWord } from "../../src/lib/types";
+import type { ArticleDetail as SharedArticle, UserWord } from "../../src/lib/types";
 import type { AIProvider } from "./providers";
 import type { LanguagePair } from "./languages";
 
-export type { ArticleDetail, UserWord };
+export const MAX_BLOCKS = 80;
+export const MAX_CHARACTERS = 20_000;
+
+export type { UserWord };
+export type ArticleDetail = SharedArticle & {
+  /** Keep original links in place when the provider lost their boundaries. */
+  parallelSourceIds?: string[];
+};
 
 export type Retention = "low" | "medium" | "high";
 export type GlossMode = "all" | "first" | "click";

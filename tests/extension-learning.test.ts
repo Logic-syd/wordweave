@@ -46,12 +46,13 @@ describe("professional terms in Chinese sentences", () => {
       expect(readable(article)).toEqual([chinese]);
       expect(article.version!.occurrences.map((term) => term.form)).toEqual([
         "agentic workflows",
-        "vigilance",
+        "relax your vigilance",
       ]);
       expect(article.version!.occurrences[0].sentence).toBe(
         screenshotSource.split(". ")[0] + ".",
       );
       expect(article.version!.occurrences[0].meaning).toBe("代理工作流程");
+      expect(article.version!.occurrences[1].meaning).toBe("放松警惕");
       expect(fetcher).toHaveBeenCalledTimes(1);
     },
   );
@@ -354,4 +355,73 @@ describe("free protection recovery", () => {
     expect(JSON.stringify(snapshots)).not.toContain("injected.example");
     expect(fetcher).toHaveBeenCalledTimes(3);
   });
+});
+
+describe("free phrase alignment outside the evaluation set", () => {
+  it.each([
+    [
+      "The team can relax their vigilance.",
+      "团队可以放松戒备。",
+      "relax their vigilance",
+      "放松戒备",
+    ],
+    [
+      "The phased rollout includes two regression tests.",
+      "分阶段上线包含两项回归测试。",
+      "regression tests",
+      "回归测试",
+    ],
+    [
+      "It is not safe to deploy yet.",
+      "目前还不能安全部署。",
+      "safe to deploy",
+      "安全部署",
+    ],
+    [
+      "Read the release notes.",
+      "请阅读发行说明。",
+      "release notes",
+      "发行说明",
+    ],
+    [
+      "Review our latest release notes.",
+      "查看最新的更新说明。",
+      "release notes",
+      "更新说明",
+    ],
+  ])(
+    "aligns %s without changing the draft",
+    async (source, draft, form, meaning) => {
+      const fetcher = vi.fn(async () => google(draft));
+      const article = await translateArticle(input([source]), context, fetcher);
+      expect(readable(article)).toEqual([draft]);
+      expect(article.version!.occurrences).toContainEqual(
+        expect.objectContaining({ form, meaning, sentence: source }),
+      );
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    ["The package is safe to ship.", "包裹可以放心寄出。", "safe to ship"],
+    [
+      "Read the release notes and the changelog.",
+      "请阅读发布说明和更新说明。",
+      "release notes",
+    ],
+    ["We should all relax now.", "现在大家应该放松一下。", "relax"],
+  ])(
+    "skips missing or ambiguous anchors in %s",
+    async (source, draft, phrase) => {
+      const article = await translateArticle(
+        input([source]),
+        context,
+        async () => google(draft),
+      );
+      expect(readable(article)).toEqual([draft]);
+      expect(article.version!.occurrences.map((t) => t.form)).not.toContain(
+        phrase,
+      );
+    },
+  );
 });

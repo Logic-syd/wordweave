@@ -4,6 +4,8 @@ import {
   type TranslationContext,
 } from "../extension/src/translation";
 import type { Generation } from "../src/lib/schemas";
+import { parseSource } from "../src/lib/markdown";
+import { citationSources } from "../src/lib/translation-source";
 import recorded from "../extension/tests/fixtures/deepseek-citations.json";
 import recordedForms from "../extension/tests/fixtures/deepseek-source-forms.json";
 
@@ -23,7 +25,7 @@ const input = (...markdown: string[]) => ({
   sourceUrl: "https://article.example/reading",
   blocks: markdown.map((text, i) => ({ id: `b${i}`, markdown: text })),
 });
-const envelope = (value: Generation) =>
+const envelope = (value: unknown) =>
   new Response(
     JSON.stringify({
       choices: [
@@ -175,6 +177,120 @@ describe("AI source citations", () => {
     expect(JSON.stringify(article)).not.toContain("wws_");
     expect(JSON.stringify(article.version)).not.toContain("⟦PROTECTED_");
     expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it("keeps both OpenAI draft citations in one request when a link starts directly after a period", async () => {
+    // The X extractor leaves the space inside the link label. ICU can split
+    // the masked source immediately after the opening ⟦ of the first token.
+    const first =
+      "It's impossible to maintain the full mental model of a large modern codebase";
+    const link = "[ The team agrees](<https://private.example/article>)";
+    const rest = " that they rebuild understanding on demand when needed";
+    const source = first + "\\." + link + rest + "\\.";
+    const fetcher = vi.fn<typeof fetch>(async () =>
+      envelope({
+        title: "维护心智模型",
+        paragraphs: [
+          {
+            id: "b0",
+            translationStatus: "translated",
+            chinese:
+              "对大型现代代码库维持完整的心智模型是不可能的。⟦PROTECTED_0_0⟧团队认同⟦PROTECTED_0_1⟧可以按需重建理解。",
+            candidates: [
+              {
+                text: "mental model",
+                anchor: "心智模型",
+                sentence: "wws_b0_0",
+                lemma: "mental model",
+                partOfSpeech: "noun",
+                category: "technical",
+                explanation: "对系统的内部认知。",
+                exampleTranslation:
+                  "对大型现代代码库维持完整的心智模型是不可能的。",
+              },
+              {
+                text: "rebuild understanding",
+                anchor: "重建理解",
+                sentence: "wws_b0_1",
+                lemma: "rebuild understanding",
+                partOfSpeech: "phrase",
+                category: "general",
+                explanation: "重新理解某个系统的工作方式。",
+                exampleTranslation: "团队认同可以按需重建理解。",
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const article = await translateArticle(
+      input(source),
+      {
+        ...context,
+        ai: {
+          provider: "openai",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4.1-mini",
+          apiKey: "fixture-secret",
+        },
+      },
+      fetcher,
+    );
+    expect(fetcher).toHaveBeenCalledOnce();
+    const { blocks } = payload(fetcher.mock.calls[0][1]);
+    expect(JSON.stringify(blocks)).not.toContain("private.example");
+    expect(blocks[0].sentences).toEqual([
+      { id: "wws_b0_0", text: first + "." },
+      {
+        id: "wws_b0_1",
+        text: "⟦PROTECTED_0_0⟧ The team agrees⟦PROTECTED_0_1⟧" + rest + ".",
+      },
+    ]);
+    const occurrences = article.version!.occurrences;
+    expect(occurrences.map((o) => [o.form, o.sentence])).toEqual([
+      ["mental model", first + "."],
+      ["rebuild understanding", link + rest + "."],
+    ]);
+    for (const o of occurrences) expect(o.word.example).toBe(o.sentence);
+    expect(JSON.stringify(article.version)).not.toMatch(/PROTECTED_|wws_/);
+  });
+
+  it("keeps a multi-sentence link and the closing marker after its period in one citation", () => {
+    const [source] = citationSources(
+      parseSource(
+        "Check the change.[ Review the evidence. Verify the decision.](https://private.example/guide) Then ask for feedback.",
+        { translateLinkLabels: true },
+      ),
+    );
+    expect(source.sentences.map((s) => s.text)).toEqual([
+      "Check the change.",
+      "⟦PROTECTED_0_0⟧ Review the evidence. Verify the decision.⟦PROTECTED_0_1⟧",
+      "Then ask for feedback.",
+    ]);
+  });
+
+  it("keeps inline code atomic and restarts sentence IDs in the next German paragraph", () => {
+    const sources = citationSources(
+      parseSource(
+        "Der Test läuft.`internal.check()` meldet einen Fehler.\n\nDer zweite Absatz beginnt.[ Das Team](https://private.example/guide) prüft den Bericht. Wir starten später.",
+        { translateLinkLabels: true },
+      ),
+      "de",
+    );
+    expect(sources.map((source) => source.sentences)).toEqual([
+      [
+        { id: "wws_p0001_0", text: "Der Test läuft." },
+        { id: "wws_p0001_1", text: "⟦PROTECTED_0_0⟧ meldet einen Fehler." },
+      ],
+      [
+        { id: "wws_p0002_0", text: "Der zweite Absatz beginnt." },
+        {
+          id: "wws_p0002_1",
+          text: "⟦PROTECTED_1_0⟧ Das Team⟦PROTECTED_1_1⟧ prüft den Bericht.",
+        },
+        { id: "wws_p0002_2", text: "Wir starten später." },
+      ],
+    ]);
   });
 
   it("repairs only formatting-equivalent legacy quotes without a paid retry", async () => {

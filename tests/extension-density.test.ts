@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { englishInputs } from "../src/lib/english-translation";
+import { parseSource } from "../src/lib/markdown";
 import { translateArticle } from "../extension/src/translation";
 import type { ArticleDetail, Retention } from "../extension/src/protocol";
 import fixture from "../extension/tests/fixtures/density-paragraph.json";
@@ -124,7 +126,11 @@ describe("distributed English retention", () => {
           request.messages.find((m: { role: string }) => m.role === "user")
             .content,
         );
-        expect(payload.blocks[0].learningDensity).toEqual({
+        expect(payload.blocks[0].target).toBe(6);
+        expect(
+          englishInputs(parseSource(fixture.source), "medium")[0]
+            .learningDensity,
+        ).toEqual({
           wordCount: 113,
           interval: 20,
           target: 6,

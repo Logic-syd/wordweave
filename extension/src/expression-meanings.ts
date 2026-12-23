@@ -132,6 +132,10 @@ const meanings: Record<string, string[]> = {
   "state management": ["状态管理"],
   "business logic": ["业务逻辑"],
   "technical debt": ["技术债务", "技术债"],
+  "release note": ["发布说明", "发行说明", "版本说明", "更新说明"],
+  "release candidate": ["候选版本", "发布候选版"],
+  "regression test": ["回归测试"],
+  "phased rollout": ["分阶段发布", "分阶段上线", "分阶段推出"],
   "backward compatibility": ["向后兼容性", "向后兼容"],
   "backwards compatibility": ["向后兼容性", "向后兼容"],
   "breaking change": ["破坏性更改", "重大更改", "破坏性变更"],
@@ -185,6 +189,23 @@ for (const [phrase, senses] of Object.entries({
   variants.set(plural, senses);
   categories.set(plural, categories.get(normalized)!);
 }
+// These expressions do not form plurals by adding "s" to the final word.
+for (const [phrase, senses] of Object.entries({
+  "safe to ship": ["安全发布", "安全上线", "安全交付"],
+  "safe to deploy": ["安全部署", "安全上线"],
+  "ready to deploy": ["准备好部署", "已准备好部署"],
+})) {
+  variants.set(phrase, senses);
+  categories.set(phrase, "technical");
+}
+for (const possessive of ["your", "our", "their", "his", "her", "my"]) {
+  const phrase = "relax " + possessive + " vigilance";
+  variants.set(phrase, ["放松警惕", "放松戒备"]);
+  categories.set(phrase, "general");
+}
+// Standalone programming modifier. No fabricated plural "asyncs".
+variants.set("async", ["异步"]);
+categories.set("async", "technical");
 export const learningExpressionPattern = new RegExp(
   "(?<![\\w'’\\-])(?:" +
     [...variants.keys()]

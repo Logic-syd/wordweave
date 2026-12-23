@@ -1,6 +1,11 @@
+import { hasSourceProse, parallelSource } from "./translation-prose";
 import { retainLearningExpressions } from "./learning-retention";
-import type { SourceBlock } from "../../src/lib/markdown";
-import type { Generation, Term } from "../../src/lib/schemas";
+import {
+  isLiteral,
+  restoreAndValidate,
+  type SourceBlock,
+} from "../../src/lib/markdown";
+import type { Generation } from "../../src/lib/schemas";
 import type { Retention } from "./protocol";
 import {
   translationLanguages,
@@ -62,7 +67,7 @@ export async function freeTranslation(
   retention: Retention,
   fetcher: typeof fetch,
   onProgress?: (completed: number, total: number) => void,
-  onParagraph?: (result: Generation, source: SourceBlock) => Promise<void>,
+  onParagraph?: (result: Generation, parallel: boolean) => Promise<void>,
   pair: Partial<LanguagePair> = {},
 ): Promise<Generation> {
   const languages = translationLanguages(pair);
@@ -108,7 +113,7 @@ export async function freeTranslation(
     if (!textCache.has(text)) textCache.set(text, requestTranslation(text));
     return textCache.get(text)!;
   };
-  const translateProtected = async (block: SourceBlock) => {
+  const translateProtected = async (block: SourceBlock, retry = false) => {
     const heading =
       block.kind === "heading"
         ? (block.masked.match(/^#{1,6}\s+/)?.[0] ?? "")
@@ -147,16 +152,9 @@ export async function freeTranslation(
       }
       translated = translated.replace(pattern, token);
     }
-    if (intact) return heading + translated;
-
-    // Splitting around link boundaries would translate reporting verbs twice
-    // or lose their sentence context. Keep the original instead of guessing.
-    if (block.linkBoundaries?.length)
-      throw new TranslationError(
-        "免费翻译改变了链接边界标记，本段已保留原文；请重试。",
-        false,
-        "paragraph",
-      );
+    if (intact && !/ZXQWW[\s\da-f]{12,}P\s*\d+QXZ/i.test(translated))
+      return heading + translated;
+    if (block.linkBoundaries?.length || retry) return null;
 
     // The service changed an opaque marker. Discard that answer entirely.
     // Translate only surrounding text; never send protected code/link values
@@ -176,78 +174,90 @@ export async function freeTranslation(
     }
     return heading + safe.join("");
   };
-  const emit = async (
-    paragraph: Generation["paragraphs"][number],
-    block: SourceBlock,
-    terms: Term[] = [],
+  const attempt = async (
+    source: SourceBlock,
+    index: number,
+    retry: boolean,
   ) => {
-    await onParagraph?.(
-      {
-        title: "免费翻译",
-        terms,
-        paragraphs: [paragraph],
-      },
-      block,
-    );
-    onProgress?.(++completed, blocks.length);
-    return paragraph;
-  };
-  let completed = 0;
-  onProgress?.(0, blocks.length);
-  const terms: Term[] = [];
-  const settled = await Promise.allSettled(
-    blocks.map(async (block, index) => {
-      try {
-        if (
-          ["code", "html", "definition", "thematicBreak"].includes(block.kind)
-        ) {
-          return emit(
-            {
-              id: block.id,
-              original: block.original,
-              segments: [{ type: "text" as const, text: block.original }],
-            },
-            block,
-          );
-        }
-        if (
-          !/[a-zA-Z]/.test(block.masked.replace(/⟦PROTECTED_\d+_\d+⟧/g, ""))
-        ) {
-          return emit(
-            {
-              id: block.id,
-              original: block.original,
-              segments: [{ type: "text" as const, text: block.masked }],
-            },
-            block,
-          );
-        }
-        const chinese = await translateProtected(block);
-        const sourceProse = block.masked.replace(/⟦PROTECTED_\d+_\d+⟧/g, " ");
-        const translatedProse = chinese.replace(/⟦PROTECTED_\d+_\d+⟧/g, " ");
-        if (
-          (sourceProse.match(/[A-Za-z]+/g)?.length ?? 0) >= 5 &&
-          !hasTargetProse(sourceProse, translatedProse, languages)
-        )
-          throw new TranslationError(
-            `免费服务没有返回${targetName(languages.targetLanguage)}译文，已保留原文。请重试。`,
-            false,
-            "paragraph",
-          );
-        const { segments, terms: paragraphTerms } = retainLearningExpressions(
-          block,
-          [{ type: "text", text: chinese }],
+    const opaque = isLiteral(source);
+    const prose = source.masked.replace(/⟦PROTECTED_\d+_\d+⟧/g, " ");
+    const skip = opaque || !hasSourceProse(source.masked);
+    const text = skip
+      ? opaque
+        ? source.original
+        : source.masked
+      : await translateProtected(source, retry);
+    if (text === null) return null;
+    if (
+      !skip &&
+      (retry || (prose.match(/[A-Za-z]+/g)?.length ?? 0) >= 5) &&
+      !hasTargetProse(
+        prose,
+        text.replace(/⟦PROTECTED_\d+_\d+⟧/g, " "),
+        languages,
+      )
+    )
+      throw new TranslationError(
+        `免费服务没有返回${targetName(languages.targetLanguage)}译文，已保留原文。请重试。`,
+        false,
+        "paragraph",
+      );
+    const segments = [{ type: "text" as const, text }];
+    const learning = skip
+      ? { segments, terms: [] }
+      : retainLearningExpressions(
+          source,
+          segments,
           retention,
           `f${index}`,
           "免费翻译",
           languages,
         );
-        terms.push(...paragraphTerms);
-        return await emit(
-          { id: block.id, original: block.original, segments },
-          block,
-          paragraphTerms,
-        );
+    const candidate: Generation = {
+      title: "免费翻译",
+      terms: learning.terms,
+      paragraphs: [
+        {
+          id: source.id,
+          original: source.original,
+          segments: learning.segments,
+        },
+      ],
+    };
+    try {
+      return {
+        candidate,
+        checked: restoreAndValidate(candidate, [source]),
+      };
+    } catch (error) {
+      // Even when every token occurs once, pairs can be reversed,
+      // crossed or empty. Never emit that result, even provisionally.
+      if (source.linkBoundaries?.length) return null;
+      throw error;
+    }
+  };
+  // The retry projects only the validation input. The original source and
+  // its id remain unchanged in the article, its cards and the page.
+  const sources = [...blocks];
+  let completed = 0;
+  onProgress?.(0, blocks.length);
+  const settled = await Promise.allSettled(
+    blocks.map(async (block, index) => {
+      try {
+        let result = await attempt(block, index, false);
+        if (!result && block.linkBoundaries?.length) {
+          sources[index] = parallelSource(block);
+          result = await attempt(sources[index], index, true);
+        }
+        if (!result)
+          throw new TranslationError(
+            "含链接的段落补译后仍有保护标记损坏，已保留原文。",
+            false,
+            "paragraph",
+          );
+        await onParagraph?.(result.checked, sources[index] !== block);
+        onProgress?.(++completed, blocks.length);
+        return result.candidate;
       } catch (error) {
         // Invalid paragraph data must not cancel otherwise valid paragraphs.
         // Network/auth/rate-limit failures still stop queued service requests.
@@ -259,15 +269,28 @@ export async function freeTranslation(
   );
   const failures = settled.filter((result) => result.status === "rejected");
   if (failures.length) {
-    const reason = failures[0].reason;
+    const reasons = [
+      ...new Set(
+        failures.map(({ reason }) =>
+          reason instanceof Error ? reason.message : "请重试。",
+        ),
+      ),
+    ];
     throw new TranslationError(
-      `${failures.length} 段未完成，其余已完成的译文保留。${reason instanceof Error ? reason.message : "请重试。"}`,
+      `${failures.length} 段未完成，其余已完成的译文保留。${reasons.length > 1 ? "首个错误：" : ""}${reasons[0]}`,
       false,
       "paragraph",
     );
   }
-  const paragraphs = settled.flatMap((result) =>
+  const accepted = settled.flatMap((result) =>
     result.status === "fulfilled" ? [result.value] : [],
   );
-  return { title: "免费翻译", terms, paragraphs };
+  return restoreAndValidate(
+    {
+      title: "免费翻译",
+      terms: accepted.flatMap((result) => result.terms),
+      paragraphs: accepted.flatMap((result) => result.paragraphs),
+    },
+    sources,
+  );
 }

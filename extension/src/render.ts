@@ -228,6 +228,7 @@ export class ReadingReplacement {
         // place. A separate translation preserves their handlers and state.
         const postHost =
           block.presentation === "parallel" ||
+          article.parallelSourceIds?.includes(block.id) ||
           block.element.matches(POST_SELECTOR)
             ? element("div")
             : undefined;
