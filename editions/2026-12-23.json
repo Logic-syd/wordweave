@@ -1,0 +1,3011 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-23",
+  "publishedAt": "2026-12-23T01:52:46.022Z",
+  "articles": [
+    {
+      "id": "sample-daily-2026-12-23-1",
+      "title": "输入验证应该放在哪里？",
+      "topic": "Deciding where input validation belongs",
+      "sourceText": "## The Dilemma at BlueSky Solutions\n\nBlueSky Solutions is a mid-sized software company specializing in custom web applications for logistics companies. The team is currently working on a new shipment tracking portal. As the project moves from prototype to production, a debate emerges: where should input validation happen—on the client, on the server, or both?\n\nThe team is divided. Some developers argue that validating input in the browser is enough, since it improves user experience and reduces server load. Others insist that only server-side validation can be trusted. The product manager wants to avoid unnecessary delays, but also wants to minimize security risks. This common scenario sets the stage for a deeper investigation.\n\n## Understanding the Causes and Trade-Offs\n\nInput validation is the process of checking if user-provided data is safe and correct before using it. The main goal is to prevent unexpected or dangerous data from causing problems, such as security vulnerabilities or application errors. In practice, input validation can be performed in several places, each with its own advantages and disadvantages.\n\nClient-side validation typically happens in the browser using JavaScript. It is fast and can provide instant feedback to users. For example, if a user enters an invalid email address, the browser can show an error message immediately. This improves the overall user experience and reduces the number of unnecessary requests sent to the server.\n\nHowever, client-side validation can be bypassed. Users can disable JavaScript, use custom tools, or modify network requests. This means that relying only on client-side validation is risky. Attackers can send malicious data directly to the server, skipping any checks performed in the browser.\n\nServer-side validation, on the other hand, happens after the data has been sent from the client. The server checks the data before processing or storing it. This is more secure, since the server is under the application's control. However, server-side validation may lead to slower feedback for users, since they need to wait for a response from the server.\n\nThere are also trade-offs in terms of development effort. Implementing validation in both places means writing similar logic twice, which can increase maintenance costs and the risk of inconsistencies. However, skipping validation in either place can lead to security or usability problems.\n\n## Investigating the Options\n\nTo make a decision, the BlueSky team decides to investigate the practical implications of each approach. They set up a test version of the shipment tracking portal with three configurations: client-side validation only, server-side validation only, and both client and server-side validation.\n\nIn the client-side only version, users receive immediate feedback when they enter invalid data. However, when a developer uses a tool to send requests directly to the server, the application accepts invalid data and stores it in the database. This highlights the main risk: client-side validation alone cannot protect the system from malicious input.\n\nIn the server-side only version, the application rejects invalid data sent directly to the server. This prevents malicious input from being processed. However, users only see error messages after submitting the form, which can be frustrating if they make a simple mistake.\n\nWith both client and server-side validation, users get instant feedback in the browser, and the server still checks all incoming data. This approach provides the best user experience and the highest level of security. However, the team notices that maintaining the same validation logic in two places is time-consuming. If the validation rules change, both the client and server code must be updated.\n\n## Dealing with Uncertainty and Limitations\n\nThe team realizes that there is no perfect solution. Each approach has limitations. Relying only on client-side validation is insecure, but duplicating validation logic increases maintenance work. Server-side validation is essential for security, but it can make the application feel less responsive.\n\nThere is also uncertainty about how validation rules might change in the future. For example, the product manager mentions that new data fields may be added later, or that validation requirements might become stricter. This means that any solution should be flexible enough to handle future changes without causing too much extra work.\n\nAnother limitation is that some validation rules are easier to enforce on the server. For example, checking if a shipment ID exists in the database can only be done on the server. On the other hand, simple format checks, like verifying an email address, can be done on both the client and server.\n\nThe team also considers the risk of inconsistencies. If the validation logic is not kept in sync between the client and server, users might see different error messages or be able to submit data that the server later rejects. This can lead to confusion and support requests.\n\n## Making a Practical Decision\n\nAfter discussing the findings, the BlueSky team decides to implement a hybrid approach. All critical validation—especially anything related to security or data integrity—will be enforced on the server. This includes checking for required fields, data types, and business rules that depend on the current state of the database.\n\nAt the same time, the team will implement basic validation on the client to provide instant feedback for common mistakes, such as missing required fields or incorrect formats. This improves the user experience without compromising security.\n\nTo reduce duplication, the team explores ways to share validation logic between the client and server. For example, they consider using a common validation library or defining validation rules in a shared configuration file. While this does not eliminate all duplication, it helps keep the rules consistent and reduces maintenance work.\n\nThe team also agrees to document all validation rules clearly and to review them regularly as the application evolves. This ensures that both the client and server validation remain in sync and that any changes are communicated to all developers.\n\n## Key Takeaways for Developers\n\nThe BlueSky Solutions scenario shows that deciding where to put input validation is not a simple choice. Client-side validation improves user experience, but cannot be trusted for security. Server-side validation is essential for protecting the application, but may feel less responsive to users.\n\nA hybrid approach, with basic checks on the client and full validation on the server, often provides the best balance between usability and security. Sharing validation logic where possible can reduce duplication and keep rules consistent. However, developers must accept that some duplication is unavoidable and plan for regular updates as requirements change.\n\nClear documentation and communication are also important. Validation rules should be easy to find and understand, so that all team members can keep them up to date. Regular reviews help catch inconsistencies and ensure that the application remains secure and user-friendly.\n\nIn the end, input validation is a critical part of any application. By understanding the trade-offs and limitations of different approaches, developers can make informed decisions that protect both users and the business.\n\nFurther reading: [Official documentation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html).",
+      "references": [
+        "https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html"
+      ],
+      "sourceProcessing": {
+        "provider": "openai",
+        "model": "gpt-4.1-2025-04-14",
+        "completedAt": "2026-12-23T01:51:09.084Z",
+        "completionIds": [
+          "chatcmpl-Ey5nJinl5ebSUCA9W6g40DCww7fZr"
+        ],
+        "inputTokens": 373,
+        "outputTokens": 1392
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "输入校验的最佳实践与权衡",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "input validation",
+                "partOfSpeech": "noun",
+                "meaning": "对用户输入的数据进行检查，以确保其安全和正确的过程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在应用中检查用户输入是否合法、符合要求，防止异常或恶意数据导致安全或功能问题。",
+                "example": "Input validation is the process of checking if user-provided data is safe and correct before using it.",
+                "exampleTranslation": "输入校验是在使用用户提供的数据之前，检查其是否安全和正确的过程。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "server-side validation",
+                "partOfSpeech": "noun",
+                "meaning": "在服务器端进行的输入校验",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据提交到服务器后，由服务器进行校验，能有效防止恶意数据，但反馈速度较慢。",
+                "example": "Server-side validation, on the other hand, happens after the data has been sent from the client.",
+                "exampleTranslation": "而服务器端校验则是在客户端数据发送后进行。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "increase maintenance costs",
+                "partOfSpeech": "phrase",
+                "meaning": "增加维护成本",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指由于重复实现或逻辑复杂，导致后续维护工作量和成本上升。",
+                "example": "Implementing validation in both places means writing similar logic twice, which can increase maintenance costs and the risk of inconsistencies.",
+                "exampleTranslation": "在两个地方都实现校验意味着要写两遍类似逻辑，这会增加维护成本和不一致的风险。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "rejects invalid data",
+                "partOfSpeech": "phrase",
+                "meaning": "拒绝无效数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用程序检测到数据不符合要求时，直接拒绝处理这些数据。",
+                "example": "In the server-side only version, the application rejects invalid data sent directly to the server.",
+                "exampleTranslation": "在仅服务器端的版本中，应用程序会拒绝直接发送到服务器的无效数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "malicious input",
+                "partOfSpeech": "noun",
+                "meaning": "恶意输入",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户或攻击者故意提交的有害数据，可能威胁系统安全。",
+                "example": "This prevents malicious input from being processed.",
+                "exampleTranslation": "这样可以防止恶意输入被处理。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "duplicating validation logic",
+                "partOfSpeech": "phrase",
+                "meaning": "重复校验逻辑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在多个地方（如前端和后端）编写相同的数据校验代码。",
+                "example": "Relying only on client-side validation is insecure, but duplicating validation logic increases maintenance work.",
+                "exampleTranslation": "仅依赖客户端校验不安全，但重复校验逻辑会增加维护工作。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "data integrity",
+                "partOfSpeech": "noun",
+                "meaning": "数据完整性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据的准确性和一致性，防止数据被篡改或损坏。",
+                "example": "All critical validation—especially anything related to security or data integrity—will be enforced on the server.",
+                "exampleTranslation": "所有关键校验，尤其与安全或数据完整性相关的内容，都将在服务器端强制执行。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "provide instant feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "提供即时反馈",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统在用户操作时立即给出校验结果或提示。",
+                "example": "At the same time, the team will implement basic validation on the client to provide instant feedback for common mistakes, such as missing required fields or incorrect formats.",
+                "exampleTranslation": "同时，团队将在客户端实现基础校验，为常见错误（如缺少必填项或格式错误）提供即时反馈。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "hybrid approach",
+                "partOfSpeech": "noun",
+                "meaning": "结合多种方法的混合策略，这里指客户端和服务器端校验结合使用。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指同时在客户端和服务器端进行输入校验，兼顾用户体验和安全性。",
+                "example": "A hybrid approach, with basic checks on the client and full validation on the server, often provides the best balance between usability and security.",
+                "exampleTranslation": "混合方法，即客户端做基础校验、服务器端做全面校验，通常能在易用性和安全性之间取得最佳平衡。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "validation rules",
+                "partOfSpeech": "noun",
+                "meaning": "用于判断输入是否合法的规则集合。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "定义输入数据必须满足的条件，确保数据质量和安全。",
+                "example": "Validation rules should be easy to find and understand, so that all team members can keep them up to date.",
+                "exampleTranslation": "校验规则应易于查找和理解，便于团队成员及时更新。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "权衡，取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在不同方案之间需要权衡利弊，无法兼得。",
+                "example": "There are also trade-offs in terms of development effort.",
+                "exampleTranslation": "在开发投入方面也存在取舍。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "practical implications",
+                "partOfSpeech": "noun",
+                "meaning": "实际影响",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某个决定或方案在实际操作中带来的具体后果或效果。",
+                "example": "To make a decision, the BlueSky team decides to investigate the practical implications of each approach.",
+                "exampleTranslation": "为了做出决策，BlueSky 团队决定调查每种方法的实际影响。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "catch inconsistencies",
+                "partOfSpeech": "phrase",
+                "meaning": "发现并纠正系统中存在的不一致问题。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过定期检查，及时发现校验规则或实现上的不一致。",
+                "example": "Regular reviews help catch inconsistencies and ensure that the application remains secure and user-friendly.",
+                "exampleTranslation": "定期审查有助于发现不一致，并确保应用安全且易用。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "trade-offs and limitations",
+                "partOfSpeech": "phrase",
+                "meaning": "不同方案在权衡利弊时面临的取舍和局限性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在选择输入校验方案时，需要考虑各自的优缺点和适用范围。",
+                "example": "By understanding the trade-offs and limitations of different approaches, developers can make informed decisions that protect both users and the business.",
+                "exampleTranslation": "通过了解不同方案的权衡与局限，开发者能做出明智决策，保护用户和业务。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## BlueSky Solutions 的两难抉择"
+                  }
+                ],
+                "original": "## The Dilemma at BlueSky Solutions"
+              },
+              {
+                "id": "p0002",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "BlueSky Solutions 是一家中型软件公司，专注于为物流企业开发定制的网页应用。团队目前正在开发一个全新的货运追踪门户。随着项目从原型阶段进入生产环境，团队内部开始争论：输入校验究竟应该发生在客户端、服务器端，还是两者都要做？"
+                  }
+                ],
+                "original": "BlueSky Solutions is a mid-sized software company specializing in custom web applications for logistics companies. The team is currently working on a new shipment tracking portal. As the project moves from prototype to production, a debate emerges: where should input validation happen—on the client, on the server, or both?"
+              },
+              {
+                "id": "p0003",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队成员对此分成了两派。有些开发者认为，在浏览器端进行校验就足够了，因为这样可以提升用户体验并减少服务器负载。而另一部分人则坚持，只有服务器端校验才真正可靠。产品经理希望既避免不必要的延误，又要尽量降低安全风险。这种常见情形正好为更深入的探讨做了铺垫。"
+                  }
+                ],
+                "original": "The team is divided. Some developers argue that validating input in the browser is enough, since it improves user experience and reduces server load. Others insist that only server-side validation can be trusted. The product manager wants to avoid unnecessary delays, but also wants to minimize security risks. This common scenario sets the stage for a deeper investigation."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解原因与权衡"
+                  }
+                ],
+                "original": "## Understanding the Causes and Trade-Offs"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "所谓"
+                  },
+                  {
+                    "type": "term",
+                    "text": "input validation",
+                    "termId": "c0_t1",
+                    "meaning": "对用户输入的数据进行检查，以确保其安全和正确的过程",
+                    "sentence": "Input validation is the process of checking if user-provided data is safe and correct before using it."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，就是在使用用户提供的数据前，检查其是否安全和正确。其主要目标是防止意外或危险数据引发安全漏洞或应用错误。在实际开发中，输入校验可以在不同位置执行，每种方式都有其优缺点。"
+                  }
+                ],
+                "original": "Input validation is the process of checking if user-provided data is safe and correct before using it. The main goal is to prevent unexpected or dangerous data from causing problems, such as security vulnerabilities or application errors. In practice, input validation can be performed in several places, each with its own advantages and disadvantages."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "客户端校验通常在浏览器中通过 JavaScript 实现，速度快，能够为用户提供即时反馈。例如，用户输入无效邮箱时，浏览器能立即显示错误信息。这提升了整体用户体验，并减少了无用请求发送到服务器。"
+                  }
+                ],
+                "original": "Client-side validation typically happens in the browser using JavaScript. It is fast and can provide instant feedback to users. For example, if a user enters an invalid email address, the browser can show an error message immediately. This improves the overall user experience and reduces the number of unnecessary requests sent to the server."
+              },
+              {
+                "id": "p0007",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "然而，客户端校验很容易被绕过。用户可以禁用 JavaScript、用自定义工具或修改网络请求。因此，仅依赖客户端校验存在风险。攻击者可直接向服务器发送恶意数据，绕过所有浏览器端检查。"
+                  }
+                ],
+                "original": "However, client-side validation can be bypassed. Users can disable JavaScript, use custom tools, or modify network requests. This means that relying only on client-side validation is risky. Attackers can send malicious data directly to the server, skipping any checks performed in the browser."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "server-side validation",
+                    "termId": "c0_t3",
+                    "meaning": "在服务器端进行的输入校验",
+                    "sentence": "Server-side validation, on the other hand, happens after the data has been sent from the client."
+                  },
+                  {
+                    "type": "text",
+                    "text": "则是在数据从客户端发送到服务器后，由服务器在处理或存储前进行检查。由于服务器受应用控制，这种方式更安全。但服务器端校验会导致用户必须等待响应，反馈速度较慢。"
+                  }
+                ],
+                "original": "Server-side validation, on the other hand, happens after the data has been sent from the client. The server checks the data before processing or storing it. This is more secure, since the server is under the application's control. However, server-side validation may lead to slower feedback for users, since they need to wait for a response from the server."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在开发投入方面也存在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c0_t8",
+                    "meaning": "权衡，取舍",
+                    "sentence": "There are also trade-offs in terms of development effort."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果前后端都实现校验，就要写两遍类似逻辑，这会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "increase maintenance costs",
+                    "termId": "c0_t9",
+                    "meaning": "增加维护成本",
+                    "sentence": "Implementing validation in both places means writing similar logic twice, which can increase maintenance costs and the risk of inconsistencies."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并增加不一致的风险。但如果省略任一方的校验，又可能带来安全或可用性问题。"
+                  }
+                ],
+                "original": "There are also trade-offs in terms of development effort. Implementing validation in both places means writing similar logic twice, which can increase maintenance costs and the risk of inconsistencies. However, skipping validation in either place can lead to security or usability problems."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索可选方案"
+                  }
+                ],
+                "original": "## Investigating the Options"
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为做出决策，BlueSky 团队决定调查各种方案的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "practical implications",
+                    "termId": "c0_t10",
+                    "meaning": "实际影响",
+                    "sentence": "To make a decision, the BlueSky team decides to investigate the practical implications of each approach."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们搭建了货运追踪门户的测试版，分别只用客户端校验、只用服务器端校验，以及两者都用三种配置。"
+                  }
+                ],
+                "original": "To make a decision, the BlueSky team decides to investigate the practical implications of each approach. They set up a test version of the shipment tracking portal with three configurations: client-side validation only, server-side validation only, and both client and server-side validation."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在仅有客户端校验的版本中，用户输入无效数据时会立即收到反馈。但如果开发者用工具直接向服务器发送请求，应用会接受无效数据并将其存入数据库。这突显了主要风险：仅靠客户端校验无法防止恶意输入。"
+                  }
+                ],
+                "original": "In the client-side only version, users receive immediate feedback when they enter invalid data. However, when a developer uses a tool to send requests directly to the server, the application accepts invalid data and stores it in the database. This highlights the main risk: client-side validation alone cannot protect the system from malicious input."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在仅服务器端校验的方案中，应用会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "rejects invalid data",
+                    "termId": "c1_t1",
+                    "meaning": "拒绝无效数据",
+                    "sentence": "In the server-side only version, the application rejects invalid data sent directly to the server."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，有效阻止"
+                  },
+                  {
+                    "type": "term",
+                    "text": "malicious input",
+                    "termId": "c1_t2",
+                    "meaning": "恶意输入",
+                    "sentence": "This prevents malicious input from being processed."
+                  },
+                  {
+                    "type": "text",
+                    "text": "被处理。但用户只有在提交表单后才能看到错误提示，遇到简单失误时体验会变差。"
+                  }
+                ],
+                "original": "In the server-side only version, the application rejects invalid data sent directly to the server. This prevents malicious input from being processed. However, users only see error messages after submitting the form, which can be frustrating if they make a simple mistake."
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "采用前后端都做校验，用户能在浏览器获得即时反馈，服务器也会对所有数据进行检查。这种方式兼顾了最佳用户体验和最高安全性。但团队发现，在两个地方维护相同的校验逻辑非常耗时。如果校验规则变动，前后端代码都要更新。"
+                  }
+                ],
+                "original": "With both client and server-side validation, users get instant feedback in the browser, and the server still checks all incoming data. This approach provides the best user experience and the highest level of security. However, the team notices that maintaining the same validation logic in two places is time-consuming. If the validation rules change, both the client and server code must be updated."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 应对不确定性与局限性"
+                  }
+                ],
+                "original": "## Dealing with Uncertainty and Limitations"
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队意识到没有完美方案。每种方式都有局限。仅靠客户端校验不安全，但"
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicating validation logic",
+                    "termId": "c1_t5",
+                    "meaning": "重复校验逻辑",
+                    "sentence": "Relying only on client-side validation is insecure, but duplicating validation logic increases maintenance work."
+                  },
+                  {
+                    "type": "text",
+                    "text": "会增加维护工作。服务器端校验对安全至关重要，但会让应用响应变慢。"
+                  }
+                ],
+                "original": "The team realizes that there is no perfect solution. Each approach has limitations. Relying only on client-side validation is insecure, but duplicating validation logic increases maintenance work. Server-side validation is essential for security, but it can make the application feel less responsive."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队也不确定未来校验规则会如何变化。例如，产品经理提到后续可能增加新数据字段，或校验要求更严格。因此，任何方案都应足够灵活，便于适应未来变更且不会带来太多额外工作。"
+                  }
+                ],
+                "original": "There is also uncertainty about how validation rules might change in the future. For example, the product manager mentions that new data fields may be added later, or that validation requirements might become stricter. This means that any solution should be flexible enough to handle future changes without causing too much extra work."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "还有些校验规则只能在服务器端执行，例如检查发货ID是否存在于数据库。而像邮箱格式这样的简单检查，则可以在客户端和服务器端都做。"
+                  }
+                ],
+                "original": "Another limitation is that some validation rules are easier to enforce on the server. For example, checking if a shipment ID exists in the database can only be done on the server. On the other hand, simple format checks, like verifying an email address, can be done on both the client and server."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑到校验逻辑不同步的风险。如果前后端校验不同步，用户可能看到不同的错误提示，或者能提交被服务器拒绝的数据，这会导致困惑和更多支持请求。"
+                  }
+                ],
+                "original": "The team also considers the risk of inconsistencies. If the validation logic is not kept in sync between the client and server, users might see different error messages or be able to submit data that the server later rejects. This can lead to confusion and support requests."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 实用的决策"
+                  }
+                ],
+                "original": "## Making a Practical Decision"
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过讨论，BlueSky 团队决定采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "hybrid approach",
+                    "termId": "c2_t3",
+                    "meaning": "结合多种方法的混合策略，这里指客户端和服务器端校验结合使用。",
+                    "sentence": "After discussing the findings, the BlueSky team decides to implement a hybrid approach."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。所有关键校验，尤其涉及安全或"
+                  },
+                  {
+                    "type": "term",
+                    "text": "data integrity",
+                    "termId": "c1_t6",
+                    "meaning": "数据完整性",
+                    "sentence": "All critical validation—especially anything related to security or data integrity—will be enforced on the server."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，都将在服务器端强制执行，包括必填项、数据类型以及依赖数据库状态的业务规则。"
+                  }
+                ],
+                "original": "After discussing the findings, the BlueSky team decides to implement a hybrid approach. All critical validation—especially anything related to security or data integrity—will be enforced on the server. This includes checking for required fields, data types, and business rules that depend on the current state of the database."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "同时，团队会在客户端实现基础校验，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "provide instant feedback",
+                    "termId": "c1_t7",
+                    "meaning": "提供即时反馈",
+                    "sentence": "At the same time, the team will implement basic validation on the client to provide instant feedback for common mistakes, such as missing required fields or incorrect formats."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，帮助用户及时发现如缺少必填项或格式错误等常见问题，从而提升用户体验且不影响安全性。"
+                  }
+                ],
+                "original": "At the same time, the team will implement basic validation on the client to provide instant feedback for common mistakes, such as missing required fields or incorrect formats. This improves the user experience without compromising security."
+              },
+              {
+                "id": "p0023",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为减少重复，团队探索了前后端共享校验逻辑的方式，例如采用通用校验库或共享配置文件。虽然不能完全消除重复，但有助于保持规则一致，降低维护成本。"
+                  }
+                ],
+                "original": "To reduce duplication, the team explores ways to share validation logic between the client and server. For example, they consider using a common validation library or defining validation rules in a shared configuration file. While this does not eliminate all duplication, it helps keep the rules consistent and reduces maintenance work."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还同意将所有校验规则清晰文档化，并随着应用演进定期审查，确保前后端校验始终同步，任何变更都能及时传达给开发者。"
+                  }
+                ],
+                "original": "The team also agrees to document all validation rules clearly and to review them regularly as the application evolves. This ensures that both the client and server validation remain in sync and that any changes are communicated to all developers."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 开发者的关键收获"
+                  }
+                ],
+                "original": "## Key Takeaways for Developers"
+              },
+              {
+                "id": "p0026",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "BlueSky Solutions 的案例说明，决定输入校验放在哪里并非简单选择。客户端校验能提升用户体验，但安全性无法依赖。服务器端校验对保护应用至关重要，但响应速度可能让用户感觉不够及时。"
+                  }
+                ],
+                "original": "The BlueSky Solutions scenario shows that deciding where to put input validation is not a simple choice. Client-side validation improves user experience, but cannot be trusted for security. Server-side validation is essential for protecting the application, but may feel less responsive to users."
+              },
+              {
+                "id": "p0027",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "混合方法，即客户端做基础检查、服务器端做全面校验，通常能在易用性和安全性之间取得最佳平衡。在可能的情况下共享校验逻辑有助于减少重复并保持规则一致。不过，开发者要接受部分重复不可避免，并做好定期更新，以应对需求变化。"
+                  }
+                ],
+                "original": "A hybrid approach, with basic checks on the client and full validation on the server, often provides the best balance between usability and security. Sharing validation logic where possible can reduce duplication and keep rules consistent. However, developers must accept that some duplication is unavoidable and plan for regular updates as requirements change."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "清晰的文档和沟通同样重要。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "validation rules",
+                    "termId": "c2_t7",
+                    "meaning": "用于判断输入是否合法的规则集合。",
+                    "sentence": "Validation rules should be easy to find and understand, so that all team members can keep them up to date."
+                  },
+                  {
+                    "type": "text",
+                    "text": "应便于查找和理解，方便团队成员及时维护。定期审查有助于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "catch inconsistencies",
+                    "termId": "c2_t8",
+                    "meaning": "发现并纠正系统中存在的不一致问题。",
+                    "sentence": "Regular reviews help catch inconsistencies and ensure that the application remains secure and user-friendly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，确保应用持续安全且用户友好。"
+                  }
+                ],
+                "original": "Clear documentation and communication are also important. Validation rules should be easy to find and understand, so that all team members can keep them up to date. Regular reviews help catch inconsistencies and ensure that the application remains secure and user-friendly."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "归根结底，输入校验是任何应用不可或缺的一部分。开发者只有理解各方案的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs and limitations",
+                    "termId": "c2_t9",
+                    "meaning": "不同方案在权衡利弊时面临的取舍和局限性。",
+                    "sentence": "By understanding the trade-offs and limitations of different approaches, developers can make informed decisions that protect both users and the business."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，才能做出明智决策，既保护用户又保障业务安全。"
+                  }
+                ],
+                "original": "In the end, input validation is a critical part of any application. By understanding the trade-offs and limitations of different approaches, developers can make informed decisions that protect both users and the business."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "进一步阅读：[Official documentation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-23T01:52:41.283Z",
+            "completionIds": [
+              "chatcmpl-Ey5oKNPC8mIQZMimR3mEN36zcdshK",
+              "chatcmpl-Ey5oiJxJgwR2J32hsud3RYdLS3FG4",
+              "chatcmpl-Ey5opyHn5or7BGfRSGabkgNiv0GGc"
+            ],
+            "inputTokens": 21774,
+            "outputTokens": 5275
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "输入校验的最佳实践与权衡",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "input validation",
+                "partOfSpeech": "noun",
+                "meaning": "对用户输入的数据进行检查，以确保其安全和正确的过程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在应用中检查用户输入是否合法、符合要求，防止异常或恶意数据导致安全或功能问题。",
+                "example": "Input validation is the process of checking if user-provided data is safe and correct before using it.",
+                "exampleTranslation": "输入校验是在使用用户提供的数据之前，检查其是否安全和正确的过程。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "client-side validation",
+                "partOfSpeech": "noun",
+                "meaning": "在客户端（通常是浏览器）进行的输入校验",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过 JavaScript 等技术在用户浏览器端即时校验输入，提高用户体验，但不能完全防止恶意数据。",
+                "example": "Client-side validation typically happens in the browser using JavaScript.",
+                "exampleTranslation": "客户端校验通常在浏览器中通过 JavaScript 实现。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "server-side validation",
+                "partOfSpeech": "noun",
+                "meaning": "在服务器端进行的输入校验",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据提交到服务器后，由服务器进行校验，能有效防止恶意数据，但反馈速度较慢。",
+                "example": "Server-side validation, on the other hand, happens after the data has been sent from the client.",
+                "exampleTranslation": "而服务器端校验则是在客户端数据发送后进行。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "reduce server load",
+                "partOfSpeech": "phrase",
+                "meaning": "减少服务器负载",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过在客户端先行校验，减少无效请求，从而降低服务器处理压力。",
+                "example": "Some developers argue that validating input in the browser is enough, since it improves user experience and reduces server load.",
+                "exampleTranslation": "一些开发者认为在浏览器校验输入就足够了，因为这样能提升用户体验并减少服务器负载。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "be bypassed",
+                "partOfSpeech": "verb",
+                "meaning": "被绕过",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指安全措施或校验等被用户或攻击者规避，不起作用。",
+                "example": "However, client-side validation can be bypassed.",
+                "exampleTranslation": "然而，客户端校验是可以被绕过的。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "malicious data",
+                "partOfSpeech": "noun",
+                "meaning": "恶意数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指攻击者故意构造，可能危害系统安全或完整性的数据。",
+                "example": "Attackers can send malicious data directly to the server, skipping any checks performed in the browser.",
+                "exampleTranslation": "攻击者可以直接向服务器发送恶意数据，绕过浏览器中的所有校验。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "increase maintenance costs",
+                "partOfSpeech": "phrase",
+                "meaning": "增加维护成本",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指由于重复实现或逻辑复杂，导致后续维护工作量和成本上升。",
+                "example": "Implementing validation in both places means writing similar logic twice, which can increase maintenance costs and the risk of inconsistencies.",
+                "exampleTranslation": "在两个地方都实现校验意味着要写两遍类似逻辑，这会增加维护成本和不一致的风险。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "rejects invalid data",
+                "partOfSpeech": "phrase",
+                "meaning": "拒绝无效数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用程序检测到数据不符合要求时，直接拒绝处理这些数据。",
+                "example": "In the server-side only version, the application rejects invalid data sent directly to the server.",
+                "exampleTranslation": "在仅服务器端的版本中，应用程序会拒绝直接发送到服务器的无效数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "malicious input",
+                "partOfSpeech": "noun",
+                "meaning": "恶意输入",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户或攻击者故意提交的有害数据，可能威胁系统安全。",
+                "example": "This prevents malicious input from being processed.",
+                "exampleTranslation": "这样可以防止恶意输入被处理。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "client and server-side validation",
+                "partOfSpeech": "phrase",
+                "meaning": "客户端和服务器端校验",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在前端和后端都进行数据有效性检查的做法。",
+                "example": "With both client and server-side validation, users get instant feedback in the browser, and the server still checks all incoming data.",
+                "exampleTranslation": "通过客户端和服务器端校验，用户可以在浏览器中获得即时反馈，服务器仍然检查所有传入数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "maintaining the same validation logic in two places",
+                "partOfSpeech": "phrase",
+                "meaning": "在两个地方维护相同的校验逻辑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指需要在前端和后端分别编写和维护一套相同的校验规则。",
+                "example": "However, the team notices that maintaining the same validation logic in two places is time-consuming.",
+                "exampleTranslation": "然而，团队发现，在两个地方维护相同的校验逻辑会很耗时。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "duplicating validation logic",
+                "partOfSpeech": "phrase",
+                "meaning": "重复校验逻辑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在多个地方（如前端和后端）编写相同的数据校验代码。",
+                "example": "Relying only on client-side validation is insecure, but duplicating validation logic increases maintenance work.",
+                "exampleTranslation": "仅依赖客户端校验不安全，但重复校验逻辑会增加维护工作。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "data integrity",
+                "partOfSpeech": "noun",
+                "meaning": "数据完整性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据的准确性和一致性，防止数据被篡改或损坏。",
+                "example": "All critical validation—especially anything related to security or data integrity—will be enforced on the server.",
+                "exampleTranslation": "所有关键校验，尤其与安全或数据完整性相关的内容，都将在服务器端强制执行。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "provide instant feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "提供即时反馈",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统在用户操作时立即给出校验结果或提示。",
+                "example": "At the same time, the team will implement basic validation on the client to provide instant feedback for common mistakes, such as missing required fields or incorrect formats.",
+                "exampleTranslation": "同时，团队将在客户端实现基础校验，为常见错误（如缺少必填项或格式错误）提供即时反馈。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "share validation logic",
+                "partOfSpeech": "phrase",
+                "meaning": "共享校验逻辑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在前端和后端之间复用同一套数据校验规则或代码。",
+                "example": "To reduce duplication, the team explores ways to share validation logic between the client and server.",
+                "exampleTranslation": "为减少重复，团队探索了在客户端和服务器端共享校验逻辑的方法。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "client-side validation",
+                "partOfSpeech": "noun",
+                "meaning": "在客户端进行的输入校验，通常提升用户体验，但不能作为安全保障。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在浏览器或前端应用中对用户输入进行的初步检查，常用于即时反馈。",
+                "example": "Client-side validation improves user experience, but cannot be trusted for security.",
+                "exampleTranslation": "客户端校验提升了用户体验，但不能作为安全保障。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "server-side validation",
+                "partOfSpeech": "noun",
+                "meaning": "在服务器端执行的输入校验，是保护应用安全的关键措施。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在后端服务器对用户输入进行的全面校验，确保数据安全和完整性。",
+                "example": "Server-side validation is essential for protecting the application, but may feel less responsive to users.",
+                "exampleTranslation": "服务器端校验对于保护应用至关重要，但对用户来说响应可能较慢。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "hybrid approach",
+                "partOfSpeech": "noun",
+                "meaning": "结合多种方法的混合策略，这里指客户端和服务器端校验结合使用。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指同时在客户端和服务器端进行输入校验，兼顾用户体验和安全性。",
+                "example": "A hybrid approach, with basic checks on the client and full validation on the server, often provides the best balance between usability and security.",
+                "exampleTranslation": "混合方法，即客户端做基础校验、服务器端做全面校验，通常能在易用性和安全性之间取得最佳平衡。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "sharing validation logic",
+                "partOfSpeech": "phrase",
+                "meaning": "在不同层（如前端和后端）共享输入校验的逻辑代码。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指将校验规则进行复用，减少重复开发，保持一致性。",
+                "example": "Sharing validation logic where possible can reduce duplication and keep rules consistent.",
+                "exampleTranslation": "在可能的情况下共享校验逻辑可以减少重复并保持规则一致。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "keep rules consistent",
+                "partOfSpeech": "phrase",
+                "meaning": "保持校验规则在不同系统或层级间的一致性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "确保无论在前端还是后端，输入校验的标准和规则都相同。",
+                "example": "Sharing validation logic where possible can reduce duplication and keep rules consistent.",
+                "exampleTranslation": "在可能的情况下共享校验逻辑可以减少重复并保持规则一致。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "validation rules",
+                "partOfSpeech": "noun",
+                "meaning": "用于判断输入是否合法的规则集合。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "定义输入数据必须满足的条件，确保数据质量和安全。",
+                "example": "Validation rules should be easy to find and understand, so that all team members can keep them up to date.",
+                "exampleTranslation": "校验规则应易于查找和理解，便于团队成员及时更新。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "set the stage for",
+                "partOfSpeech": "phrase",
+                "meaning": "为……做好准备，铺垫",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述某个情境或事件为后续发展创造条件或背景。",
+                "example": "This common scenario sets the stage for a deeper investigation.",
+                "exampleTranslation": "这种常见的情形为进一步探讨奠定了基础。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "权衡，取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在不同方案之间需要权衡利弊，无法兼得。",
+                "example": "There are also trade-offs in terms of development effort.",
+                "exampleTranslation": "在开发投入方面也存在取舍。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t10",
+                "lemma": "practical implications",
+                "partOfSpeech": "noun",
+                "meaning": "实际影响",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指某个决定或方案在实际操作中带来的具体后果或效果。",
+                "example": "To make a decision, the BlueSky team decides to investigate the practical implications of each approach.",
+                "exampleTranslation": "为了做出决策，BlueSky 团队决定调查每种方法的实际影响。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "regular updates",
+                "partOfSpeech": "noun",
+                "meaning": "定期对校验规则或系统进行更新以适应需求变化。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指随着业务需求变化，开发者需要定期调整和维护校验逻辑。",
+                "example": "However, developers must accept that some duplication is unavoidable and plan for regular updates as requirements change.",
+                "exampleTranslation": "然而，开发者必须接受部分重复不可避免，并计划在需求变化时定期更新。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "catch inconsistencies",
+                "partOfSpeech": "phrase",
+                "meaning": "发现并纠正系统中存在的不一致问题。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过定期检查，及时发现校验规则或实现上的不一致。",
+                "example": "Regular reviews help catch inconsistencies and ensure that the application remains secure and user-friendly.",
+                "exampleTranslation": "定期审查有助于发现不一致，并确保应用安全且易用。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "trade-offs and limitations",
+                "partOfSpeech": "phrase",
+                "meaning": "不同方案在权衡利弊时面临的取舍和局限性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在选择输入校验方案时，需要考虑各自的优缺点和适用范围。",
+                "example": "By understanding the trade-offs and limitations of different approaches, developers can make informed decisions that protect both users and the business.",
+                "exampleTranslation": "通过了解不同方案的权衡与局限，开发者能做出明智决策，保护用户和业务。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## BlueSky Solutions 的两难抉择"
+                  }
+                ],
+                "original": "## The Dilemma at BlueSky Solutions"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "BlueSky Solutions 是一家中型软件公司，专注于为物流企业开发定制的 web 应用。团队目前正在开发一个新的货运追踪门户。随着项目从原型阶段进入生产环境，团队内部开始争论："
+                  },
+                  {
+                    "type": "term",
+                    "text": "input validation",
+                    "termId": "c0_t1",
+                    "meaning": "对用户输入的数据进行检查，以确保其安全和正确的过程",
+                    "sentence": "As the project moves from prototype to production, a debate emerges: where should input validation happen—on the client, on the server, or both?"
+                  },
+                  {
+                    "type": "text",
+                    "text": "究竟应该发生在客户端、服务器端，还是两者都要做？"
+                  }
+                ],
+                "original": "BlueSky Solutions is a mid-sized software company specializing in custom web applications for logistics companies. The team is currently working on a new shipment tracking portal. As the project moves from prototype to production, a debate emerges: where should input validation happen—on the client, on the server, or both?"
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队成员对此分成了两派。有些开发者认为，在浏览器端进行校验就足够了，因为这样可以提升用户体验并"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reduces server load",
+                    "termId": "c0_t4",
+                    "meaning": "减少服务器负载",
+                    "sentence": "Some developers argue that validating input in the browser is enough, since it improves user experience and reduces server load."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。而另一部分人则坚持，只有"
+                  },
+                  {
+                    "type": "term",
+                    "text": "server-side validation",
+                    "termId": "c0_t3",
+                    "meaning": "在服务器端进行的输入校验",
+                    "sentence": "Others insist that only server-side validation can be trusted."
+                  },
+                  {
+                    "type": "text",
+                    "text": "才真正可靠。产品经理希望既避免不必要的延误，又要尽量降低安全风险。这种常见情形正好"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sets the stage for",
+                    "termId": "c0_t5",
+                    "meaning": "为……做好准备，铺垫",
+                    "sentence": "This common scenario sets the stage for a deeper investigation."
+                  },
+                  {
+                    "type": "text",
+                    "text": "更深入的探讨。"
+                  }
+                ],
+                "original": "The team is divided. Some developers argue that validating input in the browser is enough, since it improves user experience and reduces server load. Others insist that only server-side validation can be trusted. The product manager wants to avoid unnecessary delays, but also wants to minimize security risks. This common scenario sets the stage for a deeper investigation."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解原因与权衡"
+                  }
+                ],
+                "original": "## Understanding the Causes and Trade-Offs"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "所谓"
+                  },
+                  {
+                    "type": "term",
+                    "text": "input validation",
+                    "termId": "c0_t1",
+                    "meaning": "对用户输入的数据进行检查，以确保其安全和正确的过程",
+                    "sentence": "Input validation is the process of checking if user-provided data is safe and correct before using it."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，就是在使用用户提供的数据前，检查其是否安全和正确。其主要目标是防止意外或危险数据引发安全漏洞或应用错误。在实际开发中，输入校验可以在不同位置执行，每种方式都有其优缺点。"
+                  }
+                ],
+                "original": "Input validation is the process of checking if user-provided data is safe and correct before using it. The main goal is to prevent unexpected or dangerous data from causing problems, such as security vulnerabilities or application errors. In practice, input validation can be performed in several places, each with its own advantages and disadvantages."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "client-side validation",
+                    "termId": "c0_t2",
+                    "meaning": "在客户端（通常是浏览器）进行的输入校验",
+                    "sentence": "Client-side validation typically happens in the browser using JavaScript."
+                  },
+                  {
+                    "type": "text",
+                    "text": "通常在浏览器中通过 JavaScript 实现，速度快，能够"
+                  },
+                  {
+                    "type": "term",
+                    "text": "provide instant feedback",
+                    "termId": "c1_t7",
+                    "meaning": "提供即时反馈",
+                    "sentence": "It is fast and can provide instant feedback to users."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。例如，用户输入无效邮箱时，浏览器能立即显示错误信息。这提升了整体用户体验，并减少了无用请求发送到服务器。"
+                  }
+                ],
+                "original": "Client-side validation typically happens in the browser using JavaScript. It is fast and can provide instant feedback to users. For example, if a user enters an invalid email address, the browser can show an error message immediately. This improves the overall user experience and reduces the number of unnecessary requests sent to the server."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "然而，客户端校验很容易"
+                  },
+                  {
+                    "type": "term",
+                    "text": "be bypassed",
+                    "termId": "c0_t6",
+                    "meaning": "被绕过",
+                    "sentence": "However, client-side validation can be bypassed."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。用户可以禁用 JavaScript、用自定义工具或修改网络请求。因此，仅依赖客户端校验存在风险。攻击者可直接向服务器发送"
+                  },
+                  {
+                    "type": "term",
+                    "text": "malicious data",
+                    "termId": "c0_t7",
+                    "meaning": "恶意数据",
+                    "sentence": "Attackers can send malicious data directly to the server, skipping any checks performed in the browser."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，绕过所有浏览器端检查。"
+                  }
+                ],
+                "original": "However, client-side validation can be bypassed. Users can disable JavaScript, use custom tools, or modify network requests. This means that relying only on client-side validation is risky. Attackers can send malicious data directly to the server, skipping any checks performed in the browser."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "server-side validation",
+                    "termId": "c0_t3",
+                    "meaning": "在服务器端进行的输入校验",
+                    "sentence": "Server-side validation, on the other hand, happens after the data has been sent from the client."
+                  },
+                  {
+                    "type": "text",
+                    "text": "则是在数据从客户端发送到服务器后，由服务器在处理或存储前进行检查。由于服务器受应用控制，这种方式更安全。但服务器端校验会导致用户必须等待响应，反馈速度较慢。"
+                  }
+                ],
+                "original": "Server-side validation, on the other hand, happens after the data has been sent from the client. The server checks the data before processing or storing it. This is more secure, since the server is under the application's control. However, server-side validation may lead to slower feedback for users, since they need to wait for a response from the server."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在开发投入方面也存在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c0_t8",
+                    "meaning": "权衡，取舍",
+                    "sentence": "There are also trade-offs in terms of development effort."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果前后端都实现校验，就要写两遍类似逻辑，这会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "increase maintenance costs",
+                    "termId": "c0_t9",
+                    "meaning": "增加维护成本",
+                    "sentence": "Implementing validation in both places means writing similar logic twice, which can increase maintenance costs and the risk of inconsistencies."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并增加不一致的风险。但如果省略任一方的校验，又可能带来安全或可用性问题。"
+                  }
+                ],
+                "original": "There are also trade-offs in terms of development effort. Implementing validation in both places means writing similar logic twice, which can increase maintenance costs and the risk of inconsistencies. However, skipping validation in either place can lead to security or usability problems."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索可选方案"
+                  }
+                ],
+                "original": "## Investigating the Options"
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为做出决策，BlueSky 团队决定调查各种方案的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "practical implications",
+                    "termId": "c0_t10",
+                    "meaning": "实际影响",
+                    "sentence": "To make a decision, the BlueSky team decides to investigate the practical implications of each approach."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们搭建了货运追踪门户的测试版，分别只用客户端校验、只用服务器端校验，以及两者都用三种配置。"
+                  }
+                ],
+                "original": "To make a decision, the BlueSky team decides to investigate the practical implications of each approach. They set up a test version of the shipment tracking portal with three configurations: client-side validation only, server-side validation only, and both client and server-side validation."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在仅有客户端校验的版本中，用户输入无效数据时会立即收到反馈。但如果开发者用工具直接向服务器发送请求，应用会接受无效数据并将其存入数据库。这突显了主要风险：仅靠客户端校验无法防止恶意输入。"
+                  }
+                ],
+                "original": "In the client-side only version, users receive immediate feedback when they enter invalid data. However, when a developer uses a tool to send requests directly to the server, the application accepts invalid data and stores it in the database. This highlights the main risk: client-side validation alone cannot protect the system from malicious input."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在仅服务器端校验的方案中，应用会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "rejects invalid data",
+                    "termId": "c1_t1",
+                    "meaning": "拒绝无效数据",
+                    "sentence": "In the server-side only version, the application rejects invalid data sent directly to the server."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，有效阻止"
+                  },
+                  {
+                    "type": "term",
+                    "text": "malicious input",
+                    "termId": "c1_t2",
+                    "meaning": "恶意输入",
+                    "sentence": "This prevents malicious input from being processed."
+                  },
+                  {
+                    "type": "text",
+                    "text": "被处理。但用户只有在提交表单后才能看到错误提示，遇到简单失误时体验会变差。"
+                  }
+                ],
+                "original": "In the server-side only version, the application rejects invalid data sent directly to the server. This prevents malicious input from being processed. However, users only see error messages after submitting the form, which can be frustrating if they make a simple mistake."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "client and server-side validation",
+                    "termId": "c1_t3",
+                    "meaning": "客户端和服务器端校验",
+                    "sentence": "With both client and server-side validation, users get instant feedback in the browser, and the server still checks all incoming data."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，用户能在浏览器获得即时反馈，服务器也会对所有数据进行检查。这种方式兼顾了最佳用户体验和最高安全性。但团队发现，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "maintaining the same validation logic in two places",
+                    "termId": "c1_t4",
+                    "meaning": "在两个地方维护相同的校验逻辑",
+                    "sentence": "However, the team notices that maintaining the same validation logic in two places is time-consuming."
+                  },
+                  {
+                    "type": "text",
+                    "text": "非常耗时。如果校验规则变动，前后端代码都要更新。"
+                  }
+                ],
+                "original": "With both client and server-side validation, users get instant feedback in the browser, and the server still checks all incoming data. This approach provides the best user experience and the highest level of security. However, the team notices that maintaining the same validation logic in two places is time-consuming. If the validation rules change, both the client and server code must be updated."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 应对不确定性与局限性"
+                  }
+                ],
+                "original": "## Dealing with Uncertainty and Limitations"
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队意识到没有完美方案。每种方式都有局限。仅靠客户端校验不安全，但"
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicating validation logic",
+                    "termId": "c1_t5",
+                    "meaning": "重复校验逻辑",
+                    "sentence": "Relying only on client-side validation is insecure, but duplicating validation logic increases maintenance work."
+                  },
+                  {
+                    "type": "text",
+                    "text": "会增加维护工作。服务器端校验对安全至关重要，但会让应用响应变慢。"
+                  }
+                ],
+                "original": "The team realizes that there is no perfect solution. Each approach has limitations. Relying only on client-side validation is insecure, but duplicating validation logic increases maintenance work. Server-side validation is essential for security, but it can make the application feel less responsive."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队也不确定未来校验规则会如何变化。例如，产品经理提到后续可能增加新数据字段，或校验要求更严格。因此，任何方案都应足够灵活，便于适应未来变更且不会带来太多额外工作。"
+                  }
+                ],
+                "original": "There is also uncertainty about how validation rules might change in the future. For example, the product manager mentions that new data fields may be added later, or that validation requirements might become stricter. This means that any solution should be flexible enough to handle future changes without causing too much extra work."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "还有些校验规则只能在服务器端执行，例如检查发货ID是否存在于数据库。而像邮箱格式这样的简单检查，则可以在客户端和服务器端都做。"
+                  }
+                ],
+                "original": "Another limitation is that some validation rules are easier to enforce on the server. For example, checking if a shipment ID exists in the database can only be done on the server. On the other hand, simple format checks, like verifying an email address, can be done on both the client and server."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还考虑到校验逻辑不同步的风险。如果前后端校验不同步，用户可能看到不同的错误提示，或者能提交被服务器拒绝的数据，这会导致困惑和更多支持请求。"
+                  }
+                ],
+                "original": "The team also considers the risk of inconsistencies. If the validation logic is not kept in sync between the client and server, users might see different error messages or be able to submit data that the server later rejects. This can lead to confusion and support requests."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 实用的决策"
+                  }
+                ],
+                "original": "## Making a Practical Decision"
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过讨论，BlueSky 团队决定采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "hybrid approach",
+                    "termId": "c2_t3",
+                    "meaning": "结合多种方法的混合策略，这里指客户端和服务器端校验结合使用。",
+                    "sentence": "After discussing the findings, the BlueSky team decides to implement a hybrid approach."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。所有关键校验，尤其涉及安全或"
+                  },
+                  {
+                    "type": "term",
+                    "text": "data integrity",
+                    "termId": "c1_t6",
+                    "meaning": "数据完整性",
+                    "sentence": "All critical validation—especially anything related to security or data integrity—will be enforced on the server."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，都将在服务器端强制执行，包括必填项、数据类型以及依赖数据库状态的业务规则。"
+                  }
+                ],
+                "original": "After discussing the findings, the BlueSky team decides to implement a hybrid approach. All critical validation—especially anything related to security or data integrity—will be enforced on the server. This includes checking for required fields, data types, and business rules that depend on the current state of the database."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "同时，团队会在客户端实现基础校验，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "provide instant feedback",
+                    "termId": "c1_t7",
+                    "meaning": "提供即时反馈",
+                    "sentence": "At the same time, the team will implement basic validation on the client to provide instant feedback for common mistakes, such as missing required fields or incorrect formats."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，帮助用户及时发现如缺少必填项或格式错误等常见问题，从而提升用户体验且不影响安全性。"
+                  }
+                ],
+                "original": "At the same time, the team will implement basic validation on the client to provide instant feedback for common mistakes, such as missing required fields or incorrect formats. This improves the user experience without compromising security."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为减少重复，团队探索了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "share validation logic",
+                    "termId": "c1_t8",
+                    "meaning": "共享校验逻辑",
+                    "sentence": "To reduce duplication, the team explores ways to share validation logic between the client and server."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的方式，例如采用通用校验库或共享配置文件。虽然不能完全消除重复，但有助于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "keep the rules consistent",
+                    "termId": "c2_t5",
+                    "meaning": "保持校验规则在不同系统或层级间的一致性。",
+                    "sentence": "While this does not eliminate all duplication, it helps keep the rules consistent and reduces maintenance work."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，降低维护成本。"
+                  }
+                ],
+                "original": "To reduce duplication, the team explores ways to share validation logic between the client and server. For example, they consider using a common validation library or defining validation rules in a shared configuration file. While this does not eliminate all duplication, it helps keep the rules consistent and reduces maintenance work."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还同意将所有校验规则清晰文档化，并随着应用演进定期审查，确保前后端校验始终同步，任何变更都能及时传达给开发者。"
+                  }
+                ],
+                "original": "The team also agrees to document all validation rules clearly and to review them regularly as the application evolves. This ensures that both the client and server validation remain in sync and that any changes are communicated to all developers."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 开发者的关键收获"
+                  }
+                ],
+                "original": "## Key Takeaways for Developers"
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "BlueSky Solutions 的案例说明，决定输入校验放在哪里并非简单选择。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "client-side validation",
+                    "termId": "c2_t1",
+                    "meaning": "在客户端进行的输入校验，通常提升用户体验，但不能作为安全保障。",
+                    "sentence": "Client-side validation improves user experience, but cannot be trusted for security."
+                  },
+                  {
+                    "type": "text",
+                    "text": "能提升用户体验，但安全性无法依赖。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "server-side validation",
+                    "termId": "c2_t2",
+                    "meaning": "在服务器端执行的输入校验，是保护应用安全的关键措施。",
+                    "sentence": "Server-side validation is essential for protecting the application, but may feel less responsive to users."
+                  },
+                  {
+                    "type": "text",
+                    "text": "对保护应用至关重要，但响应速度可能让用户感觉不够及时。"
+                  }
+                ],
+                "original": "The BlueSky Solutions scenario shows that deciding where to put input validation is not a simple choice. Client-side validation improves user experience, but cannot be trusted for security. Server-side validation is essential for protecting the application, but may feel less responsive to users."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "hybrid approach",
+                    "termId": "c2_t3",
+                    "meaning": "结合多种方法的混合策略，这里指客户端和服务器端校验结合使用。",
+                    "sentence": "A hybrid approach, with basic checks on the client and full validation on the server, often provides the best balance between usability and security."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即客户端做基础检查、服务器端做全面校验，通常能在易用性和安全性之间取得最佳平衡。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sharing validation logic",
+                    "termId": "c2_t4",
+                    "meaning": "在不同层（如前端和后端）共享输入校验的逻辑代码。",
+                    "sentence": "Sharing validation logic where possible can reduce duplication and keep rules consistent."
+                  },
+                  {
+                    "type": "text",
+                    "text": "有助于减少重复并保持规则一致。不过，开发者要接受部分重复不可避免，并做好"
+                  },
+                  {
+                    "type": "term",
+                    "text": "regular updates",
+                    "termId": "c2_t6",
+                    "meaning": "定期对校验规则或系统进行更新以适应需求变化。",
+                    "sentence": "However, developers must accept that some duplication is unavoidable and plan for regular updates as requirements change."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以应对需求变化。"
+                  }
+                ],
+                "original": "A hybrid approach, with basic checks on the client and full validation on the server, often provides the best balance between usability and security. Sharing validation logic where possible can reduce duplication and keep rules consistent. However, developers must accept that some duplication is unavoidable and plan for regular updates as requirements change."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "清晰的文档和沟通同样重要。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "validation rules",
+                    "termId": "c2_t7",
+                    "meaning": "用于判断输入是否合法的规则集合。",
+                    "sentence": "Validation rules should be easy to find and understand, so that all team members can keep them up to date."
+                  },
+                  {
+                    "type": "text",
+                    "text": "应便于查找和理解，方便团队成员及时维护。定期审查有助于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "catch inconsistencies",
+                    "termId": "c2_t8",
+                    "meaning": "发现并纠正系统中存在的不一致问题。",
+                    "sentence": "Regular reviews help catch inconsistencies and ensure that the application remains secure and user-friendly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，确保应用持续安全且用户友好。"
+                  }
+                ],
+                "original": "Clear documentation and communication are also important. Validation rules should be easy to find and understand, so that all team members can keep them up to date. Regular reviews help catch inconsistencies and ensure that the application remains secure and user-friendly."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "归根结底，输入校验是任何应用不可或缺的一部分。开发者只有理解各方案的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs and limitations",
+                    "termId": "c2_t9",
+                    "meaning": "不同方案在权衡利弊时面临的取舍和局限性。",
+                    "sentence": "By understanding the trade-offs and limitations of different approaches, developers can make informed decisions that protect both users and the business."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，才能做出明智决策，既保护用户又保障业务安全。"
+                  }
+                ],
+                "original": "In the end, input validation is a critical part of any application. By understanding the trade-offs and limitations of different approaches, developers can make informed decisions that protect both users and the business."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "进一步阅读：[Official documentation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-23T01:52:04.116Z",
+            "completionIds": [
+              "chatcmpl-Ey5nRB8Xg3mruvxsOoom299Kh367s",
+              "chatcmpl-Ey5nd9V3xitJDAOGBVAlcDa0vP3pp",
+              "chatcmpl-Ey5nmmEBDrd1uiscVFRbhFKc8jMf6",
+              "chatcmpl-Ey5nx1a7B86m7w8q3dRJd3ElAmuTz",
+              "chatcmpl-Ey5o6o8w0bO3l5jQjtzEkPMrspDW7",
+              "chatcmpl-Ey5oJPjfZGBYEWxDiU7Gl7Eh4mvQp"
+            ],
+            "inputTokens": 20471,
+            "outputTokens": 13959
+          }
+        },
+        "high": {
+          "content": {
+            "title": "输入校验的最佳实践与权衡",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "input validation",
+                "partOfSpeech": "noun",
+                "meaning": "对用户输入的数据进行检查，以确保其安全和正确的过程",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在应用中检查用户输入是否合法、符合要求，防止异常或恶意数据导致安全或功能问题。",
+                "example": "Input validation is the process of checking if user-provided data is safe and correct before using it.",
+                "exampleTranslation": "输入校验是在使用用户提供的数据之前，检查其是否安全和正确的过程。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "client-side validation",
+                "partOfSpeech": "noun",
+                "meaning": "在客户端（通常是浏览器）进行的输入校验",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过 JavaScript 等技术在用户浏览器端即时校验输入，提高用户体验，但不能完全防止恶意数据。",
+                "example": "Client-side validation typically happens in the browser using JavaScript.",
+                "exampleTranslation": "客户端校验通常在浏览器中通过 JavaScript 实现。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "server-side validation",
+                "partOfSpeech": "noun",
+                "meaning": "在服务器端进行的输入校验",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据提交到服务器后，由服务器进行校验，能有效防止恶意数据，但反馈速度较慢。",
+                "example": "Server-side validation, on the other hand, happens after the data has been sent from the client.",
+                "exampleTranslation": "而服务器端校验则是在客户端数据发送后进行。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "reduce server load",
+                "partOfSpeech": "phrase",
+                "meaning": "减少服务器负载",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过在客户端先行校验，减少无效请求，从而降低服务器处理压力。",
+                "example": "Some developers argue that validating input in the browser is enough, since it improves user experience and reduces server load.",
+                "exampleTranslation": "一些开发者认为在浏览器校验输入就足够了，因为这样能提升用户体验并减少服务器负载。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "be bypassed",
+                "partOfSpeech": "verb",
+                "meaning": "被绕过",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指安全措施或校验等被用户或攻击者规避，不起作用。",
+                "example": "However, client-side validation can be bypassed.",
+                "exampleTranslation": "然而，客户端校验是可以被绕过的。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t7",
+                "lemma": "malicious data",
+                "partOfSpeech": "noun",
+                "meaning": "恶意数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指攻击者故意构造，可能危害系统安全或完整性的数据。",
+                "example": "Attackers can send malicious data directly to the server, skipping any checks performed in the browser.",
+                "exampleTranslation": "攻击者可以直接向服务器发送恶意数据，绕过浏览器中的所有校验。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t9",
+                "lemma": "increase maintenance costs",
+                "partOfSpeech": "phrase",
+                "meaning": "增加维护成本",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指由于重复实现或逻辑复杂，导致后续维护工作量和成本上升。",
+                "example": "Implementing validation in both places means writing similar logic twice, which can increase maintenance costs and the risk of inconsistencies.",
+                "exampleTranslation": "在两个地方都实现校验意味着要写两遍类似逻辑，这会增加维护成本和不一致的风险。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "rejects invalid data",
+                "partOfSpeech": "phrase",
+                "meaning": "拒绝无效数据",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用程序检测到数据不符合要求时，直接拒绝处理这些数据。",
+                "example": "In the server-side only version, the application rejects invalid data sent directly to the server.",
+                "exampleTranslation": "在仅服务器端的版本中，应用程序会拒绝直接发送到服务器的无效数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "malicious input",
+                "partOfSpeech": "noun",
+                "meaning": "恶意输入",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户或攻击者故意提交的有害数据，可能威胁系统安全。",
+                "example": "This prevents malicious input from being processed.",
+                "exampleTranslation": "这样可以防止恶意输入被处理。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "client and server-side validation",
+                "partOfSpeech": "phrase",
+                "meaning": "客户端和服务器端校验",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在前端和后端都进行数据有效性检查的做法。",
+                "example": "With both client and server-side validation, users get instant feedback in the browser, and the server still checks all incoming data.",
+                "exampleTranslation": "通过客户端和服务器端校验，用户可以在浏览器中获得即时反馈，服务器仍然检查所有传入数据。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "maintaining the same validation logic in two places",
+                "partOfSpeech": "phrase",
+                "meaning": "在两个地方维护相同的校验逻辑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指需要在前端和后端分别编写和维护一套相同的校验规则。",
+                "example": "However, the team notices that maintaining the same validation logic in two places is time-consuming.",
+                "exampleTranslation": "然而，团队发现，在两个地方维护相同的校验逻辑会很耗时。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "duplicating validation logic",
+                "partOfSpeech": "phrase",
+                "meaning": "重复校验逻辑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在多个地方（如前端和后端）编写相同的数据校验代码。",
+                "example": "Relying only on client-side validation is insecure, but duplicating validation logic increases maintenance work.",
+                "exampleTranslation": "仅依赖客户端校验不安全，但重复校验逻辑会增加维护工作。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "data integrity",
+                "partOfSpeech": "noun",
+                "meaning": "数据完整性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指数据的准确性和一致性，防止数据被篡改或损坏。",
+                "example": "All critical validation—especially anything related to security or data integrity—will be enforced on the server.",
+                "exampleTranslation": "所有关键校验，尤其与安全或数据完整性相关的内容，都将在服务器端强制执行。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "provide instant feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "提供即时反馈",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指系统在用户操作时立即给出校验结果或提示。",
+                "example": "At the same time, the team will implement basic validation on the client to provide instant feedback for common mistakes, such as missing required fields or incorrect formats.",
+                "exampleTranslation": "同时，团队将在客户端实现基础校验，为常见错误（如缺少必填项或格式错误）提供即时反馈。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "share validation logic",
+                "partOfSpeech": "phrase",
+                "meaning": "共享校验逻辑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在前端和后端之间复用同一套数据校验规则或代码。",
+                "example": "To reduce duplication, the team explores ways to share validation logic between the client and server.",
+                "exampleTranslation": "为减少重复，团队探索了在客户端和服务器端共享校验逻辑的方法。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "client-side validation",
+                "partOfSpeech": "noun",
+                "meaning": "在客户端进行的输入校验，通常提升用户体验，但不能作为安全保障。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在浏览器或前端应用中对用户输入进行的初步检查，常用于即时反馈。",
+                "example": "Client-side validation improves user experience, but cannot be trusted for security.",
+                "exampleTranslation": "客户端校验提升了用户体验，但不能作为安全保障。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "server-side validation",
+                "partOfSpeech": "noun",
+                "meaning": "在服务器端执行的输入校验，是保护应用安全的关键措施。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在后端服务器对用户输入进行的全面校验，确保数据安全和完整性。",
+                "example": "Server-side validation is essential for protecting the application, but may feel less responsive to users.",
+                "exampleTranslation": "服务器端校验对于保护应用至关重要，但对用户来说响应可能较慢。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "hybrid approach",
+                "partOfSpeech": "noun",
+                "meaning": "结合多种方法的混合策略，这里指客户端和服务器端校验结合使用。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指同时在客户端和服务器端进行输入校验，兼顾用户体验和安全性。",
+                "example": "A hybrid approach, with basic checks on the client and full validation on the server, often provides the best balance between usability and security.",
+                "exampleTranslation": "混合方法，即客户端做基础校验、服务器端做全面校验，通常能在易用性和安全性之间取得最佳平衡。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "sharing validation logic",
+                "partOfSpeech": "phrase",
+                "meaning": "在不同层（如前端和后端）共享输入校验的逻辑代码。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指将校验规则进行复用，减少重复开发，保持一致性。",
+                "example": "Sharing validation logic where possible can reduce duplication and keep rules consistent.",
+                "exampleTranslation": "在可能的情况下共享校验逻辑可以减少重复并保持规则一致。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "keep rules consistent",
+                "partOfSpeech": "phrase",
+                "meaning": "保持校验规则在不同系统或层级间的一致性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "确保无论在前端还是后端，输入校验的标准和规则都相同。",
+                "example": "Sharing validation logic where possible can reduce duplication and keep rules consistent.",
+                "exampleTranslation": "在可能的情况下共享校验逻辑可以减少重复并保持规则一致。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t7",
+                "lemma": "validation rules",
+                "partOfSpeech": "noun",
+                "meaning": "用于判断输入是否合法的规则集合。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "定义输入数据必须满足的条件，确保数据质量和安全。",
+                "example": "Validation rules should be easy to find and understand, so that all team members can keep them up to date.",
+                "exampleTranslation": "校验规则应易于查找和理解，便于团队成员及时更新。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "set the stage for",
+                "partOfSpeech": "phrase",
+                "meaning": "为……做好准备，铺垫",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于描述某个情境或事件为后续发展创造条件或背景。",
+                "example": "This common scenario sets the stage for a deeper investigation.",
+                "exampleTranslation": "这种常见的情形为进一步探讨奠定了基础。",
+                "category": "general"
+              },
+              {
+                "id": "c0_t8",
+                "lemma": "trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "权衡，取舍",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在不同方案之间需要权衡利弊，无法兼得。",
+                "example": "There are also trade-offs in terms of development effort.",
+                "exampleTranslation": "在开发投入方面也存在取舍。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "regular updates",
+                "partOfSpeech": "noun",
+                "meaning": "定期对校验规则或系统进行更新以适应需求变化。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指随着业务需求变化，开发者需要定期调整和维护校验逻辑。",
+                "example": "However, developers must accept that some duplication is unavoidable and plan for regular updates as requirements change.",
+                "exampleTranslation": "然而，开发者必须接受部分重复不可避免，并计划在需求变化时定期更新。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t8",
+                "lemma": "catch inconsistencies",
+                "partOfSpeech": "phrase",
+                "meaning": "发现并纠正系统中存在的不一致问题。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过定期检查，及时发现校验规则或实现上的不一致。",
+                "example": "Regular reviews help catch inconsistencies and ensure that the application remains secure and user-friendly.",
+                "exampleTranslation": "定期审查有助于发现不一致，并确保应用安全且易用。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t9",
+                "lemma": "trade-offs and limitations",
+                "partOfSpeech": "phrase",
+                "meaning": "不同方案在权衡利弊时面临的取舍和局限性。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在选择输入校验方案时，需要考虑各自的优缺点和适用范围。",
+                "example": "By understanding the trade-offs and limitations of different approaches, developers can make informed decisions that protect both users and the business.",
+                "exampleTranslation": "通过了解不同方案的权衡与局限，开发者能做出明智决策，保护用户和业务。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## BlueSky Solutions 的两难抉择"
+                  }
+                ],
+                "original": "## The Dilemma at BlueSky Solutions"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "BlueSky Solutions 是一家中型软件公司，专注于为物流企业开发定制化 web 应用。当前团队正在开发一个全新的货运追踪门户。随着项目从原型阶段迈向生产环境，团队内部出现了争论："
+                  },
+                  {
+                    "type": "term",
+                    "text": "input validation",
+                    "termId": "c0_t1",
+                    "meaning": "对用户输入的数据进行检查，以确保其安全和正确的过程",
+                    "sentence": "As the project moves from prototype to production, a debate emerges: where should input validation happen—on the client, on the server, or both?"
+                  },
+                  {
+                    "type": "text",
+                    "text": "究竟应该发生在客户端、服务器端，还是两者都要做？"
+                  }
+                ],
+                "original": "BlueSky Solutions is a mid-sized software company specializing in custom web applications for logistics companies. The team is currently working on a new shipment tracking portal. As the project moves from prototype to production, a debate emerges: where should input validation happen—on the client, on the server, or both?"
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队成员对此分成了两派。有些开发者主张在浏览器端进行校验就足够了，因为这样可以提升用户体验并"
+                  },
+                  {
+                    "type": "term",
+                    "text": "reduces server load",
+                    "termId": "c0_t4",
+                    "meaning": "减少服务器负载",
+                    "sentence": "Some developers argue that validating input in the browser is enough, since it improves user experience and reduces server load."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。但也有开发者坚持，只有"
+                  },
+                  {
+                    "type": "term",
+                    "text": "server-side validation",
+                    "termId": "c0_t3",
+                    "meaning": "在服务器端进行的输入校验",
+                    "sentence": "Others insist that only server-side validation can be trusted."
+                  },
+                  {
+                    "type": "text",
+                    "text": "才真正可靠。产品经理则希望既避免不必要的延误，又要最大限度降低安全风险。这种常见情形正好"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sets the stage for",
+                    "termId": "c0_t5",
+                    "meaning": "为……做好准备，铺垫",
+                    "sentence": "This common scenario sets the stage for a deeper investigation."
+                  },
+                  {
+                    "type": "text",
+                    "text": "更深入的探讨。"
+                  }
+                ],
+                "original": "The team is divided. Some developers argue that validating input in the browser is enough, since it improves user experience and reduces server load. Others insist that only server-side validation can be trusted. The product manager wants to avoid unnecessary delays, but also wants to minimize security risks. This common scenario sets the stage for a deeper investigation."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解原因与权衡"
+                  }
+                ],
+                "original": "## Understanding the Causes and Trade-Offs"
+              },
+              {
+                "id": "p0005",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "所谓 input validation，就是在使用用户提供的数据前，检查其是否安全和正确。The main goal is to prevent unexpected or dangerous data from causing problems, such as security vulnerabilities or application errors. 在实际开发中，输入校验可以在不同位置执行，每种方式都有其优缺点。"
+                  }
+                ],
+                "original": "Input validation is the process of checking if user-provided data is safe and correct before using it. The main goal is to prevent unexpected or dangerous data from causing problems, such as security vulnerabilities or application errors. In practice, input validation can be performed in several places, each with its own advantages and disadvantages."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "client-side validation",
+                    "termId": "c0_t2",
+                    "meaning": "在客户端（通常是浏览器）进行的输入校验",
+                    "sentence": "Client-side validation typically happens in the browser using JavaScript."
+                  },
+                  {
+                    "type": "text",
+                    "text": "通常在浏览器中通过 JavaScript 实现，速度快，能够"
+                  },
+                  {
+                    "type": "term",
+                    "text": "provide instant feedback",
+                    "termId": "c1_t7",
+                    "meaning": "提供即时反馈",
+                    "sentence": "It is fast and can provide instant feedback to users."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。例如，用户输入无效邮箱时，浏览器能立即显示错误信息。这提升了整体用户体验，并减少了无用请求发送到服务器。"
+                  }
+                ],
+                "original": "Client-side validation typically happens in the browser using JavaScript. It is fast and can provide instant feedback to users. For example, if a user enters an invalid email address, the browser can show an error message immediately. This improves the overall user experience and reduces the number of unnecessary requests sent to the server."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "然而，客户端校验很容易"
+                  },
+                  {
+                    "type": "term",
+                    "text": "be bypassed",
+                    "termId": "c0_t6",
+                    "meaning": "被绕过",
+                    "sentence": "However, client-side validation can be bypassed."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。用户可以禁用 JavaScript、用自定义工具或修改网络请求。因此，仅依赖客户端校验存在风险。攻击者可以直接向服务器发送"
+                  },
+                  {
+                    "type": "term",
+                    "text": "malicious data",
+                    "termId": "c0_t7",
+                    "meaning": "恶意数据",
+                    "sentence": "Attackers can send malicious data directly to the server, skipping any checks performed in the browser."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，绕过所有浏览器端检查。"
+                  }
+                ],
+                "original": "However, client-side validation can be bypassed. Users can disable JavaScript, use custom tools, or modify network requests. This means that relying only on client-side validation is risky. Attackers can send malicious data directly to the server, skipping any checks performed in the browser."
+              },
+              {
+                "id": "p0008",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "server-side validation",
+                    "termId": "c0_t3",
+                    "meaning": "在服务器端进行的输入校验",
+                    "sentence": "Server-side validation, on the other hand, happens after the data has been sent from the client."
+                  },
+                  {
+                    "type": "text",
+                    "text": "则是在数据从客户端发送到服务器后，由服务器在处理或存储前进行检查。This is more secure, since the server is under the application's control. 但服务器端校验会导致用户必须等待响应，反馈速度较慢。"
+                  }
+                ],
+                "original": "Server-side validation, on the other hand, happens after the data has been sent from the client. The server checks the data before processing or storing it. This is more secure, since the server is under the application's control. However, server-side validation may lead to slower feedback for users, since they need to wait for a response from the server."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在开发投入方面也存在"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs",
+                    "termId": "c0_t8",
+                    "meaning": "权衡，取舍",
+                    "sentence": "There are also trade-offs in terms of development effort."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。如果前后端都实现校验，就要写两遍类似逻辑，这会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "increase maintenance costs",
+                    "termId": "c0_t9",
+                    "meaning": "增加维护成本",
+                    "sentence": "Implementing validation in both places means writing similar logic twice, which can increase maintenance costs and the risk of inconsistencies."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并增加不一致的风险。但如果省略任一方的校验，又可能带来安全或可用性问题。"
+                  }
+                ],
+                "original": "There are also trade-offs in terms of development effort. Implementing validation in both places means writing similar logic twice, which can increase maintenance costs and the risk of inconsistencies. However, skipping validation in either place can lead to security or usability problems."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索可选方案"
+                  }
+                ],
+                "original": "## Investigating the Options"
+              },
+              {
+                "id": "p0011",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为做出决策，BlueSky 团队决定调查各种方案的 practical implications。他们搭建了货运追踪门户的测试版，分别只用客户端校验、只用服务器端校验，以及两者都用三种配置。They set up a test version of the shipment tracking portal with three configurations: client-side validation only, server-side validation only, and both client and server-side validation."
+                  }
+                ],
+                "original": "To make a decision, the BlueSky team decides to investigate the practical implications of each approach. They set up a test version of the shipment tracking portal with three configurations: client-side validation only, server-side validation only, and both client and server-side validation."
+              },
+              {
+                "id": "p0012",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "In the client-side only version, users receive immediate feedback when they enter invalid data. 但如果开发者用工具直接向服务器发送请求，应用会接受无效数据并将其存入数据库。这突显了主要风险：仅靠客户端校验无法防止恶意输入。"
+                  }
+                ],
+                "original": "In the client-side only version, users receive immediate feedback when they enter invalid data. However, when a developer uses a tool to send requests directly to the server, the application accepts invalid data and stores it in the database. This highlights the main risk: client-side validation alone cannot protect the system from malicious input."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在仅服务器端校验的方案中，应用会"
+                  },
+                  {
+                    "type": "term",
+                    "text": "rejects invalid data",
+                    "termId": "c1_t1",
+                    "meaning": "拒绝无效数据",
+                    "sentence": "In the server-side only version, the application rejects invalid data sent directly to the server."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，有效阻止"
+                  },
+                  {
+                    "type": "term",
+                    "text": "malicious input",
+                    "termId": "c1_t2",
+                    "meaning": "恶意输入",
+                    "sentence": "This prevents malicious input from being processed."
+                  },
+                  {
+                    "type": "text",
+                    "text": "被处理。但用户只有在提交表单后才能看到错误提示，遇到简单失误时体验会变差。"
+                  }
+                ],
+                "original": "In the server-side only version, the application rejects invalid data sent directly to the server. This prevents malicious input from being processed. However, users only see error messages after submitting the form, which can be frustrating if they make a simple mistake."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "client and server-side validation",
+                    "termId": "c1_t3",
+                    "meaning": "客户端和服务器端校验",
+                    "sentence": "With both client and server-side validation, users get instant feedback in the browser, and the server still checks all incoming data."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，用户能在浏览器获得即时反馈，服务器也会对所有数据进行检查。这种方式兼顾了最佳用户体验和最高安全性。但团队发现，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "maintaining the same validation logic in two places",
+                    "termId": "c1_t4",
+                    "meaning": "在两个地方维护相同的校验逻辑",
+                    "sentence": "However, the team notices that maintaining the same validation logic in two places is time-consuming."
+                  },
+                  {
+                    "type": "text",
+                    "text": "非常耗时。如果校验规则变动，前后端代码都要更新。"
+                  }
+                ],
+                "original": "With both client and server-side validation, users get instant feedback in the browser, and the server still checks all incoming data. This approach provides the best user experience and the highest level of security. However, the team notices that maintaining the same validation logic in two places is time-consuming. If the validation rules change, both the client and server code must be updated."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 应对不确定性与局限性"
+                  }
+                ],
+                "original": "## Dealing with Uncertainty and Limitations"
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队意识到没有完美方案。每种方式都有局限。仅靠客户端校验不安全，但"
+                  },
+                  {
+                    "type": "term",
+                    "text": "duplicating validation logic",
+                    "termId": "c1_t5",
+                    "meaning": "重复校验逻辑",
+                    "sentence": "Relying only on client-side validation is insecure, but duplicating validation logic increases maintenance work."
+                  },
+                  {
+                    "type": "text",
+                    "text": "会增加维护工作。服务器端校验对安全至关重要，但会让应用响应变慢。"
+                  }
+                ],
+                "original": "The team realizes that there is no perfect solution. Each approach has limitations. Relying only on client-side validation is insecure, but duplicating validation logic increases maintenance work. Server-side validation is essential for security, but it can make the application feel less responsive."
+              },
+              {
+                "id": "p0017",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "There is also uncertainty about how validation rules might change in the future. 例如，产品经理提到后续可能增加新数据字段，或校验要求更严格。因此，任何方案都应足够灵活，便于适应未来变更且不会带来太多额外工作。"
+                  }
+                ],
+                "original": "There is also uncertainty about how validation rules might change in the future. For example, the product manager mentions that new data fields may be added later, or that validation requirements might become stricter. This means that any solution should be flexible enough to handle future changes without causing too much extra work."
+              },
+              {
+                "id": "p0018",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Another limitation is that some validation rules are easier to enforce on the server. 例如检查发货ID是否存在于数据库只能在服务器端执行。而像邮箱格式这样的简单检查，则可以在客户端和服务器端都做。"
+                  }
+                ],
+                "original": "Another limitation is that some validation rules are easier to enforce on the server. For example, checking if a shipment ID exists in the database can only be done on the server. On the other hand, simple format checks, like verifying an email address, can be done on both the client and server."
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The team also considers the risk of inconsistencies. 如果前后端校验不同步，用户可能看到不同的错误提示，或者能提交被服务器拒绝的数据，这会导致困惑和更多支持请求。"
+                  }
+                ],
+                "original": "The team also considers the risk of inconsistencies. If the validation logic is not kept in sync between the client and server, users might see different error messages or be able to submit data that the server later rejects. This can lead to confusion and support requests."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 实用的决策"
+                  }
+                ],
+                "original": "## Making a Practical Decision"
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过讨论，BlueSky 团队决定采用"
+                  },
+                  {
+                    "type": "term",
+                    "text": "hybrid approach",
+                    "termId": "c2_t3",
+                    "meaning": "结合多种方法的混合策略，这里指客户端和服务器端校验结合使用。",
+                    "sentence": "After discussing the findings, the BlueSky team decides to implement a hybrid approach."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。所有关键校验，尤其涉及安全或"
+                  },
+                  {
+                    "type": "term",
+                    "text": "data integrity",
+                    "termId": "c1_t6",
+                    "meaning": "数据完整性",
+                    "sentence": "All critical validation—especially anything related to security or data integrity—will be enforced on the server."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，都将在服务器端强制执行，包括必填项、数据类型以及依赖数据库状态的业务规则。"
+                  }
+                ],
+                "original": "After discussing the findings, the BlueSky team decides to implement a hybrid approach. All critical validation—especially anything related to security or data integrity—will be enforced on the server. This includes checking for required fields, data types, and business rules that depend on the current state of the database."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "同时，团队会在客户端实现基础校验，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "provide instant feedback",
+                    "termId": "c1_t7",
+                    "meaning": "提供即时反馈",
+                    "sentence": "At the same time, the team will implement basic validation on the client to provide instant feedback for common mistakes, such as missing required fields or incorrect formats."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，帮助用户及时发现如缺少必填项或格式错误等常见问题，从而提升用户体验且不影响安全性。"
+                  }
+                ],
+                "original": "At the same time, the team will implement basic validation on the client to provide instant feedback for common mistakes, such as missing required fields or incorrect formats. This improves the user experience without compromising security."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为减少重复，团队探索了"
+                  },
+                  {
+                    "type": "term",
+                    "text": "share validation logic",
+                    "termId": "c1_t8",
+                    "meaning": "共享校验逻辑",
+                    "sentence": "To reduce duplication, the team explores ways to share validation logic between the client and server."
+                  },
+                  {
+                    "type": "text",
+                    "text": "的方式，例如采用通用校验库或共享配置文件。虽然不能完全消除重复，但有助于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "keep the rules consistent",
+                    "termId": "c2_t5",
+                    "meaning": "保持校验规则在不同系统或层级间的一致性。",
+                    "sentence": "While this does not eliminate all duplication, it helps keep the rules consistent and reduces maintenance work."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，降低维护成本。"
+                  }
+                ],
+                "original": "To reduce duplication, the team explores ways to share validation logic between the client and server. For example, they consider using a common validation library or defining validation rules in a shared configuration file. While this does not eliminate all duplication, it helps keep the rules consistent and reduces maintenance work."
+              },
+              {
+                "id": "p0024",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The team also agrees to document all validation rules clearly and to review them regularly as the application evolves. 这样可以确保前后端校验始终同步，任何变更都能及时传达给开发者。"
+                  }
+                ],
+                "original": "The team also agrees to document all validation rules clearly and to review them regularly as the application evolves. This ensures that both the client and server validation remain in sync and that any changes are communicated to all developers."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 开发者的关键收获"
+                  }
+                ],
+                "original": "## Key Takeaways for Developers"
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "BlueSky Solutions 的案例说明，决定输入校验放在哪里并非简单选择。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "client-side validation",
+                    "termId": "c2_t1",
+                    "meaning": "在客户端进行的输入校验，通常提升用户体验，但不能作为安全保障。",
+                    "sentence": "Client-side validation improves user experience, but cannot be trusted for security."
+                  },
+                  {
+                    "type": "text",
+                    "text": "能提升用户体验，但安全性无法依赖。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "server-side validation",
+                    "termId": "c2_t2",
+                    "meaning": "在服务器端执行的输入校验，是保护应用安全的关键措施。",
+                    "sentence": "Server-side validation is essential for protecting the application, but may feel less responsive to users."
+                  },
+                  {
+                    "type": "text",
+                    "text": "对保护应用至关重要，但响应速度可能让用户感觉不够及时。"
+                  }
+                ],
+                "original": "The BlueSky Solutions scenario shows that deciding where to put input validation is not a simple choice. Client-side validation improves user experience, but cannot be trusted for security. Server-side validation is essential for protecting the application, but may feel less responsive to users."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "hybrid approach",
+                    "termId": "c2_t3",
+                    "meaning": "结合多种方法的混合策略，这里指客户端和服务器端校验结合使用。",
+                    "sentence": "A hybrid approach, with basic checks on the client and full validation on the server, often provides the best balance between usability and security."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即客户端做基础检查、服务器端做全面校验，通常能在易用性和安全性之间取得最佳平衡。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "sharing validation logic",
+                    "termId": "c2_t4",
+                    "meaning": "在不同层（如前端和后端）共享输入校验的逻辑代码。",
+                    "sentence": "Sharing validation logic where possible can reduce duplication and keep rules consistent."
+                  },
+                  {
+                    "type": "text",
+                    "text": "有助于减少重复并保持规则一致。不过，开发者要接受部分重复不可避免，并做好"
+                  },
+                  {
+                    "type": "term",
+                    "text": "regular updates",
+                    "termId": "c2_t6",
+                    "meaning": "定期对校验规则或系统进行更新以适应需求变化。",
+                    "sentence": "However, developers must accept that some duplication is unavoidable and plan for regular updates as requirements change."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以应对需求变化。"
+                  }
+                ],
+                "original": "A hybrid approach, with basic checks on the client and full validation on the server, often provides the best balance between usability and security. Sharing validation logic where possible can reduce duplication and keep rules consistent. However, developers must accept that some duplication is unavoidable and plan for regular updates as requirements change."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "清晰的文档和沟通同样重要。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "validation rules",
+                    "termId": "c2_t7",
+                    "meaning": "用于判断输入是否合法的规则集合。",
+                    "sentence": "Validation rules should be easy to find and understand, so that all team members can keep them up to date."
+                  },
+                  {
+                    "type": "text",
+                    "text": "应便于查找和理解，方便团队成员及时维护。定期审查有助于"
+                  },
+                  {
+                    "type": "term",
+                    "text": "catch inconsistencies",
+                    "termId": "c2_t8",
+                    "meaning": "发现并纠正系统中存在的不一致问题。",
+                    "sentence": "Regular reviews help catch inconsistencies and ensure that the application remains secure and user-friendly."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，确保应用持续安全且用户友好。"
+                  }
+                ],
+                "original": "Clear documentation and communication are also important. Validation rules should be easy to find and understand, so that all team members can keep them up to date. Regular reviews help catch inconsistencies and ensure that the application remains secure and user-friendly."
+              },
+              {
+                "id": "p0029",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "归根结底，输入校验是任何应用不可或缺的一部分。开发者只有理解各方案的"
+                  },
+                  {
+                    "type": "term",
+                    "text": "trade-offs and limitations",
+                    "termId": "c2_t9",
+                    "meaning": "不同方案在权衡利弊时面临的取舍和局限性。",
+                    "sentence": "By understanding the trade-offs and limitations of different approaches, developers can make informed decisions that protect both users and the business."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，才能做出明智决策，既保护用户又保障业务安全。"
+                  }
+                ],
+                "original": "In the end, input validation is a critical part of any application. By understanding the trade-offs and limitations of different approaches, developers can make informed decisions that protect both users and the business."
+              },
+              {
+                "id": "p0030",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "进一步阅读：[Official documentation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-23T01:52:45.065Z",
+            "completionIds": [
+              "chatcmpl-Ey5oVZxPQmRBIV7pSYqfB9MOmkM9i",
+              "chatcmpl-Ey5ovPWfUzJoiGGQygwNve0PCQXuO"
+            ],
+            "inputTokens": 11885,
+            "outputTokens": 4009
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 5,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "openai",
+          "model": "gpt-4.1-2025-04-14",
+          "completedAt": "2026-12-23T01:52:45.947Z",
+          "completionIds": [
+            "chatcmpl-Ey5ozZblCyTuKmvHhqKmL4XyrC4Ov"
+          ],
+          "inputTokens": 6070,
+          "outputTokens": 23
+        }
+      }
+    }
+  ]
+}
