@@ -64,6 +64,15 @@ export async function makeChromeStoreKit(extensionArchive) {
     "submission.md",
   ])
     add(filename, await readFile(path.join(store, filename)));
+  // Keep the cross-linked public notices next to the submission guide.
+  for (const filename of ["PRIVACY.md", "USAGE.md"]) {
+    const notice = await readFile(path.join(root, filename));
+    assert.ok(
+      notice.includes(manifest.version),
+      `Refresh ${filename} for the current extension version`,
+    );
+    add(filename, notice);
+  }
   for (const [filename, [width, height]] of Object.entries(provenance.sizes)) {
     assert.equal(path.basename(filename), filename);
     const png = await readFile(path.join(store, "images", filename));

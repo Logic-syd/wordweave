@@ -1,75 +1,76 @@
+在提交前公开本包的 PRIVACY.md 和 USAGE.md，确认未登录也能打开新版隐私说明，再将隐私说明的公开网址填入商店。
+
 名称
 语境 · 在网页里学英语
 
 简介
-翻译英文网页并保留有用表达，完成的段落即时显示。默认免费，可选使用自己的 AI Key。
+翻译英语或德语网页，在中文或英语译文中保留有用的原文表达。点击词卡可加入本机生词本。默认免费，可选使用自己的 AI Key。
 
 详细介绍
-读英文文章时，既想顺畅理解，也想记住有用的表达？
+语境 Wordweave 让你边读网页边学英语或德语。英语网页可译成简体中文，德语网页可译成简体中文或英语。译文中会保留部分原文词语和完整词组。点击这些表达，可以查看释义、回顾原句、听发音，或加入本机生词本。
 
-语境把英文网页转换成中文句式，在正文中穿插值得学习的英文词或完整词组。点击表达，查看语境释义、原句和发音。
+阅读与收藏
+• 点「翻译本页」从当前阅读位置开始，滚动时自动翻译附近段落。也可点「翻译剩余全文」，或只翻译选中段落。
+• 调节原文词保留密度，选择始终显示释义、仅首次显示，或点击词语时显示。
+• 阅读 X 长文时，正文链接样式变化后仍保留译文。若原文或链接地址有变，点「翻译新内容」更新译文。页面结构或登录状态可能影响正文识别。
+• 在本机生词本按语言筛选、搜索和管理词条。支持 JSON 导入和导出，卸载前请先备份。
+• 提供四款免费主题色，显示模式可跟随系统。可选网页悬浮按钮，点击后才翻译。
 
-主要功能
-• 整页或选中段落翻译，已完成的内容逐段显示。
-• 英文保留密度可选少、中、多；中文释义可选始终、首次或点击显示。
-• 优先保留专业术语和实用表达，词卡直接出现在对应位置。
-• 随时恢复原文、显示已有译文；来回切换复用结果，不重复请求翻译。
-• 可选的网页悬浮按钮，点击后才翻译。
-• 支持普通英文网页及 X 的帖子和长文章；长文分批处理。
+免费翻译与自选 AI
+默认使用 Google 免费翻译，无需语境账号或 API Key。也可使用自己的 OpenAI、Anthropic、xAI、DeepSeek 或自定义兼容服务，API 费用由服务商收取。AI 长文翻译会尝试在本机修复部分标题和段落格式问题。若格式仍有误，每个出错批次最多自动重试一次，仍使用同一服务商，可能产生额外费用。免费翻译遇到链接标记损坏时会自动补译该段，成功后在原文下方显示译文，保留原链接。免费模式失败不会自动切换到付费 AI。
 
-免费基础功能，AI 自由选择
-默认使用 Google 免费翻译，无需语境账号或 API Key。AI 是可选功能，可连接自己的 GPT / OpenAI、Claude / Anthropic、Grok / xAI、DeepSeek 或自定义兼容服务，API 费用由对应服务商收取。免费模式失败不会自动切换到付费 AI。
-
-数据与密钥
-只有主动翻译时才把待译内容发给所选翻译服务。API Key 直接发给对应 AI 服务商，不经过语境服务器，不交给网页。Key 仅保留在浏览器会话中，重启浏览器或更新插件后需重新填写。偏好与有限翻译缓存保存在本机，不通过浏览器账号同步。模型查询、语音及第三方服务的数据处理详见隐私说明。
+数据与隐私
+主动翻译后，待译内容直接发给所选服务。阅读位置仅在本机判断，不发送滚动位置。API Key 仅保存在浏览器会话中，直接发给所选接口，不交给正在阅读的网页。重启浏览器或更新插件后需重新填写。偏好、有限翻译缓存和生词本保存在本机。
+网页单词库和插件各自保存数据。生词可在本机导入和导出，未提供云端备份。语音、模型查询及数据处理详见隐私说明。
 
 使用范围
-当前面向英文网页阅读。暂不支持 PDF、图片文字识别、视频字幕、输入框翻译和其他源语言。网页结构或服务状态可能影响效果；免费服务可能限流或不可用，不承诺无限量或持续可用。译文与释义可能有误，重要内容请对照原文。
+暂不支持 PDF、图片文字识别、视频字幕或输入框翻译。第三方服务可能限流或不可用，译文与释义可能有误，重要内容请核对原文。
 
 单一用途
-帮助中文使用者翻译英文网页并在阅读中学习保留的英文表达；词卡、发音和密度设置均服务于这一阅读用途。
-
-隐私说明网址
-https://raw.githubusercontent.com/Logic-syd/wordweave/extension-v1.0.0/extension/PRIVACY.md
+帮助用户在阅读英语和德语网页时学习原文表达。翻译、词卡、发音和本机生词本用于理解文章并复习其中的词语。
 
 支持网址
 https://github.com/Logic-syd/wordweave/issues
 
 网站
-https://github.com/Logic-syd/wordweave/blob/extension-v1.0.0/extension/README.md
+https://weavie.netlify.app/
 
 权限用途：activeTab
-用户点击插件后，读取当前标签页中主动选择翻译的英文正文或选区，用于网页翻译和语境词卡。
+用户点击插件后，临时访问当前标签页，读取用户要求翻译的英语或德语正文或选中段落，用于网页翻译和语境词卡。
 
 权限用途：scripting
-在用户操作后注入安装包内的内容脚本，用于提取正文、展示译文和词卡、恢复原文；也用于用户授权后的悬浮按钮。
+执行安装包内的内容脚本，用于点击后提取正文、在本机判断阅读位置、展示译文和词卡、恢复原文。用户另行开启悬浮按钮后，在获准的 HTTPS 网页注册顶层内容脚本来显示按钮。
 
 权限用途：storage
-在本机保存翻译偏好、服务地址／模型和有限翻译缓存；API Key 仅存于受信任的 chrome.storage.session，不写入长期存储，不通过浏览器同步。
+在本机保存翻译偏好、外观、服务地址与模型、有限翻译缓存及用户收藏的生词和语境片段。API Key 和待处理授权仅保存在受信任的 chrome.storage.session 中，不通过浏览器账号同步。
 
 权限用途：https://translate.googleapis.com/*
 仅在用户主动使用免费翻译时，将待译文字通过 HTTPS 发送给 Google 翻译服务。
 
 权限用途：https://*/*（可选）
-配置 AI 时按用户选择申请具体服务域名权限。只有用户开启全局网页悬浮按钮时才申请所有 HTTPS 网页权限，在顶层页面显示按钮；显示按钮本身不读取或上传正文，点击才翻译。
+使用自选 AI 服务或自定义 HTTPS 接口时，仅按用户配置申请对应域名权限，用于查询模型和发送翻译请求。只有用户开启全局网页悬浮按钮时才请求所有 HTTPS 网页权限，在顶层页面显示按钮。显示按钮本身不提取或发送正文。
 
 权限用途：http://localhost/*、http://127.0.0.1/*（可选）
 仅供用户主动连接自己运行的本机模型服务；按配置申请具体地址，不扫描本机服务。
 
 审核说明
-无需语境账号、邀请码或登录。安装后打开普通英文文章，点击插件图标，再点“翻译本页”；默认免费服务会发送所选正文给 translate.googleapis.com，完成的段落直接显示。点击保留的英文表达查看词卡，点“恢复原文”再“显示翻译”应复用结果。选中正文后可点“翻译选中段落”。
+基础翻译无需语境账号或 API Key。打开普通英文文章，选择 English → 简体中文，点「翻译本页」。也可打开德语文章，选择 Deutsch → 简体中文或 English。默认服务将待译文字发给 translate.googleapis.com。长文默认先翻译当前屏幕附近的段落。滚动可继续翻译，展开面板可点「翻译剩余全文」。点「恢复原文」后可再点「显示翻译」。选中正文可点「翻译选中段落」。测试基础功能无需登录 X。若测试 X 长文，可滚动页面并将鼠标移到正文链接上，确认仅链接样式变化时译文仍在。
 
-开启“网页悬浮按钮”会请求可选 HTTPS 网站权限；授权后按钮出现，只有点击才发送正文。
+点击保留的原文表达，点「加入生词本」。打开「生词本」可搜索、移除或导出 JSON。可在插件中导入刚导出的 JSON 文件，预览去重结果后确认。网页单词库链接仅打开网站，不传递词条。
 
-AI 为可选自带 Key 功能：在“AI 设置”选择服务商，填写自己的有效 API Key，阅读提示并保存；仅请求所选域名权限。保存不调用模型，测试连接只查询模型。清除 Key 会切回免费模式。Key 不会回显或写入长期存储，重启浏览器／更新插件后需重新填写。
+开启「网页悬浮按钮」时请求可选的 HTTPS 网站权限。显示按钮本身不发送正文。
 
-远程响应只作为经过校验的翻译文字／JSON 使用，不下载或执行远程代码。网络、鉴权或限流失败会显示错误并保留原文，不会自动切换收费服务。
+可选 AI 模式需在「AI 设置」选择服务商，填写自己的有效 API Key，核对域名并确认保存。只申请所选服务域名权限，保存不调用模型，「测试连接」查询模型列表。Key 仅保存在本次浏览器会话，清除后切回免费模式。重启浏览器或更新插件后需重新填写。
+
+可执行脚本全部随安装包提供。翻译服务返回的文字和 JSON 仅作为数据处理，不执行远程代码。
 
 英文介绍（可选语言版本）
-Wordweave helps Chinese-speaking readers understand English webpages while learning useful expressions. It translates sentence structure into Chinese and retains selected English terms inline. Click an expression for its contextual meaning, original sentence and pronunciation.
+Wordweave helps you learn English and German while reading online. Translate English pages into Simplified Chinese, or German pages into Simplified Chinese or English. Keep selected words and phrases in the original language and click them to see their meaning, hear their pronunciation or save them with context.
 
-Translate a page or selected paragraphs; choose low, medium or high English retention; restore originals or reuse an existing translation without another request. An optional floating button offers one-click access. Supports ordinary English pages and X posts/articles, with long text handled in batches.
+Start translating where you are reading. As you scroll, Wordweave translates nearby paragraphs. Select “翻译剩余全文” to translate the rest, or translate only the paragraphs you select. Choose how many original expressions to keep and switch between the original and translation. On X articles, translations stay in place when link styling changes. If the original text or a link destination changes, click “翻译新内容” to translate the updated paragraph. Layout and sign-in requirements can affect article detection.
 
-Free translation is available without an account or API key. Optional AI translation supports your own OpenAI, Anthropic, xAI, DeepSeek or compatible service, billed by that provider. Keys are session-only and go directly to the chosen provider, never to Wordweave servers or the webpage. Preferences and bounded translation caches stay local.
+Search your local vocabulary notebook, filter by language and back it up as JSON before uninstalling. Restore your JSON backup in the extension after previewing the entries. The web vocabulary list is separate. There is no cloud backup.
 
-Currently English-to-Chinese only. PDFs, OCR, video subtitles and input-field translation are not supported. Provider availability and page structure can affect results; translation and explanations may contain mistakes. See the privacy notice for data flows and deletion.
+Google translation is available without a Wordweave account or API key. If Google changes link markers, Wordweave retries the affected paragraph and shows a validated translation below the original links. Optional AI translation uses your own OpenAI, Anthropic, xAI, DeepSeek or compatible service, billed by the provider. Wordweave can repair some heading and paragraph formatting errors locally when translating long articles with AI. If a formatting error remains, Wordweave may retry each affected batch once with the same provider. Additional charges may apply. Requested text goes directly to your chosen service. Scroll positions stay on your device. Keys are session-only. Preferences, a limited translation cache and the notebook stay local. See the privacy notice for details.
+
+The interface is in Chinese. PDFs, OCR, video subtitles and input fields are not supported. Service availability varies and translations can contain mistakes.

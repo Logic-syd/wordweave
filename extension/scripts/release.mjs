@@ -18,8 +18,12 @@ const expected = new Set([
   "popup.js",
   "options.js",
   "appearance-info.js",
+  "notebook.js",
   "popup.html",
   "options.html",
+  "notebook.html",
+  "notebook.css",
+  "notebook-file.css",
   "privacy.html",
   "usage.html",
   "ui.css",
@@ -40,6 +44,11 @@ assert.ok(
 const decode = (name) =>
   new TextDecoder("utf-8", { fatal: true }).decode(files[name]);
 const manifest = JSON.parse(decode("manifest.json"));
+assert.deepEqual(
+  manifest,
+  JSON.parse(await readFile(path.join(root, "manifest.json"), "utf8")),
+  "Packaged manifest differs from the release source",
+);
 assert.equal(manifest.manifest_version, 3);
 assert.match(manifest.version, /^\d+\.\d+\.\d+(?:\.\d+)?$/);
 assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "storage"]);
@@ -58,6 +67,26 @@ assert.equal(
   "script-src 'self'; object-src 'none'; base-uri 'none'",
 );
 assert.equal(manifest.externally_connectable, undefined);
+for (const name of [
+  "notebook.js",
+  "notebook.html",
+  "background.js",
+  "popup.html",
+  "privacy.html",
+  "usage.html",
+]) {
+  assert.doesNotMatch(
+    decode(name),
+    /onMessageExternal|ww:notebook:(claim|apply|close)|#ww-notebook=|同步生词|配对码|双向同步/,
+    "Unreleased website pairing found in " + name,
+  );
+}
+for (const id of ["export", "import-file"]) {
+  assert.ok(
+    decode("notebook.html").includes(`id="${id}"`),
+    `Missing local backup control: ${id}`,
+  );
+}
 assert.equal(manifest.update_url, undefined);
 assert.equal(manifest.key, undefined);
 for (const name of Object.keys(files)) {
@@ -99,9 +128,7 @@ assert.ok(decode("ECDICT-LICENSE.txt").includes("MIT"));
 assert.ok(decode("THIRD_PARTY_NOTICES.txt").includes("License:"));
 const sha256 = createHash("sha256").update(archive).digest("hex");
 const directory = path.join(root, "release", `v${manifest.version}`);
-await mkdir(directory, { recursive: true });
 const filename = `wordweave-chrome-${manifest.version}.zip`;
-await writeFile(path.join(directory, filename), archive);
 const storeKit = await readFile(
   path.resolve(root, "../public/downloads/wordweave-chrome-store-kit.zip"),
 );
@@ -111,6 +138,8 @@ assert.deepEqual(
   archive,
   "Store kit must include this exact candidate",
 );
+await mkdir(directory, { recursive: true });
+await writeFile(path.join(directory, filename), archive);
 await writeFile(
   path.join(directory, "wordweave-chrome-store-kit.zip"),
   storeKit,
@@ -132,7 +161,8 @@ await writeFile(
       submissionStatus: "not-submitted",
       outstanding: [
         "Test native Chrome MV3 install, permissions, worker suspension and upgrades.",
-        "Create the first Chrome Web Store item, upload this package and complete the publisher's verified account details.",
+        "Publish the updated privacy notice and verify its public URL while signed out.",
+        "Upload the extension ZIP to the existing Chrome Web Store item mmopomngnbeogjchjlbcegphejjpkfll and verify the listing and privacy disclosures.",
         "Submit for Chrome Web Store review; passing local checks does not mean store approval or publication.",
       ],
     },
