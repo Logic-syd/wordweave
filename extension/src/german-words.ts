@@ -188,6 +188,7 @@ const entries = [
     "starting lineups|starting line-ups",
     "Startaufstellung",
   ],
+  ["Torwart", "守门员|门将", "goalkeeper|goalie"],
   ["Elfmeter", "点球", "penalty kick|penalty kicks|penalty|penalties"],
   ["Elfmeters", "点球", "penalty kick|penalty", "Elfmeter"],
   ["Elfmetern", "点球", "penalty kicks|penalties", "Elfmeter"],

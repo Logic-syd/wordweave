@@ -153,9 +153,10 @@ export const cases: QualityCase[] = [
     targetLanguage: "en",
     topic: "足球语境",
     source: "Der Torwart hielt einen Elfmeter.",
-    rubric: "The goalkeeper saved a penalty. 注意守门员扑出点球。",
+    rubric: "守门员扑出点球。可保留 Torwart，避免 a Elfmeter 的冠词冲突。",
     translation: "The goalkeeper saved a penalty.",
-    target: ["Elfmeter", "penalty"],
+    target: ["Torwart", "goalkeeper"],
+    distractor: ["Elfmeter", "penalty"],
   },
   {
     id: "G3",
