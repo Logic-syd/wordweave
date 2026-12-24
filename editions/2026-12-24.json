@@ -2849,6 +2849,2456 @@
           "outputTokens": 31
         }
       }
+    },
+    {
+      "id": "sample-daily-2026-12-24-2",
+      "title": "为慢速连接设计有效的加载状态",
+      "topic": "Designing a useful loading state for a slow connection",
+      "sourceText": "## The Challenge of Slow Connections at CodeNest\n\nAt CodeNest, a small but ambitious software company, the team was building a new web-based project management tool. The product, called TaskTide, aimed to help remote teams plan, track, and deliver projects efficiently. As the team prepared for a public beta, they realized a significant problem: users in regions with slow or unstable internet connections were experiencing long loading times, especially when opening large project boards or switching between views.\n\nThe developers noticed that users on slower connections often saw a blank screen or a spinning icon for several seconds. Some users even thought the app was broken and refreshed the page or closed it. The team knew they needed to design a better loading state to improve the user experience and reduce confusion.\n\n## Understanding User Frustration\n\nThe first step was to understand why a poor loading state caused so much frustration. The team gathered feedback from early testers and watched session replays. They saw that when the app took more than a few seconds to load, users became impatient or worried. If there was no clear sign of progress, users lost trust in the tool and sometimes abandoned their tasks.\n\nThe developers realized that a simple spinner or blank screen did not give enough information. Users wanted to know if the app was still working, how long it might take, and whether their data was safe. The team also noticed that users with accessibility needs, such as those using screen readers, had even more trouble. The spinner did not provide any useful message or feedback for them.\n\n## Exploring Loading State Options\n\nThe team brainstormed several ways to improve the loading state. One idea was to show a progress bar that filled up as data loaded. Another was to display a friendly message, such as “Loading your project board…” or “Almost there!” Some designers suggested showing skeleton screens, which are gray boxes that look like the content but are not yet filled in. This approach gives users a sense of what will appear and makes the wait feel shorter.\n\nThey also debated whether to estimate the remaining time. Some team members thought a countdown or percentage would help users understand how long they needed to wait. Others worried that estimates could be wrong, especially on slow or unpredictable networks, and might make users more frustrated if the loading took longer than expected.\n\nThe team had to consider technical trade-offs. A skeleton screen required extra code to design and maintain, and progress bars needed accurate tracking of backend loading steps. They also needed to ensure that any loading state was accessible to all users, including those using assistive technologies.\n\n## Testing and Investigating Solutions\n\nTo make a practical decision, the team set up a test environment that simulated slow network conditions. They used browser tools to throttle the connection speed and observed how different loading states felt in real use. Each team member tried using the app with a spinner, a progress bar, and a skeleton screen.\n\nThey found that the spinner was the least helpful. It gave no sense of progress and made the wait feel longer. The progress bar was better, but only if it moved smoothly and did not get stuck. When the bar paused for too long, users became anxious. The skeleton screen, combined with a short message, seemed to work best. Users could see the layout of the page and felt reassured that the app was working. The message also helped explain what was happening.\n\nHowever, the team noticed a limitation. For very slow connections, the skeleton screen could appear for a long time, and users might still worry that something was wrong. They experimented with adding a secondary message if loading took more than 10 seconds. This message said, “Still loading—your connection may be slow, but we’re working on it.”\n\n## Balancing Clarity and Honesty\n\nThe team discussed how much information to show. They wanted to be honest with users without causing alarm. If the app always blamed the user’s connection, it might seem rude or unhelpful. But if it never mentioned the connection, users might not understand why loading was slow.\n\nThey decided to use neutral language. The main loading message was simple: “Loading your project board…” If loading took longer than expected, the secondary message appeared: “Still loading—this may take a bit longer than usual.” Only if the network was extremely slow did they mention the connection: “Loading is taking longer due to a slow connection.”\n\nThe team also made sure that all messages were announced to screen readers. They used ARIA live regions so that users with visual impairments would hear updates about loading progress. This made the app more accessible and inclusive.\n\n## Accepting Uncertainty and Limitations\n\nDespite their efforts, the team recognized that they could not solve every problem. On very poor connections, loading might still take too long, and some users would leave. Progress bars could only estimate time, and sometimes the backend took longer than expected. The skeleton screen made the wait feel shorter, but it was not a perfect solution.\n\nThey also learned that user expectations varied. Some users were patient if they saw clear feedback, while others wanted instant results. The team could not control network speeds or user devices, but they could control how the app communicated during loading.\n\nThe team decided to monitor real-world usage after launch. They set up analytics to track how often users saw long loading states and whether they abandoned the app. They planned to adjust their approach if they saw high drop-off rates or received new feedback.\n\n## Key Takeaways for Developers\n\nDesigning a useful loading state for slow connections is not just about adding a spinner. It requires understanding user needs, testing different options, and balancing honesty with reassurance. Skeleton screens and clear messages can make waiting less frustrating, but they are not perfect.\n\nDevelopers should accept that some uncertainty is unavoidable. Accurate progress estimates are hard to achieve, and not every user will be satisfied. The best approach is to provide clear, accessible feedback and to monitor real-world usage for signs of trouble.\n\nBy focusing on communication and empathy, teams can build apps that respect users’ time and attention, even when the network is slow. At CodeNest, the team learned that a thoughtful loading state was a small but important part of building trust with users. Their experience showed that small design choices can make a big difference in how users feel about a product.\n\nIn the end, the team at CodeNest released TaskTide with a new loading state that combined skeleton screens, clear messages, and accessibility support. They continued to listen to user feedback and made improvements over time. Their journey was a reminder that designing for slow connections is a challenge, but it is also an opportunity to show users that their experience matters.\n\nFurther reading: [Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html).",
+      "references": [
+        "https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html"
+      ],
+      "sourceProcessing": {
+        "provider": "openai",
+        "model": "gpt-4.1-2025-04-14",
+        "completedAt": "2026-12-24T02:54:28.533Z",
+        "completionIds": [
+          "chatcmpl-EySSjZD08MAz1vp7WXlv3VquyW4jp",
+          "chatcmpl-EySSr9cjx6odjCxu6MN7rwgd0xXNA",
+          "chatcmpl-EyTG1FlJNv3sSFgejYuAFeZT850j1",
+          "chatcmpl-EyTG8cV2iWJpAjpdC1Jr6FHyRq9q6"
+        ],
+        "inputTokens": 1545,
+        "outputTokens": 4868
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "通过关注用户体验优化加载状态",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "public beta",
+                "partOfSpeech": "noun",
+                "meaning": "公开测试阶段，向公众开放试用产品的版本。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指软件产品在正式发布前，向广大用户开放试用以收集反馈的阶段。",
+                "example": "As the team prepared for a public beta, they realized a significant problem: users in regions with slow or unstable internet connections were experiencing long loading times, especially when opening large project boards or switching between views.",
+                "exampleTranslation": "当团队准备进行公开测试时，他们意识到一个重大问题：在网络慢或不稳定的地区，用户加载大型项目看板或切换视图时会遇到长时间加载。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "session replays",
+                "partOfSpeech": "noun",
+                "meaning": "会话回放，重现用户在应用中的操作过程以分析体验。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过录制和回放用户操作过程，帮助开发团队发现产品使用中的问题。",
+                "example": "The team gathered feedback from early testers and watched session replays.",
+                "exampleTranslation": "团队收集了早期测试者的反馈，并观看了会话回放。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "skeleton screens",
+                "partOfSpeech": "noun",
+                "meaning": "骨架屏，加载时显示的灰色占位框，模拟内容布局以减少等待感。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在内容尚未加载完成时，用灰色块模拟页面结构，让用户预期即将显示的内容。",
+                "example": "Some designers suggested showing skeleton screens, which are gray boxes that look like the content but are not yet filled in.",
+                "exampleTranslation": "有些设计师建议显示骨架屏，也就是看起来像内容但还未填充的灰色框。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "technical trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "技术权衡，在不同技术方案之间做出选择时需要考虑的利弊。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在设计和实现功能时，需要在多种技术方案之间权衡优缺点。",
+                "example": "The team had to consider technical trade-offs.",
+                "exampleTranslation": "团队必须考虑技术权衡。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "throttle the connection speed",
+                "partOfSpeech": "phrase",
+                "meaning": "限制网络连接速度，用于模拟慢速网络环境。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过浏览器或开发工具人为降低网络速度，便于测试应用在慢网下的表现。",
+                "example": "They used browser tools to throttle the connection speed and observed how different loading states felt in real use.",
+                "exampleTranslation": "他们用浏览器工具限制连接速度，观察不同加载状态在实际使用中的表现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "skeleton screen",
+                "partOfSpeech": "noun",
+                "meaning": "一种在内容加载时显示页面布局轮廓的界面元素，用于减少等待时的不确定感。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "skeleton screen 指在内容尚未加载时，先显示页面的灰色或空白轮廓，让用户知道页面结构和内容即将出现。",
+                "example": "The skeleton screen, combined with a short message, seemed to work best.",
+                "exampleTranslation": "骨架屏配合简短提示信息，似乎效果最佳。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "progress bar",
+                "partOfSpeech": "noun",
+                "meaning": "一种用来显示任务完成进度的可视化条形元素。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "progress bar 是一种常见的界面组件，用于向用户展示当前任务的完成进度。",
+                "example": "The progress bar was better, but only if it moved smoothly and did not get stuck.",
+                "exampleTranslation": "进度条效果更好，但前提是它能平滑移动且不会卡住。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "ARIA live regions",
+                "partOfSpeech": "noun",
+                "meaning": "一种网页无障碍技术，使屏幕阅读器能自动播报动态内容的变化。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "ARIA live regions 是为视障用户设计的辅助功能，能让屏幕阅读器及时播报页面上动态变化的信息。",
+                "example": "They used ARIA live regions so that users with visual impairments would hear updates about loading progress.",
+                "exampleTranslation": "他们使用 ARIA 实时区域，让视障用户能听到加载进度的更新。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "monitor real-world usage",
+                "partOfSpeech": "phrase",
+                "meaning": "跟踪和分析产品在实际用户环境中的使用情况。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "monitor real-world usage 指上线后持续观察用户的实际操作和反馈，以便优化产品体验。",
+                "example": "The team decided to monitor real-world usage after launch.",
+                "exampleTranslation": "团队决定在上线后监控实际使用情况。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "clear, accessible feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "为所有用户（包括残障人士）提供清晰易懂的反馈信息。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "clear, accessible feedback 指确保提示信息不仅清楚明了，还能被各种用户（如视障者）顺利获取。",
+                "example": "The best approach is to provide clear, accessible feedback and to monitor real-world usage for signs of trouble.",
+                "exampleTranslation": "最佳做法是提供清晰、可访问的反馈，并监控实际使用情况以发现问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "a thoughtful loading state",
+                "partOfSpeech": "phrase",
+                "meaning": "经过深思熟虑的加载状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在应用加载过程中，设计细致、考虑用户体验的加载界面。",
+                "example": "At CodeNest, the team learned that a thoughtful loading state was a small but important part of building trust with users.",
+                "exampleTranslation": "在 CodeNest，团队认识到经过深思熟虑的加载状态是建立用户信任的重要一环。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "combined skeleton screens, clear messages, and accessibility support",
+                "partOfSpeech": "phrase",
+                "meaning": "结合骨架屏、清晰提示和无障碍支持",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述新加载状态中采用了多种提升用户体验的设计元素。",
+                "example": "In the end, the team at CodeNest released TaskTide with a new loading state that combined skeleton screens, clear messages, and accessibility support.",
+                "exampleTranslation": "最终，CodeNest 团队发布了结合骨架屏、清晰提示和无障碍支持的新加载状态。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "designing for slow connections is a challenge, but it is also an opportunity",
+                "partOfSpeech": "phrase",
+                "meaning": "为慢速网络设计既是挑战也是机遇",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表达在网络条件不佳时优化设计既有难度，也能体现对用户体验的重视。",
+                "example": "Their journey was a reminder that designing for slow connections is a challenge, but it is also an opportunity to show users that their experience matters.",
+                "exampleTranslation": "他们的经历提醒我们，为慢速网络设计既是挑战，也是向用户展示其体验重要性的机会。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "neutral language",
+                "partOfSpeech": "noun",
+                "meaning": "在沟通中不带有指责、情绪或偏见的中性表达方式。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "neutral language 指在提示或通知中，避免使用可能冒犯用户或引起误解的措辞。",
+                "example": "They decided to use neutral language.",
+                "exampleTranslation": "他们决定采用中性语言。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "focus on communication and empathy",
+                "partOfSpeech": "phrase",
+                "meaning": "关注沟通与同理心",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表达团队在开发过程中重视与用户的沟通和对用户感受的理解。",
+                "example": "By focusing on communication and empathy, teams can build apps that respect users’ time and attention, even when the network is slow.",
+                "exampleTranslation": "通过关注沟通和同理心，团队即使在网络缓慢时也能开发出尊重用户时间和注意力的应用。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "small design choices can make a big difference",
+                "partOfSpeech": "phrase",
+                "meaning": "小的设计决策能带来巨大影响",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调即使是微小的设计调整，也可能极大地影响用户体验。",
+                "example": "Their experience showed that small design choices can make a big difference in how users feel about a product.",
+                "exampleTranslation": "他们的经验表明，小的设计决策能极大影响用户对产品的感受。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "listen to user feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "倾听用户反馈",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队持续关注并采纳用户的意见和建议，不断优化产品。",
+                "example": "They continued to listen to user feedback and made improvements over time.",
+                "exampleTranslation": "他们持续倾听用户反馈，并随着时间不断改进产品。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## CodeNest 面临的慢速网络连接挑战"
+                  }
+                ],
+                "original": "## The Challenge of Slow Connections at CodeNest"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 CodeNest 这家小型但充满抱负的软件公司，团队正致力于开发一款全新的网页项目管理工具 TaskTide，旨在帮助远程团队高效地规划、跟踪并交付项目。当团队准备进入 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "public beta",
+                    "termId": "c0_t1",
+                    "meaning": "公开测试阶段，向公众开放试用产品的版本。",
+                    "sentence": "As the team prepared for a public beta, they realized a significant problem: users in regions with slow or unstable internet connections were experiencing long loading times, especially when opening large project boards or switching between views."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 阶段时，他们意识到一个重大问题：在网络慢或不稳定的地区，用户在打开大型项目看板或切换视图时经常会遇到长时间的加载等待。"
+                  }
+                ],
+                "original": "At CodeNest, a small but ambitious software company, the team was building a new web-based project management tool. The product, called TaskTide, aimed to help remote teams plan, track, and deliver projects efficiently. As the team prepared for a public beta, they realized a significant problem: users in regions with slow or unstable internet connections were experiencing long loading times, especially when opening large project boards or switching between views."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发者们注意到，网络较慢的用户经常只能看到空白屏幕或转圈图标，持续数秒。有些用户甚至认为应用已经崩溃，选择刷新页面或直接关闭。团队很清楚，他们必须设计更好的加载状态，以提升用户体验并减少困惑。"
+                  }
+                ],
+                "original": "The developers noticed that users on slower connections often saw a blank screen or a spinning icon for several seconds. Some users even thought the app was broken and refreshed the page or closed it. The team knew they needed to design a better loading state to improve the user experience and reduce confusion."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解用户的挫败感"
+                  }
+                ],
+                "original": "## Understanding User Frustration"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "首先，团队需要理解为何糟糕的加载状态会让用户如此沮丧。他们收集了早期测试者的反馈，并观看了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "session replays",
+                    "termId": "c0_t2",
+                    "meaning": "会话回放，重现用户在应用中的操作过程以分析体验。",
+                    "sentence": "The team gathered feedback from early testers and watched session replays."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们发现，如果应用加载超过几秒，用户就会变得不耐烦或担心。如果没有明确的进度提示，用户会对工具失去信任，有时甚至会放弃当前任务。"
+                  }
+                ],
+                "original": "The first step was to understand why a poor loading state caused so much frustration. The team gathered feedback from early testers and watched session replays. They saw that when the app took more than a few seconds to load, users became impatient or worried. If there was no clear sign of progress, users lost trust in the tool and sometimes abandoned their tasks."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发者们意识到，单纯的转圈或空白屏幕无法提供足够的信息。用户希望知道应用是否还在工作、还要多久完成，以及他们的数据是否安全。团队还发现，有无障碍需求的用户（如使用屏幕阅读器的人）遇到的困难更多，因为转圈动画并不会为他们提供任何有用的信息或反馈。"
+                  }
+                ],
+                "original": "The developers realized that a simple spinner or blank screen did not give enough information. Users wanted to know if the app was still working, how long it might take, and whether their data was safe. The team also noticed that users with accessibility needs, such as those using screen readers, had even more trouble. The spinner did not provide any useful message or feedback for them."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索加载状态的多种方案"
+                  }
+                ],
+                "original": "## Exploring Loading State Options"
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队集思广益，提出了多种优化加载状态的方案。有的建议用进度条显示加载进度，也有人提出展示友好提示，比如“正在加载您的项目看板……”或“快完成了！”部分设计师建议采用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "skeleton screens",
+                    "termId": "c0_t3",
+                    "meaning": "骨架屏，加载时显示的灰色占位框，模拟内容布局以减少等待感。",
+                    "sentence": "Some designers suggested showing skeleton screens, which are gray boxes that look like the content but are not yet filled in."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即用灰色框模拟内容布局，让用户提前看到页面结构，这样可以让等待变得更容易接受。"
+                  }
+                ],
+                "original": "The team brainstormed several ways to improve the loading state. One idea was to show a progress bar that filled up as data loaded. Another was to display a friendly message, such as “Loading your project board…” or “Almost there!” Some designers suggested showing skeleton screens, which are gray boxes that look like the content but are not yet filled in. This approach gives users a sense of what will appear and makes the wait feel shorter."
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还讨论了是否要估算剩余时间。有成员认为倒计时或百分比能帮助用户了解还需等待多久，但也有人担心在慢速或不稳定网络下，估算可能不准确，反而让用户更沮丧，尤其是加载时间超出预期时。"
+                  }
+                ],
+                "original": "They also debated whether to estimate the remaining time. Some team members thought a countdown or percentage would help users understand how long they needed to wait. Others worried that estimates could be wrong, especially on slow or unpredictable networks, and might make users more frustrated if the loading took longer than expected."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队必须考虑 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "technical trade-offs",
+                    "termId": "c0_t4",
+                    "meaning": "技术权衡，在不同技术方案之间做出选择时需要考虑的利弊。",
+                    "sentence": "The team had to consider technical trade-offs."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。骨架屏需要额外的代码设计和维护，进度条则要求精确追踪后端加载步骤。此外，他们还要确保所有加载状态对包括辅助技术用户在内的所有人都可访问。"
+                  }
+                ],
+                "original": "The team had to consider technical trade-offs. A skeleton screen required extra code to design and maintain, and progress bars needed accurate tracking of backend loading steps. They also needed to ensure that any loading state was accessible to all users, including those using assistive technologies."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 测试与探索解决方案"
+                  }
+                ],
+                "original": "## Testing and Investigating Solutions"
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了做出实际决策，团队搭建了一个模拟慢速网络的测试环境。他们用浏览器工具 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "throttle the connection speed",
+                    "termId": "c0_t5",
+                    "meaning": "限制网络连接速度，用于模拟慢速网络环境。",
+                    "sentence": "They used browser tools to throttle the connection speed and observed how different loading states felt in real use."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，观察不同加载状态在真实环境下的表现。每位成员都体验了转圈、进度条和骨架屏三种方案。"
+                  }
+                ],
+                "original": "To make a practical decision, the team set up a test environment that simulated slow network conditions. They used browser tools to throttle the connection speed and observed how different loading states felt in real use. Each team member tried using the app with a spinner, a progress bar, and a skeleton screen."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们发现，spinner（转圈动画）最没帮助，因为它没有任何进度感，让等待变得更漫长。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "progress bar",
+                    "termId": "c1_t2",
+                    "meaning": "一种用来显示任务完成进度的可视化条形元素。",
+                    "sentence": "The progress bar was better, but only if it moved smoothly and did not get stuck."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的体验更好，但前提是它要平滑移动且不会卡住。如果进度条暂停太久，用户会变得焦虑。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "skeleton screen",
+                    "termId": "c1_t1",
+                    "meaning": "一种在内容加载时显示页面布局轮廓的界面元素，用于减少等待时的不确定感。",
+                    "sentence": "The skeleton screen, combined with a short message, seemed to work best."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 配合简短提示信息效果最佳。用户能看到页面布局，对应用正在工作感到安心，提示语也帮助解释当前发生的情况。"
+                  }
+                ],
+                "original": "They found that the spinner was the least helpful. It gave no sense of progress and made the wait feel longer. The progress bar was better, but only if it moved smoothly and did not get stuck. When the bar paused for too long, users became anxious. The skeleton screen, combined with a short message, seemed to work best. Users could see the layout of the page and felt reassured that the app was working. The message also helped explain what was happening."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "不过团队也发现一个局限：在非常慢的网络下，骨架屏可能会长时间显示，用户还是会担心出错。为此，他们尝试在加载超过10秒时，增加一条次级提示：“仍在加载——您的网络可能较慢，但我们正在处理。”"
+                  }
+                ],
+                "original": "However, the team noticed a limitation. For very slow connections, the skeleton screen could appear for a long time, and users might still worry that something was wrong. They experimented with adding a secondary message if loading took more than 10 seconds. This message said, “Still loading—your connection may be slow, but we’re working on it.”"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 平衡清晰与诚实"
+                  }
+                ],
+                "original": "## Balancing Clarity and Honesty"
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队讨论了应展示多少信息。他们希望对用户诚实，同时又不让用户感到紧张。如果应用总是把问题归咎于用户的网络，可能会显得不礼貌或无帮助；但如果从不提及网络，用户又可能不理解为何加载缓慢。"
+                  }
+                ],
+                "original": "The team discussed how much information to show. They wanted to be honest with users without causing alarm. If the app always blamed the user’s connection, it might seem rude or unhelpful. But if it never mentioned the connection, users might not understand why loading was slow."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "neutral language",
+                    "termId": "c1_t3",
+                    "meaning": "在沟通中不带有指责、情绪或偏见的中性表达方式。",
+                    "sentence": "They decided to use neutral language."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 团队决定采用中性语言。主加载提示很简单：“正在加载您的项目看板……”如果加载时间超出预期，会出现次级提示：“仍在加载——这可能比平时更久。”只有在网络极慢时，才会明确说明：“由于网络较慢，加载时间延长。”"
+                  }
+                ],
+                "original": "They decided to use neutral language. The main loading message was simple: “Loading your project board…” If loading took longer than expected, the secondary message appeared: “Still loading—this may take a bit longer than usual.” Only if the network was extremely slow did they mention the connection: “Loading is taking longer due to a slow connection.”"
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还确保所有提示信息都能被屏幕阅读器播报。他们采用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "ARIA live regions",
+                    "termId": "c1_t4",
+                    "meaning": "一种网页无障碍技术，使屏幕阅读器能自动播报动态内容的变化。",
+                    "sentence": "They used ARIA live regions so that users with visual impairments would hear updates about loading progress."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让视障用户也能及时听到加载进度的更新。这让应用更加无障碍和包容。"
+                  }
+                ],
+                "original": "The team also made sure that all messages were announced to screen readers. They used ARIA live regions so that users with visual impairments would hear updates about loading progress. This made the app more accessible and inclusive."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 接受不确定性与局限"
+                  }
+                ],
+                "original": "## Accepting Uncertainty and Limitations"
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "尽管团队做了很多努力，但他们也认识到无法解决所有问题。在网络极差时，加载可能依然过慢，部分用户会离开。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "progress bars could only estimate time",
+                    "termId": "c1_t2",
+                    "meaning": "进度条只能估算时间，无法精确反映实际进度。",
+                    "sentence": "Progress bars could only estimate time, and sometimes the backend took longer than expected."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，有时后端响应也会超出预期。骨架屏能让等待感受变短，但并非完美方案。"
+                  }
+                ],
+                "original": "Despite their efforts, the team recognized that they could not solve every problem. On very poor connections, loading might still take too long, and some users would leave. Progress bars could only estimate time, and sometimes the backend took longer than expected. The skeleton screen made the wait feel shorter, but it was not a perfect solution."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还发现，不同用户的期望差异很大。有些用户只要看到清晰反馈就能耐心等待，另一些则希望立刻获得结果。虽然无法控制网络速度或用户设备，但团队可以决定应用在加载时如何沟通。"
+                  }
+                ],
+                "original": "They also learned that user expectations varied. Some users were patient if they saw clear feedback, while others wanted instant results. The team could not control network speeds or user devices, but they could control how the app communicated during loading."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "monitor real-world usage",
+                    "termId": "c1_t5",
+                    "meaning": "跟踪和分析产品在实际用户环境中的使用情况。",
+                    "sentence": "The team decided to monitor real-world usage after launch."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 团队上线后决定持续监控实际使用情况。他们设置分析工具，追踪用户遇到长时间加载的频率以及是否放弃使用，并计划根据高流失率或新反馈调整方案。"
+                  }
+                ],
+                "original": "The team decided to monitor real-world usage after launch. They set up analytics to track how often users saw long loading states and whether they abandoned the app. They planned to adjust their approach if they saw high drop-off rates or received new feedback."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 开发者的要点总结"
+                  }
+                ],
+                "original": "## Key Takeaways for Developers"
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为慢速连接设计有用的加载状态，远不止加个转圈动画。它需要理解用户需求、测试多种方案，并在诚实与安抚之间取得平衡。骨架屏和清晰提示能减少等待的挫败感，但都不是万能的。"
+                  }
+                ],
+                "original": "Designing a useful loading state for slow connections is not just about adding a spinner. It requires understanding user needs, testing different options, and balancing honesty with reassurance. Skeleton screens and clear messages can make waiting less frustrating, but they are not perfect."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发者应接受某些不确定性无法避免。准确的进度估算很难做到，也无法让所有用户都满意。最佳做法是提供 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "clear, accessible feedback",
+                    "termId": "c1_t6",
+                    "meaning": "为所有用户（包括残障人士）提供清晰易懂的反馈信息。",
+                    "sentence": "The best approach is to provide clear, accessible feedback and to monitor real-world usage for signs of trouble."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并持续监控实际使用以发现问题。"
+                  }
+                ],
+                "original": "Developers should accept that some uncertainty is unavoidable. Accurate progress estimates are hard to achieve, and not every user will be satisfied. The best approach is to provide clear, accessible feedback and to monitor real-world usage for signs of trouble."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "focusing on communication and empathy",
+                    "termId": "c2_t1",
+                    "meaning": "关注沟通与同理心",
+                    "sentence": "By focusing on communication and empathy, teams can build apps that respect users’ time and attention, even when the network is slow."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，团队能够开发出即使在网络缓慢时也能尊重用户时间和注意力的应用。在 CodeNest，团队认识到，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a thoughtful loading state",
+                    "termId": "c2_t2",
+                    "meaning": "经过深思熟虑的加载状态",
+                    "sentence": "At CodeNest, the team learned that a thoughtful loading state was a small but important part of building trust with users."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 虽然只是细节，却是建立用户信任的重要环节。他们的经验表明，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "small design choices can make a big difference",
+                    "termId": "c2_t3",
+                    "meaning": "小的设计决策能带来巨大影响",
+                    "sentence": "Their experience showed that small design choices can make a big difference in how users feel about a product."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "By focusing on communication and empathy, teams can build apps that respect users’ time and attention, even when the network is slow. At CodeNest, the team learned that a thoughtful loading state was a small but important part of building trust with users. Their experience showed that small design choices can make a big difference in how users feel about a product."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，CodeNest 团队为 TaskTide 推出了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "combined skeleton screens, clear messages, and accessibility support",
+                    "termId": "c2_t4",
+                    "meaning": "结合骨架屏、清晰提示和无障碍支持",
+                    "sentence": "In the end, the team at CodeNest released TaskTide with a new loading state that combined skeleton screens, clear messages, and accessibility support."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的新加载状态。他们持续 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "listen to user feedback",
+                    "termId": "c2_t5",
+                    "meaning": "倾听用户反馈",
+                    "sentence": "They continued to listen to user feedback and made improvements over time."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并不断改进产品。这段经历提醒我们，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "designing for slow connections is a challenge, but it is also an opportunity",
+                    "termId": "c2_t6",
+                    "meaning": "为慢速网络设计既是挑战也是机遇",
+                    "sentence": "Their journey was a reminder that designing for slow connections is a challenge, but it is also an opportunity to show users that their experience matters."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "In the end, the team at CodeNest released TaskTide with a new loading state that combined skeleton screens, clear messages, and accessibility support. They continued to listen to user feedback and made improvements over time. Their journey was a reminder that designing for slow connections is a challenge, but it is also an opportunity to show users that their experience matters."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-24T02:55:20.260Z",
+            "completionIds": [
+              "chatcmpl-EyTGwQ0KV4ta2dbEX8HC07NQ9P16t"
+            ],
+            "inputTokens": 7071,
+            "outputTokens": 2907
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "通过关注用户体验优化加载状态",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "public beta",
+                "partOfSpeech": "noun",
+                "meaning": "公开测试阶段，向公众开放试用产品的版本。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指软件产品在正式发布前，向广大用户开放试用以收集反馈的阶段。",
+                "example": "As the team prepared for a public beta, they realized a significant problem: users in regions with slow or unstable internet connections were experiencing long loading times, especially when opening large project boards or switching between views.",
+                "exampleTranslation": "当团队准备进行公开测试时，他们意识到一个重大问题：在网络慢或不稳定的地区，用户加载大型项目看板或切换视图时会遇到长时间加载。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "session replays",
+                "partOfSpeech": "noun",
+                "meaning": "会话回放，重现用户在应用中的操作过程以分析体验。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过录制和回放用户操作过程，帮助开发团队发现产品使用中的问题。",
+                "example": "The team gathered feedback from early testers and watched session replays.",
+                "exampleTranslation": "团队收集了早期测试者的反馈，并观看了会话回放。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "skeleton screens",
+                "partOfSpeech": "noun",
+                "meaning": "骨架屏，加载时显示的灰色占位框，模拟内容布局以减少等待感。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在内容尚未加载完成时，用灰色块模拟页面结构，让用户预期即将显示的内容。",
+                "example": "Some designers suggested showing skeleton screens, which are gray boxes that look like the content but are not yet filled in.",
+                "exampleTranslation": "有些设计师建议显示骨架屏，也就是看起来像内容但还未填充的灰色框。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "technical trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "技术权衡，在不同技术方案之间做出选择时需要考虑的利弊。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在设计和实现功能时，需要在多种技术方案之间权衡优缺点。",
+                "example": "The team had to consider technical trade-offs.",
+                "exampleTranslation": "团队必须考虑技术权衡。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "throttle the connection speed",
+                "partOfSpeech": "phrase",
+                "meaning": "限制网络连接速度，用于模拟慢速网络环境。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过浏览器或开发工具人为降低网络速度，便于测试应用在慢网下的表现。",
+                "example": "They used browser tools to throttle the connection speed and observed how different loading states felt in real use.",
+                "exampleTranslation": "他们用浏览器工具限制连接速度，观察不同加载状态在实际使用中的表现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "skeleton screen",
+                "partOfSpeech": "noun",
+                "meaning": "一种在内容加载时显示页面布局轮廓的界面元素，用于减少等待时的不确定感。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "skeleton screen 指在内容尚未加载时，先显示页面的灰色或空白轮廓，让用户知道页面结构和内容即将出现。",
+                "example": "The skeleton screen, combined with a short message, seemed to work best.",
+                "exampleTranslation": "骨架屏配合简短提示信息，似乎效果最佳。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "progress bar",
+                "partOfSpeech": "noun",
+                "meaning": "一种用来显示任务完成进度的可视化条形元素。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "progress bar 是一种常见的界面组件，用于向用户展示当前任务的完成进度。",
+                "example": "The progress bar was better, but only if it moved smoothly and did not get stuck.",
+                "exampleTranslation": "进度条效果更好，但前提是它能平滑移动且不会卡住。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "ARIA live regions",
+                "partOfSpeech": "noun",
+                "meaning": "一种网页无障碍技术，使屏幕阅读器能自动播报动态内容的变化。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "ARIA live regions 是为视障用户设计的辅助功能，能让屏幕阅读器及时播报页面上动态变化的信息。",
+                "example": "They used ARIA live regions so that users with visual impairments would hear updates about loading progress.",
+                "exampleTranslation": "他们使用 ARIA 实时区域，让视障用户能听到加载进度的更新。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "monitor real-world usage",
+                "partOfSpeech": "phrase",
+                "meaning": "跟踪和分析产品在实际用户环境中的使用情况。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "monitor real-world usage 指上线后持续观察用户的实际操作和反馈，以便优化产品体验。",
+                "example": "The team decided to monitor real-world usage after launch.",
+                "exampleTranslation": "团队决定在上线后监控实际使用情况。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "clear, accessible feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "为所有用户（包括残障人士）提供清晰易懂的反馈信息。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "clear, accessible feedback 指确保提示信息不仅清楚明了，还能被各种用户（如视障者）顺利获取。",
+                "example": "The best approach is to provide clear, accessible feedback and to monitor real-world usage for signs of trouble.",
+                "exampleTranslation": "最佳做法是提供清晰、可访问的反馈，并监控实际使用情况以发现问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "a thoughtful loading state",
+                "partOfSpeech": "phrase",
+                "meaning": "经过深思熟虑的加载状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在应用加载过程中，设计细致、考虑用户体验的加载界面。",
+                "example": "At CodeNest, the team learned that a thoughtful loading state was a small but important part of building trust with users.",
+                "exampleTranslation": "在 CodeNest，团队认识到经过深思熟虑的加载状态是建立用户信任的重要一环。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "combined skeleton screens, clear messages, and accessibility support",
+                "partOfSpeech": "phrase",
+                "meaning": "结合骨架屏、清晰提示和无障碍支持",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述新加载状态中采用了多种提升用户体验的设计元素。",
+                "example": "In the end, the team at CodeNest released TaskTide with a new loading state that combined skeleton screens, clear messages, and accessibility support.",
+                "exampleTranslation": "最终，CodeNest 团队发布了结合骨架屏、清晰提示和无障碍支持的新加载状态。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "designing for slow connections is a challenge, but it is also an opportunity",
+                "partOfSpeech": "phrase",
+                "meaning": "为慢速网络设计既是挑战也是机遇",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表达在网络条件不佳时优化设计既有难度，也能体现对用户体验的重视。",
+                "example": "Their journey was a reminder that designing for slow connections is a challenge, but it is also an opportunity to show users that their experience matters.",
+                "exampleTranslation": "他们的经历提醒我们，为慢速网络设计既是挑战，也是向用户展示其体验重要性的机会。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "neutral language",
+                "partOfSpeech": "noun",
+                "meaning": "在沟通中不带有指责、情绪或偏见的中性表达方式。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "neutral language 指在提示或通知中，避免使用可能冒犯用户或引起误解的措辞。",
+                "example": "They decided to use neutral language.",
+                "exampleTranslation": "他们决定采用中性语言。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "focus on communication and empathy",
+                "partOfSpeech": "phrase",
+                "meaning": "关注沟通与同理心",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表达团队在开发过程中重视与用户的沟通和对用户感受的理解。",
+                "example": "By focusing on communication and empathy, teams can build apps that respect users’ time and attention, even when the network is slow.",
+                "exampleTranslation": "通过关注沟通和同理心，团队即使在网络缓慢时也能开发出尊重用户时间和注意力的应用。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "small design choices can make a big difference",
+                "partOfSpeech": "phrase",
+                "meaning": "小的设计决策能带来巨大影响",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调即使是微小的设计调整，也可能极大地影响用户体验。",
+                "example": "Their experience showed that small design choices can make a big difference in how users feel about a product.",
+                "exampleTranslation": "他们的经验表明，小的设计决策能极大影响用户对产品的感受。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "listen to user feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "倾听用户反馈",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队持续关注并采纳用户的意见和建议，不断优化产品。",
+                "example": "They continued to listen to user feedback and made improvements over time.",
+                "exampleTranslation": "他们持续倾听用户反馈，并随着时间不断改进产品。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## CodeNest 面临的慢速网络连接挑战"
+                  }
+                ],
+                "original": "## The Challenge of Slow Connections at CodeNest"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 CodeNest 这家小型但充满抱负的软件公司，团队正致力于开发一款全新的网页项目管理工具 TaskTide，旨在帮助远程团队高效地规划、跟踪并交付项目。当团队准备进入 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "public beta",
+                    "termId": "c0_t1",
+                    "meaning": "公开测试阶段，向公众开放试用产品的版本。",
+                    "sentence": "As the team prepared for a public beta, they realized a significant problem: users in regions with slow or unstable internet connections were experiencing long loading times, especially when opening large project boards or switching between views."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 阶段时，他们意识到一个重大问题：在网络慢或不稳定的地区，用户在打开大型项目看板或切换视图时经常会遇到长时间的加载等待。"
+                  }
+                ],
+                "original": "At CodeNest, a small but ambitious software company, the team was building a new web-based project management tool. The product, called TaskTide, aimed to help remote teams plan, track, and deliver projects efficiently. As the team prepared for a public beta, they realized a significant problem: users in regions with slow or unstable internet connections were experiencing long loading times, especially when opening large project boards or switching between views."
+              },
+              {
+                "id": "p0003",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发者们注意到，users on slower connections 经常只能看到空白屏幕或转圈图标，持续数秒。有些用户甚至认为应用已经崩溃，选择刷新页面或直接关闭。团队很清楚，他们必须设计更好的 loading state，以提升用户体验并减少困惑。"
+                  }
+                ],
+                "original": "The developers noticed that users on slower connections often saw a blank screen or a spinning icon for several seconds. Some users even thought the app was broken and refreshed the page or closed it. The team knew they needed to design a better loading state to improve the user experience and reduce confusion."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解用户的挫败感"
+                  }
+                ],
+                "original": "## Understanding User Frustration"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "首先，团队需要理解为何糟糕的加载状态会让用户如此沮丧。他们收集了早期测试者的反馈，并观看了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "session replays",
+                    "termId": "c0_t2",
+                    "meaning": "会话回放，重现用户在应用中的操作过程以分析体验。",
+                    "sentence": "The team gathered feedback from early testers and watched session replays."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们发现，如果应用加载超过几秒，用户就会变得不耐烦或担心。如果没有明确的进度提示，用户会对工具失去信任，有时甚至会放弃当前任务。"
+                  }
+                ],
+                "original": "The first step was to understand why a poor loading state caused so much frustration. The team gathered feedback from early testers and watched session replays. They saw that when the app took more than a few seconds to load, users became impatient or worried. If there was no clear sign of progress, users lost trust in the tool and sometimes abandoned their tasks."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发者们意识到，a simple spinner 或空白屏幕无法提供足够的信息。用户希望知道应用是否还在工作（if the app was still working）、还要多久完成，以及他们的数据是否安全。团队还发现，有无障碍需求的用户（如使用 screen readers 的人）遇到的困难更多，因为转圈动画并不会为他们提供任何有用的信息或反馈。"
+                  }
+                ],
+                "original": "The developers realized that a simple spinner or blank screen did not give enough information. Users wanted to know if the app was still working, how long it might take, and whether their data was safe. The team also noticed that users with accessibility needs, such as those using screen readers, had even more trouble. The spinner did not provide any useful message or feedback for them."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索加载状态的多种方案"
+                  }
+                ],
+                "original": "## Exploring Loading State Options"
+              },
+              {
+                "id": "p0008",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队 brainstormed several ways to improve the loading state，提出了多种优化加载状态的方案。有的建议用 progress bar 显示加载进度，也有人提出展示友好提示，比如“正在加载您的项目看板……”或“快完成了！”部分设计师建议采用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "skeleton screens",
+                    "termId": "c0_t3",
+                    "meaning": "骨架屏，加载时显示的灰色占位框，模拟内容布局以减少等待感。",
+                    "sentence": "Some designers suggested showing skeleton screens, which are gray boxes that look like the content but are not yet filled in."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，即用灰色框模拟内容布局，让用户提前看到页面结构，这样可以让等待变得更容易接受。"
+                  }
+                ],
+                "original": "The team brainstormed several ways to improve the loading state. One idea was to show a progress bar that filled up as data loaded. Another was to display a friendly message, such as “Loading your project board…” or “Almost there!” Some designers suggested showing skeleton screens, which are gray boxes that look like the content but are not yet filled in. This approach gives users a sense of what will appear and makes the wait feel shorter."
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们还 debated whether to estimate the remaining time。团队成员中，有人认为 countdown 或 percentage 能帮助用户了解还需等待多久，但也有人担心在 slow 或 unpredictable networks 下，估算可能不准确，反而让用户更沮丧，尤其是加载时间超出预期时。"
+                  }
+                ],
+                "original": "They also debated whether to estimate the remaining time. Some team members thought a countdown or percentage would help users understand how long they needed to wait. Others worried that estimates could be wrong, especially on slow or unpredictable networks, and might make users more frustrated if the loading took longer than expected."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队必须考虑 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "technical trade-offs",
+                    "termId": "c0_t4",
+                    "meaning": "技术权衡，在不同技术方案之间做出选择时需要考虑的利弊。",
+                    "sentence": "The team had to consider technical trade-offs."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。骨架屏需要额外的代码设计和维护，进度条则要求精确追踪后端加载步骤。此外，他们还要确保所有加载状态对包括辅助技术用户在内的所有人都可访问。"
+                  }
+                ],
+                "original": "The team had to consider technical trade-offs. A skeleton screen required extra code to design and maintain, and progress bars needed accurate tracking of backend loading steps. They also needed to ensure that any loading state was accessible to all users, including those using assistive technologies."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 测试与探索解决方案"
+                  }
+                ],
+                "original": "## Testing and Investigating Solutions"
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了做出实际决策，团队搭建了一个模拟慢速网络的测试环境。他们用浏览器工具 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "throttle the connection speed",
+                    "termId": "c0_t5",
+                    "meaning": "限制网络连接速度，用于模拟慢速网络环境。",
+                    "sentence": "They used browser tools to throttle the connection speed and observed how different loading states felt in real use."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，观察不同加载状态在真实环境下的表现。每位成员都体验了转圈、进度条和骨架屏三种方案。"
+                  }
+                ],
+                "original": "To make a practical decision, the team set up a test environment that simulated slow network conditions. They used browser tools to throttle the connection speed and observed how different loading states felt in real use. Each team member tried using the app with a spinner, a progress bar, and a skeleton screen."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们发现，spinner（转圈动画）最没帮助，因为它没有任何进度感，让等待变得更漫长。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "progress bar",
+                    "termId": "c1_t2",
+                    "meaning": "一种用来显示任务完成进度的可视化条形元素。",
+                    "sentence": "The progress bar was better, but only if it moved smoothly and did not get stuck."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的体验更好，但前提是它要平滑移动且不会卡住。如果进度条暂停太久，用户会变得焦虑。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "skeleton screen",
+                    "termId": "c1_t1",
+                    "meaning": "一种在内容加载时显示页面布局轮廓的界面元素，用于减少等待时的不确定感。",
+                    "sentence": "The skeleton screen, combined with a short message, seemed to work best."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 配合简短提示信息效果最佳。用户能看到页面布局，对应用正在工作感到安心，提示语也帮助解释当前发生的情况。"
+                  }
+                ],
+                "original": "They found that the spinner was the least helpful. It gave no sense of progress and made the wait feel longer. The progress bar was better, but only if it moved smoothly and did not get stuck. When the bar paused for too long, users became anxious. The skeleton screen, combined with a short message, seemed to work best. Users could see the layout of the page and felt reassured that the app was working. The message also helped explain what was happening."
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "不过团队也发现一个 limitation：在非常慢的网络下，skeleton screen 可能会长时间显示，用户还是会担心出错。为此，他们 experimented with adding a secondary message if loading took more than 10 seconds，内容为：“仍在加载——您的网络可能较慢，但我们正在处理。”"
+                  }
+                ],
+                "original": "However, the team noticed a limitation. For very slow connections, the skeleton screen could appear for a long time, and users might still worry that something was wrong. They experimented with adding a secondary message if loading took more than 10 seconds. This message said, “Still loading—your connection may be slow, but we’re working on it.”"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 平衡清晰与诚实"
+                  }
+                ],
+                "original": "## Balancing Clarity and Honesty"
+              },
+              {
+                "id": "p0016",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队讨论了 how much information to show。他们希望对用户诚实，同时又不让用户感到紧张。如果应用总是把问题归咎于用户的 connection，可能会显得不礼貌或无帮助；但如果 never mentioned the connection，用户又可能不理解为何加载缓慢。"
+                  }
+                ],
+                "original": "The team discussed how much information to show. They wanted to be honest with users without causing alarm. If the app always blamed the user’s connection, it might seem rude or unhelpful. But if it never mentioned the connection, users might not understand why loading was slow."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "neutral language",
+                    "termId": "c1_t3",
+                    "meaning": "在沟通中不带有指责、情绪或偏见的中性表达方式。",
+                    "sentence": "They decided to use neutral language."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 团队决定采用中性语言。主加载提示很简单：“正在加载您的项目看板……”如果加载时间超出预期，会出现次级提示：“仍在加载——这可能比平时更久。”只有在网络极慢时，才会明确说明：“由于网络较慢，加载时间延长。”"
+                  }
+                ],
+                "original": "They decided to use neutral language. The main loading message was simple: “Loading your project board…” If loading took longer than expected, the secondary message appeared: “Still loading—this may take a bit longer than usual.” Only if the network was extremely slow did they mention the connection: “Loading is taking longer due to a slow connection.”"
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还确保所有提示信息都能被屏幕阅读器播报。他们采用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "ARIA live regions",
+                    "termId": "c1_t4",
+                    "meaning": "一种网页无障碍技术，使屏幕阅读器能自动播报动态内容的变化。",
+                    "sentence": "They used ARIA live regions so that users with visual impairments would hear updates about loading progress."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让视障用户也能及时听到加载进度的更新。这让应用更加无障碍和包容。"
+                  }
+                ],
+                "original": "The team also made sure that all messages were announced to screen readers. They used ARIA live regions so that users with visual impairments would hear updates about loading progress. This made the app more accessible and inclusive."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 接受不确定性与局限"
+                  }
+                ],
+                "original": "## Accepting Uncertainty and Limitations"
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "尽管团队做了很多努力，但他们也认识到无法解决所有问题。在网络极差时，加载可能依然过慢，部分用户会离开。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "progress bars could only estimate time",
+                    "termId": "c1_t2",
+                    "meaning": "进度条只能估算时间，无法精确反映实际进度。",
+                    "sentence": "Progress bars could only estimate time, and sometimes the backend took longer than expected."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，有时后端响应也会超出预期。骨架屏能让等待感受变短，但并非完美方案。"
+                  }
+                ],
+                "original": "Despite their efforts, the team recognized that they could not solve every problem. On very poor connections, loading might still take too long, and some users would leave. Progress bars could only estimate time, and sometimes the backend took longer than expected. The skeleton screen made the wait feel shorter, but it was not a perfect solution."
+              },
+              {
+                "id": "p0021",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还发现，user expectations varied。有些用户只要看到 clear feedback 就能耐心等待，另一些则希望 instant results。虽然无法控制 network speeds 或用户设备，但团队可以决定应用在加载时如何 communicated during loading。"
+                  }
+                ],
+                "original": "They also learned that user expectations varied. Some users were patient if they saw clear feedback, while others wanted instant results. The team could not control network speeds or user devices, but they could control how the app communicated during loading."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "monitor real-world usage",
+                    "termId": "c1_t5",
+                    "meaning": "跟踪和分析产品在实际用户环境中的使用情况。",
+                    "sentence": "The team decided to monitor real-world usage after launch."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 团队上线后决定持续监控实际使用情况。他们设置分析工具，追踪用户遇到长时间加载的频率以及是否放弃使用，并计划根据高流失率或新反馈调整方案。"
+                  }
+                ],
+                "original": "The team decided to monitor real-world usage after launch. They set up analytics to track how often users saw long loading states and whether they abandoned the app. They planned to adjust their approach if they saw high drop-off rates or received new feedback."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 开发者的要点总结"
+                  }
+                ],
+                "original": "## Key Takeaways for Developers"
+              },
+              {
+                "id": "p0024",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为慢速连接设计有用的 loading state，远不止加个 spinner。它需要理解用户需求、testing different options，并在诚实与安抚之间取得平衡。skeleton screens 和 clear messages 能减少等待的挫败感，但都不是 perfect。"
+                  }
+                ],
+                "original": "Designing a useful loading state for slow connections is not just about adding a spinner. It requires understanding user needs, testing different options, and balancing honesty with reassurance. Skeleton screens and clear messages can make waiting less frustrating, but they are not perfect."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发者应接受某些不确定性无法避免。准确的进度估算很难做到，也无法让所有用户都满意。最佳做法是提供 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "clear, accessible feedback",
+                    "termId": "c1_t6",
+                    "meaning": "为所有用户（包括残障人士）提供清晰易懂的反馈信息。",
+                    "sentence": "The best approach is to provide clear, accessible feedback and to monitor real-world usage for signs of trouble."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并持续监控实际使用以发现问题。"
+                  }
+                ],
+                "original": "Developers should accept that some uncertainty is unavoidable. Accurate progress estimates are hard to achieve, and not every user will be satisfied. The best approach is to provide clear, accessible feedback and to monitor real-world usage for signs of trouble."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "focusing on communication and empathy",
+                    "termId": "c2_t1",
+                    "meaning": "关注沟通与同理心",
+                    "sentence": "By focusing on communication and empathy, teams can build apps that respect users’ time and attention, even when the network is slow."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，团队能够开发出即使在网络缓慢时也能尊重用户时间和注意力的应用。在 CodeNest，团队认识到，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a thoughtful loading state",
+                    "termId": "c2_t2",
+                    "meaning": "经过深思熟虑的加载状态",
+                    "sentence": "At CodeNest, the team learned that a thoughtful loading state was a small but important part of building trust with users."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 虽然只是细节，却是建立用户信任的重要环节。他们的经验表明，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "small design choices can make a big difference",
+                    "termId": "c2_t3",
+                    "meaning": "小的设计决策能带来巨大影响",
+                    "sentence": "Their experience showed that small design choices can make a big difference in how users feel about a product."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "By focusing on communication and empathy, teams can build apps that respect users’ time and attention, even when the network is slow. At CodeNest, the team learned that a thoughtful loading state was a small but important part of building trust with users. Their experience showed that small design choices can make a big difference in how users feel about a product."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，CodeNest 团队为 TaskTide 推出了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "combined skeleton screens, clear messages, and accessibility support",
+                    "termId": "c2_t4",
+                    "meaning": "结合骨架屏、清晰提示和无障碍支持",
+                    "sentence": "In the end, the team at CodeNest released TaskTide with a new loading state that combined skeleton screens, clear messages, and accessibility support."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的新加载状态。他们持续 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "listen to user feedback",
+                    "termId": "c2_t5",
+                    "meaning": "倾听用户反馈",
+                    "sentence": "They continued to listen to user feedback and made improvements over time."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并不断改进产品。这段经历提醒我们，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "designing for slow connections is a challenge, but it is also an opportunity",
+                    "termId": "c2_t6",
+                    "meaning": "为慢速网络设计既是挑战也是机遇",
+                    "sentence": "Their journey was a reminder that designing for slow connections is a challenge, but it is also an opportunity to show users that their experience matters."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "In the end, the team at CodeNest released TaskTide with a new loading state that combined skeleton screens, clear messages, and accessibility support. They continued to listen to user feedback and made improvements over time. Their journey was a reminder that designing for slow connections is a challenge, but it is also an opportunity to show users that their experience matters."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-24T02:55:35.399Z",
+            "completionIds": [
+              "chatcmpl-EyTGHA8VTPB5gGoDn8Iqm9KtndolP",
+              "chatcmpl-EyTGRLWdPxu3m1i5QJif6ynSZdmAr",
+              "chatcmpl-EyTGcjLHBrlL2PgX1Fu3TePJ3CBkB",
+              "chatcmpl-EyTGjrNWBuGWY99AgdPAOKpMQg3zR",
+              "chatcmpl-EyTHI2lFESyCBQlwgO1QyJC3Wtzaj"
+            ],
+            "inputTokens": 20504,
+            "outputTokens": 10711
+          }
+        },
+        "high": {
+          "content": {
+            "title": "通过关注用户体验优化加载状态",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "public beta",
+                "partOfSpeech": "noun",
+                "meaning": "公开测试阶段，向公众开放试用产品的版本。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指软件产品在正式发布前，向广大用户开放试用以收集反馈的阶段。",
+                "example": "As the team prepared for a public beta, they realized a significant problem: users in regions with slow or unstable internet connections were experiencing long loading times, especially when opening large project boards or switching between views.",
+                "exampleTranslation": "当团队准备进行公开测试时，他们意识到一个重大问题：在网络慢或不稳定的地区，用户加载大型项目看板或切换视图时会遇到长时间加载。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "session replays",
+                "partOfSpeech": "noun",
+                "meaning": "会话回放，重现用户在应用中的操作过程以分析体验。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指通过录制和回放用户操作过程，帮助开发团队发现产品使用中的问题。",
+                "example": "The team gathered feedback from early testers and watched session replays.",
+                "exampleTranslation": "团队收集了早期测试者的反馈，并观看了会话回放。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "skeleton screens",
+                "partOfSpeech": "noun",
+                "meaning": "骨架屏，加载时显示的灰色占位框，模拟内容布局以减少等待感。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在内容尚未加载完成时，用灰色块模拟页面结构，让用户预期即将显示的内容。",
+                "example": "Some designers suggested showing skeleton screens, which are gray boxes that look like the content but are not yet filled in.",
+                "exampleTranslation": "有些设计师建议显示骨架屏，也就是看起来像内容但还未填充的灰色框。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "technical trade-offs",
+                "partOfSpeech": "noun",
+                "meaning": "技术权衡，在不同技术方案之间做出选择时需要考虑的利弊。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在设计和实现功能时，需要在多种技术方案之间权衡优缺点。",
+                "example": "The team had to consider technical trade-offs.",
+                "exampleTranslation": "团队必须考虑技术权衡。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "throttle the connection speed",
+                "partOfSpeech": "phrase",
+                "meaning": "限制网络连接速度，用于模拟慢速网络环境。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "通过浏览器或开发工具人为降低网络速度，便于测试应用在慢网下的表现。",
+                "example": "They used browser tools to throttle the connection speed and observed how different loading states felt in real use.",
+                "exampleTranslation": "他们用浏览器工具限制连接速度，观察不同加载状态在实际使用中的表现。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "skeleton screen",
+                "partOfSpeech": "noun",
+                "meaning": "一种在内容加载时显示页面布局轮廓的界面元素，用于减少等待时的不确定感。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "skeleton screen 指在内容尚未加载时，先显示页面的灰色或空白轮廓，让用户知道页面结构和内容即将出现。",
+                "example": "The skeleton screen, combined with a short message, seemed to work best.",
+                "exampleTranslation": "骨架屏配合简短提示信息，似乎效果最佳。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "progress bar",
+                "partOfSpeech": "noun",
+                "meaning": "一种用来显示任务完成进度的可视化条形元素。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "progress bar 是一种常见的界面组件，用于向用户展示当前任务的完成进度。",
+                "example": "The progress bar was better, but only if it moved smoothly and did not get stuck.",
+                "exampleTranslation": "进度条效果更好，但前提是它能平滑移动且不会卡住。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "ARIA live regions",
+                "partOfSpeech": "noun",
+                "meaning": "一种网页无障碍技术，使屏幕阅读器能自动播报动态内容的变化。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "ARIA live regions 是为视障用户设计的辅助功能，能让屏幕阅读器及时播报页面上动态变化的信息。",
+                "example": "They used ARIA live regions so that users with visual impairments would hear updates about loading progress.",
+                "exampleTranslation": "他们使用 ARIA 实时区域，让视障用户能听到加载进度的更新。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "monitor real-world usage",
+                "partOfSpeech": "phrase",
+                "meaning": "跟踪和分析产品在实际用户环境中的使用情况。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "monitor real-world usage 指上线后持续观察用户的实际操作和反馈，以便优化产品体验。",
+                "example": "The team decided to monitor real-world usage after launch.",
+                "exampleTranslation": "团队决定在上线后监控实际使用情况。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "clear, accessible feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "为所有用户（包括残障人士）提供清晰易懂的反馈信息。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "clear, accessible feedback 指确保提示信息不仅清楚明了，还能被各种用户（如视障者）顺利获取。",
+                "example": "The best approach is to provide clear, accessible feedback and to monitor real-world usage for signs of trouble.",
+                "exampleTranslation": "最佳做法是提供清晰、可访问的反馈，并监控实际使用情况以发现问题。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t2",
+                "lemma": "a thoughtful loading state",
+                "partOfSpeech": "phrase",
+                "meaning": "经过深思熟虑的加载状态",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在应用加载过程中，设计细致、考虑用户体验的加载界面。",
+                "example": "At CodeNest, the team learned that a thoughtful loading state was a small but important part of building trust with users.",
+                "exampleTranslation": "在 CodeNest，团队认识到经过深思熟虑的加载状态是建立用户信任的重要一环。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "combined skeleton screens, clear messages, and accessibility support",
+                "partOfSpeech": "phrase",
+                "meaning": "结合骨架屏、清晰提示和无障碍支持",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述新加载状态中采用了多种提升用户体验的设计元素。",
+                "example": "In the end, the team at CodeNest released TaskTide with a new loading state that combined skeleton screens, clear messages, and accessibility support.",
+                "exampleTranslation": "最终，CodeNest 团队发布了结合骨架屏、清晰提示和无障碍支持的新加载状态。",
+                "category": "technical"
+              },
+              {
+                "id": "c2_t6",
+                "lemma": "designing for slow connections is a challenge, but it is also an opportunity",
+                "partOfSpeech": "phrase",
+                "meaning": "为慢速网络设计既是挑战也是机遇",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表达在网络条件不佳时优化设计既有难度，也能体现对用户体验的重视。",
+                "example": "Their journey was a reminder that designing for slow connections is a challenge, but it is also an opportunity to show users that their experience matters.",
+                "exampleTranslation": "他们的经历提醒我们，为慢速网络设计既是挑战，也是向用户展示其体验重要性的机会。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "neutral language",
+                "partOfSpeech": "noun",
+                "meaning": "在沟通中不带有指责、情绪或偏见的中性表达方式。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "neutral language 指在提示或通知中，避免使用可能冒犯用户或引起误解的措辞。",
+                "example": "They decided to use neutral language.",
+                "exampleTranslation": "他们决定采用中性语言。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "focus on communication and empathy",
+                "partOfSpeech": "phrase",
+                "meaning": "关注沟通与同理心",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表达团队在开发过程中重视与用户的沟通和对用户感受的理解。",
+                "example": "By focusing on communication and empathy, teams can build apps that respect users’ time and attention, even when the network is slow.",
+                "exampleTranslation": "通过关注沟通和同理心，团队即使在网络缓慢时也能开发出尊重用户时间和注意力的应用。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "small design choices can make a big difference",
+                "partOfSpeech": "phrase",
+                "meaning": "小的设计决策能带来巨大影响",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调即使是微小的设计调整，也可能极大地影响用户体验。",
+                "example": "Their experience showed that small design choices can make a big difference in how users feel about a product.",
+                "exampleTranslation": "他们的经验表明，小的设计决策能极大影响用户对产品的感受。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t5",
+                "lemma": "listen to user feedback",
+                "partOfSpeech": "phrase",
+                "meaning": "倾听用户反馈",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队持续关注并采纳用户的意见和建议，不断优化产品。",
+                "example": "They continued to listen to user feedback and made improvements over time.",
+                "exampleTranslation": "他们持续倾听用户反馈，并随着时间不断改进产品。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## CodeNest 面临的慢速网络连接挑战"
+                  }
+                ],
+                "original": "## The Challenge of Slow Connections at CodeNest"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在 CodeNest 这家小型但充满抱负的软件公司，团队正致力于开发一款全新的网页项目管理工具。这个产品名为 TaskTide，旨在帮助远程团队高效地计划、跟踪和交付项目。当团队准备进入 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "public beta",
+                    "termId": "c0_t1",
+                    "meaning": "公开测试阶段，向公众开放试用产品的版本。",
+                    "sentence": "As the team prepared for a public beta, they realized a significant problem: users in regions with slow or unstable internet connections were experiencing long loading times, especially when opening large project boards or switching between views."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 阶段时，他们意识到一个重大问题：在网络慢或不稳定的地区，用户在打开大型项目看板或切换视图时会遇到很长的加载时间。"
+                  }
+                ],
+                "original": "At CodeNest, a small but ambitious software company, the team was building a new web-based project management tool. The product, called TaskTide, aimed to help remote teams plan, track, and deliver projects efficiently. As the team prepared for a public beta, they realized a significant problem: users in regions with slow or unstable internet connections were experiencing long loading times, especially when opening large project boards or switching between views."
+              },
+              {
+                "id": "p0003",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The developers noticed that users on slower connections often saw a blank screen or a spinning icon for several seconds。开发者们注意到，使用较慢网络的用户经常只能看到一片空白屏幕或转圈的图标，持续几秒钟。Some users even thought the app was broken and refreshed the page or closed it。有些用户甚至以为应用已经崩溃，选择刷新页面或直接关闭它。The team knew they needed to design a better loading state to improve the user experience and reduce confusion。团队很清楚，他们必须设计一个更好的加载状态，以提升用户体验并减少困惑。"
+                  }
+                ],
+                "original": "The developers noticed that users on slower connections often saw a blank screen or a spinning icon for several seconds. Some users even thought the app was broken and refreshed the page or closed it. The team knew they needed to design a better loading state to improve the user experience and reduce confusion."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解用户的挫败感"
+                  }
+                ],
+                "original": "## Understanding User Frustration"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队的第一步是理解为什么糟糕的加载状态会让用户如此沮丧。他们收集了早期测试者的反馈，并观看了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "session replays",
+                    "termId": "c0_t2",
+                    "meaning": "会话回放，重现用户在应用中的操作过程以分析体验。",
+                    "sentence": "The team gathered feedback from early testers and watched session replays."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们发现，当应用加载超过几秒时，用户会变得不耐烦或担心。如果没有任何明确的进度提示，用户会对工具失去信任，有时甚至会放弃自己的任务。"
+                  }
+                ],
+                "original": "The first step was to understand why a poor loading state caused so much frustration. The team gathered feedback from early testers and watched session replays. They saw that when the app took more than a few seconds to load, users became impatient or worried. If there was no clear sign of progress, users lost trust in the tool and sometimes abandoned their tasks."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The developers realized that a simple spinner or blank screen did not give enough information。开发者们意识到，单纯的转圈动画或空白屏幕并不能提供足够的信息。Users wanted to know if the app was still working, how long it might take, and whether their data was safe。用户想知道应用是否还在运行、还需要多长时间，以及他们的数据是否安全。The team also noticed that users with accessibility needs, such as those using screen readers, had even more trouble。团队还注意到，有无障碍需求的用户，比如使用屏幕阅读器的人，遇到的困难更多。The spinner did not provide any useful message or feedback for them。因为转圈动画并不会为他们提供任何有用的信息或反馈。"
+                  }
+                ],
+                "original": "The developers realized that a simple spinner or blank screen did not give enough information. Users wanted to know if the app was still working, how long it might take, and whether their data was safe. The team also noticed that users with accessibility needs, such as those using screen readers, had even more trouble. The spinner did not provide any useful message or feedback for them."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 探索加载状态的多种方案"
+                  }
+                ],
+                "original": "## Exploring Loading State Options"
+              },
+              {
+                "id": "p0008",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The team brainstormed several ways to improve the loading state。团队集思广益，提出了多种优化加载状态的方案。One idea was to show a progress bar that filled up as data loaded。有成员建议用进度条显示数据加载进度。Another was to display a friendly message, such as “Loading your project board…” or “Almost there!”也有人提出显示友好提示，比如“正在加载您的项目看板……”或“快完成了！”"
+                  },
+                  {
+                    "type": "term",
+                    "text": "skeleton screens",
+                    "termId": "c0_t3",
+                    "meaning": "骨架屏，加载时显示的灰色占位框，模拟内容布局以减少等待感。",
+                    "sentence": "Some designers suggested showing skeleton screens, which are gray boxes that look like the content but are not yet filled in."
+                  },
+                  {
+                    "type": "text",
+                    "text": "Some designers suggested showing skeleton screens, which are gray boxes that look like the content but are not yet filled in。部分设计师建议采用骨架屏，即用灰色框模拟内容布局，让用户提前看到页面结构，这样可以让等待变得更容易接受。This approach gives users a sense of what will appear and makes the wait feel shorter。这种方法可以让用户预期即将显示的内容，并让等待的时间感觉更短。"
+                  }
+                ],
+                "original": "The team brainstormed several ways to improve the loading state. One idea was to show a progress bar that filled up as data loaded. Another was to display a friendly message, such as “Loading your project board…” or “Almost there!” Some designers suggested showing skeleton screens, which are gray boxes that look like the content but are not yet filled in. This approach gives users a sense of what will appear and makes the wait feel shorter."
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "They also debated whether to estimate the remaining time。他们还讨论了是否要估算剩余时间。Some team members thought a countdown or percentage would help users understand how long they needed to wait。有些团队成员认为倒计时或百分比能帮助用户了解还需等待多久。Others worried that estimates could be wrong, especially on slow or unpredictable networks, and might make users more frustrated if the loading took longer than expected。但也有人担心在慢速或不稳定网络下，估算可能不准确，反而让用户更沮丧，尤其是加载时间超出预期时。"
+                  }
+                ],
+                "original": "They also debated whether to estimate the remaining time. Some team members thought a countdown or percentage would help users understand how long they needed to wait. Others worried that estimates could be wrong, especially on slow or unpredictable networks, and might make users more frustrated if the loading took longer than expected."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队必须考虑 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "technical trade-offs",
+                    "termId": "c0_t4",
+                    "meaning": "技术权衡，在不同技术方案之间做出选择时需要考虑的利弊。",
+                    "sentence": "The team had to consider technical trade-offs."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。骨架屏需要额外的代码设计和维护，进度条则要求精确追踪后端加载步骤。此外，他们还要确保所有加载状态都对包括辅助技术用户在内的所有人可访问。"
+                  }
+                ],
+                "original": "The team had to consider technical trade-offs. A skeleton screen required extra code to design and maintain, and progress bars needed accurate tracking of backend loading steps. They also needed to ensure that any loading state was accessible to all users, including those using assistive technologies."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 测试与探索解决方案"
+                  }
+                ],
+                "original": "## Testing and Investigating Solutions"
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了做出实际决策，团队搭建了一个模拟慢速网络的测试环境。他们用浏览器工具 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "throttle the connection speed",
+                    "termId": "c0_t5",
+                    "meaning": "限制网络连接速度，用于模拟慢速网络环境。",
+                    "sentence": "They used browser tools to throttle the connection speed and observed how different loading states felt in real use."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，观察不同加载状态在真实环境下的表现。每位成员都体验了转圈、进度条和骨架屏三种方案。"
+                  }
+                ],
+                "original": "To make a practical decision, the team set up a test environment that simulated slow network conditions. They used browser tools to throttle the connection speed and observed how different loading states felt in real use. Each team member tried using the app with a spinner, a progress bar, and a skeleton screen."
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们发现，spinner（转圈动画）最没帮助，因为它没有任何进度感，让等待变得更漫长。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "progress bar",
+                    "termId": "c1_t2",
+                    "meaning": "一种用来显示任务完成进度的可视化条形元素。",
+                    "sentence": "The progress bar was better, but only if it moved smoothly and did not get stuck."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的体验更好，但前提是它要平滑移动且不会卡住。如果进度条暂停太久，用户会变得焦虑。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "skeleton screen",
+                    "termId": "c1_t1",
+                    "meaning": "一种在内容加载时显示页面布局轮廓的界面元素，用于减少等待时的不确定感。",
+                    "sentence": "The skeleton screen, combined with a short message, seemed to work best."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 配合简短提示信息效果最佳。用户能看到页面布局，对应用正在工作感到安心，提示语也帮助解释当前发生的情况。"
+                  }
+                ],
+                "original": "They found that the spinner was the least helpful. It gave no sense of progress and made the wait feel longer. The progress bar was better, but only if it moved smoothly and did not get stuck. When the bar paused for too long, users became anxious. The skeleton screen, combined with a short message, seemed to work best. Users could see the layout of the page and felt reassured that the app was working. The message also helped explain what was happening."
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "However, the team noticed a limitation。不过，团队也发现一个局限。For very slow connections, the skeleton screen could appear for a long time, and users might still worry that something was wrong。在非常慢的网络下，骨架屏可能会长时间显示，用户还是会担心出错。They experimented with adding a secondary message if loading took more than 10 seconds。他们尝试在加载超过10秒时，增加一条次级提示。This message said, “Still loading—your connection may be slow, but we’re working on it.”提示内容为：“仍在加载——您的网络可能较慢，但我们正在处理。”"
+                  }
+                ],
+                "original": "However, the team noticed a limitation. For very slow connections, the skeleton screen could appear for a long time, and users might still worry that something was wrong. They experimented with adding a secondary message if loading took more than 10 seconds. This message said, “Still loading—your connection may be slow, but we’re working on it.”"
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 平衡清晰与诚实"
+                  }
+                ],
+                "original": "## Balancing Clarity and Honesty"
+              },
+              {
+                "id": "p0016",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "The team discussed how much information to show。团队讨论了应展示多少信息。They wanted to be honest with users without causing alarm。他们希望对用户诚实，同时又不让用户感到紧张。If the app always blamed the user’s connection, it might seem rude or unhelpful。如果应用总是把问题归咎于用户的网络，可能会显得不礼貌或无帮助。But if it never mentioned the connection, users might not understand why loading was slow。但如果从不提及网络，用户又可能不理解为何加载缓慢。"
+                  }
+                ],
+                "original": "The team discussed how much information to show. They wanted to be honest with users without causing alarm. If the app always blamed the user’s connection, it might seem rude or unhelpful. But if it never mentioned the connection, users might not understand why loading was slow."
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "neutral language",
+                    "termId": "c1_t3",
+                    "meaning": "在沟通中不带有指责、情绪或偏见的中性表达方式。",
+                    "sentence": "They decided to use neutral language."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 团队决定采用中性语言。主加载提示很简单：“正在加载您的项目看板……”如果加载时间超出预期，会出现次级提示：“仍在加载——这可能比平时更久。”只有在网络极慢时，才会明确说明：“由于网络较慢，加载时间延长。”"
+                  }
+                ],
+                "original": "They decided to use neutral language. The main loading message was simple: “Loading your project board…” If loading took longer than expected, the secondary message appeared: “Still loading—this may take a bit longer than usual.” Only if the network was extremely slow did they mention the connection: “Loading is taking longer due to a slow connection.”"
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还确保所有提示信息都能被屏幕阅读器播报。他们采用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "ARIA live regions",
+                    "termId": "c1_t4",
+                    "meaning": "一种网页无障碍技术，使屏幕阅读器能自动播报动态内容的变化。",
+                    "sentence": "They used ARIA live regions so that users with visual impairments would hear updates about loading progress."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，让视障用户也能及时听到加载进度的更新。这让应用更加无障碍和包容。"
+                  }
+                ],
+                "original": "The team also made sure that all messages were announced to screen readers. They used ARIA live regions so that users with visual impairments would hear updates about loading progress. This made the app more accessible and inclusive."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 接受不确定性与局限"
+                  }
+                ],
+                "original": "## Accepting Uncertainty and Limitations"
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "尽管团队做了很多努力，但他们也认识到无法解决所有问题。在网络极差时，加载可能依然过慢，部分用户会离开。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "progress bars could only estimate time",
+                    "termId": "c1_t2",
+                    "meaning": "进度条只能估算时间，无法精确反映实际进度。",
+                    "sentence": "Progress bars could only estimate time, and sometimes the backend took longer than expected."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，有时后端响应也会超出预期。骨架屏能让等待感受变短，但并不是完美方案。"
+                  }
+                ],
+                "original": "Despite their efforts, the team recognized that they could not solve every problem. On very poor connections, loading might still take too long, and some users would leave. Progress bars could only estimate time, and sometimes the backend took longer than expected. The skeleton screen made the wait feel shorter, but it was not a perfect solution."
+              },
+              {
+                "id": "p0021",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "They also learned that user expectations varied。团队还发现，不同用户的期望差异很大。Some users were patient if they saw clear feedback, while others wanted instant results。有些用户只要看到清晰反馈就能耐心等待，另一些则希望立刻获得结果。The team could not control network speeds or user devices, but they could control how the app communicated during loading。虽然他们无法控制网络速度或用户设备，但团队可以决定应用在加载时如何沟通。"
+                  }
+                ],
+                "original": "They also learned that user expectations varied. Some users were patient if they saw clear feedback, while others wanted instant results. The team could not control network speeds or user devices, but they could control how the app communicated during loading."
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "term",
+                    "text": "monitor real-world usage",
+                    "termId": "c1_t5",
+                    "meaning": "跟踪和分析产品在实际用户环境中的使用情况。",
+                    "sentence": "The team decided to monitor real-world usage after launch."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 团队上线后决定持续监控实际使用情况。他们设置分析工具，追踪用户遇到长时间加载的频率以及是否放弃使用，并计划根据高流失率或新反馈调整方案。"
+                  }
+                ],
+                "original": "The team decided to monitor real-world usage after launch. They set up analytics to track how often users saw long loading states and whether they abandoned the app. They planned to adjust their approach if they saw high drop-off rates or received new feedback."
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 开发者的要点总结"
+                  }
+                ],
+                "original": "## Key Takeaways for Developers"
+              },
+              {
+                "id": "p0024",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "Designing a useful loading state for slow connections is not just about adding a spinner。为慢速连接设计有用的加载状态，远不止加个转圈动画。It requires understanding user needs, testing different options, and balancing honesty with reassurance。它需要理解用户需求、测试多种方案，并在诚实与安抚之间取得平衡。Skeleton screens and clear messages can make waiting less frustrating, but they are not perfect。骨架屏和清晰提示能减少等待的挫败感，但都不是万能的。"
+                  }
+                ],
+                "original": "Designing a useful loading state for slow connections is not just about adding a spinner. It requires understanding user needs, testing different options, and balancing honesty with reassurance. Skeleton screens and clear messages can make waiting less frustrating, but they are not perfect."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "开发者应接受某些不确定性无法避免。准确的进度估算很难做到，也无法让所有用户都满意。最佳做法是提供 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "clear, accessible feedback",
+                    "termId": "c1_t6",
+                    "meaning": "为所有用户（包括残障人士）提供清晰易懂的反馈信息。",
+                    "sentence": "The best approach is to provide clear, accessible feedback and to monitor real-world usage for signs of trouble."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并持续监控实际使用以发现问题。"
+                  }
+                ],
+                "original": "Developers should accept that some uncertainty is unavoidable. Accurate progress estimates are hard to achieve, and not every user will be satisfied. The best approach is to provide clear, accessible feedback and to monitor real-world usage for signs of trouble."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "通过 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "focusing on communication and empathy",
+                    "termId": "c2_t1",
+                    "meaning": "关注沟通与同理心",
+                    "sentence": "By focusing on communication and empathy, teams can build apps that respect users’ time and attention, even when the network is slow."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，团队能够开发出即使在网络缓慢时也能尊重用户时间和注意力的应用。在 CodeNest，团队认识到，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "a thoughtful loading state",
+                    "termId": "c2_t2",
+                    "meaning": "经过深思熟虑的加载状态",
+                    "sentence": "At CodeNest, the team learned that a thoughtful loading state was a small but important part of building trust with users."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 虽然只是细节，却是建立用户信任的重要环节。他们的经验表明，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "small design choices can make a big difference",
+                    "termId": "c2_t3",
+                    "meaning": "小的设计决策能带来巨大影响",
+                    "sentence": "Their experience showed that small design choices can make a big difference in how users feel about a product."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "By focusing on communication and empathy, teams can build apps that respect users’ time and attention, even when the network is slow. At CodeNest, the team learned that a thoughtful loading state was a small but important part of building trust with users. Their experience showed that small design choices can make a big difference in how users feel about a product."
+              },
+              {
+                "id": "p0027",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "最终，CodeNest 团队为 TaskTide 推出了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "combined skeleton screens, clear messages, and accessibility support",
+                    "termId": "c2_t4",
+                    "meaning": "结合骨架屏、清晰提示和无障碍支持",
+                    "sentence": "In the end, the team at CodeNest released TaskTide with a new loading state that combined skeleton screens, clear messages, and accessibility support."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 的新加载状态。他们持续 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "listen to user feedback",
+                    "termId": "c2_t5",
+                    "meaning": "倾听用户反馈",
+                    "sentence": "They continued to listen to user feedback and made improvements over time."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，并不断改进产品。这段经历提醒我们，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "designing for slow connections is a challenge, but it is also an opportunity",
+                    "termId": "c2_t6",
+                    "meaning": "为慢速网络设计既是挑战也是机遇",
+                    "sentence": "Their journey was a reminder that designing for slow connections is a challenge, but it is also an opportunity to show users that their experience matters."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "In the end, the team at CodeNest released TaskTide with a new loading state that combined skeleton screens, clear messages, and accessibility support. They continued to listen to user feedback and made improvements over time. Their journey was a reminder that designing for slow connections is a challenge, but it is also an opportunity to show users that their experience matters."
+              },
+              {
+                "id": "p0028",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-24T02:55:41.993Z",
+            "completionIds": [
+              "chatcmpl-EyTH67IQ09JeMVMCXLGn4VHucpFWN",
+              "chatcmpl-EyTHLxeloj1caP4dLwN0QVAo5PFbQ"
+            ],
+            "inputTokens": 11447,
+            "outputTokens": 4241
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 5,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "openai",
+          "model": "gpt-4.1-2025-04-14",
+          "completedAt": "2026-12-24T02:55:42.916Z",
+          "completionIds": [
+            "chatcmpl-EyTHSPFpOTa4tV0Va9K8pVVTtDpbE"
+          ],
+          "inputTokens": 6906,
+          "outputTokens": 31
+        }
+      }
     }
   ]
 }
