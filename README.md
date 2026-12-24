@@ -4,6 +4,8 @@
 
 ## 简体中文
 
+[文档索引](docs/README.md) · [插件使用](extension/README.md#简体中文) · [回归清单](docs/extension-core-regression.md) · [发布流程](docs/extension-release.md)
+
 给中文母语者的语言学习工具。**网站公开使用，无需注册；每个人填写自己的 API，文章、词卡和练习记录保存在自己的浏览器。** 个人 AI 请求由浏览器直连供应商；免费每日英语范文由站主的 OpenAI 在发布前统一处理，读者不需要 Key。
 
 | 入口 | 做什么 | 特点 |
@@ -15,7 +17,7 @@
 | `/vocabulary` 单词库 | 听说读共用收藏、认识状态、出现句子 | 词条可直接拿去听或说 |
 | `/settings` 我的 API | 设置自己的服务、模型与 Key，导出记录 | 保存配置不发请求；测试连接会消耗少量额度 |
 
-线上地址：<https://weavie.netlify.app/>（用户于 2026-11-20 确认改名）。首页和 `/read` 直接打开今日语境阅读。`/speak` 使用从 `reading` 分支恢复的原版「文章收件箱＋逐句跟读」，默认打开今日短文；已保存的文章链接恢复当前句。复述、情景表达、录音保留在 `/speak/practice`，从口语页右上角更多菜单进入。`/listen` 是独立听力练习，三个入口互相切换。跟读选词免费查义，可选的全文中文参考使用自己的 Key。[跟读说明](reading/README.md)。
+线上地址：<https://weavie.netlify.app/>。首页和 `/read` 直接打开今日语境阅读。`/speak` 使用从 `reading` 分支恢复的原版「文章收件箱＋逐句跟读」，默认打开今日短文；已保存的文章链接恢复当前句。复述、情景表达、录音保留在 `/speak/practice`，从口语页右上角更多菜单进入。`/listen` 是独立听力练习，三个入口互相切换。跟读选词免费查义，可选的全文中文参考使用自己的 Key。[跟读说明](reading/README.md)。
 
 三个学习页面可以互相跳转，在**同一浏览器、同一网站地址**下共用单词库。附带 12 篇结构化阅读范文（含 4 篇千词英语长文）与 15 份英德听说材料；范文、浏览器朗读、听写对照、收藏和进度保存无需 Key。旧范文保留演示标识；每日新英语长文另标明 OpenAI 处理日期，不冒充读者现场生成。
 
@@ -119,6 +121,8 @@ npm run test:byok:browser
 
 ## English
 
+[Documentation](docs/README.md) · [Browser extension](extension/README.md#english) · [Regression checklist](docs/extension-core-regression.md) · [Release guide](docs/extension-release.md)
+
 A language-learning tool for Chinese speakers. **The website is public, with no registration. Everyone supplies their own API key; articles, vocabulary and practice records stay in their browser.** Personal model requests go directly to the chosen provider. Free daily English editions are prepared in advance with the owner’s OpenAI account; readers need no key.
 
 | Entry | Purpose | Visual identity |
@@ -130,7 +134,7 @@ A language-learning tool for Chinese speakers. **The website is public, with no 
 | `/vocabulary` | Shared vocabulary, learning state and source sentences | Reuse words in listening or speaking |
 | `/settings` | Your provider, model, API key and data export | Saving does not call a model; connection testing uses a small amount of credit |
 
-Website: <https://weavie.netlify.app/> (rename confirmed by the owner on 2026-11-20). The homepage and `/read` open today’s contextual reading article. `/speak` hosts the original article-inbox and sentence-by-sentence Read Along interface restored from the `reading` branch, with a daily short passage; saved article links restore their sentence. Retelling, situational speaking and recording remain at `/speak/practice`, linked from the speaking page's corner menu. `/listen` remains a separate listening exercise. The three entries link to each other. Word selection in Read Along uses free translation; optional whole-article reference translation uses the learner’s key. See the [Read Along guide](reading/README.md).
+Website: <https://weavie.netlify.app/>. The homepage and `/read` open today’s contextual reading article. `/speak` hosts the original article-inbox and sentence-by-sentence Read Along interface restored from the `reading` branch, with a daily short passage; saved article links restore their sentence. Retelling, situational speaking and recording remain at `/speak/practice`, linked from the speaking page's corner menu. `/listen` remains a separate listening exercise. The three entries link to each other. Word selection in Read Along uses free translation; optional whole-article reference translation uses the learner’s key. See the [Read Along guide](reading/README.md).
 
 All three pages link to one another and share words within the **same browser and website origin**. Twelve structured reading samples (including four English long reads of over 1,000 words each) and fifteen English/German practice materials work without a key. Samples, system-voice playback, dictation comparison, favorites and progress are available for free; samples are explicitly labeled.
 

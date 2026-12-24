@@ -62,6 +62,19 @@ jobs:
           if [ -f test-results/translation-eval/report.md ]; then
             cat test-results/translation-eval/report.md >> "$GITHUB_STEP_SUMMARY"
           fi
+      # Only the offline summaries are shared. Do not upload screenshots,
+      # provider captures, page snapshots or the full test-results directory.
+      - name: Keep the offline regression summaries
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-offline-${{ github.run_attempt }}
+          path: |
+            test-results/extension-check/summary.md
+            test-results/translation-eval/summary.json
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Collect offline metrics even if a later check failed
         id: metrics
         if: ${{ !cancelled() }}

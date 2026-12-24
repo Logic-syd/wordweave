@@ -49,7 +49,7 @@
     "test:practice:browser": "node tests/practice.browser.mjs",
     "test:byok:browser": "node tests/browser-byok.mjs",
     "test:auth:http": "node tests/auth-http-smoke.mjs",
-    "extension:assets": "node extension/scripts/store-assets.mjs && node extension/scripts/store-guide.mjs",
+    "extension:assets": "node extension/scripts/store-assets.mjs",
     "extension:release": "node extension/scripts/check.mjs --release",
     "test:reading": "vitest run tests/readalong.test.ts"
   },

@@ -1,6 +1,6 @@
 # 语境插件使用须知 · Wordweave Extension Usage Notice
 
-适用于插件 1.4.16，更新于 2026-12-19。本说明不适用于独立网页版或旧版安装包。
+适用于插件 2.0.0，更新于 2026-12-23。本说明不适用于独立网页版或旧版安装包。
 
 ## 简体中文
 
@@ -59,7 +59,7 @@ Key 仅保存在扩展的本次浏览器会话存储，保存后不回显，不�
 
 ## English
 
-Applies to extension version 1.4.16, updated 2026-12-19. This notice does not cover the separate web app or older packages.
+Applies to extension version 2.0.0, updated 2026-12-23. This notice does not cover the separate web app or older packages.
 
 Free translation needs no account or key. AI translation is optional. Before connecting your own API, review the following information about costs, data, and supported features.
 

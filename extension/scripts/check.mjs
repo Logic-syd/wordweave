@@ -51,8 +51,14 @@ const steps = [
   ["翻译、词卡和后台单元测试", run("test:extension:unit")],
   ["L2 盲评页离线检查", run("test:extension:review")],
   [
-    "实测工具的离线检查",
-    ["--test", "extension/tests/live-translation.test.mjs"],
+    "论坛词卡与实测工具的离线检查",
+    [
+      "--import",
+      "tsx",
+      "--test",
+      "extension/tests/forum-draft-quality.ts",
+      "extension/tests/live-translation.test.mjs",
+    ],
   ],
   ["页面提取、分批和渲染", run("test:extension:pages")],
   ["设置与弹窗", run("test:extension:ui")],

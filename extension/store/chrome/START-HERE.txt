@@ -1,8 +1,0 @@
-语境 1.4.16 · Chrome 商店更新
-
-1. 解压商店资料包，先打开 START-HERE.html。
-2. 在 https://chrome.google.com/webstore/devconsole 选择原商品 mmopomngnbeogjchjlbcegphejjpkfll，上传 wordweave-chrome-1.4.16.zip。
-3. 在提交前公开本包的 PRIVACY.md 和 USAGE.md，确认未登录也能打开新版隐私说明，再将隐私说明的公开网址填入商店。
-4. 参照 submission.md 更新商品文案、隐私与权限披露，上传同目录图片，再提交审核。
-
-不要新建商品或上传外层资料包。本版尚未提交审核。

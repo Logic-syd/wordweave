@@ -1,0 +1,35 @@
+name: 插件缺陷或回归
+description: 记录网页识别、翻译、词卡、收藏或设置问题
+title: "[插件] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先搜索相同问题。已有问题请在原单追加复现信息。
+        请勿贴出 API Key、请求头、Cookie、私人原文、词库备份或带登录参数的链接。
+  - type: input
+    id: version
+    attributes:
+      label: 插件版本、浏览器和安装方式
+      placeholder: 2.0.0，Chrome，商店升级或加载已解压扩展
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 写明入口、公开网址或自写样文、译向、服务商和保留密度。可附 M、R、S 用例编号。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 预期、实际和影响
+      description: 请分别说明正文是否缺段、词卡是否对应原句、保存或恢复是否正常。可附打码截图。
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: 修复与复测记录（维护者填写）
+      description: 记录相关提交、回归用例、运行链接和未核实的范围。注明使用离线回放、真机、原站或真实接口。

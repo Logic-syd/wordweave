@@ -1,11 +1,11 @@
-# 语境 1.4.16 · Chrome 商店更新
+# 语境 2.0.0 · Chrome 商店更新
 
 目标是更新[现有商品「语境 · 在网页里学英语」](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll?hl=zh-CN)，ID 为 `mmopomngnbeogjchjlbcegphejjpkfll`。本地生成候选包不会自动上传或提交审核。
 
 ## 上传与商品页
 
-1. **先公开 1.4.16 隐私说明。** 商店资料包中附有 `PRIVACY.md` 和 `USAGE.md`。将新版 `PRIVACY.md` 的完整内容发布在无需登录的公开 HTTPS 页面，并保证文中的使用须知链接也能访问。用无痕窗口检查版本号、随读随译、生词本与本机备份说明，再把实测可用的网址填入后台并保存。资料中的隐私网址暂留空，旧版 1.0.0 固定链接未涵盖新功能，不能沿用。
-2. 在 [Chrome 开发者后台](https://chrome.google.com/webstore/devconsole)打开上述商品，在「软件包」上传 `wordweave-chrome-1.4.16.zip`。若下载的是商店资料合集，请先解压，仅上传里面的插件 ZIP。请保留原商品和 ID。
+1. **先公开 2.0.0 隐私说明。** 商店资料包中附有 `PRIVACY.md` 和 `USAGE.md`。将新版 `PRIVACY.md` 的完整内容发布在无需登录的公开 HTTPS 页面，并保证文中的使用须知链接也能访问。用无痕窗口检查版本号、随读随译、生词本与本机备份说明，再把实测可用的网址填入后台并保存。资料中的隐私网址暂留空，旧版 1.0.0 固定链接未涵盖新功能，不能沿用。
+2. 在 [Chrome 开发者后台](https://chrome.google.com/webstore/devconsole)打开上述商品，在「软件包」上传 `wordweave-chrome-2.0.0.zip`。若下载的是商店资料合集，请先解压，仅上传里面的插件 ZIP。请保留原商品和 ID。
 3. 打开同目录 `START-HERE.html`，核对简介、详细介绍、单一用途和审核说明。`listing.txt` 提供相同文案。保留现有中文商品名，默认语言为简体中文。扩展免费，可选 AI 的 API 费用由用户向第三方服务商支付。
 4. 核对图标 `icon-128.png`、截图 `reading-1280x800.png`、`word-card-1280x800.png`、`controls-1280x800.png` 和小宣传图 `promo-440x280.png`。确认图片与本次界面一致。支持网址为 <https://github.com/Logic-syd/wordweave/issues>。
 5. 确认账号的联系邮箱已验证，发布者和交易者声明与实际情况一致。检查原有可见性和分发地区，避免无意改变发布范围。

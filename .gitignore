@@ -1,18 +1,36 @@
+# Dependencies, builds and local deployment state
 node_modules/
 .next/
+*.tsbuildinfo
+.cache/
+.vercel/
+.netlify/
+public/read-along/
+
+# Credentials, private page captures, model evaluations and notebook exports
 .env
 .env.*
 !.env.example
-*.tsbuildinfo
+.local/
+*.pem
+*.dump
+wordweave-vocabulary-*.json
+/daily-reading-inspection.json
+
+# Extension release artifacts and local Chrome bundles
+extension/dist/
+extension/release/
+/public/downloads/*.zip
+*.crx
+wordweave-chrome-*.zip
+Wordweave-*.zip
+Get-Wordweave-*.html
+
+# Development tools and test output
 playwright-report/
 test-results/
 coverage/
-.cache/
-.local/
-extension/dist/
-public/downloads/wordweave-extension.zip
-public/downloads/wordweave-chrome-store-kit.zip
-extension/release/
-public/read-along/
-.vercel/
-.netlify/
+*.log
+.DS_Store
+__pycache__/
+*.py[cod]

@@ -1,6 +1,6 @@
 # 语境插件外观与 Pro 皮肤备忘
 
-2026-12-12 · 1.1.1 自测版 · 基于德语开发版 1.1.0。未提交 Chrome 网上应用店。
+外观属于插件本机偏好。[内置主题与显示模式](../extension/src/appearance.ts)定义了可用选项。会员皮肤仅保留为设计备忘。
 
 ## 本版可用
 
@@ -41,5 +41,5 @@
 
 - `npm run extension:dev` 构建解压目录，随后 `npm run test:extension` 用编译产物验证词卡、滚动位置、悬浮按钮和请求次数。
 - `npm run test:extension:ui` 验证四种配色、手动与系统模式、刷新、快速切换、窄屏、AI 草稿及保存失败。
-- `npm test -- tests/extension-worker.test.ts` 覆盖消息来源、非法数据、并发保存、后台重启与翻译缓存隔离。
+- `npm run test:extension:unit -- tests/extension-worker.test.ts` 覆盖消息来源、非法数据、并发保存、后台重启与翻译缓存隔离。
 - 浏览器自动化使用 Chromium 和模拟 Chrome API。手动验收时，加载解压目录并刷新文章页，选德语翻译，打开一个词卡，再从弹窗切换主题。确认词卡和已启用的悬浮按钮一起变色、译文仍在。关闭弹窗再打开，检查所选主题仍然生效。

@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { unzipSync, zipSync } from "fflate";
+import { renderStoreGuide } from "./store-guide.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -37,12 +38,11 @@ export async function makeChromeStoreKit(extensionArchive) {
     hash(await readFile(path.join(store, "demo-translation.json"))),
     provenance.translationSha256,
   );
-  const listing = JSON.parse(
-    await readFile(path.join(store, "listing.json"), "utf8"),
+  const listing = await readFile(path.join(store, "listing.json"));
+  const guide = renderStoreGuide(
+    manifest,
+    JSON.parse(listing.toString("utf8")),
   );
-  assert.equal(listing.version, manifest.version);
-  assert.equal(listing.name, manifest.name);
-  assert.equal(listing.summary, manifest.description);
   assert.deepEqual(Object.keys(provenance.sizes).sort(), [
     "controls-1280x800.png",
     "promo-440x280.png",
@@ -56,14 +56,11 @@ export async function makeChromeStoreKit(extensionArchive) {
       { mtime: new Date("2026-01-01T00:00:00Z") },
     ];
   };
-  for (const filename of [
-    "START-HERE.html",
-    "START-HERE.txt",
-    "listing.json",
-    "listing.txt",
-    "submission.md",
-  ])
-    add(filename, await readFile(path.join(store, filename)));
+  add("START-HERE.html", Buffer.from(guide.html));
+  add("START-HERE.txt", Buffer.from(guide.text));
+  add("listing.json", listing);
+  add("listing.txt", Buffer.from(guide.textListing));
+  add("submission.md", await readFile(path.join(store, "submission.md")));
   // Keep the cross-linked public notices next to the submission guide.
   for (const filename of ["PRIVACY.md", "USAGE.md"]) {
     const notice = await readFile(path.join(root, filename));
