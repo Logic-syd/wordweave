@@ -671,7 +671,7 @@ try {
     const root = page.locator("html");
     await page.emulateMedia({ colorScheme: "light" });
     await expect(root).toHaveAttribute("data-ww-scheme", "light");
-    await page.locator("#appearance-toggle").click();
+    await page.getByRole("button", { name: "换肤", exact: true }).click();
     await checkAppearanceDialog(page);
     await expect(page.locator("[data-mode-choice=system]")).toBeChecked();
     await expect(page.locator("[data-theme-choice=sakura]")).toBeChecked();
@@ -760,7 +760,7 @@ try {
     const settings = page.frameLocator("#settings-frame");
     await expect(settings.locator("#ai-provider")).toHaveValue("openai");
     await settings.locator("#ai-key").fill("fixture-appearance-draft");
-    await page.locator("#settings-appearance-toggle").click();
+    await page.getByRole("button", { name: "换肤", exact: true }).click();
     await checkAppearanceDialog(page);
     await page.locator("[data-theme-choice=mist]").check();
     await page.locator("[data-mode-choice=dark]").check();
@@ -780,7 +780,7 @@ try {
     const config = { ...defaults, translationMode: "ai", aiProvider: "deepseek", aiBaseUrl: "https://api.deepseek.com/v1", aiApiKey: "fixture-appearance-saved" };
     const { page, errors, externalRequests } = await fixture("/options.html", { config, viewport: { width: 320, height: 700 } });
     await expect(page.locator("#key-state")).toContainText("Key 已配置");
-    await page.locator("#appearance-toggle").click();
+    await page.getByRole("button", { name: "换肤", exact: true }).click();
     await checkAppearanceDialog(page);
     await page.locator("[data-theme-choice=pine]").check();
     await expect(page.locator("html")).toHaveAttribute("data-ww-theme", "pine");
@@ -815,8 +815,11 @@ try {
     const width = await page.locator("body").evaluate((body) => body.getBoundingClientRect().width);
     assert.ok(width >= 360 && width <= 400, `Popup preferred width collapsed to ${width}px`);
 
+    const skin = page.locator("#appearance-toggle");
+    await expect(skin).toHaveText("换肤");
+    await expect(skin).toHaveAccessibleName("换肤");
     const textFragments = () => page.evaluate(() => {
-      const selectors = [".brand h1", ".brand p", ".language-pair strong", "#article-label", "#convert-article", "#convert-selection", "#restore", "#settings"];
+      const selectors = [".brand h1", ".brand p", "#mode-badge", ".notebook-link", "#appearance-toggle", ".language-pair strong", "#article-label", "#convert-article", "#convert-selection", "#restore", "#settings"];
       return selectors.flatMap((selector) => [...document.querySelectorAll(selector)].flatMap((element) =>
         [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()).map((node) => {
           const range = document.createRange();
@@ -833,6 +836,13 @@ try {
       await page.evaluate((zoom) => { document.documentElement.style.zoom = String(zoom); }, zoom);
       for (const text of await textFragments()) assert.equal(text.lines, 1, `${zoom}x: ${text.text} wrapped`);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${zoom}x horizontal overflow`);
+      assert.ok(await page.locator(".brand").evaluate((header) => {
+        const bounds = (selector) => header.querySelector(selector).getBoundingClientRect();
+        const book = bounds(".notebook-link");
+        const skin = bounds("#appearance-toggle");
+        return bounds("#mode-badge").right < book.left && book.right < skin.left &&
+          skin.right <= header.getBoundingClientRect().right + 1;
+      }), `${zoom}x popup header controls overlap or overflow`);
       assert.ok(await page.locator("#translation-service").evaluate((select) => select.getBoundingClientRect().width >= 130), "Service choice is squeezed out");
       await page.locator("#settings").scrollIntoViewIfNeeded();
       await page.locator("#settings").click();

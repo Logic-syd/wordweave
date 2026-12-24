@@ -19,6 +19,35 @@ export function uniqueStart(text: string, form: string, chinese = false) {
   return match;
 }
 
+const negative =
+  /(?:\b(?:not|no|never|without|nicht|nie|ohne|kein(?:e|en|em|er|es)?)\b|n['’]t\b)/i;
+
+// The gloss belongs to the selected span, not just its head noun or verb.
+// Keep inflections and full dictionary phrases (e.g. "relax one's vigilance").
+// A shortened headword can lose a negation or even the object of the verb.
+export function scopedHeadword<
+  T extends { lemma: string; partOfSpeech: string },
+>(word: T, form: string, gloss?: string) {
+  const text = form.trim();
+  if (text === word.lemma || !text || text.length > 140) return word;
+  const count = (value: string) => value.trim().split(/\s+/u).length;
+  const polarityChanged = negative.test(text) !== negative.test(word.lemma);
+  if (
+    !polarityChanged &&
+    (count(text) === 1 || count(text) === count(word.lemma))
+  )
+    return word;
+
+  // If the lemma lost "ohne" or "without", its explanation may describe
+  // the opposite meaning. Use the aligned gloss, never guess a new one.
+  return {
+    ...word,
+    lemma: text,
+    partOfSpeech: "phrase" as const,
+    ...(polarityChanged && gloss ? { explanation: gloss } : {}),
+  };
+}
+
 export type PairConflict =
   "meaning-conflict" | "span-mismatch" | "grammar-conflict";
 
@@ -120,8 +149,6 @@ export function checkPair(
     ).test(before)
   )
     return "grammar-conflict";
-  const negative =
-    /(?:\b(?:not|no|never|without|nicht|nie|ohne|kein(?:e|en|em|er|es)?)\b|n['’]t\b)/i;
   const sourceNeg = negative.test(c.text);
   const targetNeg = zh
     ? /^(?:没有|并不|并未|无法|不得|不能|未能)/u.test(c.anchor) ||
@@ -155,6 +182,10 @@ export function checkPair(
       .trim()
       .replace(/[.!?。！？]+$/u, "")
       .trim();
+  // The opposite mismatch matters too: a fragment must not swallow a
+  // complete translated sentence just because another sentence stays intact.
+  if (c.anchor === bare(target) && c.text !== bare(sentence))
+    return "span-mismatch";
   if (
     c.text.includes(" ") &&
     c.text === bare(sentence) &&

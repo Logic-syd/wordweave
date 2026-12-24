@@ -4,7 +4,7 @@
 
 ## 简体中文
 
-**2.0.0 是本地更新候选版，尚未提交审核。** 已发布版本以 [Chrome 网上应用店](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll) 为准。
+**2.0.0 已提交审核。** [送审基线与安装包校验](../docs/extension-release.md)记录了对应的 Git 标签和文件哈希。已发布版本以 [Chrome 网上应用店](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll) 为准。
 
 语境把网页译成学习版，在译文中保留部分原文词组。支持**英译中、德译中和德译英**。插件独立运行，无需登录[阅读器](../README.md#简体中文)或启动[听说工作台](../workbench/README.md#简体中文)。
 
@@ -15,7 +15,7 @@
 3. 点保留的原文表达查看释义、原句和发音。少、中、多三档以每 35、20、12 个原文词保留一个表达为目标。找不到可靠对应时，整段可能只显示译文。释义可设为首次、始终或点击时显示。
 4. 点「恢复原文」暂停后续批次。「显示翻译」重现已有结果。「继续随读随译」才恢复按阅读位置翻译。部分失败时，保留已完成的段落，按面板提示补译或重新保存。
 
-点调色盘选择樱花粉、雾蓝、松叶绿或石墨灰，显示模式可跟随系统、浅色或深色。外观保存在本机，切换时不重新翻译。
+点右上角「换肤」，可选择樱花粉、雾蓝、松叶绿或石墨灰，显示模式可跟随系统、浅色或深色。外观保存在本机，切换时不重新翻译。
 
 ### 本机生词本与备份
 
@@ -42,7 +42,7 @@
 
 ## English
 
-**2.0.0 is a local release candidate awaiting submission.** See the [Chrome Web Store listing](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll) for the published version.
+**Version 2.0.0 has been submitted for review.** The [release guide](../docs/extension-release.md) records the Git tag and package checksum. See the [Chrome Web Store listing](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll) for the published version.
 
 Wordweave keeps selected source expressions in translated pages. It supports **English to Simplified Chinese and German to Simplified Chinese or English**. The extension runs independently of the [reader](../README.md#english) and [listening workbench](../workbench/README.md#english). The interface is in Chinese.
 
@@ -53,7 +53,7 @@ Wordweave keeps selected source expressions in translated pages. It supports **E
 3. Click a source expression for its meaning, original sentence and pronunciation. Low, medium and high density aim for one expression per 35, 20 and 12 source words respectively. Paragraphs without a reliable match can appear fully translated.
 4. Choose **恢复原文** to pause and restore the page. **显示翻译** shows existing results. **继续随读随译** resumes translation as you scroll. If a batch fails, follow the panel prompt to retry or save again.
 
-Use the palette to choose pink, blue, green or gray and a system, light or dark display mode. Changing themes keeps the current translation.
+Select **换肤** (Themes) to choose pink, blue, green or gray and a system, light or dark display mode. Changing themes keeps the current translation.
 
 ### Local vocabulary notebook and backups
 

@@ -507,7 +507,7 @@ html.popup-document {
 }
 .popup .brand {
   margin: 0 0 14px;
-  gap: 10px;
+  gap: 8px;
 }
 .popup .brand-mark {
   width: 42px;
@@ -534,7 +534,7 @@ html.popup-document {
 .popup .brand-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 .popup .badge {
   flex: 0 0 auto;
@@ -545,13 +545,15 @@ html.popup-document {
   background: var(--ww-tint);
   padding: 2px 7px;
 }
-.popup .notebook-link {
+.popup .notebook-link,
+button.appearance-toggle {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-height: 34px;
-  padding: 0 11px;
+  padding: 0 9px;
+  border: 0;
   border-radius: 20px;
   background: var(--ww-subtle);
   color: var(--ww-strong);
@@ -560,7 +562,8 @@ html.popup-document {
   white-space: nowrap;
   text-decoration: none;
 }
-.popup .notebook-link:hover {
+.popup .notebook-link:hover,
+button.appearance-toggle:hover {
   background: var(--ww-tint);
 }
 .language-pair {
@@ -850,7 +853,7 @@ html.popup-document {
   color: var(--ww-muted);
   margin: 3px 0 0;
 }
-.settings-navigation button {
+.settings-navigation #back {
   min-height: 34px;
   padding: 3px 8px;
   font-size: 24px;
@@ -967,7 +970,6 @@ html.popup-document {
 }
 
 /* The picker lives in the top layer, outside the settings form and iframe. */
-button.appearance-toggle,
 #appearance-close {
   flex: none;
   min-height: 34px;
@@ -978,7 +980,6 @@ button.appearance-toggle,
   background: var(--ww-subtle);
   color: var(--ww-strong);
 }
-button.appearance-toggle:hover,
 #appearance-close:hover {
   background: var(--ww-tint);
 }
@@ -986,28 +987,24 @@ button.appearance-toggle:hover,
 .settings-navigation .appearance-toggle {
   margin-left: auto;
 }
-.options .appearance-toggle {
-  border-radius: 20px;
-  padding-inline: 14px;
-  gap: 6px;
-  font-size: 13px;
-  white-space: nowrap;
-}
 @media (max-width: 420px) {
-  .options .appearance-toggle {
-    padding-inline: 6px;
-  }
-  .options .appearance-toggle span {
-    display: none;
+  .options .brand {
+    gap: 8px;
   }
   .options .brand h1 {
     font-size: 20px;
   }
 }
-.appearance-toggle svg,
+.appearance-toggle svg {
+  width: 17px;
+  height: 17px;
+}
 #appearance-dialog svg {
   width: 19px;
   height: 19px;
+}
+.appearance-toggle svg,
+#appearance-dialog svg {
   flex: none;
   stroke: currentColor;
   stroke-width: 1.8;

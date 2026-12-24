@@ -1,8 +1,16 @@
 # 语境插件发布指南
 
-## 2.0.0 发布候选
+## 2.0.0 送审基线
 
-`release/extension-2.0.0` 基于 [1.4.16 整合提交](https://github.com/Logic-syd/wordweave/commit/6234f19)。[PR #10](https://github.com/Logic-syd/wordweave/pull/10) 跟踪整合分支进入 `main` 的进度。核对提交时以[插件清单](../extension/manifest.json)为准，分支名、网页应用版本和 Chrome 商店当前版本可能不同。
+送审包对应 [`extension-v2.0.0`](https://github.com/Logic-syd/wordweave/tree/extension-v2.0.0)。[PR #10](https://github.com/Logic-syd/wordweave/pull/10) 合并后的 `e36a4a3` 也标为 2.0.0，但缺少送审前最后的词卡、生词本兼容和换肤入口改动。
+
+在该标签的干净检出目录中使用 Node.js 24 和锁定依赖，执行以下命令复核 `wordweave-chrome-2.0.0.zip`。校验值针对提交给商店的插件 ZIP。
+
+```sh
+npm ci
+TZ=UTC npm run extension:build
+echo '3d2cca7b4524b44b5a9c1321567c00f8ca252cb736f30fea8798096c467333a5  public/downloads/wordweave-extension.zip' | shasum -a 256 -c -
+```
 
 这一版支持英译中、德译中和德译英，提供四款免费主题、随读随译、自带 Key、本机生词本和 JSON 备份。网页配对未开放。商店审核状态以开发者后台为准。
 
@@ -27,6 +35,8 @@
 - 发布前在版本目录执行 `shasum -a 256 -c SHA256SUMS.txt` 或 `sha256sum -c SHA256SUMS.txt`。保留提交号和包哈希以便复查。商店资料包只供发布者使用。
 
 ## 提交前核对
+
+送审前，先合并最后的改动，再从远端 `main` 的干净检出构建。核对本地与远端提交号、待上传 ZIP 和重建 ZIP 的 SHA-256。任一项不一致时先追查差异。把版本标签固定在验证过的提交，记录包哈希。后续修复从包含该标签的 `main` 切分支，保留原标签。
 
 1. **真机更新。** 用单独的 Chrome 配置备份测试生词。开发者模式覆盖原目录再重新加载，保留扩展 ID。核对设置、生词、恢复原文、授权及重启，按[主流程、专项与站点用例](extension-core-regression.md)记录实测范围。
 2. **待复核项。** 分别检查[论坛正文](extension-prelaunch-bugs.md)和[嵌词及词卡](extension-term-alignment.md)。无法登录或未运行的场景单独记录。真实模型费用需要另行授权。

@@ -1,3 +1,4 @@
+import { scopedHeadword } from "../../src/lib/term-alignment";
 import type { OccurrenceView } from "../../src/lib/types";
 import { sendMessage } from "./protocol";
 import { button, ui } from "./ui";
@@ -45,7 +46,12 @@ export class WordCard {
   private render(jobId?: string) {
     const occurrence = this.selected;
     if (!occurrence) return;
-    const { word } = occurrence;
+    // A cached article can predate the draft alignment check.
+    const word = scopedHeadword(
+      occurrence.word,
+      occurrence.form,
+      occurrence.meaning,
+    );
     const card = ui("section", undefined, "word-card");
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-label", `词卡：${word.lemma}`);
@@ -77,12 +83,14 @@ export class WordCard {
       ui("p", occurrence.sentence, "sentence"),
     );
     card.append(original);
-    const explanation = ui("section", undefined, "section");
-    explanation.append(
-      ui("span", "表达说明", "muted"),
-      ui("p", word.explanation),
-    );
-    card.append(explanation);
+    if (word.explanation !== occurrence.meaning) {
+      const explanation = ui("section", undefined, "section");
+      explanation.append(
+        ui("span", "表达说明", "muted"),
+        ui("p", word.explanation),
+      );
+      card.append(explanation);
+    }
     if (word.example && word.example !== occurrence.sentence) {
       const example = ui("section", undefined, "section");
       example.append(

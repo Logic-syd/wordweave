@@ -3,8 +3,7 @@ import { bindAppearancePage } from "./appearance-page";
 import { spriteIcon, ui } from "./ui";
 
 const icons = {
-  palette:
-    "M12 3a9 9 0 1 0 0 18c1.6 0 2.3-1.6 1.4-2.8-1-1.3-.1-3.2 1.6-3.2h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z M7.5 13h.2M9 8.8h.2M13.2 7.4h.2M17 10h.2",
+  shirt: "M8 3a4 4 0 0 0 8 0l6 3.5-2.5 5L17.5 10v11h-11V10l-2 1.5-2.5-5Z",
   close: "M6 6l12 12M6 18 18 6",
   system: "M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2Z M12 18v3M8 21h8",
   light:
@@ -104,7 +103,7 @@ export function bindAppearancePicker() {
   for (const toggle of document.querySelectorAll<HTMLButtonElement>(
     ".appearance-toggle",
   )) {
-    toggle.prepend(icon("palette"));
+    toggle.prepend(icon("shirt"));
     toggle.setAttribute("aria-controls", dialog.id);
     toggle.addEventListener("click", () => {
       opener = toggle;
