@@ -1,0 +1,109 @@
+{
+  "x": {
+    "url": "https://x.com/addyosmani/status/2117512471930167377?s=46",
+    "source": "Title, excerpts and the virtual list row around the post follow screenshots. The contents branch was collapsed in DevTools, so the inner article markup is reconstructed. The live page returned HTTP 403.",
+    "fixtures": ["x-article.html", "x-semantic.html", "deepseek-source-forms.json", "density-paragraph.json", "addy-article-format.json"],
+    "articleFormat": {
+      "url": "https://api.fxtwitter.com/addyosmani/status/2117512471930167377",
+      "source": "Public article block types and inline ranges only. The optional archivedText supplies the text. Row numbers start at 1 after the title, omitting blank and media blocks. Inline ranges use UTF-16 offsets and lengths. Ranges without href are bold.",
+      "blocks": 73,
+      "body": 64,
+      "characters": 19675,
+      "links": 21,
+      "bold": 34
+    },
+    "layoutReferences": ["https://github.com/dkholode/xave/pull/7", "https://github.com/zendegani/XClipper/pull/205", "https://github.com/mengxi-ream/read-frog/pull/2609"],
+    "archivedText": {
+      "url": "https://raw.githubusercontent.com/yurkingw/x-good-reads/d9a6db0f600ec0d3ec047063607357e2e3a4a067/content/x/2117512471930167377.json",
+      "file": ".local/reading-pages/addyosmani-2117512471930167377.json",
+      "sha256": "ae1bca27d416e032fcffe061f05f2d7930ede41ee36362f5398d40eb0e7bbf78",
+      "source": "Optional third-party text archive, not a saved X page. No original HTML, inline formatting or images."
+    }
+  },
+  "cnbc": {
+    "url": "https://www.cnbc.com/2026/12/03/bitcoin-btc-crypto-quantum-security-risks.html",
+    "source": "Reconstructed stock controls and linked reporting phrase from screenshots. The live page returned HTTP 403.",
+    "fixtures": ["inline-stock-widgets.html", "../linked-prose.mjs"]
+  },
+  "githubDiscussion": {
+    "url": "https://github.com/waydabber/BetterDisplay/discussions/5632",
+    "source": "Screen report: 84 blocks and 12,955 characters. A synthetic example of this size runs on every checkout. Optional local public main element, scripts and account attributes removed, captured 2026-12-13.",
+    "file": ".local/reading-pages/github-betterdisplay-5632.html",
+    "sha256": "cdc48f9e45bde95e105dc4b7f42124f5d5534bf613174508c67a882a0fdd4eea",
+    "blocks": 84,
+    "characters": 12938,
+    "body": 64
+  },
+  "sheets": {
+    "url": "https://docs.google.com/spreadsheets/d/local-fixture",
+    "source": "Synthetic canvas and editor. No private spreadsheet ID or cell data.",
+    "fixtures": ["sheets-canvas.html"]
+  },
+  "independentX": {
+    "url": "https://github.com/kepano/defuddle/blob/aabdc3156a69a45a14fce20b9e4d6c6f571dfb0d/tests/fixtures/general--x.com-article-2026-02-13.html",
+    "source": "Independent public X snapshot of a different story. Stored locally outside Git.",
+    "file": ".local/reading-pages/general--x.com-article-2026-02-13.html",
+    "sha256": "890e59e9b751fb189aee6397eff3ac7ca9e71964881e1fe3610933471076ead2",
+    "blocks": 102,
+    "paragraphs": 89
+  },
+  "readingSites": {
+    "bbc": {
+      "url": "https://www.bbc.com/news/articles/cmd61d5d6dvxo",
+      "source": "Text blocks separated by media, article-adjacent related stories in an aside."
+    },
+    "wikipedia": {
+      "url": "https://en.wikipedia.org/wiki/Spaced_repetition",
+      "source": "Internal links, heading/edit siblings and superscript footnotes."
+    },
+    "mdn": {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map",
+      "source": "Inline code within links, syntax example and prose after the example."
+    },
+    "python": {
+      "url": "https://discuss.python.org/t/confused-about-input-inside-of-a-function/110461",
+      "source": "WW-FORUM-001. Compare the static Discourse post with the interactive layout containing clipped h2.sr-only headings."
+    },
+    "hackerNews": {
+      "url": "https://news.ycombinator.com/item?id=8863",
+      "secondUrl": "https://news.ycombinator.com/item?id=1",
+      "source": "WW-FORUM-002. The first run of prose in .commtext is outside the following paragraphs. Include single-line replies."
+    },
+    "stackOverflow": {
+      "url": "https://stackoverflow.com/questions/231767/what-does-the-yield-keyword-do-in-python",
+      "source": "Question and answers in .s-prose.js-post-body with inline code and preformatted examples."
+    },
+    "discourseMeta": {
+      "url": "https://meta.discourse.org/t/understanding-discourse-for-new-users/96331",
+      "source": "Public Discourse crawler-post layout with multiple posts, links and lists."
+    },
+    "ubuntuusers": {
+      "url": "https://forum.ubuntuusers.de/topic/flatpak-oder-snap/",
+      "source": "German forum with td.post, div.text, quoted replies and commands."
+    },
+    "bayern": {
+      "url": "https://fcbayern.com/de/news/2026/12/diese-serie-macht-mut-fuer-den-gelungen-jahresabschluss-gegen-werder",
+      "secondUrl": "https://fcbayern.com/de/news/2026/12/start-der-7-fc-bayern-world-squad-staffel",
+      "source": "News title under main and separate content-block-markdown wrappers. The article element is a teaser."
+    },
+    "bild": {
+      "url": "https://www.bild.de/sport/fussball/fc-bayern-unbekannter-trainer-schlaegt-vincent-kompany-bei-wahl-6b2129e7f68742fe093f02b8",
+      "secondUrl": "https://www.bild.de/sport/fussball/fc-bayern-rummenigge-schuhbeck-und-co-verabschieden-hoeness-sekretaerin-80-6b212ba104944194581bde2e",
+      "source": "Document title, photo captions, author metadata, embedded player and editorial body. Public articles only."
+    },
+    "zdfheute": {
+      "url": "https://www.zdfheute.de/sport/fussball-bundesliga/bundesliga-fc-bayern-muenchen-hoffenheim-pleite-krise-100.html",
+      "secondUrl": "https://www.zdfheute.de/politik/deutschland/gesundheitssystem-krankenkassen-finanz-kommission-linnemann-100.html",
+      "source": "Lead followed by text-module, player, pull quote and highlight teasers outside the story."
+    },
+    "zdf": {
+      "url": "https://www.zdf.de/reportagen/nostalgie--macht-der-hype-uns-gluecklich-movie-100",
+      "source": "Show page with title, short description and direct DIV paragraphs in the Details tab. No video transcript."
+    },
+    "instagram": {
+      "url": "https://www.instagram.com/fcbayern/p/Dg7z0_wBHWz/",
+      "secondUrl": "https://www.instagram.com/fcbayern/p/Dg-YqWTBGIo/",
+      "source": "Public desktop post with author and timestamp, caption span, separate comments and cookie overlay. Anonymous view."
+    }
+  }
+}

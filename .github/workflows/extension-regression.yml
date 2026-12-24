@@ -1,0 +1,166 @@
+name: Extension regression
+
+on:
+  pull_request:
+    paths: &extension_paths
+      - "extension/**"
+      - "src/**"
+      - "tests/**"
+      - "package*.json"
+      - ".npmrc"
+      - "tsconfig*.json"
+      - "vitest*.mts"
+      - ".github/workflows/extension-regression.yml"
+      - "docs/wordweave-gmail.n8n.json"
+  push:
+    branches-ignore: [daily-content]
+    paths: *extension_paths
+  workflow_dispatch:
+    inputs:
+      test_email:
+        description: "Send one test email on the default branch even if all checks pass"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-regression-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      metrics: ${{ steps.metrics.outputs.data }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium for the pinned Playwright version
+        run: npx playwright install --with-deps chromium
+      - name: Run offline extension checks
+        run: |
+          export CHROMIUM_PATH="$(node -p "require('@playwright/test').chromium.executablePath()")"
+          npm run test:extension:check
+      - name: Show test results
+        if: always()
+        run: |
+          if [ -f test-results/extension-check/summary.md ]; then
+            cat test-results/extension-check/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Extension checks did not start. Check the setup logs." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f test-results/translation-eval/report.md ]; then
+            cat test-results/translation-eval/report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      # Only the offline summaries are shared. Do not upload screenshots,
+      # provider captures, page snapshots or the full test-results directory.
+      - name: Keep the offline regression summaries
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-offline-${{ github.run_attempt }}
+          path: |
+            test-results/extension-check/summary.md
+            test-results/translation-eval/summary.json
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Collect offline metrics even if a later check failed
+        id: metrics
+        if: ${{ !cancelled() }}
+        run: |
+          file=test-results/translation-eval/summary.json
+          if [[ -s "$file" && $(stat -c %s "$file") -le 32768 ]]; then
+            data=$(jq -cs 'if length == 1 then .[0] else null end' "$file" 2>/dev/null || echo null)
+            echo "data=$data" >> "$GITHUB_OUTPUT"
+          fi
+
+  notify:
+    name: Optional n8n notification
+    needs: offline
+    if: >-
+      ${{ !cancelled() &&
+          (needs.offline.result == 'success' || needs.offline.result == 'failure') &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # No checkout or npm install in this job. Only this step sees the webhook secrets.
+      - name: Send the test conclusion and allowlisted L1 metrics
+        env:
+          HOOK_URL: ${{ secrets.WORDWEAVE_N8N_URL }}
+          HOOK_TOKEN: ${{ secrets.WORDWEAVE_N8N_TOKEN }}
+          CONCLUSION: ${{ needs.offline.result }}
+          METRICS: ${{ needs.offline.outputs.metrics }}
+          TEST_EMAIL: ${{ github.event_name == 'workflow_dispatch' && inputs.test_email }}
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          const env = process.env;
+          function report(message, warn = false) {
+            if (warn) console.log('::warning::' + message);
+            appendFileSync(env.GITHUB_STEP_SUMMARY, 'Wordweave · ' + message + '\n');
+          }
+          const test = env.TEST_EMAIL === 'true';
+          if (!env.HOOK_URL || !env.HOOK_TOKEN) {
+            report('n8n 未配置完整，未发送。', test || !!env.HOOK_URL || !!env.HOOK_TOKEN);
+            process.exit(0);
+          }
+          // Project only public fixture fields. Never forward a report, URL, text or error string.
+          function metrics(raw) {
+            try {
+              const {schema, kind, suite, version, retention, passed, groups} = JSON.parse(raw);
+              if (schema !== 1 || kind !== 'fixture' || retention !== 'medium' ||
+                  typeof suite !== 'string' || !/^[a-f0-9]{16}$/.test(suite) ||
+                  typeof version !== 'string' || !/^\d+(\.\d+){2,3}$/.test(version) ||
+                  typeof passed !== 'boolean' || !Array.isArray(groups) || groups.length !== 9) return null;
+              const ids = a => Array.isArray(a) && a.every(id => typeof id === 'string' && /^[A-Z]\d+$/.test(id));
+              const safe = [];
+              for (const {provider,direction,total,targets,hits,missed,failed,requestError} of groups) {
+                if (!['google','openai','deepseek'].includes(provider) ||
+                    !['英译中','德译中','德译英'].includes(direction) ||
+                    ![total,targets,hits].every(Number.isSafeInteger) ||
+                    !ids(missed) || !ids(failed) || typeof requestError !== 'boolean') return null;
+                safe.push({provider,direction,total,targets,hits,missed,failed,requestError});
+              }
+              return {schema,kind,suite,version,retention,passed,groups:safe};
+            } catch { return null; }
+          }
+          try {
+            const url = new URL(env.HOOK_URL);
+            if (url.protocol !== 'https:' || url.username || url.password ||
+                url.pathname.includes('/webhook-test/') || env.HOOK_TOKEN.length < 32) throw Error();
+            const response = await fetch(url, {
+              method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25000),
+              headers: {'Content-Type':'application/json','X-Wordweave-Token':env.HOOK_TOKEN},
+              body: JSON.stringify({
+                repository: env.GITHUB_REPOSITORY, runId: env.GITHUB_RUN_ID,
+                attempt: env.GITHUB_RUN_ATTEMPT, result: env.CONCLUSION,
+                test, current: metrics(env.METRICS),
+              }),
+            });
+            if (!response.ok) throw Error();
+            const {status} = await response.json();
+            const messages = new Map([
+              ['sent','Gmail 已接受发送请求。'], ['quiet','没有新增问题，未发邮件。'],
+              ['duplicate','此批次已通知，跳过重复请求。'],
+              ['baseline','题库或分组已改变，请核对基线。'],
+            ]);
+            if (!messages.has(status)) throw Error();
+            report(messages.get(status), status === 'baseline');
+          } catch {
+            report('通知未确认。请检查 n8n 发布状态、Production URL、Header Auth 和 Gmail 授权。', true);
+          }
+          JS

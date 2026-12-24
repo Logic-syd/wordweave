@@ -1,119 +1,125 @@
 # 语境翻译插件 · Wordweave Translation Extension
 
-[简体中文](#简体中文) | [English](#english)
+[简体中文](#简体中文) · [English](#english) · [开发与验证 / Development](#development)
 
 ## 简体中文
 
-「语境 · Wordweave」的浏览器翻译工具，与[阅读器](../README.md#简体中文)、[听说工作台](../workbench/README.md#简体中文)同仓库维护，独立运行。插件使用免费翻译或使用者自己的 AI Key，不读取网站／工作台的服务端 `LLM_*` 配置，也不共享其学习记录。
+**2.0.0 是本地更新候选版，尚未提交审核。** 已发布版本以 [Chrome 网上应用店](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll) 为准。
 
-当前聚焦英文网页翻译：点小精灵 →「翻译本页」或「翻译选中段落」。完成的段落立即显示，未完成的段落保留原文；随时恢复原文。无需账号或邀请码。
+语境把网页译成学习版，在译文中保留部分原文词组。支持**英译中、德译中和德译英**。插件独立运行，无需登录[阅读器](../README.md#简体中文)或启动[听说工作台](../workbench/README.md#简体中文)。
 
-**当前源码为 0.3.0，正在开发、暂不上架。本轮没有生成新 ZIP。现有 0.2.1 安装包不包含以下改动。**
+### 翻译与阅读
 
-- 默认免费：Google 普通翻译；使用本地规则匹配英文表达，不为短语释义额外请求网络。匹配不上时保留普通译文。
-- AI 可选：选择 GPT / OpenAI、Claude / Anthropic、Grok / xAI、DeepSeek 或自定义 OpenAI 兼容接口，再填自己的 Key。Claude 使用原生 Messages 接口。按组显示已验证的译文，优先处理较小的首组；自动选择的模型短期缓存，不硬编码模型名称。
-- Key 仅保留在当前浏览器会话，重启浏览器或重新加载插件后需要重新填写。不会上传到语境服务器，但翻译时会连同正文发送给你选择的模型服务。保存前显示接收域名，切换服务或修改地址会清空待填的 Key，可随时「清除 Key」。
-- 词卡只提供释义、原句、必要的表达说明与英语发音。没有文章库、收藏或学习打卡流程；德语学习仍在网页版。
-- 英文保留量：少／中／多。释义：全部／首次／点击。
-- 相同正文、设置和服务配置复用本机缓存。缓存最多 20 条、3 MiB，超限自动淘汰旧结果，无需手动管理文章。旧版本的文章与收藏数据另行保留，清除新缓存不会删除旧数据。
+1. 打开有英文或德文正文的网页，点工具栏的语境图标。选择原文和译文语言。德语网页选「Deutsch」，再选「简体中文」或「English」。
+2. 点「翻译本页」，或先在网页选中文字，再点「翻译选中段落」。普通网页和 X 长文从当前阅读位置开始，滚动时继续发送附近待译段落。点「翻译剩余全文」可处理其余部分。
+3. 点保留的原文表达查看释义、原句和发音。少、中、多三档以每 35、20、12 个原文词保留一个表达为目标。找不到可靠对应时，整段可能只显示译文。释义可设为首次、始终或点击时显示。
+4. 点「恢复原文」暂停后续批次。「显示翻译」重现已有结果。「继续随读随译」才恢复按阅读位置翻译。部分失败时，保留已完成的段落，按面板提示补译或重新保存。
 
-### 开发版试用
+点调色盘选择樱花粉、雾蓝、松叶绿或石墨灰，显示模式可跟随系统、浅色或深色。外观保存在本机，切换时不重新翻译。
 
-需要 Node.js 22.12+ 和 npm，无需 PostgreSQL 或运行中的网页版。以下命令均在仓库根目录执行。
+### 本机生词本与备份
 
-```bash
-npm ci
-npm run extension:dev
-```
+点词卡上的「加入生词本」保存，点「已加入」移除。打开「生词本」可按语言筛选、搜索和查看原句。容量为 4 MiB，满后需手动移除词条。清除翻译缓存不会删除生词。
 
-Chrome 打开 `chrome://extensions` → 开发者模式 → 加载已解压的扩展程序 → 选择 `extension/dist/`；Edge 使用 `edge://extensions`。修改代码后重新运行开发构建、点击「重新加载」并刷新原网页。
+**卸载或换设备前先导出 JSON。** 卸载会删除本机生词。备份包含原句，可能涉及隐私。导入前可预览，确认后仅添加缺少的词义，旧备份可能恢复已删除的词。[网页单词库](https://weavie.netlify.app/vocabulary)单独存储，打开链接不会传送生词或 Key。本版未开放网页配对或云同步。
 
-`extension:dev` 只生成可加载的开发目录，不生成安装 ZIP 或商店素材。不要用旧 ZIP 测试本轮功能。
+### 使用自己的 Key
 
-需要 AI 时，打开插件设置 →「AI 翻译」→ 选择服务商、填写 Key → 保存。官方地址自动填写，模型可留空；「测试连接」查询模型列表，不发送文章。聊天会员通常不包含 API 额度。从旧版升级时，原来长期保存的 Key 会迁入本次浏览器会话并从长期存储中移除。
+默认免费翻译将待译文字发给 Google。若使用 AI，在「翻译服务」选 OpenAI、Claude、Grok、DeepSeek 或自定义接口。核对接收域名，填入对应的 API Key，点「知晓并保存 AI 设置」。Chrome 请求授权时再次核对域名。
 
-### 验证
-
-先完成开发构建，再在仓库根目录运行：
-
-```bash
-npm run typecheck
-npm run lint
-npx vitest run tests/extension-translation.test.ts tests/extension-worker.test.ts tests/extension.test.ts
-npm run test:extension:dom
-npm run test:extension:ui
-npm run test:extension -- --content-harness
-```
-
-自动化使用受控的 Chrome API 和翻译服务替身；真实内容脚本在 Chromium 中运行。覆盖四家服务商的请求协议与响应解析、服务切换、会话凭据及旧 Key 迁移、逐段显示、恢复原文、代码保护、缓存去重、自动淘汰、密钥隔离与失败重试。测试中的毫秒数来自本地模拟服务，不能代表 Google 或 AI 的真实速度。当前环境尚不能验证原生 MV3 安装、权限弹窗与浏览器后台休眠；四家 AI 的实际账号连通性也需要使用对应 Key 在个人 Chrome 实测。
+- **所选接口会直接接收正文和 Key，包括自定义接口。** 请只翻译有权发送的内容。语境服务器不接收正文或 Key。保存设置不调用模型。「测试连接」仅查询模型列表，模型留空时首次翻译也会查询。
+- Key 仅保存在 `chrome.storage.session`，保存后不回显。浏览器重启、插件禁用、重载或更新后需补填。会话存储并非加密密码库。
+- AI 服务商按账户计费，聊天订阅不保证包含 API 额度。长文分批处理，格式错误且无法本机修复时，每个出错批次最多自动重试一次。重试可能另行收费，已发出的请求无法撤回。失败时不会自动切换服务。
+- 网页悬浮按钮默认关闭。开启时需要所有 HTTPS 网页权限，显示按钮不会发送正文。关闭后可在 Chrome 扩展设置另行撤销权限。
 
 ### 边界
 
-- 只处理英文网页，界面中文。普通正文、标题、列表内的段落和代码保护已支持；PDF、浏览器内部页面、iframe、Shadow DOM 和复杂交互应用不在本版范围。
-- 单次最多 80 段、20,000 字符，超限明确提示选取一节，不静默截断。同时最多两篇翻译任务，服务请求有限并发。
-- 免费服务使用 Google 公开网页接口，网络、限流或接口变化可能导致失败，不承诺持续可用。
-- AI 使用个人 Key，没有每日调用配额；单次长度限制、超时与有限重试用于保持响应和稳定性。失败不会自动切换服务，后台中断后需主动重试。
-- 正文只在主动翻译时发给所选服务，Key 不交给网页或语境网站。会话存储不是加密密码库，也不能保证受损设备上的安全。完整说明见插件里的「隐私说明」或[公开隐私说明](PRIVACY.md)。
+先展开原文并等正文加载完成。遇到超长内容，按提示分节翻译。普通网页每批最多 80 段、20,000 字符，选区和普通 X 帖子限一批。X 长文每次最多 240 段、60,000 字符。代码和链接目标在本机保护，链接文字随上下文翻译。
 
-[发布准备记录](../docs/extension-release.md) 单独保留，等内测完成后再处理。个人网页版与数据库配置见 [项目说明](../README.md#简体中文)。
+网页改版或登录限制可能影响识别。PDF、图片文字、视频字幕、画布单元格、输入框和浏览器内部页面不在支持范围内。机器翻译和词卡释义可能出错，重要内容请核对原文。
 
-[English](#english)
-
----
+[隐私说明](PRIVACY.md) · [使用须知](USAGE.md) · [主流程回归用例](../docs/extension-core-regression.md) · [报告问题](https://github.com/Logic-syd/wordweave/issues)（请勿提交 Key 或私密正文）
 
 ## English
 
-The browser translation tool in **语境 · Wordweave**, maintained in the same repository as the [reader](../README.md#english) and [listening & speaking workbench](../workbench/README.md#english). It runs independently, using free translation or the user's own AI key. It does not read the server-side `LLM_*` configuration or share learning records with the other tools.
+**2.0.0 is a local release candidate awaiting submission.** See the [Chrome Web Store listing](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll) for the published version.
 
-The extension focuses on translating English webpages into Chinese while retaining useful English expressions. Click the sprite, then **Translate page** (`翻译本页`) or **Translate selected paragraphs** (`翻译选中段落`). Completed paragraphs appear immediately; pending paragraphs stay in their original form. You can restore the original page at any time. No account or invitation code is required.
+Wordweave keeps selected source expressions in translated pages. It supports **English to Simplified Chinese and German to Simplified Chinese or English**. The extension runs independently of the [reader](../README.md#english) and [listening workbench](../workbench/README.md#english). The interface is in Chinese.
 
-**The current source version is 0.3.0. Development and testing are in progress; store submission is paused. No new ZIP has been produced for these changes. The previous 0.2.1 package does not include the features described below.**
+### Reading a page
 
-- **Free by default:** Google provides ordinary translation. Local rules match English expressions to the translated text without extra network requests for phrase meanings. Unmatched text remains a normal Chinese translation.
-- **Optional AI:** Choose GPT / OpenAI, Claude / Anthropic, Grok / xAI, DeepSeek, or a custom OpenAI-compatible endpoint, then enter your key. Claude uses its native Messages API. Validated chunks appear progressively, with a smaller first chunk prioritized. Automatically selected models are briefly cached; no model name is hard-coded.
-- **Session-only keys:** Re-enter your key after restarting the browser or reloading the extension. Keys are never uploaded to Wordweave servers; translation sends them and the content directly to your chosen provider. The destination is visible before saving. Changing the provider or address clears the key input, and **Clear key** is always available for a saved key.
-- **Word cards:** Contextual meanings, original sentences, explanations when needed, and English pronunciation. There is no article library, favorites management, or learning-status workflow. German learning remains in the web app.
-- **Reading preferences:** Low/medium/high English retention, plus glosses shown always, on first occurrence, or on click.
-- **Local cache:** The same source, settings, and provider configuration reuse a result. Up to 20 entries or 3 MiB are cached, with older results evicted automatically. There is no article-management task for the user. Older versions' article and favorite data is preserved separately; clearing the new cache does not delete that legacy data.
+1. Open a page with visible English or German text. Click the toolbar icon and choose the source and target languages. For German, select **Deutsch**, then **简体中文** or **English**.
+2. Choose **翻译本页** to translate the page or select text first and choose **翻译选中段落**. On regular pages and long X articles, scrolling sends nearby untranslated paragraphs to the selected service. Choose **翻译剩余全文** to translate the rest.
+3. Click a source expression for its meaning, original sentence and pronunciation. Low, medium and high density aim for one expression per 35, 20 and 12 source words respectively. Paragraphs without a reliable match can appear fully translated.
+4. Choose **恢复原文** to pause and restore the page. **显示翻译** shows existing results. **继续随读随译** resumes translation as you scroll. If a batch fails, follow the panel prompt to retry or save again.
 
-### Try the development version
+Use the palette to choose pink, blue, green or gray and a system, light or dark display mode. Changing themes keeps the current translation.
 
-You need Node.js 22.12+ and npm. The extension does not require PostgreSQL or a running web app. Run these commands from the repository root:
+### Local vocabulary notebook and backups
 
-```bash
+Use **加入生词本** on a card to save it and **已加入** to remove it. Open **生词本** to search and filter by language. The notebook has a 4 MiB limit. Remove entries manually to free up space. Clearing the translation cache leaves saved words intact.
+
+**Export JSON before uninstalling or switching devices.** Uninstalling removes local entries. Backups can contain private sentences. Review the import preview before confirming. Imports add missing meanings and can restore previously deleted entries. [Web vocabulary](https://weavie.netlify.app/vocabulary) stores a separate collection. Pairing and cloud sync are disabled in this release.
+
+### Translation services and permissions
+
+Free mode sends text to Google. For AI translation, select OpenAI, Claude, Grok, DeepSeek or a custom endpoint in **翻译服务**. Verify the destination before entering a key, saving with **知晓并保存 AI 设置** and approving Chrome's host permission.
+
+- **The selected endpoint receives the text and API key directly.** This includes custom endpoints. Wordweave servers receive neither. Only send text you have permission to share. Saving makes no model call. Testing the connection only lists models. The first translation also queries this list if you leave the model blank.
+- The extension keeps the key in `chrome.storage.session` without displaying it again. Re-enter it after restarting Chrome or disabling, updating or reloading the extension. Session storage offers no encrypted vault protection.
+- Providers may bill each batch and retry. A chat subscription may exclude API access. Each batch with an unrecoverable format error can retry once automatically. Sent requests cannot be recalled. Failures never switch providers automatically.
+- The optional floating button requires access to all HTTPS sites. Displaying it sends no page content. You can revoke the permission separately in Chrome's extension settings.
+
+### Scope and limits
+
+Expand the original text first. Each batch handles up to 80 blocks and 20,000 characters. Selections and ordinary X posts must fit in one batch. Long X articles have a limit of 240 blocks and 60,000 characters per run. Code and link destinations stay protected locally. Link text is translated in context.
+
+Site changes and sign-in restrictions can affect extraction. PDFs, image text, subtitles, canvas cells, form fields and browser-internal pages are out of scope. Check important translations and definitions against the original.
+
+[Privacy](PRIVACY.md#english) · [Usage and fees](USAGE.md#english) · [Report an issue](https://github.com/Logic-syd/wordweave/issues) without credentials or private text.
+
+## Development
+
+### 开发版试用
+
+使用 Node.js 24 和 npm，在仓库根目录执行。插件无需网站服务或数据库。
+
+Use Node.js 24 and npm from the repository root. No web server or database is required.
+
+```sh
 npm ci
 npm run extension:dev
 ```
 
-In Chrome, open `chrome://extensions` → enable **Developer mode** → choose **Load unpacked** → select `extension/dist/`. In Edge, use `edge://extensions`. After changing code, rebuild, click **Reload**, and refresh the original webpage.
+在 `chrome://extensions` 开启开发者模式，加载已解压的 `extension/dist/`。改动后重新构建、重载插件并刷新网页。更新开发版请沿用原目录，避免生成独立的扩展 ID。
 
-`extension:dev` creates only a loadable development directory, not an installation ZIP or store materials. Do not use the previous ZIP to test these changes.
+In `chrome://extensions`, enable Developer mode and load `extension/dist/` as an unpacked extension. Rebuild, reload the extension and refresh the page after changes. Keep the same directory to preserve the development extension ID.
 
-For AI, open extension settings → **AI translation** (`AI 翻译`) → select a provider and enter your key → save. Official endpoints are filled automatically; the model name can be left blank. **Test connection** (`测试连接`) queries the model list without sending an article. A chat subscription generally does not include API credits. Upgrading migrates an older, persistently saved key into the current browser session and removes its persistent copy.
+### 验证
 
-### Verification
+首次运行浏览器检查前执行 `npx playwright install chromium`。可通过 `CHROMIUM_PATH` 指定本机 Chromium。
 
-After the development build, run these commands from the repository root:
+Before the first browser check, run `npx playwright install chromium`. Set `CHROMIUM_PATH` to use an existing installation.
 
-```bash
-npm run typecheck
-npm run lint
-npx vitest run tests/extension-translation.test.ts tests/extension-worker.test.ts tests/extension.test.ts
-npm run test:extension:dom
-npm run test:extension:ui
-npm run test:extension -- --content-harness
-```
+| Command | 用途 | Purpose |
+| --- | --- | --- |
+| `npm run test:extension:unit` | 插件单元测试 | Extension unit tests |
+| `npm run test:extension:check` | 类型、翻译、页面、弹窗及构建产物离线回归 | Offline regression including types, translation, pages, UI and built files |
+| `npm run test:extension:forums -- --strict` | 严格复测论坛缺陷 | Strict forum regression |
+| `npm run eval:l1` / `npm run eval:l2` | 离线回放与盲评演练 | Offline evaluation and blind review practice |
+| `npm run extension:release` | 回归后生成安装包、商店素材和校验记录 | Run checks and generate the candidate, listing assets and checksums |
 
-Automated tests use controlled Chrome API and translation-service substitutes, with the actual content scripts running in Chromium. They cover all four providers' request and response formats, provider switching, session credentials and key migration, progressive rendering, restoring the original page, code protection, request deduplication, cache eviction, credential isolation, and explicit retries. Timings come from local mock services and do not measure real Google or AI latency. Native MV3 installation, permission dialogs, background-worker suspension, and real AI accounts still need testing in a personal Chrome installation with the corresponding keys.
+[CI](../.github/workflows/extension-regression.yml) 使用本地模拟服务。完整回归报告在 `test-results/extension-check/summary.md`。本机备齐[三份存档](tests/fixtures/reading-pages.json)后，可为 `test:extension:check` 或 `extension:release` 加上 `-- --require-snapshots`。原生安装、权限弹窗、升级和真实服务要单独验证。
 
-### Scope and limits
+CI uses mocked services. See `test-results/extension-check/summary.md` for the local report. Append `-- --require-snapshots` to the check or release command to require all three local archives. Test native installation, permission prompts, upgrades and live providers separately.
 
-- English webpages only; the interface is in Chinese. Ordinary prose, headings, paragraphs within lists, and code protection are supported. PDFs, browser-internal pages, iframes, Shadow DOM, and complex interactive applications are outside the current scope.
-- Each request supports up to 80 paragraphs and 20,000 characters. Larger inputs prompt you to select a shorter section instead of silently truncating it. At most two translation jobs run at once, with bounded provider-request concurrency.
-- Free mode uses Google's public webpage translation endpoint. Network restrictions, rate limits, or service changes can make it unavailable; continued availability is not guaranteed.
-- AI uses your own key and has no daily-call quota. Input limits, timeouts, and bounded retries keep the extension responsive. Failures never switch providers automatically; an interrupted background task requires an explicit retry.
-- Text is sent only when you initiate translation, and only to the selected service. Your key is not given to the webpage or the Wordweave website. Session storage is not an encrypted vault and cannot ensure safety on a compromised device. Read **Privacy** (`隐私说明`) inside the extension or the [public privacy notice](PRIVACY.md) for details.
+### 发布 / Release
 
-[Release preparation](../docs/extension-release.md) (Chinese) is kept separately until testing is complete. See the [project README](../README.md#english) for the personal web app and database setup.
+运行发布命令后，检查 `extension/release/v2.0.0/`。先公开隐私说明和使用须知，再向原商店条目上传 `wordweave-chrome-2.0.0.zip`。构建不会自动提交审核。
 
-[简体中文](#简体中文)
+Review `extension/release/v2.0.0/` after packaging. Publish both notices and upload only `wordweave-chrome-2.0.0.zip` to the existing store item. The build never submits for review.
+
+- [发布说明 / Release guide](../docs/extension-release.md) · [商店提交 / Store submission](store/chrome/submission.md)
+- [回归流程 / Regression](../docs/extension-regression-workflow.md) · [翻译评测 / Evaluation](../docs/extension-translation-evaluation.md) · [论坛用例 / Forums](../docs/extension-prelaunch-bugs.md)
+- [学习译文 / Shared draft](../src/lib/learning-draft.ts) · [本地词典 / Dictionary](data/README.md) · [德语规则 / German rules](src/german-draft.ts) · [德语设计 / German design](../docs/extension-german.md)
+- [外观 / Themes](../docs/extension-appearance.md) · [生词本 / Notebook](../docs/extension-notebook.md)

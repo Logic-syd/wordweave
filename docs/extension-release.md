@@ -1,24 +1,38 @@
-# 语境插件：先完善，再打包
+# 语境插件发布指南
 
-当前开发源码为 0.3.0：免费翻译默认开启，AI 可选使用 GPT、Claude、Grok、DeepSeek 或自定义兼容接口，Key 仅保留于浏览器会话。不要上传此前的 0.2.1 候选包；它不包含当前开发改动。按当前要求，本轮只改代码，没有重新生成 ZIP 或商店素材，也没有提交商店。
+## 2.0.0 发布候选
 
-开发版入口：`npm run extension:dev`，Chrome 加载 `extension/dist/`。当前功能和验证范围见 [插件说明](../extension/README.md)。
+`release/extension-2.0.0` 基于 [1.4.16 整合提交](https://github.com/Logic-syd/wordweave/commit/6234f19)。[PR #10](https://github.com/Logic-syd/wordweave/pull/10) 跟踪整合分支进入 `main` 的进度。核对提交时以[插件清单](../extension/manifest.json)为准，分支名、网页应用版本和 Chrome 商店当前版本可能不同。
 
-下一次明确发布时，再依次完成：
+这一版支持英译中、德译中和德译英，提供四款免费主题、随读随译、自带 Key、本机生词本和 JSON 备份。网页配对未开放。商店审核状态以开发者后台为准。
 
-1. 在个人 Chrome 测试真实免费翻译与 AI、恢复原文、权限弹窗和后台休眠。
-2. 核对 manifest 版本、离线和[公开隐私说明](../extension/PRIVACY.md)与最终源码一致；公开链接需要无需登录即可访问。旧网站隐私页和旧商店素材不适用于当前开发版。
-3. 更新商店截图及文案，移除旧的文章库／收藏说明。`extension/store/chrome/submission.md` 暂存的是上一版提交参考。
-4. `npm run extension:release` 生成并检查新安装包，然后在 Chrome 开发者后台填表提交。
+## 构建前
 
-开发构建不生成 ZIP；`extension:build` / `extension:release` 是显式打包命令。网站的 `npm run build` / `npm run build:web` 只构建网站，不打包插件。
+- 从同一个提交取得插件、共享翻译库和测试。版本号改动时同步检查 [listing.json](../extension/store/chrome/listing.json)、[隐私说明](../extension/PRIVACY.md)、[使用须知](../extension/USAGE.md)、[插件内页面](../extension/static/)和[提交指南](../extension/store/chrome/submission.md)。
+- 首次准备 Node.js 24、锁定依赖和 Chromium，按[回归流程](extension-regression-workflow.md#运行顺序)配置。共享翻译或 Markdown 有修改时，另做网站导入与每日阅读的相关验证，参见[项目说明](../README.md#验证)。
+- 选用下列一条命令。准备送审时直接运行最后一条即可，它会执行离线回归、构建、刷新素材、打包和校验。
 
-插件无需邀请码，自带 AI Key，不使用网页版 Key。网页版继续保留个人文章库与学习功能；插件仅提供翻译和本机缓存。
+| 目的 | 在仓库根目录执行 | 输出 |
+| --- | --- | --- |
+| 开发调试 | `npm run extension:dev` | `extension/dist/`，加载已解压扩展 |
+| 用现有素材打包 | `npm run extension:build` | `public/downloads/` 中的插件包和资料包。若截图来源与构建不符，会拒绝生成资料包 |
+| 生成送审候选 | `npm run extension:release` | `extension/release/v<版本>/` 下的两个 ZIP、`SHA256SUMS.txt` 和 `checks.json` |
 
-## 2026-11-20 开发验证
+有三份本地网页存档时可在发布命令后追加 `-- --require-snapshots`。失败后请检查当次日志，旧 ZIP 可能仍在磁盘上。命令不会上传商店。
 
-- `npm run typecheck`、`npm run lint`、`npm run extension:dev` 通过。只生成开发目录，没有生成 ZIP 或商店素材。
-- 扩展相关 46 项单元测试、12 项 DOM 浏览器检查、12 项设置／安装页检查、9 项本地流程检查通过。Chrome API 和 AI 服务使用明确的测试替身，内容脚本使用实际编译结果。
-- 覆盖四家服务商的协议、非法响应与拒绝处理、会话 Key 迁移／清除／存储失败、服务切换清空旧 Key、重复提交、缓存和代码保护。手机设置页和词卡没有横向溢出，打开／关闭词卡保持阅读位置。
-- 当前云浏览器的管理策略禁止安装扩展，原生 MV3 安装、权限弹窗、真正的浏览器重启及后台休眠需在个人 Chrome 实测。没有使用真实 AI Key，四家服务商的账号连通性尚未验证。
-- 使用一条公开的 React 示例句探测免费 Google 接口，当前云网络收到 HTTP 302，转向 `www.google.com`。插件按现有规则拒绝跟随重定向，因此这次真实免费翻译未成功；仍需在个人 Chrome 复测，不能用模拟测试代替真实可用性结论。
+## 发布包的来源
+
+- 安装包从 [build.mjs](../extension/scripts/build.mjs) 生成的 `extension/dist/` 打包。[release.mjs](../extension/scripts/release.mjs) 核对文件白名单、权限、脚本来源、版本、配对隔离和敏感信息。
+- [商店资料包](../extension/scripts/store-kit.mjs) 包含同一份安装包、图片、公告和提交说明。`npm run extension:assets` 刷新图片及来源校验记录。[store-guide.mjs](../extension/scripts/store-guide.mjs) 在打包时从 `listing.json` 生成 `START-HERE.html`、`START-HERE.txt` 和 `listing.txt`，无需手改三份副本。
+- 发布前在版本目录执行 `shasum -a 256 -c SHA256SUMS.txt` 或 `sha256sum -c SHA256SUMS.txt`。保留提交号和包哈希以便复查。商店资料包只供发布者使用。
+
+## 提交前核对
+
+1. **真机更新。** 用单独的 Chrome 配置备份测试生词。开发者模式覆盖原目录再重新加载，保留扩展 ID。核对设置、生词、恢复原文、授权及重启，按[主流程、专项与站点用例](extension-core-regression.md)记录实测范围。
+2. **待复核项。** 分别检查[论坛正文](extension-prelaunch-bugs.md)和[嵌词及词卡](extension-term-alignment.md)。无法登录或未运行的场景单独记录。真实模型费用需要另行授权。
+3. **公开说明。** 将当前版本隐私说明和使用须知发布在公开 HTTPS 页面。未登录时验证两个页面和互相跳转的链接，在后台填写有效网址并核对数据披露。
+4. **更新原商品。** 在[开发者后台](https://chrome.google.com/webstore/devconsole)选择 [现有商品](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll)，只上传 `wordweave-chrome-2.0.0.zip`。按[商店提交指南](../extension/store/chrome/submission.md)复核版本、权限、文案和分发范围后提交。
+
+## 历史记录
+
+[整合前后的分支关系与旧版本复盘](https://github.com/Logic-syd/wordweave/blob/6234f19/docs/extension-release.md)保留在对应提交中。新的缺陷和复测结果写到关联 Issue，发布说明只维护当前可执行步骤。

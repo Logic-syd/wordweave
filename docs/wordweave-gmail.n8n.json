@@ -1,0 +1,202 @@
+{
+  "name": "Wordweave · 插件回归邮件提醒",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wordweave-extension-l1",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "e9822078-aa4e-4ec4-9a1d-c691ffa29109",
+      "name": "GitHub Actions",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "5dbd2d74-9967-4e13-9c5b-b115dfa28ae1"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Approved reference only. Replace it with a reviewed offline summary.json when the suite changes.\nconst baseline = {\"schema\":1,\"kind\":\"fixture\",\"suite\":\"015413cb675a11b5\",\"version\":\"1.4.16\",\"retention\":\"medium\",\"passed\":true,\"groups\":[{\"provider\":\"openai\",\"direction\":\"英译中\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"openai\",\"direction\":\"德译中\",\"total\":6,\"targets\":4,\"hits\":4,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"openai\",\"direction\":\"德译英\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"deepseek\",\"direction\":\"英译中\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"deepseek\",\"direction\":\"德译中\",\"total\":6,\"targets\":4,\"hits\":4,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"deepseek\",\"direction\":\"德译英\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"google\",\"direction\":\"英译中\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"google\",\"direction\":\"德译中\",\"total\":6,\"targets\":4,\"hits\":4,\"missed\":[],\"failed\":[],\"requestError\":false},{\"provider\":\"google\",\"direction\":\"德译英\",\"total\":6,\"targets\":5,\"hits\":5,\"missed\":[],\"failed\":[],\"requestError\":false}]};\nconst body = $input.first().json.body;\nconst repo = 'Logic-syd/wordweave';\nconst number = value => typeof value === 'string' && /^[1-9]\\d{0,19}$/.test(value);\nif (body?.repository !== repo || !number(body.runId) || !number(body.attempt) ||\n    !['success','failure'].includes(body.result) || typeof body.test !== 'boolean')\n  throw new Error('Invalid Wordweave run');\nconst eventKey = [repo,body.runId,body.attempt].join('/');\nconst skip = status => [{json:{notify:false,status}}];\nconst sent = $getWorkflowStaticData('global').sent || [];\nif (sent.includes(eventKey)) return skip('duplicate');\nconst url = 'https://github.com/'+repo+'/actions/runs/'+body.runId+'/attempts/'+body.attempt;\nfunction notify(title, lines) {\n  return [{json:{\n    notify: true, eventKey,\n    subject: (body.test ? '[测试] ' : '') + 'Wordweave · ' + title,\n    text: [...lines, '', '查看本次 GitHub Actions 运行', url].join('\\n')\n  }}];\n}\nconst current = body.current;\nconst key = (g) => g.provider + \" · \" + g.direction;\nconst count = n => Number.isSafeInteger(n) && n >= 0;\nconst ids = a => Array.isArray(a) && a.every(id => /^[A-Z][0-9]+$/.test(id)) && new Set(a).size === a.length;\nfunction valid(m) {\n  return m?.schema === 1 && m.kind === \"fixture\" &&\n    /^[a-f0-9]{16}$/.test(m.suite) && /^\\d+(\\.\\d+){2,3}$/.test(m.version) &&\n    m.retention === \"medium\" && typeof m.passed === \"boolean\" &&\n    Array.isArray(m.groups) && m.groups.length === 9 &&\n    m.groups.every(g => g && [\"openai\",\"deepseek\",\"google\"].includes(g.provider) &&\n      [\"英译中\",\"德译中\",\"德译英\"].includes(g.direction) &&\n      count(g.total) && g.total > 0 && count(g.targets) && g.targets <= g.total &&\n      count(g.hits) && ids(g.missed) && ids(g.failed) &&\n      g.hits + g.missed.length <= g.targets &&\n      g.hits + g.missed.length + g.failed.length >= g.targets &&\n      typeof g.requestError === \"boolean\") &&\n    new Set(m.groups.map(key)).size === m.groups.length;\n}\n\n\nif (!valid(current))\n  return notify(body.result === 'failure' ? '插件检查失败' : '未收到完整 L1 摘要',\n    ['请检查环境安装、类型检查和 L1 回放日志。没有可供比较的完整摘要。']);\n\nconst failures = current.groups.filter(g=>g.failed.length || g.requestError);\nif (!current.passed || failures.length)\n  return notify('L1 硬性检查失败', failures.map(g=>\n    [key(g), ...g.failed, g.requestError ? '请求次数或底稿统计异常' : ''].join(' ').trim()));\nif (body.result === 'failure')\n  return notify('插件回归失败', ['L1 已通过，请查看后续单元测试、页面测试或构建步骤。']);\n\nconst comparable = valid(baseline) && baseline.passed && baseline.suite === current.suite &&\n  baseline.retention === current.retention && current.groups.every(g =>\n    baseline.groups.some(b => key(b) === key(g) && b.total === g.total && b.targets === g.targets));\nif (!comparable)\n  return body.test ? notify('请确认 L1 对照版本', ['新题库需要重新建立基线。']) : skip('baseline');\nconst changes = [];\nfor (const g of current.groups) {\n  const b = baseline.groups.find(b => key(b) === key(g));\n  const lost = g.missed.filter(id => !b.missed.includes(id));\n  if (lost.length) changes.push(key(g)+' 新漏选 '+lost.join('、')+'（'+g.hits+'/'+g.targets+'）');\n}\nif (changes.length)\n  return notify('L1 有新增漏选', ['与 '+baseline.version+' 对比，本次 '+current.version+' 需复核以下题目。', ...changes,\n    '这些题目已通过硬性检查，建议核对词卡和指定表达。']);\nreturn body.test ? notify('邮件连接测试', ['本次插件检查通过，没有新增漏选。']) : skip('quiet');\n"
+      },
+      "id": "178182df-449c-439c-a42f-807f92b7c5ae",
+      "name": "检查结果与基线",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        245,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8e1aecc8-f464-4249-b9bd-5ee0afb9a8f1",
+              "leftValue": "={{ $json.notify }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b21a88a6-4673-4edc-b72e-74fdc3206574",
+      "name": "需要邮件提醒",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        490,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a710ba09-dae1-436d-8c68-e82688f7f537",
+      "name": "Gmail 发给自己",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        735,
+        65
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const decision = $('检查结果与基线').first().json;\nif (!decision.notify) return [{json:{status:decision.status}}];\n// Only the successful Gmail output reaches this branch.\nconst store = $getWorkflowStaticData('global');\nstore.sent = [...(store.sent || []), decision.eventKey].slice(-100);\nreturn [{json:{status:'sent'}}];"
+      },
+      "id": "4a0ba9f5-ee20-4655-893c-9c03c2c0aa78",
+      "name": "返回通知状态",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        995,
+        225
+      ]
+    },
+    {
+      "parameters": {
+        "width": 690,
+        "height": 230,
+        "color": 5,
+        "content": "## Wordweave · 首次设置\n1. Webhook 选择 Header Auth，凭据名对应的请求头填 X-Wordweave-Token，值用随机密钥。\n2. Gmail 授权发件账号，To 填自己的收件地址，再发布。\n3. GitHub Actions Secrets 配置 WORDWEAVE_N8N_URL（Production URL）及 WORDWEAVE_N8N_TOKEN（同一密钥）。\n4. 在默认分支手动运行 Extension regression，勾选 test_email 会发真实邮件。"
+      },
+      "id": "a77262f3-0ea3-4e45-aa07-5f99c44616e2",
+      "name": "首次设置",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -50,
+        -175
+      ]
+    },
+    {
+      "parameters": {
+        "width": 520,
+        "height": 175,
+        "color": 6,
+        "content": "### 发送规则\n检查失败、相对 1.4.15 新漏选、明确测试才发信。正常结果静默。题库变更时查看 Actions 的基线提示。收件地址由 Gmail 节点固定配置。"
+      },
+      "id": "9db895e5-03a7-4ffc-a0b1-648cf39da30e",
+      "name": "分流规则",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        680,
+        -200
+      ]
+    }
+  ],
+  "connections": {
+    "GitHub Actions": {
+      "main": [
+        [
+          {
+            "node": "检查结果与基线",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "检查结果与基线": {
+      "main": [
+        [
+          {
+            "node": "需要邮件提醒",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "需要邮件提醒": {
+      "main": [
+        [
+          {
+            "node": "Gmail 发给自己",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "返回通知状态",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail 发给自己": {
+      "main": [
+        [
+          {
+            "node": "返回通知状态",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "pinData": {}
+}

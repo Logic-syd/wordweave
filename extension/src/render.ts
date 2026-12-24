@@ -1,9 +1,14 @@
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import type { RootContent, PhrasingContent } from "mdast";
-import type { ArticleDetail, OccurrenceView } from "../../src/lib/types";
-import type { ExtractedBlock } from "./extract";
-import type { GlossMode } from "./protocol";
+import type { OccurrenceView } from "../../src/lib/types";
+import { DEFAULT_APPEARANCE, themeById, type ThemeId } from "./appearance";
+import {
+  POST_SELECTOR,
+  blockSnapshot,
+  type ExtractedBlock,
+} from "./extract";
+import type { ArticleDetail, GlossMode } from "./protocol";
 
 type Paragraph = NonNullable<ArticleDetail["version"]>["paragraphs"][number];
 type SavedSegment = Paragraph["segments"][number] & { occurrenceId?: string };
@@ -15,9 +20,28 @@ type DomRecord = {
   currentSnapshot: string;
   learningNode: HTMLElement;
   toggle: HTMLButtonElement;
+  postHost?: HTMLElement;
+  observer?: MutationObserver;
+  reattaching?: boolean;
 };
 const parser = unified().use(remarkParse);
-const textStyle = `:host{font:inherit;color:inherit;line-height:inherit}a{color:inherit;text-decoration:underline;text-underline-offset:.16em}code{font-family:ui-monospace,monospace;font-size:.88em;background:rgba(120,120,120,.1);padding:.08em .2em;border-radius:3px}.term{display:inline}button{all:unset;font:inherit;cursor:pointer;color:inherit;border-bottom:1px dashed #b3748a;border-radius:2px}button:hover{background:#f9e5ed}button:focus-visible{outline:2px solid #ad5677;outline-offset:3px}.gloss{color:#7d6b73;font-size:.88em;font-weight:400}button.term-toggle{display:inline-block;font:11px/1.8 system-ui,sans-serif;color:#7b6670;margin-left:8px;border:0;padding:0 4px}`;
+// Text lives on the site's background, which may be different from the UI's
+// color scheme. Mix the theme with the surrounding text instead of assuming
+// either a light or a dark page.
+const textStyle = `
+:host{font:inherit!important;color:inherit!important}
+:host([hidden]){display:none!important}
+a{color:inherit;text-decoration:underline;text-underline-offset:.16em}
+code{font-family:ui-monospace,monospace;font-size:.88em;background:color-mix(in srgb,currentColor 8%,transparent);padding:.08em .2em;border-radius:3px}
+.term{display:inline}
+button{all:unset;font:inherit;cursor:pointer;color:inherit;border-bottom:1px dashed color-mix(in srgb,var(--ww-reading-accent) 80%,currentColor);border-radius:2px}
+button:hover{background:color-mix(in srgb,var(--ww-reading-accent) 20%,transparent)}
+button:focus-visible,a:focus-visible{outline:2px solid color-mix(in srgb,currentColor 45%,var(--ww-reading-accent));outline-offset:3px}
+.gloss,button.term-toggle{color:color-mix(in srgb,currentColor 70%,var(--ww-reading-accent));opacity:.82}
+.gloss{font-size:.88em;font-weight:400}
+button.term-toggle{display:inline-block;font-size:clamp(11px,.76em,14px);line-height:1.8;font-weight:500;margin-left:8px;border:0;padding:0 4px}
+button.term-toggle:is(:hover,:focus-visible){opacity:1;color:inherit}
+`;
 
 function element<K extends keyof HTMLElementTagNameMap>(
   name: K,
@@ -124,24 +148,55 @@ function markdownFragment(
       );
   }
   parser.parse(markdown).children.forEach((node) => append(fragment, node));
+  // Terms replace Chinese spans without their surrounding English spaces.
+  // Separate actual Latin word boundaries, including across emphasis/links;
+  // leave Chinese punctuation, inline code and the term button text intact.
+  const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
+  let previous: Text | undefined;
+  let current: Node | null;
+  while ((current = walker.nextNode())) {
+    const text = current as Text;
+    if (!text.data || text.parentElement?.closest(".gloss,code")) continue;
+    const term = text.parentElement?.closest(".term");
+    const previousTerm = previous?.parentElement?.closest(".term");
+    if (
+      previous &&
+      (term || previousTerm) &&
+      term !== previousTerm &&
+      /[\p{Script=Latin}0-9]$/u.test(previous.data) &&
+      /^[\p{Script=Latin}0-9]/u.test(text.data)
+    ) {
+      const space = document.createTextNode(" ");
+      if (term) term.before(space);
+      else text.before(space);
+    }
+    previous = text;
+  }
   return fragment;
 }
 
 export class ReadingReplacement {
+  private readonly textSheet = new CSSStyleSheet();
+  private theme?: ThemeId;
+  private separator = "currentColor";
   private records: DomRecord[] = [];
   private processed = new Set<string>();
   private view: "learning" | "original" = "learning";
   private occurrences = new Map<string, OccurrenceView>();
-  private first = new Map<string, string>();
   private clicked = new Set<string>();
   private glosses: {
+    source: HTMLElement;
+    first: boolean;
     node: HTMLElement;
     occurrence: OccurrenceView;
     button: HTMLButtonElement;
   }[] = [];
   private glossMode: GlossMode;
   private route = location.href;
-  skipped = 0;
+  private skippedIds = new Set<string>();
+  get skipped() {
+    return this.skippedIds.size;
+  }
   constructor(
     private blocks: ExtractedBlock[],
     article: ArticleDetail,
@@ -152,7 +207,23 @@ export class ReadingReplacement {
     ) => void,
   ) {
     this.glossMode = glossMode;
+    this.setTheme(DEFAULT_APPEARANCE.theme);
     this.append(article);
+  }
+  setTheme(theme: ThemeId) {
+    if (this.theme === theme) return;
+    this.theme = theme;
+    const { swatch, ink } = themeById(theme);
+    const accent = `color-mix(in srgb,${swatch} 55%,${ink})`;
+    // Both shadow roots share this sheet, even in a detached translation
+    // fragment. Updating host attributes would invalidate innerHTML snapshots.
+    this.textSheet.replaceSync(
+      `:host{--ww-reading-accent:${accent}!important}${textStyle}`,
+    );
+    this.separator = `color-mix(in srgb,${accent} 85%,currentColor)`;
+    for (const { postHost } of this.records) {
+      if (postHost) postHost.style.borderLeftColor = this.separator;
+    }
   }
   append(article: ArticleDetail) {
     if (!article.version) throw new Error("学习版本尚未生成。");
@@ -166,18 +237,16 @@ export class ReadingReplacement {
       for (const block of this.blocks) {
         const paragraph = paragraphs.get(block.id);
         if (!paragraph || this.processed.has(block.id)) continue;
-        this.processed.add(block.id);
-        if (
-          !block.element.isConnected ||
-          block.element.innerHTML !== block.snapshot
-        ) {
-          this.skipped++;
+        if (!block.element.isConnected || blockSnapshot(block) !== block.snapshot) {
+          this.skippedIds.add(block.id);
           continue;
         }
+        this.processed.add(block.id);
+        this.skippedIds.delete(block.id);
         const host = element("span");
         host.dataset.wordweaveLearning = block.id;
         const shadow = host.attachShadow({ mode: "open" });
-        shadow.append(element("style", textStyle));
+        shadow.adoptedStyleSheets = [this.textSheet];
         const terms = new Map<string, () => Node>();
         const nonce = Array.from(
           crypto.getRandomValues(new Uint32Array(4)),
@@ -187,7 +256,7 @@ export class ReadingReplacement {
           .map((segment: SavedSegment, index) => {
             if (segment.type !== "term") return segment.text;
             const marker = `\uE000${nonce}_${index}\uE001`;
-            terms.set(marker, () => this.makeTerm(segment));
+            terms.set(marker, () => this.makeTerm(segment, block.element));
             return marker;
           })
           .join("");
@@ -197,10 +266,34 @@ export class ReadingReplacement {
         toggle.className = "term-toggle";
         toggle.setAttribute("aria-label", "切换本段原文与学习版");
         const original = document.createDocumentFragment();
-        while (block.element.firstChild)
-          original.append(block.element.firstChild);
+        // Keep site-owned post nodes and inline stock/annotation controls in
+        // place. A separate translation preserves their handlers and state.
+        const postHost =
+          block.presentation === "parallel" ||
+          article.parallelSourceIds?.includes(block.id) ||
+          block.element.matches(POST_SELECTOR)
+            ? element("div")
+            : undefined;
+        const parent = postHost ?? block.element;
+        if (postHost) {
+          postHost.dataset.wordweavePost = block.id;
+          postHost.dataset.wordweaveUi = "";
+          const style = getComputedStyle(block.element);
+          postHost.style.cssText = `display:block;margin:8px 0;padding:0 0 0 10px;border-left:2px solid ${this.separator};overflow-wrap:anywhere;`;
+          postHost.style.font = style.font;
+          postHost.style.color = style.color;
+          // A sibling translation needs the post's own background when its
+          // color scheme differs from the surrounding page.
+          postHost.style.backgroundColor = style.backgroundColor;
+          postHost.style.lineHeight = style.lineHeight;
+          (block.openingEnd ?? block.element).after(postHost);
+          toggle.textContent = "隐藏翻译";
+        } else {
+          while (block.element.firstChild)
+            original.append(block.element.firstChild);
+        }
         const translated = document.createDocumentFragment();
-        block.element.append(host);
+        parent.append(host);
         const record: DomRecord = {
           block,
           original,
@@ -209,14 +302,16 @@ export class ReadingReplacement {
           currentSnapshot: "",
           learningNode: host,
           toggle,
+          postHost,
         };
         // Keep the toggle outside the generated content, also when showing original.
         const toggleHost = element("span");
         const toggleShadow = toggleHost.attachShadow({ mode: "open" });
-        toggleShadow.append(element("style", textStyle), toggle);
+        toggleShadow.adoptedStyleSheets = [this.textSheet];
+        toggleShadow.append(toggle);
         toggleHost.dataset.wordweaveToggle = block.id;
-        block.element.append(toggleHost);
-        record.currentSnapshot = block.element.innerHTML;
+        parent.append(toggleHost);
+        record.currentSnapshot = blockSnapshot(block);
         toggle.addEventListener("click", () =>
           preservePosition(this.blocks, () =>
             this.swap(
@@ -226,43 +321,120 @@ export class ReadingReplacement {
           ),
         );
         this.records.push(record);
+        if (postHost) {
+          // Feed cells can be edited/reused in place. Discard the stale result,
+          // never overwrite the website's newer text, and never auto-send it.
+          const observer = new MutationObserver(() => {
+            if (!this.sourceMatches(record)) this.discardPost(record);
+          });
+          observer.observe(block.element, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributes: true,
+          });
+          record.observer = observer;
+        }
         if (this.view === "original") this.swap(record, "original");
       }
     });
-    // Chunks may arrive out of order. "First" follows document order, not network order.
-    preservePosition(this.blocks, () => {
-      this.first.clear();
-      for (const block of this.blocks) {
-        for (const { occurrence } of this.glosses) {
-          if (
-            occurrence.sourceId === block.id &&
-            !this.first.has(occurrence.vocabularyId)
-          )
-            this.first.set(occurrence.vocabularyId, occurrence.id);
-        }
+    preservePosition(this.blocks, () =>
+      ReadingReplacement.orderGlosses([this]),
+    );
+  }
+  // A reader may visit the middle first. Compare paragraph hosts because
+  // terms in separate shadow roots have no shared document order.
+  static orderGlosses(views: ReadingReplacement[]) {
+    const first = new Map<string, ReadingReplacement["glosses"][number]>();
+    for (const view of views) {
+      for (const gloss of view.glosses) {
+        const id = gloss.occurrence.vocabularyId;
+        const earlier = first.get(id);
+        if (
+          !gloss.source.isConnected ||
+          view.skippedIds.has(gloss.occurrence.sourceId)
+        )
+          continue;
+        if (
+          !earlier ||
+          gloss.source.compareDocumentPosition(earlier.source) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+        )
+          first.set(id, gloss);
       }
-      this.updateGlosses();
-    });
+    }
+    for (const view of views) {
+      for (const gloss of view.glosses)
+        gloss.first = first.get(gloss.occurrence.vocabularyId) === gloss;
+      view.updateGlosses();
+    }
+  }
+  private discardPost(record: DomRecord) {
+    record.observer?.disconnect();
+    record.postHost?.remove();
+    this.skippedIds.add(record.block.id);
+  }
+  // X can remove our sibling while keeping the exact original paragraph.
+  // Reuse only our own nodes, never a new/recycled source or a stale result.
+  reconcileXPosts() {
+    for (const record of this.records) {
+      const { postHost, block } = record;
+      if (!postHost || block.openingEnd || this.skippedIds.has(block.id)) continue;
+      if (!this.sourceMatches(record)) {
+        this.discardPost(record);
+      } else if (
+        !postHost.parentNode &&
+        postHost.contains(record.learningNode) &&
+        !block.element.nextElementSibling?.hasAttribute("data-wordweave-post")
+      ) {
+        // A site observer may be actively rejecting inserted siblings. Avoid
+        // a mutation loop that would prevent the page from painting.
+        if (record.reattaching) {
+          this.discardPost(record);
+          continue;
+        }
+        record.reattaching = true;
+        block.element.after(postHost);
+        requestAnimationFrame(() => {
+          record.reattaching = false;
+        });
+      }
+    }
   }
   get count() {
-    return this.records.length;
+    return this.records.filter((record) => this.intact(record)).length;
   }
-  private makeTerm(segment: SavedSegment) {
+  get bodyCount() {
+    return this.records.filter(
+      (record) => !record.block.heading && this.intact(record),
+    ).length;
+  }
+  get wordCount() {
+    const sources = new Set(
+      this.records
+        .filter((record) => this.intact(record))
+        .map((record) => record.block.id),
+    );
+    return [...this.occurrences.values()].filter((occurrence) =>
+      sources.has(occurrence.sourceId),
+    ).length;
+  }
+  private makeTerm(segment: SavedSegment, source: HTMLElement) {
     const occurrence = segment.occurrenceId
       ? this.occurrences.get(segment.occurrenceId)
       : undefined;
     if (!occurrence) return document.createTextNode(segment.text);
-    // Determine "first" from paragraphs actually placed on the page, not the
-    // database's occurrence order or a paragraph skipped after a SPA update.
-    if (!this.first.has(occurrence.vocabularyId))
-      this.first.set(occurrence.vocabularyId, occurrence.id);
     const wrapper = element("span");
     wrapper.className = "term";
     const button = element("button", segment.text);
     button.type = "button";
     button.dataset.occurrence = occurrence.id;
     button.setAttribute("aria-label", `查看词卡：${segment.text}`);
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      // The card can reveal saved state. Do not let a page probe it by clicking
+      // every term programmatically in our open shadow DOM.
+      if (!event.isTrusted) return;
       this.clicked.add(occurrence.id);
       this.updateGlosses();
       this.openWord(occurrence, button);
@@ -270,18 +442,42 @@ export class ReadingReplacement {
     const gloss = element("span", `（${occurrence.meaning}）`);
     gloss.className = "gloss";
     wrapper.append(button, gloss);
-    this.glosses.push({ node: gloss, occurrence, button });
+    this.glosses.push({
+      node: gloss,
+      occurrence,
+      button,
+      source,
+      first: false,
+    });
     return wrapper;
   }
-  private intact(record: DomRecord) {
+  private sourceMatches(record: DomRecord) {
     return (
       location.href === this.route &&
       record.block.element.isConnected &&
-      record.block.element.innerHTML === record.currentSnapshot
+      blockSnapshot(record.block) === record.currentSnapshot
+    );
+  }
+  private intact(record: DomRecord) {
+    return (
+      (!record.postHost ||
+        (record.postHost.isConnected &&
+          (record.block.openingEnd
+            ? record.postHost.previousSibling === record.block.openingEnd
+            : record.postHost.previousElementSibling === record.block.element) &&
+          record.postHost.contains(record.learningNode))) &&
+      this.sourceMatches(record)
     );
   }
   private swap(record: DomRecord, target: "learning" | "original") {
     if (record.showing === target || !this.intact(record)) return;
+    if (record.postHost) {
+      record.learningNode.hidden = target === "original";
+      record.showing = target;
+      record.toggle.textContent =
+        target === "original" ? "显示翻译" : "隐藏翻译";
+      return;
+    }
     const parent = record.block.element;
     const toggleHost = parent.lastChild!;
     const outgoing =
@@ -293,9 +489,8 @@ export class ReadingReplacement {
       toggleHost,
     );
     record.showing = target;
-    record.toggle.textContent =
-      target === "learning" ? "查看原文" : "查看学习版";
-    record.currentSnapshot = parent.innerHTML;
+    record.toggle.textContent = target === "learning" ? "查看原文" : "查看译文";
+    record.currentSnapshot = blockSnapshot(record.block);
   }
   setView(view: "learning" | "original") {
     this.view = view;
@@ -308,19 +503,25 @@ export class ReadingReplacement {
     preservePosition(this.blocks, () => this.updateGlosses());
   }
   private updateGlosses() {
-    for (const { node, occurrence } of this.glosses) {
-      node.hidden = !(
+    for (const { node, occurrence, first } of this.glosses) {
+      const hidden = !(
         this.glossMode === "all" ||
-        (this.glossMode === "first" &&
-          this.first.get(occurrence.vocabularyId) === occurrence.id) ||
+        (this.glossMode === "first" && first) ||
         (this.glossMode === "click" && this.clicked.has(occurrence.id))
       );
+      if (node.hidden !== hidden) node.hidden = hidden;
     }
   }
   restore() {
     let skipped = 0;
     preservePosition(this.blocks, () => {
       for (const record of this.records) {
+        if (record.postHost) {
+          if (!this.intact(record)) skipped++;
+          record.observer?.disconnect();
+          record.postHost.remove();
+          continue;
+        }
         if (!this.intact(record)) {
           skipped++;
           continue;
@@ -333,7 +534,7 @@ export class ReadingReplacement {
     this.records = [];
     this.glosses = [];
     this.processed.clear();
-    this.first.clear();
+    this.skippedIds.clear();
     return skipped;
   }
 }

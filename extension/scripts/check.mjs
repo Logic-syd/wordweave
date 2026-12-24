@@ -1,0 +1,133 @@
+/** One offline check for development, Actions and local release packaging. */
+import { chromium } from "@playwright/test";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import pages from "../tests/fixtures/reading-pages.json" with { type: "json" };
+
+process.chdir(fileURLToPath(new URL("../../", import.meta.url)));
+const flags = process.argv.slice(2);
+if (flags.some((arg) => !["--release", "--require-snapshots"].includes(arg)))
+  throw new Error("可用参数为 --release 和 --require-snapshots");
+const release = flags.includes("--release");
+const report = "test-results/extension-check/summary.md";
+const forumReport = "test-results/extension-check/forums.json";
+const snapshots = [
+  ["Addy 公开全文", pages.x.archivedText],
+  ["独立 X 长文", pages.independentX],
+  ["BetterDisplay 讨论页", pages.githubDiscussion],
+];
+const missing = snapshots.filter(([, entry]) => !existsSync(entry.file));
+const browser =
+  process.env.CHROMIUM_PATH ||
+  ["/usr/bin/chromium", chromium.executablePath()].find((file) =>
+    existsSync(file),
+  );
+const env = { ...process.env, CHROMIUM_PATH: browser };
+// A local fixture override must never replace a standard regression case.
+// Live providers have a dedicated, opt-in command outside this runner.
+for (const name of [
+  "WORDWEAVE_X_SNAPSHOT",
+  "DATABASE_URL",
+  "OPENAI_API_KEY",
+  "DEEPSEEK_API_KEY",
+  "LLM_API_KEY",
+  "DAILY_DEEPSEEK_API_KEY",
+])
+  delete env[name];
+
+const run = (script) => [process.env.npm_execpath, "run", script];
+const steps = [
+  [
+    "插件类型检查",
+    [
+      "node_modules/typescript/bin/tsc",
+      "-p",
+      "extension/tsconfig.json",
+      "--noEmit",
+    ],
+  ],
+  ["L1 翻译质量离线回放", run("eval:l1")],
+  ["翻译、词卡和后台单元测试", run("test:extension:unit")],
+  ["L2 盲评页离线检查", run("test:extension:review")],
+  [
+    "论坛词卡与实测工具的离线检查",
+    [
+      "--import",
+      "tsx",
+      "--test",
+      "extension/tests/forum-draft-quality.ts",
+      "extension/tests/live-translation.test.mjs",
+    ],
+  ],
+  ["页面提取、分批和渲染", run("test:extension:pages")],
+  ["设置与弹窗", run("test:extension:ui")],
+  ["构建插件", run("extension:dev")],
+  ["构建产物与浏览器联调", run("test:extension")],
+];
+if (release)
+  steps.push(
+    ["商店素材", run("extension:assets")],
+    ["打包已测试的文件", ["extension/scripts/package-dist.mjs"]],
+    ["检查发布包", ["extension/scripts/release.mjs"]],
+  );
+
+const lines = [
+  "## Wordweave 插件回归",
+  "",
+  "使用本地模拟响应。未访问真实翻译服务或登录后的 X。",
+  missing.length
+    ? "缺少的可选存档：" + missing.map(([name]) => name).join("、")
+    : "三份可选存档均在本地，页面测试会校验哈希。",
+  "",
+  "| 检查 | 结果 | 用时 |",
+  "| --- | --- | ---: |",
+];
+mkdirSync("test-results/extension-check", { recursive: true });
+function save() {
+  writeFileSync(report, lines.join("\n") + "\n");
+}
+function fail(message) {
+  lines.push("", "**" + message + "**");
+  save();
+  console.error(message);
+  process.exitCode = 1;
+}
+
+save();
+if (flags.includes("--require-snapshots") && missing.length) {
+  fail("要求完整存档，缺少 " + missing.map(([, item]) => item.file).join("、"));
+} else if (!browser || !existsSync(browser)) {
+  fail(
+    "未找到 Chromium。请运行 npx playwright install chromium 或设置 CHROMIUM_PATH。",
+  );
+} else {
+  for (const [label, args] of steps) {
+    console.log("\n▶ " + label);
+    const pagesStep = args.at(-1) === "test:extension:pages";
+    if (pagesStep) writeFileSync(forumReport, "null\n");
+    const start = performance.now();
+    const result = spawnSync(process.execPath, args, { stdio: "inherit", env });
+    const elapsed = ((performance.now() - start) / 1000).toFixed(1);
+    const ok = result.status === 0;
+    const known =
+      pagesStep && ok ? JSON.parse(readFileSync(forumReport, "utf8")) : [];
+    if (!known) {
+      fail("论坛检查未生成本轮结果，请检查 test:extension:pages。");
+      break;
+    }
+    const status = known.length
+      ? `${known.length} 项用例复现上线前缺陷（${[...new Set(known.map((item) => item.id))].join("、")}）`
+      : ok
+        ? "通过"
+        : "失败";
+    lines.push(`| ${label} | ${status} | ${elapsed} s |`);
+    save();
+    if (!ok) {
+      if (result.error) console.error(result.error.message);
+      fail(`${label}失败，后续步骤未执行。请勿使用旧发布包。`);
+      break;
+    }
+  }
+}
+console.log("\n" + lines.join("\n") + "\n报告 " + report);

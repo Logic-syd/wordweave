@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>News reading with inline stock widgets</title>
+    <!-- Authored regression based on the user's screenshot; not CNBC's downloaded DOM. -->
+    <style>body{font:22px/1.8 Georgia,serif;max-width:950px;margin:40px auto;padding:0 24px}button{cursor:pointer}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden}p{margin:28px 0}svg{width:14px;height:14px}a{color:#246cb2}</style>
+  </head>
+  <body>
+    <nav><p>Never translate website navigation</p></nav>
+    <article>
+      <p id="before">Security teams are preparing their systems for changes in cryptography.</p>
+      <p id="quoted">Several major tech firms, including Anthropic, <span class="inline-quote"><a id="apple" href="https://www.cnbc.com/quotes/AAPL">Apple</a><button id="watch-apple" aria-label="Add Apple to watchlist" aria-pressed="false"><svg aria-hidden="true"><path d="M7 1v12M1 7h12"/></svg><span class="sr-only">Private widget label never sent</span></button></span> and <span class="inline-quote"><a id="google" href="https://www.cnbc.com/quotes/GOOGL">Google</a><span role="button" tabindex="0" id="watch-google" aria-label="Add Google to watchlist">+</span></span>, jointly issued a statement on Thursday backing the NSA’s call for upgrading security.</p>
+      <p id="after">The statement encouraged companies to review their security plans carefully.</p>
+      <p id="controls-only"><button>Subscribe to a private newsletter now</button><span role="button">Open the exclusive stock dashboard</span></p>
+      <p id="private-form">Do not send this paragraph with an editable input field.<input value="private input"></p>
+      <p id="video">This is a media player with an English description.<video></video></p>
+    </article>
+  </body>
+</html>

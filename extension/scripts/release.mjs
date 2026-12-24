@@ -17,11 +17,18 @@ const expected = new Set([
   "content.js",
   "popup.js",
   "options.js",
+  "appearance-info.js",
+  "notebook.js",
   "popup.html",
   "options.html",
+  "notebook.html",
+  "notebook.css",
+  "notebook-file.css",
   "privacy.html",
+  "usage.html",
   "ui.css",
   "THIRD_PARTY_NOTICES.txt",
+  "ECDICT-LICENSE.txt",
   "icons/icon.svg",
   ...[16, 32, 48, 128].map((size) => `icons/icon-${size}.png`),
 ]);
@@ -37,6 +44,11 @@ assert.ok(
 const decode = (name) =>
   new TextDecoder("utf-8", { fatal: true }).decode(files[name]);
 const manifest = JSON.parse(decode("manifest.json"));
+assert.deepEqual(
+  manifest,
+  JSON.parse(await readFile(path.join(root, "manifest.json"), "utf8")),
+  "Packaged manifest differs from the release source",
+);
 assert.equal(manifest.manifest_version, 3);
 assert.match(manifest.version, /^\d+\.\d+\.\d+(?:\.\d+)?$/);
 assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "storage"]);
@@ -55,13 +67,33 @@ assert.equal(
   "script-src 'self'; object-src 'none'; base-uri 'none'",
 );
 assert.equal(manifest.externally_connectable, undefined);
+for (const name of [
+  "notebook.js",
+  "notebook.html",
+  "background.js",
+  "popup.html",
+  "privacy.html",
+  "usage.html",
+]) {
+  assert.doesNotMatch(
+    decode(name),
+    /onMessageExternal|ww:notebook:(claim|apply|close)|#ww-notebook=|同步生词|配对码|双向同步/,
+    "Unreleased website pairing found in " + name,
+  );
+}
+for (const id of ["export", "import-file"]) {
+  assert.ok(
+    decode("notebook.html").includes(`id="${id}"`),
+    `Missing local backup control: ${id}`,
+  );
+}
 assert.equal(manifest.update_url, undefined);
 assert.equal(manifest.key, undefined);
 for (const name of Object.keys(files)) {
   if (!/\.(?:json|js|html|txt|css|svg)$/.test(name)) continue;
   const text = decode(name);
   assert.ok(
-    !/sk-[a-zA-Z0-9_-]{24,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(
+    !/sk-[a-zA-Z0-9_-]{24,}|github_pat_[a-zA-Z0-9_]{20,}|gh[pousr]_[a-zA-Z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(
       text,
     ),
     `Potential credential in ${name}`,
@@ -91,27 +123,30 @@ assert.ok(
   decode("privacy.html").includes(`插件 ${manifest.version}`),
   "Privacy version does not match manifest",
 );
+assert.ok(decode("usage.html").includes(`插件 ${manifest.version}`));
+assert.ok(decode("ECDICT-LICENSE.txt").includes("MIT"));
 assert.ok(decode("THIRD_PARTY_NOTICES.txt").includes("License:"));
 const sha256 = createHash("sha256").update(archive).digest("hex");
 const directory = path.join(root, "release", `v${manifest.version}`);
-await mkdir(directory, { recursive: true });
 const filename = `wordweave-chrome-${manifest.version}.zip`;
-await writeFile(path.join(directory, filename), archive);
 const storeKit = await readFile(
   path.resolve(root, "../public/downloads/wordweave-chrome-store-kit.zip"),
 );
+const storeKitSha256 = createHash("sha256").update(storeKit).digest("hex");
 assert.deepEqual(
   Buffer.from(unzipSync(storeKit)[filename]),
   archive,
   "Store kit must include this exact candidate",
 );
+await mkdir(directory, { recursive: true });
+await writeFile(path.join(directory, filename), archive);
 await writeFile(
   path.join(directory, "wordweave-chrome-store-kit.zip"),
   storeKit,
 );
 await writeFile(
   path.join(directory, "SHA256SUMS.txt"),
-  `${sha256}  ${filename}\n`,
+  `${sha256}  ${filename}\n${storeKitSha256}  wordweave-chrome-store-kit.zip\n`,
 );
 await writeFile(
   path.join(directory, "checks.json"),
@@ -121,12 +156,14 @@ await writeFile(
       packageChecks: "passed",
       sha256,
       bytes: archive.byteLength,
+      storeKitSha256,
       files: Object.keys(files).sort(),
       submissionStatus: "not-submitted",
       outstanding: [
-        "Confirm the free translation provider's terms, availability and rate limits.",
         "Test native Chrome MV3 install, permissions, worker suspension and upgrades.",
-        "Settings UI screenshot and promo image are prepared; verify the public privacy URL and complete developer registration.",
+        "Publish the updated privacy notice and verify its public URL while signed out.",
+        "Upload the extension ZIP to the existing Chrome Web Store item mmopomngnbeogjchjlbcegphejjpkfll and verify the listing and privacy disclosures.",
+        "Submit for Chrome Web Store review; passing local checks does not mean store approval or publication.",
       ],
     },
     null,
@@ -138,5 +175,5 @@ console.log(
 );
 console.log(`SHA-256: ${sha256}`);
 console.log(
-  "安装包、文案、图标与商店图片已打包；尚未提交商店，真实翻译服务和 Chrome 原生安装待实机确认。",
+  "安装包、文案、图标与商店图片已打包；尚未提交商店或通过审核。原生 Chrome 安装流程仍需个人 Chrome 确认。",
 );

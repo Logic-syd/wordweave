@@ -4,6 +4,7 @@ import { generationSchema, type Generation, type Settings } from "./schemas";
 import {
   assertNoGeneratedMarkup,
   englishProseWordCount,
+  isLiteral,
   parseSource,
   sourceContainsSentence,
 } from "./markdown";
@@ -123,7 +124,7 @@ export function validateDailyLearningVersion(
       throw new Error("Daily translation is incomplete or misaligned.");
     const text = p.segments.map((s) => s.text).join("");
     if (!text.trim()) throw new Error("A daily paragraph cannot be empty.");
-    if (["code", "html", "definition", "thematicBreak"].includes(block.kind)) {
+    if (isLiteral(block)) {
       if (text !== block.original)
         throw new Error("Daily literal content was changed.");
     } else {

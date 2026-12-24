@@ -1,45 +1,204 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="popup-document">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>语境 · 网页学习</title>
+    <title>语境 · 翻译</title>
     <link rel="stylesheet" href="ui.css" />
     <script src="popup.js" type="module"></script>
   </head>
   <body class="popup">
-    <header class="brand">
-      <img src="icons/icon-48.png" width="44" height="44" alt="" />
-      <div>
-        <h1>语境</h1>
-        <p>边读，边学一点英文。</p>
+    <main id="translation-view">
+      <header class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <div class="brand-title">
+            <h1>语境</h1>
+            <span id="mode-badge" class="badge">免费翻译</span>
+          </div>
+          <p>读懂，也记住。</p>
+        </div>
+        <a
+          class="notebook-link"
+          href="notebook.html"
+          target="_blank"
+          rel="noopener"
+          title="在新标签页打开本机生词本"
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M5 19V5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0 0 4h12v-4" />
+            <path d="M10 3v8l2.5-2 2.5 2V3" />
+          </svg>
+          生词本
+        </a>
+        <button
+          id="appearance-toggle"
+          class="appearance-toggle"
+          type="button"
+          title="外观"
+          aria-label="外观"
+          aria-haspopup="dialog"
+        ></button>
+      </header>
+      <div class="language-pair" aria-label="翻译语言">
+        <div>
+          <label for="source-language"><small>原文</small></label
+          ><select id="source-language" aria-label="原文语言">
+            <option value="en" lang="en">English</option>
+            <option value="de" lang="de">Deutsch</option>
+          </select>
+        </div>
+        <span class="language-arrow" aria-hidden="true">→</span>
+        <div>
+          <label for="target-language"><small>译文</small></label
+          ><select id="target-language" aria-label="译文语言">
+            <option value="zh-CN">简体中文</option>
+            <option value="en" lang="en" disabled>English</option>
+          </select>
+        </div>
       </div>
-      <span id="mode-badge" class="badge">免费翻译</span>
-    </header>
-    <p id="page-title" class="page-title">当前网页</p>
-    <div class="field inline-field">
-      <label for="retention">保留多少英文</label
-      ><select id="retention">
-        <option value="low">少一点</option>
-        <option value="medium" selected>适中</option>
-        <option value="high">多一点</option>
-      </select>
-    </div>
-    <div class="actions">
-      <button id="convert-article" class="primary" type="button">
-        翻译本页 <span aria-hidden="true">→</span>
-      </button>
-      <button id="convert-selection" type="button">翻译选中段落</button>
-      <p class="selection-hint">先划选英文，再翻译所在段落。</p>
-      <button id="restore" class="subtle" type="button">恢复原文</button>
-    </div>
-    <p id="status" class="status" role="status" aria-live="polite"></p>
-    <p id="privacy" class="privacy">点击翻译会将待译正文发给 Google。</p>
-    <footer>
-      <button id="settings" class="text-button" type="button">设置</button>
-    </footer>
-    <p class="privacy-link">
-      <a href="privacy.html" target="_blank" rel="noopener">隐私说明</a>
-    </p>
+      <section class="quick-settings" aria-label="翻译设置">
+        <label class="service-row" for="translation-service">
+          <span class="service-symbol" id="service-symbol" aria-hidden="true"
+            >G</span
+          >
+          <span class="service-label">翻译服务</span>
+          <select id="translation-service" disabled>
+            <option value="free">Google · 免费</option>
+            <optgroup label="AI · 使用自己的 Key"></optgroup>
+          </select>
+        </label>
+        <div class="quick-row">
+          <label for="retention">原文词保留密度</label
+          ><select
+            id="retention"
+            title="每约 35 / 20 / 12 个原文词，保留一个原文词或完整词组；优先术语，均匀穿插。"
+          >
+            <option value="low">少 · 每35词</option>
+            <option value="medium" selected>中 · 每20词</option>
+            <option value="high">多 · 每12词</option>
+          </select>
+        </div>
+        <div class="quick-row">
+          <label for="gloss-mode">中文释义</label
+          ><select id="gloss-mode">
+            <option value="first" selected>首次出现时显示</option>
+            <option value="all">始终显示</option>
+            <option value="click">点击词语时显示</option>
+          </select>
+        </div>
+      </section>
+      <div class="actions">
+        <button id="convert-article" class="primary" type="button">
+          <span aria-hidden="true" class="translate-symbol"
+            >文<span>A</span></span
+          ><span id="article-label">翻译本页</span>
+        </button>
+        <div class="secondary-actions">
+          <button id="convert-selection" type="button">
+            <span aria-hidden="true">⌗</span>翻译选中段落
+          </button>
+          <button id="restore" type="button" disabled>
+            <span aria-hidden="true">↶</span>恢复原文
+          </button>
+          <button id="show-translation" type="button" hidden>
+            <span aria-hidden="true">↔</span>显示翻译
+          </button>
+        </div>
+      </div>
+      <p id="page-title" class="page-title">当前网页</p>
+      <p
+        id="status"
+        class="status"
+        role="status"
+        tabindex="-1"
+        aria-live="polite"
+      ></p>
+      <label class="launcher-setting" for="floating-enabled">
+        <span
+          ><strong>网页悬浮按钮</strong
+          ><small>在网页右侧，一键翻译</small></span
+        >
+        <input
+          id="floating-enabled"
+          type="checkbox"
+          role="switch"
+          aria-describedby="launcher-help"
+        />
+      </label>
+      <p id="launcher-help" class="launcher-help">
+        开启需允许在 HTTPS 网页显示，点击才翻译。
+      </p>
+      <p id="privacy" class="privacy">点击翻译，正文才会发送给 Google。</p>
+      <footer class="popup-footer">
+        <button id="settings" class="text-button" type="button">
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M10 2h4l.6 2.7 2.5 1.4 2.7-.7 2 3.5-2 2v2.2l2 2-2 3.5-2.7-.7-2.5 1.4L14 22h-4l-.6-2.7-2.5-1.4-2.7.7-2-3.5 2-2v-2.2l-2-2 2-3.5 2.7.7 2.5-1.4Z"
+            />
+            <circle cx="12" cy="12" r="3.5" />
+          </svg>
+          AI 设置
+        </button>
+        <a
+          class="web-vocabulary"
+          href="https://weavie.netlify.app/vocabulary"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="打开独立的网页单词库，不传送生词"
+          >网页单词库<span aria-hidden="true"> ↗</span></a
+        >
+        <span class="popup-policy-links">
+          <a href="usage.html" target="_blank" rel="noopener">使用须知</a>
+          <a href="privacy.html" target="_blank" rel="noopener"
+            >隐私说明<span aria-hidden="true"> ↗</span></a
+          >
+        </span>
+      </footer>
+    </main>
+    <section id="settings-view" hidden aria-label="AI 设置">
+      <header class="settings-navigation">
+        <button
+          id="back"
+          class="subtle"
+          type="button"
+          aria-label="返回翻译面板"
+        >
+          ←
+        </button>
+        <div>
+          <h2>AI 设置</h2>
+          <p>使用自己的 Key，费用由服务商收取</p>
+        </div>
+        <button
+          id="settings-appearance-toggle"
+          class="appearance-toggle"
+          type="button"
+          title="外观"
+          aria-label="外观"
+          aria-haspopup="dialog"
+        ></button>
+      </header>
+      <iframe id="settings-frame" title="AI 服务与密钥设置"></iframe>
+    </section>
   </body>
 </html>

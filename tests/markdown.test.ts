@@ -163,3 +163,44 @@ describe("Markdown protection", () => {
     );
   });
 });
+
+describe("GFM citations with Markdown escapes", () => {
+  it("masks and restores generated autolinks separately from prose and inline syntax", () => {
+    const source = String.raw`See *www\.example\.org*, www\.example\.org and team@example\.org for details.`;
+    const blocks = parseSource(source, {
+      translateLinkLabels: true,
+      protectLinkAddresses: true,
+    });
+    expect(blocks[0].masked).not.toContain("example");
+    expect(blocks[0].masked).toContain("for details");
+    expect(Object.values(blocks[0].protected)).toEqual([
+      String.raw`www\.example\.org`,
+      String.raw`www\.example\.org`,
+      String.raw`team@example\.org`,
+    ]);
+    expect(
+      restoreAndValidate(response(blocks), blocks).paragraphs[0].segments[0]
+        .text,
+    ).toBe(source);
+  });
+  it("masks both occurrences of a repeated domain in the same paragraph", () => {
+    const source = String.raw`Read www\.example\.org and then return to www\.example\.org again.`;
+    const blocks = parseSource(source);
+    expect(blocks[0].masked).toBe(
+      "Read ⟦PROTECTED_0_0⟧ and then return to ⟦PROTECTED_0_1⟧ again.",
+    );
+    expect(
+      restoreAndValidate(response(blocks), blocks).paragraphs[0].segments[0]
+        .text,
+    ).toBe(source);
+  });
+  it("still rejects a new address when a generated autolink has no position", () => {
+    expect(() =>
+      assertNoGeneratedMarkup(String.raw`See www\.example\.org today.`),
+    ).toThrow(/外部链接/);
+    const blocks = parseSource("This is an ordinary sentence.");
+    const result = response(blocks);
+    result.paragraphs[0].segments[0].text += String.raw` www\.example\.org`;
+    expect(() => restoreAndValidate(result, blocks)).toThrow(/新增/);
+  });
+});

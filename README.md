@@ -4,6 +4,8 @@
 
 ## 简体中文
 
+[文档索引](docs/README.md) · [插件使用](extension/README.md#简体中文) · [回归清单](docs/extension-core-regression.md) · [发布流程](docs/extension-release.md)
+
 给中文母语者的语言学习工具。**网站公开使用，无需注册；每个人填写自己的 API，文章、词卡和练习记录保存在自己的浏览器。** 个人 AI 请求由浏览器直连供应商；免费每日英语范文由站主的 OpenAI 在发布前统一处理，读者不需要 Key。
 
 | 入口 | 做什么 | 特点 |
@@ -15,7 +17,7 @@
 | `/vocabulary` 单词库 | 听说读共用收藏、认识状态、出现句子 | 词条可直接拿去听或说 |
 | `/settings` 我的 API | 设置自己的服务、模型与 Key，导出记录 | 保存配置不发请求；测试连接会消耗少量额度 |
 
-线上地址：<https://weavie.netlify.app/>（用户于 2026-11-20 确认改名）。首页和 `/read` 直接打开今日语境阅读。`/speak` 使用从 `reading` 分支恢复的原版「文章收件箱＋逐句跟读」，默认打开今日短文；已保存的文章链接恢复当前句。复述、情景表达、录音保留在 `/speak/practice`，从口语页右上角更多菜单进入。`/listen` 是独立听力练习，三个入口互相切换。跟读选词免费查义，可选的全文中文参考使用自己的 Key。[跟读说明](reading/README.md)。
+线上地址：<https://weavie.netlify.app/>。首页和 `/read` 直接打开今日语境阅读。`/speak` 使用从 `reading` 分支恢复的原版「文章收件箱＋逐句跟读」，默认打开今日短文；已保存的文章链接恢复当前句。复述、情景表达、录音保留在 `/speak/practice`，从口语页右上角更多菜单进入。`/listen` 是独立听力练习，三个入口互相切换。跟读选词免费查义，可选的全文中文参考使用自己的 Key。[跟读说明](reading/README.md)。
 
 三个学习页面可以互相跳转，在**同一浏览器、同一网站地址**下共用单词库。附带 12 篇结构化阅读范文（含 4 篇千词英语长文）与 15 份英德听说材料；范文、浏览器朗读、听写对照、收藏和进度保存无需 Key。旧范文保留演示标识；每日新英语长文另标明 OpenAI 处理日期，不冒充读者现场生成。
 
@@ -101,7 +103,7 @@ npm run db:check -- --schema
 
 本机旧数据库可用 `docker compose up -d db` 启动；连接示例 `postgresql://wordweave:wordweave_local@localhost:5432/wordweave?schema=public`。数据目录默认 `../.wordweave/postgres`，不要删除。`npm run setup` / `npm run local` 是保留的 Docker／数据库启动流程；`npm run db:seed` 可补回旧数据库的两篇演示，不是公开范文的必需步骤。不要在已有数据的库上执行 `migrate reset`。
 
-插件 `extension/` 专注**英文网页翻译**，默认免费翻译，AI 用插件用户自己的 Key；不带文章库、不与网站同步、不需要邀请码。开发安装：`npm run extension:dev`，然后 Chrome → `chrome://extensions` → 开发者模式 → 加载 `extension/dist/`。不生成商店 ZIP。详见[插件中英说明](extension/README.md)。
+[语境插件](extension/README.md)支持英译中、德译中和德译英，按阅读位置翻译长文。用户可选择免费翻译或自己的 AI Key，点击词卡即可保存到本机生词本，并可用 JSON 备份。当前版本未开放网站配对。开发时运行 `npm run extension:dev`，再到 `chrome://extensions` 加载 `extension/dist/`。参见[回归流程](docs/extension-regression-workflow.md)和[发布说明](docs/extension-release.md)。
 
 `workbench/` 是保留的独立旧听说工作台（SQLite / D1），不是公开版入口。默认请使用主网站 `/listen` 与 `/speak`；旧工作台仍用自己的服务端配置，不能作为公开 BYOK 版本直接对外部署。[独立工作台说明](workbench/README.md)。
 
@@ -119,6 +121,8 @@ npm run test:byok:browser
 
 ## English
 
+[Documentation](docs/README.md) · [Browser extension](extension/README.md#english) · [Regression checklist](docs/extension-core-regression.md) · [Release guide](docs/extension-release.md)
+
 A language-learning tool for Chinese speakers. **The website is public, with no registration. Everyone supplies their own API key; articles, vocabulary and practice records stay in their browser.** Personal model requests go directly to the chosen provider. Free daily English editions are prepared in advance with the owner’s OpenAI account; readers need no key.
 
 | Entry | Purpose | Visual identity |
@@ -130,7 +134,7 @@ A language-learning tool for Chinese speakers. **The website is public, with no 
 | `/vocabulary` | Shared vocabulary, learning state and source sentences | Reuse words in listening or speaking |
 | `/settings` | Your provider, model, API key and data export | Saving does not call a model; connection testing uses a small amount of credit |
 
-Website: <https://weavie.netlify.app/> (rename confirmed by the owner on 2026-11-20). The homepage and `/read` open today’s contextual reading article. `/speak` hosts the original article-inbox and sentence-by-sentence Read Along interface restored from the `reading` branch, with a daily short passage; saved article links restore their sentence. Retelling, situational speaking and recording remain at `/speak/practice`, linked from the speaking page's corner menu. `/listen` remains a separate listening exercise. The three entries link to each other. Word selection in Read Along uses free translation; optional whole-article reference translation uses the learner’s key. See the [Read Along guide](reading/README.md).
+Website: <https://weavie.netlify.app/>. The homepage and `/read` open today’s contextual reading article. `/speak` hosts the original article-inbox and sentence-by-sentence Read Along interface restored from the `reading` branch, with a daily short passage; saved article links restore their sentence. Retelling, situational speaking and recording remain at `/speak/practice`, linked from the speaking page's corner menu. `/listen` remains a separate listening exercise. The three entries link to each other. Word selection in Read Along uses free translation; optional whole-article reference translation uses the learner’s key. See the [Read Along guide](reading/README.md).
 
 All three pages link to one another and share words within the **same browser and website origin**. Twelve structured reading samples (including four English long reads of over 1,000 words each) and fifteen English/German practice materials work without a key. Samples, system-voice playback, dictation comparison, favorites and progress are available for free; samples are explicitly labeled.
 
@@ -205,7 +209,7 @@ Server-funded AI endpoints are **disabled by default**, even with `LLM_API_KEY` 
 
 For an existing database, set server-side `DATABASE_URL`, then run `npm run db:generate`, `npm run db:migrate` and `npm run db:check -- --schema`. The old local PostgreSQL can run through `docker compose up -d db`, with persistent data at `../.wordweave/postgres`. `setup`, `local` and `db:seed` remain legacy database helpers. Do not reset a database containing personal records.
 
-The independent `extension/` focuses on English web-page translation: free translation by default, optional user-supplied AI key, no article library, invitation or website synchronization. Build an unpacked test version with `npm run extension:dev`, then load `extension/dist/` at `chrome://extensions`. This does not generate a store ZIP. See the [bilingual extension README](extension/README.md).
+The [browser extension](extension/README.md) translates English into Chinese and German into Chinese or English as you read. Choose free translation or supply your own AI key. Save words to the local notebook and back them up as JSON. Website pairing is disabled in this version. For development, run `npm run extension:dev` and load `extension/dist/` at `chrome://extensions`. See the [regression guide](docs/extension-regression-workflow.md) and [release notes](docs/extension-release.md).
 
 `workbench/` is the retained standalone SQLite/D1 app, not the public BYOK entry. Prefer `/listen` and `/speak` on the main website. The old standalone app still uses server-side configuration and must not be treated as the public BYOK site. See [workbench documentation](workbench/README.md).
 

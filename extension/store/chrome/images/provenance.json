@@ -1,9 +1,41 @@
 {
-  "version": "0.2.1",
-  "settingsScreenshot": "Shipped options.html, options.js and ui.css. Initial config read bridged to DEFAULT_CONFIG. No translation results, credentials or account data. This is a settings UI preview, not native-extension or provider verification.",
+  "version": "2.0.0",
+  "translation": "Original sample prose; recorded actual Google free translation, rendered by this release's extractor, reading renderer and word card. No AI request or invented translation result. This local demonstration is not a native-extension installation check.",
+  "translationCapturedAt": "2026-12-01T16:00:31.655Z",
+  "translationSha256": "4aa31116ef9c47a96073460328be989bf10f6599e14caa75e16ff0e4d192294a",
+  "displayed": {
+    "paragraphs": 3,
+    "wordCards": 5
+  },
+  "controls": "Shipped popup.html/popup.js/ui.css inside a local presentation frame. Initial chrome.* reads use default free-mode settings, default appearance and an empty notebook. No credentials or account data.",
   "promo": "Existing project sprite and factual product copy rendered locally.",
+  "shippedFilesSha256": {
+    "manifest.json": "424fa09dd68b8acf102fad4aa65921ccd6f8d7babf26528ce67bd70c798052b6",
+    "background.js": "ee91b90a78712112582eff03e7ad35bb5faaed66e284862278aedda49a489a2f",
+    "content.js": "461412957a345aa93b371f2a7734ca9a7ca5b10329ae21c1e52be50bc7a11959",
+    "popup.js": "c98cdbb4024e88c07ce0c6fa64d471dc05789a483f21f6a46cbfa97fc4a6067d",
+    "options.js": "49a23d90eaae57f9ee59b3e8fd48617512f6b698de282943e9f026ae351571a3",
+    "appearance-info.js": "70c5913ef00632bb3a928cd02b62a197cf98ba1b954b72150216ad535ad5ff4c",
+    "notebook.js": "14985fa07ffb380aff6718f0db7cc0673862a032bb33c2e5f1db2253a76a08f1",
+    "notebook.html": "cf807674c167b2736e17cc5404e6c0b1b9c8cd9892aa98f8cd3b2ad005e0c068",
+    "notebook.css": "18029e960af65fc337cd76e85f1a546203cbeab97d3dbf9b3d5aefa43437a672",
+    "notebook-file.css": "c962df6fd6e2de03af931f42b955f03255b0307343114b999bacc7b8291e9922",
+    "ui.css": "7568716b53ebaedf3e9d39a4aaa3980c20a41501039f48cef05431e1a49a8b6a",
+    "popup.html": "118721d7d71e0a959e1dd732a5530e133011470b669b34ce36c5360c96c7e593",
+    "options.html": "56c2bd5dc0b642c4c767bdf18f629e8251fa653f5462ca07b55184c272ede036",
+    "privacy.html": "d498b971d113e13514dd00a640fb74c632d7404652c0ccce6cf73d27b51da487",
+    "usage.html": "1c304a8949205a27ad73a928f20ef40f717cfce67f349c23ce9490575cdc174f"
+  },
   "sizes": {
-    "settings-1280x800.png": [
+    "reading-1280x800.png": [
+      1280,
+      800
+    ],
+    "word-card-1280x800.png": [
+      1280,
+      800
+    ],
+    "controls-1280x800.png": [
       1280,
       800
     ],

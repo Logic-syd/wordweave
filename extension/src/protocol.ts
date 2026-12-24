@@ -1,12 +1,26 @@
-import type { ArticleDetail, UserWord } from "../../src/lib/types";
+import type {
+  ArticleDetail as SharedArticle,
+  UserWord,
+} from "../../src/lib/types";
+import type { NotebookEntry } from "../../src/lib/notebook-transfer";
 import type { AIProvider } from "./providers";
+import type { LanguagePair } from "./languages";
+import type { Appearance } from "./appearance";
 
-export type { ArticleDetail, UserWord };
+export const MAX_BLOCKS = 80;
+export const MAX_CHARACTERS = 20_000;
+export const MAX_PAGE_BATCHES = 20;
+
+export type { UserWord };
+export type ArticleDetail = SharedArticle & {
+  /** Local rendering policy for translations whose original links must stay visible. */
+  parallelSourceIds?: string[];
+};
 
 export type Retention = "low" | "medium" | "high";
 export type GlossMode = "all" | "first" | "click";
 export type TranslationMode = "free" | "ai";
-export type ExtensionPreferences = {
+export type ExtensionPreferences = Partial<LanguagePair> & {
   retention: Retention;
   glossMode: GlossMode;
   translationMode?: TranslationMode;
@@ -21,6 +35,15 @@ export type ExtensionConfig = ExtensionPreferences & {
   /** Old installations may retain these fields; local translation never uses them. */
   serverUrl: string;
   accessToken: string;
+};
+/** Public UI state never contains credentials, including legacy credentials. */
+export type PublicExtensionConfig = Omit<
+  ExtensionConfig,
+  "aiApiKey" | "accessToken" | "serverUrl"
+> & { hasApiKey: boolean };
+export type ExtensionConfigUpdate = Omit<PublicExtensionConfig, "hasApiKey"> & {
+  /** Omit to keep the current key at the same destination; empty clears it. */
+  aiApiKey?: string;
 };
 export type ExtensionResponse<T = unknown> =
   { ok: true; data: T } | { ok: false; error: string; status?: number };
@@ -40,26 +63,77 @@ export type ArticleInput = {
   sourceUrl: string;
   blocks: { id: string; markdown: string }[];
 };
+export type { NotebookEntry };
+export type NotebookSnapshot = {
+  entries: NotebookEntry[];
+  bytes: number;
+  maxBytes: number;
+};
+type CardReference = {
+  jobId: string;
+  occurrenceId: string;
+  vocabularyId: string;
+};
 export type ExtensionMessage =
+  | ({ type: "ww:notebook:state" } & CardReference)
+  | ({ type: "ww:notebook:set"; saved: boolean } & CardReference)
+  | { type: "ww:notebook:open" }
+  | { type: "ww:notebook:list" }
+  | { type: "ww:notebook:merge"; entries: NotebookEntry[] }
+  | { type: "ww:notebook:remove"; id: string }
+  | { type: "ww:appearance:get" }
+  | { type: "ww:appearance:set"; patch: Partial<Appearance> }
   | { type: "ww:config:get" }
-  | { type: "ww:config:set"; config: ExtensionConfig }
+  | { type: "ww:config:set"; config: ExtensionConfigUpdate }
+  | {
+      type: "ww:config:prepare";
+      requestId: string;
+      config: ExtensionConfigUpdate;
+    }
+  | { type: "ww:config:permission"; requestId: string; granted: boolean }
+  | { type: "ww:key:clear" }
   | { type: "ww:status" }
   | { type: "ww:models:list" }
+  | { type: "ww:launcher:get" }
+  | { type: "ww:launcher:set"; enabled: boolean }
+  | { type: "ww:launcher:prepare"; requestId: string; tabId?: number }
+  | { type: "ww:launcher:permission"; requestId: string; granted: boolean }
   | { type: "ww:preferences:get" }
-  | { type: "ww:preferences:set"; retention?: Retention; glossMode?: GlossMode }
+  | ({
+      type: "ww:preferences:set";
+      retention?: Retention;
+      glossMode?: GlossMode;
+    } & Partial<LanguagePair>)
   | {
       type: "ww:job:start";
       input: ArticleInput;
+      /** Follow-up batches must keep the original page and translation service. */
+      previousJobId?: string;
       retention: Retention;
       translationMode?: TranslationMode;
+      sourceLanguage?: LanguagePair["sourceLanguage"];
+      targetLanguage?: LanguagePair["targetLanguage"];
     }
   | { type: "ww:job:get"; id: string; afterRevision?: number }
   | { type: "ww:job:retry"; id: string }
   | { type: "ww:cache:clear" };
+export type PageState = {
+  phase: "original" | "translating" | "translated" | "error";
+  hasResult: boolean;
+};
 export type ContentMessage =
-  { type: "ww:open"; scope: "article" | "selection" } | { type: "ww:restore" };
+  | { type: "ww:appearance:changed"; appearance: Appearance }
+  | { type: "ww:open"; scope: "article" | "selection" }
+  | { type: "ww:restore" }
+  | { type: "ww:show-translation" }
+  | { type: "ww:page-state" }
+  | { type: "ww:launcher:show"; enabled: boolean }
+  | { type: "ww:gloss"; glossMode: GlossMode }
+  | ({ type: "ww:languages" } & LanguagePair);
 
 export const DEFAULT_CONFIG: ExtensionConfig = {
+  sourceLanguage: "en",
+  targetLanguage: "zh-CN",
   translationMode: "free",
   aiProvider: "",
   aiBaseUrl: "",

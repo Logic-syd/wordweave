@@ -1,0 +1,443 @@
+{
+  "description": "Original demonstration prose written for Wordweave. Actual Google free-translation responses, captured without an API key; no personal webpage data.",
+  "capturedAt": "2026-12-01T16:00:31.655Z",
+  "requests": 3,
+  "input": {
+    "title": "Think clearly. Build thoughtfully.",
+    "sourceUrl": "https://example.org/wordweave-demo",
+    "blocks": [
+      {
+        "id": "b0",
+        "markdown": "# Think clearly. Build thoughtfully."
+      },
+      {
+        "id": "b1",
+        "markdown": "When a project becomes complex, clear priorities can reduce cognitive load. Write down your assumptions, ask for feedback, and compare the evidence before you make a decision. A small experiment can reveal risks without committing the entire team to an expensive plan."
+      },
+      {
+        "id": "b2",
+        "markdown": "Good tools can automate routine work, but important decisions still require professional judgment. Keep enough context to explain the trade-offs, verify the results, and learn from unexpected consequences."
+      }
+    ]
+  },
+  "article": {
+    "id": "store-demo",
+    "title": "Think clearly. Build thoughtfully.",
+    "mode": "tech",
+    "language": "en",
+    "sourceUrl": "https://example.org/wordweave-demo",
+    "sourceText": "# Think clearly. Build thoughtfully.\n\nWhen a project becomes complex, clear priorities can reduce cognitive load. Write down your assumptions, ask for feedback, and compare the evidence before you make a decision. A small experiment can reveal risks without committing the entire team to an expensive plan.\n\nGood tools can automate routine work, but important decisions still require professional judgment. Keep enough context to explain the trade-offs, verify the results, and learn from unexpected consequences.",
+    "sourceBlocks": [
+      {
+        "id": "b0",
+        "kind": "heading",
+        "original": "# Think clearly. Build thoughtfully.",
+        "masked": "# Think clearly. Build thoughtfully.",
+        "protected": {}
+      },
+      {
+        "id": "b1",
+        "kind": "paragraph",
+        "original": "When a project becomes complex, clear priorities can reduce cognitive load. Write down your assumptions, ask for feedback, and compare the evidence before you make a decision. A small experiment can reveal risks without committing the entire team to an expensive plan.",
+        "masked": "When a project becomes complex, clear priorities can reduce cognitive load. Write down your assumptions, ask for feedback, and compare the evidence before you make a decision. A small experiment can reveal risks without committing the entire team to an expensive plan.",
+        "protected": {}
+      },
+      {
+        "id": "b2",
+        "kind": "paragraph",
+        "original": "Good tools can automate routine work, but important decisions still require professional judgment. Keep enough context to explain the trade-offs, verify the results, and learn from unexpected consequences.",
+        "masked": "Good tools can automate routine work, but important decisions still require professional judgment. Keep enough context to explain the trade-offs, verify the results, and learn from unexpected consequences.",
+        "protected": {}
+      }
+    ],
+    "origin": "extension-free",
+    "createdAt": "2026-12-01T16:00:31.653Z",
+    "generationStartedAt": null,
+    "generationError": null,
+    "generationProgress": null,
+    "version": {
+      "id": "store-demo-v1",
+      "settings": {
+        "retention": "medium",
+        "level": "A2",
+        "minutes": "3-5",
+        "newWordCount": 5,
+        "topic": "购物",
+        "requestedWords": "",
+        "reviewOnly": false
+      },
+      "createdAt": "2026-12-01T16:00:31.653Z",
+      "coverage": {
+        "newWords": [
+          "cognitive load",
+          "evidence",
+          "entire",
+          "professional judgment",
+          "trade-offs"
+        ],
+        "reviewWords": [],
+        "requestedNew": 0,
+        "requestedReview": 0,
+        "missing": []
+      },
+      "paragraphs": [
+        {
+          "id": "store-demo-p0",
+          "sourceId": "b0",
+          "position": 0,
+          "original": "# Think clearly. Build thoughtfully.",
+          "segments": [
+            {
+              "type": "text",
+              "text": "# 想清楚。深思熟虑地构建。"
+            }
+          ]
+        },
+        {
+          "id": "store-demo-p1",
+          "sourceId": "b1",
+          "position": 1,
+          "original": "When a project becomes complex, clear priorities can reduce cognitive load. Write down your assumptions, ask for feedback, and compare the evidence before you make a decision. A small experiment can reveal risks without committing the entire team to an expensive plan.",
+          "segments": [
+            {
+              "type": "text",
+              "text": "当项目变得复杂时，明确的优先级可以减少"
+            },
+            {
+              "type": "term",
+              "text": "cognitive load",
+              "termId": "f1_0",
+              "meaning": "认知负担",
+              "sentence": "When a project becomes complex, clear priorities can reduce cognitive load.",
+              "occurrenceId": "store-demo-o1-1"
+            },
+            {
+              "type": "text",
+              "text": "。在做出决定之前，写下您的假设、寻求反馈并比较"
+            },
+            {
+              "type": "term",
+              "text": "evidence",
+              "termId": "f1_1",
+              "meaning": "证据",
+              "sentence": "Write down your assumptions, ask for feedback, and compare the evidence before you make a decision.",
+              "occurrenceId": "store-demo-o1-3"
+            },
+            {
+              "type": "text",
+              "text": "。一个小实验可以揭示风险，而无需让"
+            },
+            {
+              "type": "term",
+              "text": "entire",
+              "termId": "f1_2",
+              "meaning": "整个",
+              "sentence": "A small experiment can reveal risks without committing the entire team to an expensive plan.",
+              "occurrenceId": "store-demo-o1-5"
+            },
+            {
+              "type": "text",
+              "text": "团队承担昂贵的计划。"
+            }
+          ]
+        },
+        {
+          "id": "store-demo-p2",
+          "sourceId": "b2",
+          "position": 2,
+          "original": "Good tools can automate routine work, but important decisions still require professional judgment. Keep enough context to explain the trade-offs, verify the results, and learn from unexpected consequences.",
+          "segments": [
+            {
+              "type": "text",
+              "text": "好的工具可以自动化日常工作，但重要的决策仍然需要"
+            },
+            {
+              "type": "term",
+              "text": "professional judgment",
+              "termId": "f2_0",
+              "meaning": "专业判断",
+              "sentence": "Good tools can automate routine work, but important decisions still require professional judgment.",
+              "occurrenceId": "store-demo-o2-1"
+            },
+            {
+              "type": "text",
+              "text": "。保留足够的背景来解释"
+            },
+            {
+              "type": "term",
+              "text": "trade-offs",
+              "termId": "f2_1",
+              "meaning": "权衡",
+              "sentence": "Keep enough context to explain the trade-offs, verify the results, and learn from unexpected consequences.",
+              "occurrenceId": "store-demo-o2-3"
+            },
+            {
+              "type": "text",
+              "text": "、验证结果并从意外后果中吸取教训。"
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "id": "store-demo-o1-1",
+          "vocabularyId": "local-word-5da947c11d267ea345fb98d24e29057a",
+          "sourceId": "b1",
+          "form": "cognitive load",
+          "meaning": "认知负担",
+          "sentence": "When a project becomes complex, clear priorities can reduce cognitive load.",
+          "targetKind": "new",
+          "word": {
+            "id": "local-word-5da947c11d267ea345fb98d24e29057a",
+            "language": "en",
+            "lemma": "cognitive load",
+            "partOfSpeech": "phrase",
+            "meaning": "认知负担",
+            "grammar": {
+              "article": "",
+              "plural": "",
+              "infinitive": "",
+              "currentForm": "",
+              "note": ""
+            },
+            "explanation": "免费翻译 · 英文表达与本段中文译文匹配。词典释义请结合原句理解。",
+            "example": "When a project becomes complex, clear priorities can reduce cognitive load.",
+            "exampleTranslation": "",
+            "user": null
+          }
+        },
+        {
+          "id": "store-demo-o1-3",
+          "vocabularyId": "local-word-7613be3b334109a9b2dd3a08e548e8ac",
+          "sourceId": "b1",
+          "form": "evidence",
+          "meaning": "证据",
+          "sentence": "Write down your assumptions, ask for feedback, and compare the evidence before you make a decision.",
+          "targetKind": "new",
+          "word": {
+            "id": "local-word-7613be3b334109a9b2dd3a08e548e8ac",
+            "language": "en",
+            "lemma": "evidence",
+            "partOfSpeech": "noun",
+            "meaning": "证据",
+            "grammar": {
+              "article": "",
+              "plural": "",
+              "infinitive": "",
+              "currentForm": "",
+              "note": ""
+            },
+            "explanation": "免费翻译 · 英文表达与本段中文译文匹配。词典释义请结合原句理解。",
+            "example": "Write down your assumptions, ask for feedback, and compare the evidence before you make a decision.",
+            "exampleTranslation": "",
+            "user": null
+          }
+        },
+        {
+          "id": "store-demo-o1-5",
+          "vocabularyId": "local-word-eb62aca99ac7d9f9aff3bcaf23982ac5",
+          "sourceId": "b1",
+          "form": "entire",
+          "meaning": "整个",
+          "sentence": "A small experiment can reveal risks without committing the entire team to an expensive plan.",
+          "targetKind": "new",
+          "word": {
+            "id": "local-word-eb62aca99ac7d9f9aff3bcaf23982ac5",
+            "language": "en",
+            "lemma": "entire",
+            "partOfSpeech": "noun",
+            "meaning": "整个",
+            "grammar": {
+              "article": "",
+              "plural": "",
+              "infinitive": "",
+              "currentForm": "",
+              "note": ""
+            },
+            "explanation": "免费翻译 · 英文表达与本段中文译文匹配。词典释义请结合原句理解。",
+            "example": "A small experiment can reveal risks without committing the entire team to an expensive plan.",
+            "exampleTranslation": "",
+            "user": null
+          }
+        },
+        {
+          "id": "store-demo-o2-1",
+          "vocabularyId": "local-word-4208387066c1a874b10df7d58c5b69dd",
+          "sourceId": "b2",
+          "form": "professional judgment",
+          "meaning": "专业判断",
+          "sentence": "Good tools can automate routine work, but important decisions still require professional judgment.",
+          "targetKind": "new",
+          "word": {
+            "id": "local-word-4208387066c1a874b10df7d58c5b69dd",
+            "language": "en",
+            "lemma": "professional judgment",
+            "partOfSpeech": "phrase",
+            "meaning": "专业判断",
+            "grammar": {
+              "article": "",
+              "plural": "",
+              "infinitive": "",
+              "currentForm": "",
+              "note": ""
+            },
+            "explanation": "免费翻译 · 英文表达与本段中文译文匹配。词典释义请结合原句理解。",
+            "example": "Good tools can automate routine work, but important decisions still require professional judgment.",
+            "exampleTranslation": "",
+            "user": null
+          }
+        },
+        {
+          "id": "store-demo-o2-3",
+          "vocabularyId": "local-word-69f25e92c1f6688a1b6c5d12556d57f2",
+          "sourceId": "b2",
+          "form": "trade-offs",
+          "meaning": "权衡",
+          "sentence": "Keep enough context to explain the trade-offs, verify the results, and learn from unexpected consequences.",
+          "targetKind": "new",
+          "word": {
+            "id": "local-word-69f25e92c1f6688a1b6c5d12556d57f2",
+            "language": "en",
+            "lemma": "trade-offs",
+            "partOfSpeech": "phrase",
+            "meaning": "权衡",
+            "grammar": {
+              "article": "",
+              "plural": "",
+              "infinitive": "",
+              "currentForm": "",
+              "note": ""
+            },
+            "explanation": "免费翻译 · 英文表达与本段中文译文匹配。词典释义请结合原句理解。",
+            "example": "Keep enough context to explain the trade-offs, verify the results, and learn from unexpected consequences.",
+            "exampleTranslation": "",
+            "user": null
+          }
+        }
+      ]
+    },
+    "progress": null,
+    "defaultGlossMode": "first"
+  },
+  "responses": [
+    {
+      "source": "Think clearly. Build thoughtfully.",
+      "response": [
+        [
+          [
+            "想清楚。",
+            "Think clearly. ",
+            null,
+            null,
+            3,
+            null,
+            null,
+            [[]],
+            [[["6ffafab0da7e640be86ac09d0d5e539c", "en_zh_2023q1.md"]]]
+          ],
+          [
+            "深思熟虑地构建。",
+            "Build thoughtfully.",
+            null,
+            null,
+            3,
+            null,
+            null,
+            [[]],
+            [[["6ffafab0da7e640be86ac09d0d5e539c", "en_zh_2023q1.md"]]]
+          ]
+        ],
+        null,
+        "en",
+        null,
+        null,
+        null,
+        null,
+        []
+      ]
+    },
+    {
+      "source": "When a project becomes complex, clear priorities can reduce cognitive load. Write down your assumptions, ask for feedback, and compare the evidence before you make a decision. A small experiment can reveal risks without committing the entire team to an expensive plan.",
+      "response": [
+        [
+          [
+            "当项目变得复杂时，明确的优先级可以减少认知负担。",
+            "When a project becomes complex, clear priorities can reduce cognitive load. ",
+            null,
+            null,
+            3,
+            null,
+            null,
+            [[]],
+            [[["6ffafab0da7e640be86ac09d0d5e539c", "en_zh_2023q1.md"]]]
+          ],
+          [
+            "在做出决定之前，写下您的假设、寻求反馈并比较证据。",
+            "Write down your assumptions, ask for feedback, and compare the evidence before you make a decision. ",
+            null,
+            null,
+            3,
+            null,
+            null,
+            [[]],
+            [[["6ffafab0da7e640be86ac09d0d5e539c", "en_zh_2023q1.md"]]]
+          ],
+          [
+            "一个小实验可以揭示风险，而无需让整个团队承担昂贵的计划。",
+            "A small experiment can reveal risks without committing the entire team to an expensive plan.",
+            null,
+            null,
+            3,
+            null,
+            null,
+            [[]],
+            [[["6ffafab0da7e640be86ac09d0d5e539c", "en_zh_2023q1.md"]]]
+          ]
+        ],
+        null,
+        "en",
+        null,
+        null,
+        null,
+        null,
+        []
+      ]
+    },
+    {
+      "source": "Good tools can automate routine work, but important decisions still require professional judgment. Keep enough context to explain the trade-offs, verify the results, and learn from unexpected consequences.",
+      "response": [
+        [
+          [
+            "好的工具可以自动化日常工作，但重要的决策仍然需要专业判断。",
+            "Good tools can automate routine work, but important decisions still require professional judgment. ",
+            null,
+            null,
+            3,
+            null,
+            null,
+            [[]],
+            [[["6ffafab0da7e640be86ac09d0d5e539c", "en_zh_2023q1.md"]]]
+          ],
+          [
+            "保留足够的背景来解释权衡、验证结果并从意外后果中吸取教训。",
+            "Keep enough context to explain the trade-offs, verify the results, and learn from unexpected consequences.",
+            null,
+            null,
+            3,
+            null,
+            null,
+            [[]],
+            [[["6ffafab0da7e640be86ac09d0d5e539c", "en_zh_2023q1.md"]]]
+          ]
+        ],
+        null,
+        "en",
+        null,
+        null,
+        null,
+        null,
+        []
+      ]
+    }
+  ]
+}

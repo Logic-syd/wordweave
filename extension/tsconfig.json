@@ -4,12 +4,13 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
     "types": ["chrome", "node"]
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "evaluation/**/*.ts", "tests/**/*.ts"],
   "exclude": ["dist"]
 }
