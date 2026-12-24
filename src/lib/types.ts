@@ -1,5 +1,6 @@
 import type { Settings, Segment, Term, UntranslatedParagraph } from "./schemas";
 import type { SourceBlock } from "./markdown";
+import type { Attribution } from "./daily-publication";
 export type UserWord = {
   status: string;
   favorite: boolean;
@@ -58,6 +59,7 @@ export type ArticleDetail = {
   origin: string;
   publication?: {
     date: string;
+    attribution?: Attribution;
     provider: string;
     model: string;
     processedAt: string;

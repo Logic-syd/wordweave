@@ -1,7 +1,7 @@
 name: Track daily reading failures
 on:
   workflow_run:
-    workflows: ["Prepare daily reading", "Check daily reading publication"]
+    workflows: ["Prepare daily reading", "Check daily reading publication", "Select weekly reading"]
     types: [completed]
     branches: [main]
   workflow_dispatch:

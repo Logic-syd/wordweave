@@ -1,0 +1,62 @@
+name: Select weekly reading
+on:
+  schedule:
+    - cron: "17 10 * * 3"
+      timezone: "Europe/Berlin"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+# Serialize with edition writes to the same data branch.
+concurrency:
+  group: daily-reading-publisher
+  cancel-in-progress: false
+
+jobs:
+  select:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          npm ci --ignore-scripts
+          python3 -m pip install --only-binary=:all: lxml==6.1.1
+      - name: Check extraction and scheduling rules offline
+        run: |
+          python3 -m unittest discover -s scripts/weekly
+          node_modules/.bin/vitest run tests/daily-queue.test.ts
+      - uses: actions/checkout@v4
+        with:
+          ref: daily-content
+          path: .local/daily-feed
+      # The previous reader only accepts model-written drafts and drops credits.
+      - name: Verify the deployed reader supports attribution before switching
+        run: |
+          if [[ ! -f .local/daily-feed/sources/index.json ]]; then
+            curl -fsS --max-time 20 --retry 2 https://weavie.netlify.app/reading-capabilities.json | jq -e '.licensedReading == 1'
+          fi
+      - name: Fill future reading slots without model calls
+        run: |
+          result=0
+          node --import tsx scripts/weekly-reading.ts || result=$?
+          # A shortage can still leave useful new selections in the queue.
+          if [[ "$result" != 0 && "$result" != 2 ]]; then exit "$result"; fi
+          cd .local/daily-feed
+          git add -- sources
+          if ! git diff --cached --quiet; then
+            git config user.name 'WordWeave weekly editor'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Queue licensed English readings [skip netlify]'
+            git push origin HEAD:daily-content
+          fi
+          exit "$result"

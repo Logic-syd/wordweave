@@ -1,3 +1,4 @@
+import { scheduledSource, sections } from "./daily-queue";
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -22,6 +23,21 @@ export function checkStagedDailyEdition(
   const edition = validateDailyEdition(JSON.parse(bytes.toString("utf8")));
   if (edition.date !== date)
     throw new Error("Staged daily edition date mismatch.");
+  for (const article of edition.articles) {
+    const section = sections[Number(article.id.slice(-1)) - 1];
+    const expected = scheduledSource(directory, date, section);
+    if (expected || article.attribution) {
+      if (
+        !expected ||
+        article.sourceProcessing.provider !== "open-license" ||
+        article.sourceProcessing.sha256 !== expected.sha256 ||
+        article.sourceText !== expected.markdown ||
+        JSON.stringify(article.attribution) !==
+          JSON.stringify(expected.attribution)
+      )
+        throw new Error("Weekly reading source does not match the edition.");
+    }
+  }
   const index = dailyIndexSchema.parse(
     JSON.parse(readFileSync(join(directory, "index.json"), "utf8")),
   );
