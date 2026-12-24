@@ -243,11 +243,30 @@ export function applyDailyRevision(
     (paragraph) =>
       restored.paragraphs.find((p) => p.id === paragraph.id) ?? paragraph,
   );
-  const used = new Set(
-    paragraphs.flatMap((p) =>
-      p.segments.flatMap((s) => (s.type === "term" ? [s.termId] : [])),
-    ),
-  );
+  const cards = (p: Generation["paragraphs"][number]) =>
+    p.segments.flatMap((s) => (s.type === "term" ? [s.termId] : []));
+  let used = new Set(paragraphs.flatMap(cards));
+  // A density-only patch may translate too many cards away. Keep whole
+  // original paragraphs with the most missing cards until six remain.
+  // Never roll back semantic fixes. The full word limits, validation and
+  // independent review still apply to this newly composed version.
+  if (limits.densityOnly && !patch.terms.length && used.size < 6) {
+    const candidates = draft.paragraphs
+      .map((p, i) => ({
+        i,
+        missing: new Set(cards(p).filter((id) => !used.has(id))).size,
+      }))
+      .filter(({ missing }) => missing > 0)
+      .sort((a, b) => b.missing - a.missing);
+    for (const { i } of candidates) {
+      const proposed = paragraphs.with(i, draft.paragraphs[i]);
+      const retained = new Set(proposed.flatMap(cards));
+      if (retained.size <= used.size) continue;
+      paragraphs[i] = draft.paragraphs[i];
+      used = retained;
+      if (used.size >= 6) break;
+    }
+  }
   const content = {
     title: draft.title,
     paragraphs,

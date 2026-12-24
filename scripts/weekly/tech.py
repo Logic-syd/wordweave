@@ -235,6 +235,9 @@ def extract(url, page):
     if len(body.xpath(".//figure|.//table")) > 7:
         return None
     markdown = _prose(body)
+    # Do not recommend discontinued A/B testing products or an obsolete beta.
+    if re.search(r"\b(?:Google Optimize|Optimizely or Optimize|Photoshop beta)\b", markdown, re.I):
+        return None
     if markdown:
         return {"url": url, "title": title, "author": author, "markdown": markdown}
     return None

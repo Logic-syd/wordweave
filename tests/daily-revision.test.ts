@@ -594,3 +594,41 @@ describe("bounded daily editorial revisions", () => {
     expect(journal.attempts).toBe(1);
   });
 });
+
+it("recovers whole paragraphs when a density-only cut would drop below six cards, never for a meaning repair", () => {
+  const draft = candidate();
+  const patch = {
+    terms: [],
+    paragraphs: draft.paragraphs
+      .filter((p) => p.segments.some((s) => s.type === "term"))
+      .map((p) => ({
+        ...p,
+        segments: p.segments.map((s) =>
+          s.type === "term" ? { type: "text" as const, text: s.meaning } : s,
+        ),
+      })),
+  };
+  const count = learningEnglishWords(draft, source);
+  const revision = {
+    issues: ["Reduce English"],
+    minimum: 1,
+    maximum: count - 1,
+  };
+  expect(() => applyDailyRevision(source, draft, patch, revision)).toThrow(
+    /at least six/,
+  );
+  const fixed = applyDailyRevision(source, draft, patch, {
+    ...revision,
+    densityOnly: true,
+  });
+  expect(fixed.terms.length).toBeGreaterThanOrEqual(6);
+  expect(fixed.terms.length).toBeLessThan(draft.terms.length);
+  expect(learningEnglishWords(fixed, source)).toBeLessThan(count);
+  expect(() =>
+    applyDailyRevision(source, draft, patch, {
+      ...revision,
+      densityOnly: true,
+      maximum: 1,
+    }),
+  ).toThrow(/must be within/);
+});

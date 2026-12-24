@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import date
 
 from lxml import etree, html
 
@@ -30,17 +31,31 @@ _NON_ARTICLE = re.compile(
     r"top-of-the-charts|topic-page|new-features?|press-release|survey-results|"
     r"whats-new|our-world-in-data|owid|appendix|changelog|updates?)(?:-|$)"
 )
-# Retain a complete paragraph or leave it out. Never substitute generated prose
-# for a chart, a quotation or text that points to omitted material.
+# An old survey of "today's" population or an unanchored "this year" can sound
+# current when excerpts run without the original publication date.
+_TIME_SENSITIVE = re.compile(
+    r"\b(?:today['’]s|(?:this|last|next) (?:year|week|month)|currently|at the moment)\b", re.I
+)
+_CHART = r"(?:the|this) (?:chart|graph|map|visuali[sz]ation)(?: below| above| here)?"
+_LEAD_IN = re.compile(
+    rf"^(However, |But )?(?:as {_CHART} (?:shows|showed|illustrates), |"
+    rf"{_CHART} (?:shows|illustrates) that )", re.I
+)
+_ASIDE = re.compile(
+    rf", as {_CHART} (?:shows|showed|illustrates)(?=[.!?])|"
+    rf" [—–] (?:barely visible on|shown in|in) {_CHART}"
+    r"(?:, compared to [^,;.!?]+|,? this is shown in \w+)?(?=[.!?]$)", re.I
+)
 _DEPENDENT = re.compile(
     r"\b(?:charts?|graphs?|maps?|visuali[sz]ations?|infographics?|figures?|tables?|"
-    r"pictured|videos?|above|below|axis|axes|photo(?:graph)?s?|illustrations?|diagrams?|"
-    r"visuali[sz]e[sd]?|you can see|on the (?:left|right)|(?:this|next) plot|straight line|"
+    r"pictured|videos?|(?:above|below)(?!\s+[$€£]?\d)|axis|axes|photo(?:graph)?s?|illustrations?|diagrams?|"
+    r"footnotes?|endnotes?|we have another article|as we can see|the line is flat|subscribe to our newsletter|"
+    r"visuali[sz]e[sd]?|you can (?:clearly )?see|on the (?:left|right)|(?:this|next) plot(?! of land)|"
+    r"straight line|steepness of the line|point in the curve|"
     r"shown in|(?:in|some) (?:red|blue|pink|purple|yellow)|the visual|height of the curve|"
     r"information box|towards? the right|"
     r"(?:red|blue|gray|grey|green|dotted|dashed|orange|purple) (?:bars?|dots?|line|curve|square|rectangle)|"
-    r"shown here|click here|read more|interactive|download)\b|https?://|"
-    r'[“"][^”"]{80,}[”"]',
+    r"shown here|click here|read more|interactive|download)\b",
     re.I,
 )
 _EXTERNAL = re.compile(
@@ -80,6 +95,21 @@ def _text(node):
     return " ".join(node.text_content().split())
 
 
+def _prose(text):
+    # Keep factual sentences beside an illustration. Strip only recognisable
+    # references, never the number itself (e.g. "fees below 3%").
+    if re.search(r'https?://|[“"][^”"]{80,}[”"]|: [“"].{80,}', text):
+        return ""
+    kept = []
+    for sentence in re.split(r"(?<=[.!?]) (?=[A-Z(])", text):
+        sentence = _ASIDE.sub("", sentence)
+        sentence = _LEAD_IN.sub(r"\1", sentence)
+        if sentence.endswith((",", ":", ";", "—")) or _DEPENDENT.search(sentence):
+            continue
+        kept.append(sentence[:1].upper() + sentence[1:])
+    return " ".join(kept)
+
+
 def _credits(doc, article, url):
     # A site-wide footer alone doesn't establish the licence of an article.
     links = article.xpath('./section[@id="article-licence"]//p/a[contains(@href,"/licenses/")]')
@@ -102,6 +132,10 @@ def _credits(doc, article, url):
             or data["publisher"]["url"] != _ROOT
         ):
             return None
+        published = data.get("dateModified") or data.get("datePublished")
+        if published and date.today().year - date.fromisoformat(published[:10]).year >= 5:
+            if any(_TIME_SENSITIVE.search(_text(n)) for n in article.xpath("./header | ./p")):
+                return None
         # Require the visible byline and structured author records to agree,
         # including a team profile for every co-author.
         byline = article.xpath('./header//*[contains(@class,"centered-article-header__byline")]')
@@ -152,7 +186,7 @@ def extract(url: str, page: bytes):
 
     blocks = []
     heading = None
-    paragraphs = omitted = 0
+    paragraphs = omitted = dependent = 0
     # OWID uses direct child paragraphs for editorial prose. Nested paragraphs
     # include data widgets, pull quotes, sidebars and subscription notices.
     for node in article:
@@ -167,10 +201,10 @@ def extract(url: str, page: bytes):
             heading = text if not _DEPENDENT.search(text) else None
         elif text and node.tag == "p" and "article-block__text" in node.classes:
             paragraphs += 1
-            if (
-                text.endswith(":") or _DEPENDENT.search(text)
-                or node.xpath(".//q | .//cite | .//iframe | .//img | .//sup")
-            ):
+            if _DEPENDENT.search(text):
+                dependent += 1
+            text = _prose(text)
+            if not text or node.xpath(".//q | .//cite | .//iframe | .//img | .//sup"):
                 omitted += 1
                 continue
             if heading:
@@ -178,6 +212,6 @@ def extract(url: str, page: bytes):
                 heading = None
             blocks.append(text)
     # Reject chart-led pieces even if their remaining prose is long enough.
-    if not blocks or omitted * 5 > paragraphs:
+    if not blocks or omitted * 5 > paragraphs or dependent * 4 > paragraphs:
         return None
     return {"url": url, "title": _text(titles[0]), "author": author, "markdown": "\n\n".join(blocks)}

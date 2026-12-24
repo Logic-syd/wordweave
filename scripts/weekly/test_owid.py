@@ -68,6 +68,36 @@ class OwidTests(unittest.TestCase):
                         "One goes through a park.\n\nThe other runs along the river.",
         })
 
+    def test_keeps_context_without_chart_instructions_or_footnotes(self):
+        examples = [
+            ("The total was 26 — barely visible on the chart below, compared to earlier storms.",
+             "The total was 26."),
+            ("However, as the chart below shows, transfers rose in 2021.",
+             "However, transfers rose in 2021."),
+            ("As this graph illustrates, prices fell below 3% of the original cost.",
+             "Prices fell below 3% of the original cost."),
+            ("Losses fell, as the map above shows. See the footnote for details.", "Losses fell."),
+            ("In 2010 we had two parks. Explore the map below. We now have ten.",
+             "In 2010 we had two parks. We now have ten."),
+            ("The path is open. To learn more,", "The path is open."),
+            ("The path is shown in red. See the graph below.", ""),
+        ]
+        for original, expected in examples:
+            with self.subTest(original=original):
+                self.assertEqual(owid._prose(original), expected)
+
+    def test_omits_old_time_sensitive_claims_but_not_historical_data(self):
+        old = PAGE.replace('"@type": "Article"', '"@type": "Article", "datePublished": "2010-03-01"')
+        self.assertIsNotNone(owid.extract(URL, old.encode()))
+        for phrase in ("A study earlier this year.", "Today’s teenagers walk more."):
+            page = old.replace("There are two paths.", phrase)
+            self.assertIsNone(owid.extract(URL, page.encode()))
+
+    def test_rejects_chart_led_pages_even_if_chart_asides_can_be_removed(self):
+        page = PAGE.replace("Explore the map below.", "As the map shows, both routes are short.")
+        page = page.replace("There are two paths.", "As the graph shows, they go uphill.")
+        self.assertIsNone(owid.extract(URL, page.encode()))
+
     def test_rejects_mismatches_and_chart_led_or_external_material(self):
         for before, after in [
             ('lang="en"', 'lang="de"'),

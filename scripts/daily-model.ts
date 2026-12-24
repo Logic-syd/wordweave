@@ -40,18 +40,23 @@ export class DailyModel {
   private path: string;
   private journal: Journal;
   private endpoint: string;
+  private weekly: boolean;
   private requestLimit: number;
   private inputLimit: number;
   constructor(
     directory: string,
     options: {
+      weeklySelection?: boolean;
       recoveryAllowance?: boolean;
       recoveryRequests?: number;
       recoveryInputLimit?: number;
     } = {},
   ) {
     this.key = process.env.OPENAI_API_KEY || "";
-    this.model = process.env.DAILY_OPENAI_MODEL || "gpt-4.1";
+    this.weekly = options.weeklySelection === true;
+    this.model = this.weekly
+      ? "gpt-5.4-mini"
+      : process.env.DAILY_OPENAI_MODEL || "gpt-4.1";
     const base = new URL(
       process.env.DAILY_OPENAI_BASE_URL || "https://api.openai.com/v1",
     );
@@ -247,7 +252,9 @@ export class DailyModel {
     this.journal.inputCharacters += chars;
     this.save();
     console.log(
-      `[daily] ${stage}: request ${this.journal.attempts}/${this.requestLimit}`,
+      this.weekly
+        ? `[weekly] selecting with ${this.model}`
+        : `[daily] ${stage}: request ${this.journal.attempts}/${this.requestLimit}`,
     );
     let response: Response;
     try {
@@ -265,8 +272,9 @@ export class DailyModel {
           model: this.model,
           messages,
           response_format: { type: "json_object" },
-          temperature: 0.35,
-          max_completion_tokens: 12000,
+          ...(this.weekly
+            ? { reasoning_effort: "low", max_completion_tokens: 5500 }
+            : { temperature: 0.35, max_completion_tokens: 12000 }),
         }),
       });
     } catch (error) {

@@ -1,5 +1,11 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -14,12 +20,19 @@ import {
   queueStart,
   readPlan,
   sections,
+  sourceSchema,
   validateSelection,
   type QueuedSource,
   type Section,
 } from "./daily-queue";
+import { editWeekly, type Pool } from "./weekly-editor";
 
 const pairsPerWeek = 8;
+const sparePairs = 2;
+const reserveSchema = z.object({
+  tech: z.array(sourceSchema).length(sparePairs),
+  general: z.array(sourceSchema).length(sparePairs),
+});
 const candidateSchema = attributionSchema.extend({
   markdown: z.string().min(4000).max(200000),
 });
@@ -59,10 +72,13 @@ export function selectCandidate(
 }
 
 async function* collect(section: Section, used: string[]) {
+  const env = { ...process.env };
+  delete env.OPENAI_API_KEY;
   const child = spawn(
     "python3",
     [fileURLToPath(new URL("./weekly/collect.py", import.meta.url)), section],
     {
+      env,
       stdio: ["pipe", "pipe", "inherit"],
     },
   );
@@ -97,7 +113,12 @@ export function futureDates(now: Date, count = pairsPerWeek) {
   );
 }
 
-export async function refill(feed: string, now: Date, discover = collect) {
+export async function refill(
+  feed: string,
+  now: Date,
+  discover = collect,
+  editor = editWeekly,
+) {
   const directory = join(feed, "sources");
   const start = queueStart(feed);
   const urls = new Set<string>(),
@@ -105,7 +126,11 @@ export async function refill(feed: string, now: Date, discover = collect) {
     titles = new Set<string>();
   function remember(source: QueuedSource) {
     const { url, title } = source.attribution;
-    const key = title.toLowerCase();
+    const key = title
+      .toLowerCase()
+      .normalize("NFKC")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
     const hash = digest(source.markdown.replace(/\s+/g, " ").toLowerCase());
     if (urls.has(url) || texts.has(hash) || titles.has(key)) return false;
     urls.add(url);
@@ -121,9 +146,12 @@ export async function refill(feed: string, now: Date, discover = collect) {
   wednesday.setUTCDate(wednesday.getUTCDate() - elapsed);
   const week = wednesday.toISOString().slice(0, 10);
   const reserved = new Set<string>();
+  const backups = join(directory, "reserves");
+  let hasReserves = false;
+  const recentTitles: string[] = [];
   let already = 0;
   if (start) {
-    for (const name of readdirSync(directory)) {
+    for (const name of readdirSync(directory).sort()) {
       if (!/^\d{4}-\d{2}-\d{2}\.json$/.test(name)) continue;
       const plan = readPlan(feed, name.slice(0, 10));
       for (const section of sections) {
@@ -133,24 +161,40 @@ export async function refill(feed: string, now: Date, discover = collect) {
             "Missing or duplicate source in weekly reading history.",
           );
         if (plan.date > berlinDay) validateSelection(source, section);
+        recentTitles.push(source.attribution.title);
       }
       if (plan.week === week) already++;
       if (plan.date > berlinDay) reserved.add(plan.date);
     }
   }
 
+  if (existsSync(backups)) {
+    for (const name of readdirSync(backups)) {
+      if (!/^\d{4}-\d{2}-\d{2}\.json$/.test(name)) continue;
+      const saved = reserveSchema.parse(
+        JSON.parse(readFileSync(join(backups, name), "utf8")),
+      );
+      for (const section of sections)
+        for (const source of saved[section]) {
+          if (!remember(source)) throw new Error("Duplicate weekly reserve.");
+          if (name === week + ".json") validateSelection(source, section);
+        }
+      if (name === week + ".json") hasReserves = true;
+    }
+  }
   const dates = futureDates(now, reserved.size + pairsPerWeek);
   const free = dates.filter(
     (date) =>
       !reserved.has(date) &&
       !existsSync(join(feed, "editions", date + ".json")),
   );
-  const needed = pairsPerWeek - already;
+  const needed = Math.max(0, pairsPerWeek - already);
+  const target = needed + (hasReserves ? 0 : sparePairs);
   const history = [...urls];
-  const [tech, general] = await Promise.all(
+  const [techPool, generalPool] = await Promise.all(
     sections.map(async (section) => {
       const selected: QueuedSource[] = [];
-      if (needed <= 0) return selected;
+      if (!target) return selected;
       for await (const value of discover(section, history)) {
         let source;
         try {
@@ -160,13 +204,31 @@ export async function refill(feed: string, now: Date, discover = collect) {
         }
         if (!remember(source)) continue;
         selected.push(source);
-        if (selected.length >= needed) break;
+        if (selected.length >= 2 * target) break;
       }
       return selected;
     }),
   );
 
-  const changed = Math.min(tech.length, general.length, free.length);
+  const pool: Pool = { tech: techPool, general: generalPool };
+  const available = Math.min(techPool.length, generalPool.length);
+  // No paid call for an impossible first activation or an incomplete
+  // reserve-only refill. Active feeds can still benefit from a partial week.
+  const minimum = !start ? needed : needed ? 1 : sparePairs;
+  if (target)
+    console.log(
+      `[weekly] ${techPool.length} tech, ${generalPool.length} general candidates.`,
+    );
+  const { tech, general } =
+    available >= minimum
+      ? await editor(pool, {
+          week,
+          regular: needed,
+          count: Math.min(target, available),
+          recentTitles: recentTitles.slice(-28),
+        })
+      : { tech: [], general: [] };
+  const changed = Math.min(needed, tech.length, general.length, free.length);
   const pairs = already + changed;
   const additions = free.slice(0, changed).map((date, i) => ({
     date,
@@ -178,8 +240,8 @@ export async function refill(feed: string, now: Date, discover = collect) {
   const firstGap = dates.findIndex((date) => !reserved.has(date));
   const coverage = firstGap < 0 ? dates.length : firstGap;
   // On Thursday or later, dates already consumed are not a shortage.
-  const complete = pairs >= pairsPerWeek && coverage >= pairsPerWeek - elapsed;
-  if (!start && !complete)
+  const ready = pairs >= pairsPerWeek && coverage >= pairsPerWeek - elapsed;
+  if (!start && !ready)
     throw new Error(
       `Weekly reading needs eight pairs before activation. Found ${pairs}.`,
     );
@@ -200,7 +262,29 @@ export async function refill(feed: string, now: Date, discover = collect) {
     });
   }
   for (const plan of additions) write(plan.date, plan);
-  return { first: dates[0], coverage, changed, pairs, complete };
+  // These are undated replacements for editorial use. A nightly retry never
+  // substitutes them for an existing edition or an in-progress article.
+  if (
+    !hasReserves &&
+    ready &&
+    Math.min(tech.length, general.length) >= target
+  ) {
+    const reserve = reserveSchema.parse({
+      tech: tech.slice(needed),
+      general: general.slice(needed),
+    });
+    mkdirSync(backups, { recursive: true });
+    write(join("reserves", week), reserve);
+    hasReserves = true;
+  }
+  return {
+    first: dates[0],
+    coverage,
+    changed,
+    pairs,
+    reserves: hasReserves ? sparePairs : 0,
+    complete: ready && hasReserves,
+  };
 }
 
 if (
@@ -208,15 +292,20 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   refill(process.argv[2] || ".local/daily-feed", new Date())
-    .then(({ first, coverage, pairs, complete }) => {
+    .then(({ first, coverage, pairs, reserves, complete }) => {
       console.log(
-        `[weekly] ${pairs}/${pairsPerWeek} new pairs this week. ${coverage} complete days from ${first}.`,
+        `[weekly] ${pairs}/${pairsPerWeek} new pairs this week, ${reserves}/2 extra pairs. ${coverage} complete days from ${first}.`,
       );
       if (!complete) process.exitCode = 2;
     })
     .catch((error) => {
       console.error(
-        error instanceof Error ? error.message : "Weekly selection failed.",
+        error instanceof Error
+          ? error.message.replaceAll(
+              process.env.OPENAI_API_KEY || "REDACTED",
+              "[redacted]",
+            )
+          : "Weekly selection failed.",
       );
       process.exitCode = 1;
     });

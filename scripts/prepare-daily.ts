@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { resolve, join } from "node:path";
 import { z } from "zod";
+import { dailyLayout } from "./daily-layout";
 import { DailyModel } from "./daily-model";
 import {
   dailyRetentionPolicy,
@@ -48,6 +49,7 @@ import { GenerationRetryBudget } from "../src/lib/generation-limits";
 import { ModelRequestError } from "../src/lib/model-errors";
 import {
   dailyTranslationPrompt,
+  dailyProtectionPrompt,
   dailyTranslationSchema,
   expandDailyTranslation,
   compactDailyIds,
@@ -58,7 +60,11 @@ import {
   dailyCitationInstruction,
   resolveDailyCitations,
 } from "./daily-citations";
-import { englishProseWordCount, parseSource } from "../src/lib/markdown";
+import {
+  chunkBlocks,
+  englishProseWordCount,
+  parseSource,
+} from "../src/lib/markdown";
 import {
   dailyIndexSchema,
   dailyArticleSchema,
@@ -381,6 +387,23 @@ async function main() {
               // low/high below, instead of retranslating every chunk three times.
               if (retention !== "medium")
                 return structuredClone(versions.medium.content);
+              // Do not pay for a separate, very short tail of labels/list items
+              // if a slightly larger chunk fits. Keep existing validated chunks.
+              const hasChunks = Object.keys(saved).some((k) =>
+                k.startsWith(stage + ".validated-"),
+              );
+              const small = chunkBlocks(blocks, 3200);
+              const combine =
+                licensed &&
+                !hasChunks &&
+                small.length > 1 &&
+                small.at(-1)!.reduce((n, b) => n + b.masked.length, 0) < 600 &&
+                chunkBlocks(blocks, 3600).length < small.length;
+              const chunkCharacters = await model.checkpoint(
+                stage + ".chunk-size",
+                z.union([z.literal(3200), z.literal(3600)]),
+                async () => (combine ? 3600 : 3200),
+              );
               const generated = await generateTranslated(
                 blocks,
                 retentionSettings(retention),
@@ -394,7 +417,7 @@ async function main() {
                 },
                 signal,
                 {
-                  chunkCharacters: 3200,
+                  chunkCharacters,
                   retryBudget: new GenerationRetryBudget(1),
                   withValidatedChunk: async (chunk, generate) => {
                     const key = createHash("sha256")
@@ -423,40 +446,63 @@ async function main() {
                     beforeCall,
                   ) => {
                     await beforeCall?.();
-                    const sources = dailyCitationSources(blocks);
                     const input = data as { paragraphs: { id: string }[] };
-                    return resolveDailyCitations(
-                      expandDailyTranslation(
-                        await model.request(
-                          stage,
-                          dailyTranslationSchema,
-                          dailyTranslationPrompt +
-                            (licensed
-                              ? "\n请将 sourceTitle 译成简洁、忠实的中文标题填入 title。通识文章按实际领域选择表达，无需添加软件开发语境。"
-                              : "") +
-                            "\n" +
-                            instruction +
-                            "\n" +
-                            dailyCitationInstruction,
-                          {
-                            data: {
-                              ...input,
-                              ...(licensed
-                                ? { sourceTitle: source.attribution.title }
-                                : {}),
-                              paragraphs: input.paragraphs.map((paragraph) => ({
-                                ...paragraph,
-                                sentences: sources.find(
-                                  (source) => source.block.id === paragraph.id,
-                                )!.sentences,
-                              })),
-                            },
-                            validationFeedback: feedback,
-                          },
-                          chunkSignal,
-                        ),
+                    const layout = dailyLayout(
+                      input.paragraphs.map((p) =>
+                        blocks.find((b) => b.id === p.id)!,
                       ),
-                      sources,
+                    );
+                    const sources = dailyCitationSources(layout.rows);
+                    const protectedText = layout.rows.some(
+                      (b) => Object.keys(b.protected).length,
+                    );
+                    return layout.restore(
+                      resolveDailyCitations(
+                        expandDailyTranslation(
+                          await model.request(
+                            stage,
+                            dailyTranslationSchema,
+                            dailyTranslationPrompt +
+                              layout.instruction +
+                              (protectedText
+                                ? "\n" + dailyProtectionPrompt
+                                : "\n原文只有普通文字、标题或列表。照实翻译所有数字、金额、百分比和人名，绝不插入占位符。") +
+                              (licensed
+                                ? "\n请将 sourceTitle 译成简洁、忠实的中文标题填入 title。通识文章按实际领域选择表达，无需添加软件开发语境。"
+                                : "") +
+                              "\n" +
+                              instruction +
+                              "\n" +
+                              dailyCitationInstruction,
+                            {
+                              data: {
+                                ...input,
+                                ...(licensed
+                                  ? { sourceTitle: source.attribution.title }
+                                  : {}),
+                                paragraphs: sources.map(
+                                  ({ block, sentences }) => ({
+                                    id: block.id,
+                                    kind: block.kind,
+                                    source: block.masked,
+                                    ...(Object.keys(block.protected).length
+                                      ? {
+                                          protectedTokens: Object.keys(
+                                            block.protected,
+                                          ),
+                                        }
+                                      : {}),
+                                    sentences,
+                                  }),
+                                ),
+                              },
+                              validationFeedback: feedback,
+                            },
+                            chunkSignal,
+                          ),
+                        ),
+                        sources,
+                      ),
                     );
                   },
                 },
@@ -536,8 +582,19 @@ async function main() {
               model.request(
                 stage,
                 editorialReviewSchema,
-                dailyReviewInstruction,
-                dailyReviewInput(sourceText, versions),
+                dailyReviewInstruction +
+                  (licensed
+                    ? " 同时核对英文原题和中文标题的含义与量级，尤其是数字、单位和否定。"
+                    : ""),
+                {
+                  ...dailyReviewInput(sourceText, versions),
+                  ...(licensed
+                    ? {
+                        sourceTitle: source.attribution.title,
+                        title: versions.medium.content.title,
+                      }
+                    : {}),
+                },
                 signal,
               ),
             );

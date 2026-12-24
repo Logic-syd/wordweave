@@ -6,15 +6,18 @@
 
 ## 周三选稿与周四预备稿 / Weekly selection
 
-`Select weekly reading` 仅在 main 运行。每周三柏林时间 10:17，工作流选 **8 组共 16 篇新稿**。首次选稿从周四排到下周四。下周三即使没跑，周四仍有一整组。此后每周新增 8 组，通常消耗 7 组，余稿排在新稿前面。已选过的网址、标题和正文不再重复采用。选稿过程不调用模型，费用仍来自每天的翻译、润色和审校。
+`Select weekly reading` 仅在 main 运行。每周三柏林时间 10:17，工作流选 **8 组共 16 篇新稿**，另留技术和通识各 2 篇作无日期候补。首次选稿从周四排到下周四。下周三即使没跑，周四仍有一整组。此后每周新增 8 组，通常消耗 7 组，余稿排在新稿前面。已选过的网址、标题和正文不再重复采用。选稿与每日翻译、润色和审校分开计费。
 
 - 专业稿来自 [web.dev](https://developers.google.com/site-policies) 和 [Open Source Guides](https://opensource.guide/notices/#licenses)。通识稿来自 [Our World in Data](https://ourworldindata.org/faqs)。核对英文页面、作者和 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 声明。跳过代码示例、图表、第三方素材和无法确认署名的页面。只选完整文本块，验收 1,000–1,700 个英文正文词，署名和节选改编说明随阅读页展示。自动筛选不能完全排除上下文缺失或权利例外，遇到疑问应暂停使用对应来源并核查。
+- 两类各收集最多 20 篇。程序先校验来源、许可、长度和重复，再用一次 OpenAI `gpt-5.4-mini` 请求评选。模型看到的是标题、小标题、开头、中段和结尾样本，以及近期已排标题。候选片段只能用来判断可读性、实用表达、时效和主题组合，不能代替全文审校。模型只返回候选编号和理由，程序核对类别、编号和数量，再从本地取用原文。禁止模型提供新网址或改写来源。
+- 8 组排期用日期锁定。另 2 组候补单独留给编辑核对，不自动替换当日稿件。选齐 8 组但候补不足时，保留已排稿件，周任务报告不足，重跑只补候补。抓取或模型请求失败不清空已有稿件。已选齐的批次重跑不访问模型。
+- 选稿复用已有的 `OPENAI_API_KEY`，私有记录在 `.local/weekly-editor/周三日期/journal.json`。周选用量取该次运行的 `[weekly] cumulative usage`，同一记录的累计值只取最后一次。每日任务仍有独立的请求与输入上限。周选记录不写入内容分支，若在新机器重跑未落盘的批次，可能再次计费。
 - 第一次写入前核对线上 `/reading-capabilities.json` 支持许可署名且选齐 8 组。旧版网页不能识别新来源。切换前及历史日期沿用原有原创流程。合并后先发布新版阅读器，再等周三定时运行，或在 main 上手动运行一次 **Select weekly reading**。
 - 每天只读对应日期的稿件快照。重跑和跨午夜补跑沿用原文、署名、预算和已审版本。切换后若指定稿件缺失或校验失败，该篇停止，不挪用后一天的文章，也不调用模型临时写稿。每日只发布一篇时仍按 1/2 报错。
 - 每个批次按最近的柏林周三识别。同批补跑只补未选齐的组，库存不计入本批新增数。已启用后，即使库存够用，新增不足 8 组也保存本次配齐的组并报告失败，交给原有工单流程跟进。工作流完全漏触发时不会产生失败事件。预留的是英文原稿，发布仍依赖每日作业、模型访问和独立审校。
-- 本地验证使用 Python 3.12、lxml 和 Node 24。在安装依赖后运行 `python3 -m unittest discover -s scripts/weekly` 和 `node_modules/.bin/vitest run tests/daily-queue.test.ts`。用 `node --import tsx scripts/weekly-reading.ts .local/selection-preview` 可联网试选到本地独立目录，不推送、不生成学习版。
+- 本地验证使用 Python 3.12、lxml 和 Node 24。在安装依赖后运行 `python3 -m unittest discover -s scripts/weekly` 和 `node_modules/.bin/vitest run tests/daily-queue.test.ts`。前述测试不需密钥。运行 `node --import tsx scripts/weekly-reading.ts .local/selection-preview` 会联网抓取并调用付费模型，选稿保存至本地独立目录，不推送、不生成学习版。
 
-The Wednesday job reserves eight new technology/general-interest pairs in Berlin calendar order. Each date has immutable source text, credits and a checksum. The last pair in the first batch protects the next Thursday if the following selection is missed. Reruns fill only the remaining pairs of the same batch. The daily job still translates, edits and reviews each article separately. A short batch or a partially published edition fails its workflow.
+The Wednesday job checks licenses locally and ranks excerpts with one OpenAI request. It schedules eight new technology/general-interest pairs in Berlin calendar order and keeps two undated spare pairs. Each date has immutable source text, credits and a checksum. The last pair in the first batch protects the next Thursday if the following selection is missed. Reruns fill only the remaining pairs of the same batch. The daily job still translates, edits and reviews each article separately. A short batch or a partially published edition fails its workflow.
 
 ## 启用自动发布 / Enable scheduled publishing
 
@@ -115,6 +118,7 @@ Every job first checks the key and configured model against the official model-l
 
 ```text
 sources/index.json                选稿启用日期和许可 / Activation date and license
+sources/reserves/YYYY-MM-DD.json  周三批次的两组候补 / Undated backup pairs
 sources/YYYY-MM-DD.json           选稿周、两篇原稿、署名及校验值 / Weekly batch, source pair, credits and checksums
 index.json                       日期与 SHA-256 清单 / Date and SHA-256 manifest
 editions/YYYY-MM-DD.json          已通过检查的文章，最多两篇 / One or two approved articles

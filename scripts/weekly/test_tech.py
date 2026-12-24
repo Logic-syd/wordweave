@@ -86,6 +86,10 @@ class TechTest(unittest.TestCase):
         })
         self.assertIsNone(tech.extract(GUIDE, page.replace(b"/notices/", b"/other/")))
 
+    def test_obsolete_tools(self):
+        for phrase in ("Google Optimize", "Optimizely or Optimize", "Photoshop beta"):
+            self.assertIsNone(tech.extract(ARTICLE, article(f"<p>Try {phrase} today.</p>")))
+
     def test_web_authors_and_no_dependencies(self):
         page = article(
             '<p class="wd-pubdates">Published yesterday</p><p><style>body{}</style></p>'

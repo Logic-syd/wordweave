@@ -28,6 +28,39 @@ function success(content = '{"text":"public article"}') {
   });
 }
 describe("private daily publisher", () => {
+  it("isolates weekly model settings, request parameters and usage from the daily publisher", async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => success());
+    vi.stubGlobal("fetch", fetcher);
+    const weekly = new DailyModel(join(directory, "weekly"), {
+      weeklySelection: true,
+    });
+    const daily = new DailyModel(directory);
+    expect(weekly.model).toBe("gpt-5.4-mini");
+    expect(daily.model).toBe("fixture-model");
+    await weekly.request("weekly.selection", schema, "JSON", {});
+    expect(daily.statistics().requests).toBe(0);
+    await daily.request("1.source", schema, "JSON", {});
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const [editorBody, dailyBody] = fetcher.mock.calls.map(([, options]) =>
+      JSON.parse(String(options?.body)),
+    );
+    expect(editorBody).toMatchObject({
+      model: "gpt-5.4-mini",
+      reasoning_effort: "low",
+      max_completion_tokens: 5500,
+    });
+    expect(editorBody).not.toHaveProperty("temperature");
+    expect(dailyBody).toMatchObject({
+      model: "fixture-model",
+      temperature: 0.35,
+      max_completion_tokens: 12000,
+    });
+    expect(dailyBody).not.toHaveProperty("reasoning_effort");
+    expect(new DailyModel(directory).statistics().requests).toBe(1);
+    expect(weekly.statistics().requests).toBe(1);
+  });
   it("checks a real credential and model without generating or changing the day's budget", async () => {
     const fetcher = vi.fn(async () =>
       Response.json({ data: [{ id: "fixture-model" }] }),

@@ -45,10 +45,14 @@ jobs:
           if [[ ! -f .local/daily-feed/sources/index.json ]]; then
             curl -fsS --max-time 20 --retry 2 https://weavie.netlify.app/reading-capabilities.json | jq -e '.licensedReading == 1'
           fi
-      - name: Fill future reading slots without model calls
+      - name: Select future readings with OpenAI
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
+          test -n "$OPENAI_API_KEY" || { echo 'Missing weekly editor credential.'; exit 1; }
           result=0
           node --import tsx scripts/weekly-reading.ts || result=$?
+          unset OPENAI_API_KEY
           # A shortage can still leave useful new selections in the queue.
           if [[ "$result" != 0 && "$result" != 2 ]]; then exit "$result"; fi
           cd .local/daily-feed
