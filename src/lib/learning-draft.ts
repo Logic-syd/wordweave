@@ -1,4 +1,9 @@
-import { checkPair, uniqueStart, type PairConflict } from "./term-alignment";
+import {
+  checkPair,
+  scopedHeadword,
+  uniqueStart,
+  type PairConflict,
+} from "./term-alignment";
 import { z } from "zod";
 import type { SourceBlock } from "./markdown";
 import { isParagraphRefusal } from "./model-refusal";
@@ -306,7 +311,7 @@ function align(
   )
     return reject("anchor-match");
   return {
-    ...c,
+    ...scopedHeadword(c, c.text, c.anchor),
     sentence,
     start,
     end,

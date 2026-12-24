@@ -1,7 +1,9 @@
+import { scopedHeadword } from "../../src/lib/term-alignment";
 import { parseSource } from "../../src/lib/markdown";
 import {
   MAX_NOTEBOOK_ROWS,
   NOTEBOOK_LIMIT,
+  notebookEntryForDisplay,
   notebookLemma,
   notebookSenseKey,
   notebookSyncKey,
@@ -23,9 +25,15 @@ const bytes = (value: string) => encoder.encode(value).length;
 
 // Only keep the fields a verified card needs, never a second copy of the
 // article, the dictionary example or the translation provider's explanation.
-export function notebookSource(occurrence: OccurrenceView) {
+export type NotebookSource = Pick<
+  OccurrenceView,
+  "id" | "vocabularyId" | "form" | "meaning" | "sentence"
+> & {
+  word: Pick<OccurrenceView["word"], "language" | "lemma" | "partOfSpeech">;
+};
+export function notebookSource(occurrence: NotebookSource): NotebookSource {
   const { id, vocabularyId, form, meaning, sentence, word } = occurrence;
-  const { language, lemma, partOfSpeech } = word;
+  const { language, lemma, partOfSpeech } = scopedHeadword(word, form);
   return {
     id,
     vocabularyId,
@@ -35,10 +43,9 @@ export function notebookSource(occurrence: OccurrenceView) {
     word: { language, lemma, partOfSpeech },
   };
 }
-export type NotebookSource = ReturnType<typeof notebookSource>;
 
 // New cards use the canonical ID. Probe the three possible legacy IDs on
-// German words, without scanning the whole notebook or rewriting older cards.
+// German words without rewriting older cards.
 export function notebookIdentities({ word, meaning }: NotebookSource) {
   const { language, lemma, partOfSpeech } = word;
   const sense = { language, lemma, partOfSpeech, meaning };
@@ -129,6 +136,7 @@ export async function listNotebook(): Promise<NotebookSnapshot> {
   return {
     entries: keys
       .flatMap((key) => entries(values[key]))
+      .map(notebookEntryForDisplay)
       .sort((a, b) => b.savedAt - a.savedAt || a.id.localeCompare(b.id)),
     bytes: size,
     maxBytes: NOTEBOOK_LIMIT,
@@ -198,7 +206,8 @@ export async function mergeNotebook(
   if (!pending.size) return { added: 0, duplicates: 0 };
   const buckets = await readBuckets(keys);
   for (const rows of Object.values(buckets))
-    for (const row of rows) pending.delete(notebookSyncKey(row));
+    for (const row of rows)
+      pending.delete(notebookSyncKey(notebookEntryForDisplay(row)));
 
   // Hash locally in bounded batches. Never use an external ID as a store key.
   const additions: NotebookEntry[] = [];
@@ -217,6 +226,28 @@ export async function mergeNotebook(
   };
 }
 
+// Only old rows can have an ID derived from a shortened phrase. Look up
+// those IDs once per worker, on first phrase access. Never re-key stored
+// buckets or keep copies of sentences. All new writes use the corrected key.
+let legacyPhrases: Map<string, string[]> | undefined;
+async function legacyPhraseIds(identity: string) {
+  if (!legacyPhrases) {
+    const aliases = new Map<string, string[]>();
+    const buckets = await readBuckets(keys);
+    for (const rows of Object.values(buckets))
+      for (const row of rows) {
+        const fixed = notebookEntryForDisplay(row);
+        if (fixed === row) continue;
+        const key = notebookSyncKey(fixed);
+        const ids = aliases.get(key) ?? [];
+        ids.push(row.id);
+        aliases.set(key, ids);
+      }
+    legacyPhrases = aliases;
+  }
+  return legacyPhrases.get(identity) ?? [];
+}
+
 // "Set saved" is idempotent. A repeated save keeps the first context and
 // timestamp, even after the same expression appears in another tab.
 export async function notebookCard(
@@ -224,8 +255,16 @@ export async function notebookCard(
   saved?: boolean,
   occurrence?: NotebookSource,
 ) {
+  const identity =
+    occurrence &&
+    notebookSyncKey({ ...occurrence.word, meaning: occurrence.meaning });
+  if (identity && occurrence && /\s/u.test(occurrence.form))
+    ids = ids.concat(await legacyPhraseIds(identity));
   const buckets = await readBuckets([...new Set(ids.map(bucketKey))]);
-  const matches = (row: NotebookEntry) => ids.includes(row.id);
+  // The same old hash could later be reused by an unrelated single word.
+  const matches = (row: NotebookEntry) =>
+    ids.includes(row.id) &&
+    (!identity || notebookSyncKey(notebookEntryForDisplay(row)) === identity);
   const current = Object.values(buckets).some((rows) => rows.some(matches));
   if (saved === undefined || saved === current) return { saved: current };
   if (saved) {

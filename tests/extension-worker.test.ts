@@ -1643,6 +1643,94 @@ describe("private local notebook", () => {
     expect(await read(worker)).toEqual(saved);
   });
 
+  it("keeps a legacy phrase saved with a short headword reachable without rewriting old buckets", async () => {
+    const phrase = "Ohne Freigabe";
+    const source = "Ohne Freigabe darf das Update nicht starten.";
+    const meaning = "未经批准";
+    const legacy = {
+      ...imported,
+      id: hash(["de", "freigabe", "noun", meaning]),
+      language: "de",
+      form: phrase,
+      lemma: "Freigabe",
+      partOfSpeech: "noun",
+      meaning,
+      sentence: source,
+    };
+    const bucket = "wordweave.notebook.v1." + legacy.id.slice(0, 2);
+    const worker = createWorker({
+      store: { [bucket]: [legacy] },
+      translate: async (input, context) => {
+        const article = fixtureArticle(input, context);
+        const item = article.version!.occurrences[0];
+        article.language = item.word.language = "de";
+        item.form = phrase;
+        item.word.lemma = input.title === "Old" ? "Freigabe" : phrase;
+        item.word.partOfSpeech = input.title === "Old" ? "noun" : "phrase";
+        item.meaning = item.word.meaning = meaning;
+        item.sentence = source;
+        return article;
+      },
+    });
+    const jobFor = async (title: string) =>
+      card(
+        await startAndComplete(worker, {
+          ...startMessage,
+          input: {
+            ...startMessage.input,
+            title,
+            blocks: [{ id: "b0", markdown: source }],
+          },
+        }),
+      );
+    const current = await jobFor("New");
+    const cached = await jobFor("Old");
+    for (const ref of [current, cached]) {
+      expect(success(await worker.send(ref.state))).toEqual({ saved: true });
+      success(await worker.send(ref.set(true)));
+    }
+    const fixed = { ...legacy, lemma: phrase, partOfSpeech: "phrase" };
+    expect((await read(worker)).entries).toEqual([fixed]);
+    expect(worker.store[bucket]).toEqual([legacy]);
+    expect(
+      success(await worker.send(merge([legacy, fixed]), notebook)),
+    ).toEqual({ added: 0, duplicates: 2 });
+    success(await worker.send(current.set(false)));
+    expect((await read(worker)).entries).toEqual([]);
+    success(await worker.send(cached.set(true)));
+    const id = hash(["de", "ohne freigabe", "phrase", meaning]);
+    expect((await read(worker)).entries).toMatchObject([
+      { ...fixed, id, savedAt: expect.any(Number) },
+    ]);
+    expect(success(await worker.send(current.state))).toEqual({ saved: true });
+    success(await worker.send(remove(id), notebook));
+    expect(
+      success(await worker.send(merge([legacy, fixed]), notebook)),
+    ).toEqual({ added: 1, duplicates: 1 });
+    expect((await read(worker)).entries).toEqual([{ ...fixed, id }]);
+    expect(worker.fetch).not.toHaveBeenCalled();
+  });
+
+  it("recognizes an irregular verb in an older phrase backup without conflating unrelated entries", async () => {
+    const worker = createWorker();
+    const old = {
+      ...imported,
+      form: "took a risk",
+      lemma: "take",
+      partOfSpeech: "verb",
+      sentence: "She took a risk.",
+      meaning: "冒了险",
+    };
+    const fixed = { ...old, lemma: old.form, partOfSpeech: "phrase" };
+    expect(success(await worker.send(merge([old, fixed]), notebook))).toEqual({
+      added: 1,
+      duplicates: 1,
+    });
+    expect((await read(worker)).entries).toEqual([
+      { ...fixed, id: hash(["en", fixed.lemma, "phrase", fixed.meaning]) },
+    ]);
+  });
+
   it("preserves old German IDs, recognizes article variants and removes the same sense from a card", async () => {
     const id = (lemma: string) => hash(["de", lemma, "noun", "房子"]);
     const legacy = {

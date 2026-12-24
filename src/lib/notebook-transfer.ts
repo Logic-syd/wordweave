@@ -1,3 +1,5 @@
+import { scopedHeadword } from "./term-alignment";
+
 // Same contract for notebook downloads (since 1.2.0) and one-time transfers.
 // Keep this independent of Chrome, the DOM and storage.
 export type NotebookEntry = {
@@ -81,6 +83,25 @@ function text(value: unknown, length: number) {
     : "";
 }
 
+// A legacy backup can carry a headword cut out of a longer expression.
+// Do not merge unrelated dictionary entries just because they share a form.
+export function notebookEntryForDisplay(row: NotebookEntry): NotebookEntry {
+  const fixed = scopedHeadword(row, row.form);
+  if (fixed === row) return row;
+  // Require a link to the original expression. An attested verb also
+  // covers irregular inflections ("took" / "take") without treating every
+  // imported dictionary entry with the same example as the same phrase.
+  const form = normalize(row.form);
+  const lemma = normalize(row.lemma);
+  const inflectedVerb =
+    row.partOfSpeech === "verb" &&
+    !lemma.includes(" ") &&
+    normalize(row.sentence).includes(form);
+  if (!inflectedVerb && !(" " + form + " ").includes(" " + lemma + " "))
+    return row;
+  return encoder.encode(JSON.stringify(fixed)).length <= 2048 ? fixed : row;
+}
+
 // Never persist metadata from a file, website or client-supplied object.
 export function parseNotebookEntry(raw: unknown): NotebookEntry | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -126,7 +147,7 @@ export function parseNotebookEntry(raw: unknown): NotebookEntry | null {
     encoder.encode(JSON.stringify(row)).length > 2048
   )
     return null;
-  return row;
+  return notebookEntryForDisplay(row);
 }
 
 export function notebookTransfer(entries: readonly NotebookEntry[]) {

@@ -145,6 +145,7 @@ try {
         const root = host.attachShadow({ mode: "open" });
         const occurrence = {
           vocabularyId: "v1",
+          form: "avoid unnecessary re-renders",
           meaning: "避免不必要的重新渲染",
           sentence: "React batches updates to avoid unnecessary re-renders.",
           word: {
@@ -663,7 +664,8 @@ try {
       window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
       const host = document.createElement("div"); document.body.append(host);
       const card = new WWDom.WordCard(host.attachShadow({ mode: "open" }));
-      card.open({ vocabularyId: "de", meaning: "reliability", sentence: "Zuverlässigkeit ist wichtig.", word: {
+      window.germanCard = card;
+      card.open({ vocabularyId: "de", form: "Zuverlässigkeit", meaning: "reliability", sentence: "Zuverlässigkeit ist wichtig.", word: {
         language: "de", lemma: "Zuverlässigkeit", explanation: "A German noun.", grammar: { note: "" },
         example: "Zuverlässigkeit ist wichtig.", exampleTranslation: "Reliability matters.", user: null,
       } }, document.querySelector("#trigger"));
@@ -671,6 +673,20 @@ try {
     await page.getByText("DEUTSCH · 语境词卡", { exact: true }).waitFor();
     await page.getByRole("button", { name: "朗读", exact: true }).click();
     assert.deepEqual(await page.evaluate(() => window.spoken), { text: "Zuverlässigkeit", lang: "de-DE" });
+    // Cached cards may have assigned a negated gloss to a positive noun.
+    await page.evaluate(() => {
+      window.germanCard.open({
+        vocabularyId: "old", form: "Ohne Freigabe", meaning: "未经批准",
+        sentence: "Ohne Freigabe darf das Update nicht starten.",
+        word: { language: "de", lemma: "Freigabe", partOfSpeech: "noun", explanation: "许可或批准", grammar: { note: "" } },
+      }, document.querySelector("#trigger"));
+    });
+    const cached = page.getByRole("dialog", { name: "词卡：Ohne Freigabe", exact: true });
+    assert.equal(await cached.locator("h2").innerText(), "Ohne Freigabe");
+    assert.equal(await cached.locator(".meaning").innerText(), "未经批准");
+    assert.equal((await cached.innerText()).includes("许可或批准"), false);
+    await cached.getByRole("button", { name: "朗读", exact: true }).click();
+    assert.deepEqual(await page.evaluate(() => window.spoken), { text: "Ohne Freigabe", lang: "de-DE" });
     await page.close();
   });
 

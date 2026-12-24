@@ -21,13 +21,22 @@
 3. [底稿处理](../src/lib/learning-draft.ts)检查原文词形、译文位置和句子归属。[PR #9](https://github.com/Logic-syd/wordweave/pull/9) 补充了[词对检查](../src/lib/term-alignment.ts)，覆盖部分中文句式、德语可分动词、英语冠词、否定和数字冲突。通过校验后再竞争名额。
 4. [本地补词](../extension/src/draft-supplement.ts)在满足条件时利用已有词典和译文，不增加模型请求。免费路径由[本地选词](../extension/src/learning-retention.ts)处理。[词卡](../extension/src/word-card.ts)显示原句与词义，用户确认收藏后才写入[生词本](../extension/src/notebook-store.ts)。
 
+## 词卡标题和释义的范围
+
+候选的 `text` 是读者点到的原文，`anchor` 是还原译文时填回去的释义，`lemma` 只负责提供词典形式。光核对原句和译文还不够，必须单独检查标题。
+
+- 模型给 `Ohne Freigabe` 配了「未经批准」，却只把 `Freigabe` 作为标题。若词组与标题词数不同，或二者的否定标记不一致，改用完整原文。否定不一致时也舍弃可能反义的补充说明。
+- 单词的正常变形（如 `Häuser` 和 `Haus`）以及相同长度的词典搭配（如 `relax your vigilance` 和 `relax one's vigilance`）保留。词数和否定检查只能识别部分错配，同长度近义或反义表达仍需语义评测。
+- `taste compounds` 只占原句的一部分。若释义却覆盖了整句译文，淘汰这个候选，保留译文，不为补一张卡重发请求。
+- 词卡标题、朗读、收藏和备份使用同一标题规则。旧词条只在有原文依据时修正，保留原来的存储编号和时间。首次打开词组时，后台查找旧编号并在本次运行中复用，避免重复收藏。
+
 ## 离线复现
 
 在仓库根目录执行。以下命令使用自写句子和模拟响应，不需要 Key。
 
 ```sh
 node --import tsx --test extension/tests/forum-draft-quality.ts
-npm run test:extension:unit -- tests/extension-draft-alignment.test.ts tests/extension-draft-supplement.test.ts tests/extension-ai-citations.test.ts
+npm run test:extension:unit -- tests/extension-draft-alignment.test.ts tests/extension-draft-supplement.test.ts tests/extension-ai-citations.test.ts tests/extension-card-scope.test.ts tests/extension-worker.test.ts
 ```
 
 | 分组 | 检查点 |

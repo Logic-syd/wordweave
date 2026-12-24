@@ -1009,13 +1009,14 @@ async function handle(
           throw new RequestError("词卡已失效，请重新翻译本段。", 404);
         // Ignore all page-supplied vocabulary text. Only this verified occurrence
         // can be saved, queried or removed by a content script.
+        const source = notebookSource(occurrence);
         const ids = await Promise.all(
-          notebookIdentities(occurrence).map(notebookId),
+          notebookIdentities(source).map(notebookId),
         );
         return notebookCard(
           ids,
           msg.type === "ww:notebook:set" ? msg.saved : undefined,
-          occurrence,
+          source,
         );
       });
     }
