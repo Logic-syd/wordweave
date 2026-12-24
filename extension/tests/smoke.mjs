@@ -1146,6 +1146,32 @@ try {
   assert.deepEqual((await readBook()).entries, restored);
   await book.locator("#close-file").click();
   report("Notebook JSON preview skips malformed and existing entries, cancellation is read-only and re-import adds nothing");
+  const legacy = {
+    id: "a".repeat(32), language: "en", form: "price increase", lemma: "price decrease",
+    partOfSpeech: "phrase", meaning: "价格上涨", sentence: "The price increase shocked consumers.", savedAt: 12345,
+  };
+  await book.locator("#notebook-file").setInputFiles({
+    name: "legacy.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({version: 1, entries: [legacy]})),
+  });
+  await expect(filePreview.locator("strong")).toHaveText(legacy.form);
+  await book.locator("#confirm-file").click();
+  await expect(filePreview).toContainText("已新增 1 条");
+  await book.locator("#close-file").click();
+  await book.reload();
+  const oldCard = book.locator("#entries article").filter({hasText: legacy.meaning});
+  await expect(oldCard.locator("h2")).toHaveText(legacy.form);
+  await expect(oldCard.locator("mark")).toHaveText(legacy.form);
+  await expect(oldCard).not.toContainText(legacy.lemma);
+  const savedLegacy = (await readBook()).entries.find(row => row.form === legacy.form);
+  assert.equal(savedLegacy.lemma, legacy.lemma, "Display must not rewrite the v1 dictionary key");
+  assert.equal(savedLegacy.savedAt, legacy.savedAt);
+  await oldCard.getByRole("button", {name: "移除 " + legacy.form, exact: true}).click();
+  await expect(book.locator("#remove-text")).toContainText(legacy.form);
+  await book.locator("#confirm-remove").click();
+  await expect(oldCard).toHaveCount(0);
+  assert.deepEqual((await readBook()).entries, restored);
+  report("Legacy JSON preview, saved headings and removal use the original expression without re-keying the notebook");
   await book.setViewportSize({width:1150,height:840});
   await mountPairingFixture(book, restored);
   await verifyNotebookTransfer(book, restored, webVocabulary);

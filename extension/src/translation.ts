@@ -40,10 +40,13 @@ import {
   type LanguagePair,
 } from "./languages";
 import {
+  germanExpressions,
   keepGermanExpression,
   selectGermanTerms,
   deduplicateGermanGlosses,
 } from "./german-words";
+import { learningWord } from "./learning-words";
+import { sameLearningExpression } from "./expression-meanings";
 import {
   chunkBlocks,
   isLiteral,
@@ -1019,6 +1022,22 @@ export async function translateArticle(
   return makeArticle(valid.data, blocks, result, context, parallelSourceIds);
 }
 
+// Keep dictionaries in the worker. A shared word can appear in several forms,
+// so the evidence belongs to this occurrence, not to the stored vocabulary ID.
+function verifiedLemma(form: string, word: Word, pair: LanguagePair) {
+  const { lemma } = word;
+  if (form === lemma) return;
+  if (pair.sourceLanguage === "de")
+    return germanExpressions(form, pair.targetLanguage).find(
+      (entry) => entry.match[0] === form && entry.lemma === lemma,
+    )?.lemma;
+  if (
+    form.toLowerCase() !== lemma.toLowerCase() &&
+    (learningWord(form)?.lemma === lemma || sameLearningExpression(form, lemma))
+  )
+    return lemma;
+}
+
 async function makeArticle(
   input: ArticleInput,
   blocks: SourceBlock[],
@@ -1028,7 +1047,8 @@ async function makeArticle(
 ): Promise<ArticleDetail> {
   const positions = new Map(blocks.map((block, index) => [block.id, index]));
   const now = new Date().toISOString();
-  const { sourceLanguage } = translationLanguages(context);
+  const pair = translationLanguages(context);
+  const { sourceLanguage } = pair;
   const words = new Map<string, Word>();
   await Promise.all(
     result.terms.map(async (term) => {
@@ -1061,6 +1081,7 @@ async function makeArticle(
         vocabularyId: word.id,
         sourceId: paragraph.id,
         form: segment.text,
+        verifiedLemma: verifiedLemma(segment.text, word, pair),
         meaning: segment.meaning,
         sentence: segment.sentence,
         targetKind: "new",

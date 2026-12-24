@@ -1,6 +1,10 @@
 import { notebookTransfer } from "../../src/lib/notebook-transfer";
 import { bindAppearancePage } from "./appearance-page";
-import { NOTEBOOK_PREFIX, notebookFormIndex } from "./notebook-shared";
+import {
+  expressionTitle,
+  NOTEBOOK_PREFIX,
+  notebookFormIndex,
+} from "./notebook-shared";
 import { bindNotebookFile } from "./notebook-file";
 import {
   sendMessage,
@@ -50,15 +54,14 @@ function makeRow(entry: NotebookEntry) {
     .querySelector("article")!
     .cloneNode(true) as HTMLElement;
   const heading = article.querySelector("h2")!;
+  const title = expressionTitle(entry.form, entry.lemma);
   heading.lang = entry.language;
-  heading.textContent = entry.lemma;
+  heading.textContent = title;
   article.querySelector(".language")!.textContent =
     entry.language.toUpperCase();
   article.querySelector(".pos")!.textContent =
     parts.get(entry.partOfSpeech) ?? entry.partOfSpeech;
   article.querySelector(".meaning")!.textContent = entry.meaning;
-  if (entry.form !== entry.lemma)
-    article.querySelector(".form")!.textContent = "原文词形　" + entry.form;
 
   const context = article.querySelector<HTMLParagraphElement>(".context p")!;
   context.lang = entry.language;
@@ -80,11 +83,11 @@ function makeRow(entry: NotebookEntry) {
   time.textContent = date.format(entry.savedAt);
   time.title = new Date(entry.savedAt).toLocaleString("zh-CN");
   const button = article.querySelector("button")!;
-  button.setAttribute("aria-label", "移除 " + entry.lemma);
+  button.setAttribute("aria-label", "移除 " + title);
   button.addEventListener("click", () => {
     toRemove = entry;
     dialog.querySelector("#remove-text")!.textContent =
-      `将删除「${entry.lemma}」的释义和原文语境。`;
+      `将删除「${title}」的释义和原文语境。`;
     dialog.querySelector("#remove-error")!.textContent = "";
     dialog.showModal();
   });

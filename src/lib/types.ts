@@ -27,6 +27,8 @@ export type OccurrenceView = {
   vocabularyId: string;
   sourceId: string;
   form: string;
+  /** Optional local dictionary evidence for this exact form, never a title. */
+  verifiedLemma?: string;
   meaning: string;
   sentence: string;
   targetKind: string;

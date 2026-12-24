@@ -10,6 +10,7 @@ const contextualWords: Record<
   string,
   [string[], Term["partOfSpeech"], string[]]
 > = {
+  go: [["前往", "去往"], "verb", ["went", "gone", "goes", "going"]],
   delegate: [
     ["委托", "委派", "授权", "代表"],
     "verb",

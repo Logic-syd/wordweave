@@ -654,7 +654,7 @@ try {
     await page.close();
   });
 
-  await check("German word cards select a German speech voice", async () => {
+  await check("Card titles, accessibility and speech follow each English or German occurrence, including cached mismatches", async () => {
     const page = await fixture('<button id="trigger">Zuverlässigkeit</button>');
     await page.evaluate(() => {
       Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
@@ -664,21 +664,23 @@ try {
       window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
       const host = document.createElement("div"); document.body.append(host);
       const card = new WWDom.WordCard(host.attachShadow({ mode: "open" }));
-      window.germanCard = card;
+      window.testCard = card;
       card.open({ vocabularyId: "de", form: "Zuverlässigkeit", meaning: "reliability", sentence: "Zuverlässigkeit ist wichtig.", word: {
-        language: "de", lemma: "Zuverlässigkeit", explanation: "A German noun.", grammar: { note: "" },
+        language: "de", lemma: "Zuverlässigkeit", meaning: "reliability", explanation: "A German noun.", grammar: { note: "" },
         example: "Zuverlässigkeit ist wichtig.", exampleTranslation: "Reliability matters.", user: null,
       } }, document.querySelector("#trigger"));
     });
     await page.getByText("DEUTSCH · 语境词卡", { exact: true }).waitFor();
+    assert.match(await page.getByRole("dialog").innerText(), /A German noun\./);
+    assert.match(await page.getByRole("dialog").innerText(), /Reliability matters\./);
     await page.getByRole("button", { name: "朗读", exact: true }).click();
     assert.deepEqual(await page.evaluate(() => window.spoken), { text: "Zuverlässigkeit", lang: "de-DE" });
     // Cached cards may have assigned a negated gloss to a positive noun.
     await page.evaluate(() => {
-      window.germanCard.open({
+      window.testCard.open({
         vocabularyId: "old", form: "Ohne Freigabe", meaning: "未经批准",
         sentence: "Ohne Freigabe darf das Update nicht starten.",
-        word: { language: "de", lemma: "Freigabe", partOfSpeech: "noun", explanation: "许可或批准", grammar: { note: "" } },
+        word: { language: "de", lemma: "Freigabe", meaning: "未经批准", partOfSpeech: "noun", explanation: "许可或批准", grammar: { note: "" } },
       }, document.querySelector("#trigger"));
     });
     const cached = page.getByRole("dialog", { name: "词卡：Ohne Freigabe", exact: true });
@@ -687,6 +689,46 @@ try {
     assert.equal((await cached.innerText()).includes("许可或批准"), false);
     await cached.getByRole("button", { name: "朗读", exact: true }).click();
     assert.deepEqual(await page.evaluate(() => window.spoken), { text: "Ohne Freigabe", lang: "de-DE" });
+    for (const [form, lemma, meaning, sentence] of [
+      ["price increase", "price decrease", "价格上涨", "The price increase shocked consumers."],
+      ["went", "go", "去", "She went to Berlin."],
+      ["Pilot", "engine", "飞行员", "Pilot training starts today."],
+    ]) {
+      await page.evaluate(({form, lemma, meaning, sentence}) => {
+        window.testCard.open({
+          form, meaning, sentence,
+          word: {
+            language: "en", lemma, meaning, explanation: "stale explanation",
+            grammar: { note: "stale grammar" }, example: sentence, exampleTranslation: "stale translation",
+          },
+        }, document.querySelector("#trigger"));
+      }, {form, lemma, meaning, sentence});
+      const current = page.getByRole("dialog", { name: "词卡：" + form, exact: true });
+      assert.equal(await current.locator("h2").innerText(), form);
+      assert.equal(await current.locator(".meaning").innerText(), meaning);
+      assert.equal(await current.locator(".sentence").innerText(), sentence);
+      assert.doesNotMatch(await current.textContent(), /stale/);
+      await current.getByRole("button", { name: "朗读", exact: true }).click();
+      assert.deepEqual(await page.evaluate(() => window.spoken), { text: form, lang: "en-US" });
+    }
+    // The local dictionary can provide a secondary lemma but never the title or voice.
+    await page.evaluate(() => {
+      const sentence = "She went to Berlin.";
+      window.testCard.open({
+        form: "went", meaning: "去", sentence, verifiedLemma: "go",
+        word: {
+          language: "en", lemma: "go", meaning: "去", explanation: "表示前往",
+          grammar: { note: "过去式" }, example: sentence, exampleTranslation: "她去了柏林。",
+        },
+      }, document.querySelector("#trigger"));
+    });
+    const inflected = page.getByRole("dialog", { name: "词卡：went", exact: true });
+    assert.equal(await inflected.locator("h2").innerText(), "went");
+    assert.match(await inflected.innerText(), /原形 go/);
+    assert.match(await inflected.innerText(), /表示前往/);
+    assert.match(await inflected.innerText(), /她去了柏林/);
+    await inflected.getByRole("button", { name: "朗读", exact: true }).click();
+    assert.deepEqual(await page.evaluate(() => window.spoken), { text: "went", lang: "en-US" });
     await page.close();
   });
 

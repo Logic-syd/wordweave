@@ -1,5 +1,5 @@
-import { scopedHeadword } from "../../src/lib/term-alignment";
 import type { OccurrenceView } from "../../src/lib/types";
+import { expressionTitle, notebookFormIndex } from "./notebook-shared";
 import { sendMessage } from "./protocol";
 import { button, ui } from "./ui";
 
@@ -46,15 +46,20 @@ export class WordCard {
   private render(jobId?: string) {
     const occurrence = this.selected;
     if (!occurrence) return;
-    // A cached article can predate the draft alignment check.
-    const word = scopedHeadword(
-      occurrence.word,
-      occurrence.form,
-      occurrence.meaning,
-    );
+    const { word, form, meaning, sentence, verifiedLemma } = occurrence;
+    const title = expressionTitle(form, word.lemma);
+    // Older articles may reuse a dictionary entry with different wording
+    // or a different sense. Only attach its notes to the matching expression.
+    const matchingForm =
+      word.lemma === form ||
+      (word.language === "en" &&
+        title.replace(/^[A-Z]/, (c) => c.toLowerCase()) === word.lemma);
+    const sameTerm =
+      (matchingForm || verifiedLemma === word.lemma) &&
+      word.meaning === meaning;
     const card = ui("section", undefined, "word-card");
     card.setAttribute("role", "dialog");
-    card.setAttribute("aria-label", `词卡：${word.lemma}`);
+    card.setAttribute("aria-label", `词卡：${title}`);
     const topline = ui("div", undefined, "row between");
     const close = button("×", () => this.close(), "quiet close");
     close.setAttribute("aria-label", "关闭词卡");
@@ -71,19 +76,23 @@ export class WordCard {
     feedback.setAttribute("role", "status");
     const speak = button(
       "朗读",
-      () => this.speak(word.lemma, word.language, feedback),
+      () => this.speak(title, word.language, feedback),
       "quiet speak",
     );
-    heading.append(ui("h2", word.lemma), speak);
-    card.append(topline, heading, ui("p", occurrence.meaning, "meaning"));
+    const label = ui("h2", title);
+    label.lang = word.language;
+    heading.append(label, speak);
+    card.append(topline, heading, ui("p", meaning, "meaning"));
+    if (sameTerm && !matchingForm && verifiedLemma)
+      card.append(ui("p", "原形 " + verifiedLemma, "muted"));
     if (jobId) card.append(this.notebookActions(occurrence, jobId));
     const original = ui("section", undefined, "section");
     original.append(
       ui("span", "原文完整句子", "muted"),
-      ui("p", occurrence.sentence, "sentence"),
+      ui("p", sentence, "sentence"),
     );
     card.append(original);
-    if (word.explanation !== occurrence.meaning) {
+    if (sameTerm && word.explanation && word.explanation !== meaning) {
       const explanation = ui("section", undefined, "section");
       explanation.append(
         ui("span", "表达说明", "muted"),
@@ -91,7 +100,14 @@ export class WordCard {
       );
       card.append(explanation);
     }
-    if (word.example && word.example !== occurrence.sentence) {
+    if (sameTerm && word.example === sentence && word.exampleTranslation)
+      original.append(ui("p", word.exampleTranslation, "muted"));
+    if (
+      sameTerm &&
+      word.example &&
+      word.example !== sentence &&
+      notebookFormIndex(word.example, form) >= 0
+    ) {
       const example = ui("section", undefined, "section");
       example.append(
         ui("span", "再看一个例句", "muted"),
@@ -99,9 +115,8 @@ export class WordCard {
         ui("p", word.exampleTranslation, "muted"),
       );
       card.append(example);
-    } else if (word.exampleTranslation)
-      original.append(ui("p", word.exampleTranslation, "muted"));
-    if (word.grammar.note) {
+    }
+    if (sameTerm && word.grammar.note) {
       const grammar = ui("details", undefined, "section");
       grammar.append(ui("summary", "一点基础语法"), ui("p", word.grammar.note));
       card.append(grammar);

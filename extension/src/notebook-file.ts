@@ -5,6 +5,7 @@ import {
   notebookSyncKey,
   parseNotebookEntry,
 } from "../../src/lib/notebook-transfer";
+import { expressionTitle } from "./notebook-shared";
 import {
   sendMessage,
   type NotebookEntry,
@@ -96,7 +97,7 @@ function showImport(file: File) {
       const examples = ui("ul");
       for (const entry of additions.slice(0, 4)) {
         const item = ui("li");
-        const label = ui("strong", entry.lemma);
+        const label = ui("strong", expressionTitle(entry.form, entry.lemma));
         label.lang = entry.language;
         item.append(
           ui("span", entry.language.toUpperCase()),

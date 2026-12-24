@@ -181,3 +181,77 @@ it.each([
     ).toMatchObject([{ form, meaning, word: { lemma } }]);
   },
 );
+
+it.each([
+  [enZh, "She went to Berlin.", "她前往柏林。", "went", "go", "前往"],
+  [
+    deEn,
+    "Sie hilft dem Patienten.",
+    "She helps the patient.",
+    "Patienten",
+    "Patient",
+    "patient",
+  ],
+  [
+    enZh,
+    "Teams rely on agentic workflows.",
+    "团队依赖智能体工作流。",
+    "agentic workflows",
+    "agentic workflow",
+    "智能体工作流",
+  ],
+] as const)(
+  "identifies a locally verified dictionary form for %s %s",
+  async (pair, source, translated, form, lemma, meaning) => {
+    const [card] = await fromDraft(
+      pair,
+      source,
+      translated,
+      form,
+      lemma,
+      meaning,
+    );
+    expect(card).toMatchObject({ form, verifiedLemma: lemma, meaning });
+  },
+);
+
+it.each([
+  [
+    enZh,
+    "The price increase shocked consumers.",
+    "价格上涨让消费者震惊。",
+    "price increase",
+    "price decrease",
+    "价格上涨",
+  ],
+  [
+    enZh,
+    "The pilot checked the engine.",
+    "飞行员检查了发动机。",
+    "pilot",
+    "engine",
+    "飞行员",
+  ],
+  [
+    deZh,
+    "Der Trainer ändert die Aufstellung.",
+    "教练调整了阵容。",
+    "Trainer",
+    "Spieler",
+    "教练",
+  ],
+] as const)(
+  "keeps the occurrence but never endorses an unrelated lemma for %s %s",
+  async (pair, source, translated, form, lemma, meaning) => {
+    const [card] = await fromDraft(
+      pair,
+      source,
+      translated,
+      form,
+      lemma,
+      meaning,
+    );
+    expect(card).toMatchObject({ form, meaning });
+    expect(card.verifiedLemma).toBeUndefined();
+  },
+);
