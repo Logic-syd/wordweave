@@ -94,6 +94,15 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
         run: npm run daily:generate -- --date "$PUBLICATION_DATE" --check-access
+      - name: Read optional weekly style examples
+        if: ${{ !inputs.check_only }}
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/restore@v4
+        with:
+          path: .local/style/examples.json
+          key: weavie-style-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: weavie-style-v1-
       - name: Prepare and validate both articles
         if: ${{ !inputs.check_only }}
         env:

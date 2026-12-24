@@ -21,6 +21,16 @@ The Wednesday job checks licenses locally and ranks excerpts with one OpenAI req
 
 两种模型使用同一份日期记录，共享请求和输入预算。Luna 的推理强度为 `none`，Terra 用 `low`。换模型后已经通过的文章及原文、已验证的生成阶段和同一内容的合格审校继续复用，历史回执保留实际模型。全新日期从头采用新组合。报告以每个模型最后一次累计用量为准，失败且无回执的调用费用未知。缓存读取、写入已含在输入中，推理已含在输出中。按实际模型分别计价，不累加多次检查的累计值。
 
+## 周三语感抽查 / Weekly style review
+
+柏林时间周三，主分支的定时选稿成功后，`gpt-6.3-astra` 可以抽查最近 7 个自然日内已发布的最多 4 篇文章。程序核对清单、校验值和版本，从三档中选最多 24 段短文。手动选稿、每日发布和补跑均不会调用 Astra。抽查失败不会撤销选稿或改动已发布内容。
+
+- 这项抽查的独立预算为每自然月 5 美元，按每月最多 5 个周三、每个周三最多 1 次请求、每次最多 1 美元控制。请求前先在 `daily-content` 的 `editorial/astra-usage/YYYY-MM-DD.json` 写入日期和随机标识并核对远端提交。记录写入失败就跳过，超时也不重试。标记只表示预留，实际用量见工作流的 `[astra]` 日志。
+- 按 [Astra 标准价格](https://developers.openai.com/api/docs/models/gpt-6.3-astra) 保守估算。以请求 UTF-8 字节数加 2,048 作为输入词元上界，按每百万 20 美元预留，输出含推理最多 6,000 个词元，按每百万 40 美元预留。价格变动需复核 `scripts/astra-style.ts`。此限制只适用于该抽查，不涵盖选稿、Luna、Terra 或账户其他用量。
+- 程序核对原句、英文片段、数字和否定表达，最多缓存 4 组改写对照。Luna 每次润色只参考同档最多 2 组，首次选择随当天进度保存。缓存满 14 天、失效或缺失时，继续原流程。文本规则无法保证语义一致，Terra 仍独立审校每篇三档。
+
+The scheduled Wednesday job can make one optional Astra request after selection. The application reserves at most USD 1 per Wednesday and USD 5 per Berlin calendar month at the documented rates. Only validated excerpts are cached for Luna. A missing cache or failed review leaves publishing unchanged.
+
 ## 启用自动发布 / Enable scheduled publishing
 
 为降低 GitHub 原生排程延迟，可启用网站现有 Netlify 上的独立触发时钟，保留原作业的预算、恢复和按篇发布规则。该时钟默认未配置，不会自行发起生成；需要单独配置生产 Functions 的 GitHub Actions 令牌并部署。启用步骤、状态和限制见 [独立每日时钟](daily-clock.md)。

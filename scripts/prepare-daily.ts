@@ -27,7 +27,7 @@ import {
   dailySourceSchema as draftSchema,
   validateDailySource,
 } from "./daily-source";
-import { polishDailyVersion } from "./daily-polish";
+import { polishDailyVersion, styleForEdition } from "./daily-polish";
 import {
   issuesForLevel,
   reviseDailyVersion,
@@ -252,6 +252,11 @@ async function main() {
         z.enum(["1", "2", "3"]).parse(option("--recovery-requests", "3")),
       ),
     });
+    const examples = await styleForEdition(
+      model,
+      day,
+      ".local/style/examples.json",
+    );
     const articles: DailyArticle[] = [...(existingEdition?.articles ?? [])];
     const failures: string[] = [];
     let stagedEdition = existingEdition;
@@ -521,6 +526,7 @@ async function main() {
             sourceText,
             content,
             signal,
+            examples,
           );
           const selection = chooseDailyDraft(
             sourceText,

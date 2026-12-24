@@ -10,6 +10,7 @@ The maintainer approved replacing GPT-4.1 in the daily publisher and testing the
 | Source drafting, translation, editing, lexical forms and revisions | `gpt-6-luna` with reasoning effort `none` | `DailyModel.request` uses the daily generator. The trial used licensed sources. Original article drafting shares the adapter and did not need a live request. |
 | Independent review, policy recheck and review of repaired text | `gpt-6.1-terra` with effort `low` | The publisher uses `DailyModel.review`. Receipts record the actual returned model. A content change requires a matching review. |
 | Single-model overrides and weekly selection | Existing overrides, weekly `gpt-5.4-mini` | Other custom generators retain the prior single-model default unless the reviewer is set. Weekly selection keeps its own limits and journal. Offline tests cover both paths. |
+| Optional Wednesday style review | `gpt-6.3-astra` via Chat Completions | One pre-reserved request per Berlin Wednesday after scheduled selection. The application budgets USD 5 per calendar month for this path only. Daily models cannot route to Astra. Offline tests cover reservations, sampling, cache validation and Luna prompt isolation. No live Astra trial. |
 
 ## Capability assessment
 

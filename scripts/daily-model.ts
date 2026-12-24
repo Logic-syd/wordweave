@@ -65,6 +65,9 @@ export class DailyModel {
       ? this.model
       : process.env.DAILY_OPENAI_REVIEW_MODEL ||
         (this.model === "gpt-6-luna" ? "gpt-6.1-terra" : this.model);
+    // The weekly style job is the sole budgeted Astra route.
+    if ([this.model, this.reviewModel].some((id) => /astra/i.test(id)))
+      throw new Error("Astra is reserved for the weekly style budget.");
     const base = new URL(
       process.env.DAILY_OPENAI_BASE_URL || "https://api.openai.com/v1",
     );

@@ -64,3 +64,21 @@ jobs:
             git push origin HEAD:daily-content
           fi
           exit "$result"
+
+      # Optional and isolated. An editorial failure must not undo the source queue.
+      - name: Sample published prose with Astra
+        if: github.event_name == 'schedule'
+        id: style
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: node --import tsx scripts/astra-style.ts
+      - name: Save validated style examples only
+        if: steps.style.outputs.ready == 'true'
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/save@v4
+        with:
+          path: .local/style/examples.json
+          key: weavie-style-v1-${{ github.run_id }}-${{ github.run_attempt }}
