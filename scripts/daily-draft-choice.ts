@@ -10,20 +10,32 @@ export function chooseDailyDraft(
   polished: Generation,
   base: Generation,
 ) {
-  // Polishing can copy a whole list back from the source. Restore only
-  // identical, card-free blocks so dictionary references cannot change.
+  // A later edit can leave only an English card or copy the raw source.
+  // Restore aligned text only when all card references remain identical.
   polished = {
     ...polished,
     paragraphs: polished.paragraphs.map((paragraph, index) => {
       const earlier = base.paragraphs[index];
       if (
-        earlier?.id === paragraph.id &&
-        earlier.original === paragraph.original &&
-        paragraph.translationStatus !== "refused" &&
+        !earlier ||
+        earlier.id !== paragraph.id ||
+        earlier.original !== paragraph.original ||
+        paragraph.translationStatus === "refused" ||
+        earlier.translationStatus === "refused" ||
+        !earlier.segments.some(
+          (s) => s.type === "text" && /\p{Script=Han}/u.test(s.text),
+        )
+      )
+        return paragraph;
+      const copied =
         paragraph.segments.every((s) => s.type === "text") &&
-        paragraph.segments.map((s) => s.text).join("") === paragraph.original &&
-        earlier.segments.every((s) => s.type === "text") &&
-        earlier.segments.some((s) => /\p{Script=Han}/u.test(s.text))
+        paragraph.segments.map((s) => s.text).join("") === paragraph.original;
+      const onlyCards = paragraph.segments.every((s) => s.type === "term");
+      const earlierCards = earlier.segments.filter((s) => s.type === "term");
+      if (
+        (copied && !earlierCards.length) ||
+        (onlyCards &&
+          JSON.stringify(earlierCards) === JSON.stringify(paragraph.segments))
       )
         return earlier;
       return paragraph;

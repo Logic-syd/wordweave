@@ -278,6 +278,7 @@ describe("bounded daily editorial revisions", () => {
         data.current.terms.every((t: { id: string }) => related.has(t.id)),
       ).toBe(true);
       expect(request.messages[0].content).toContain("双重否定");
+      expect(request.messages[0].content).toContain("明确区分原文说法和译注");
       return completion(change);
     });
     vi.stubGlobal("fetch", fetcher);
@@ -431,6 +432,7 @@ describe("bounded daily editorial revisions", () => {
         data.source.map((b: { id: string }) => b.id),
       );
       expect(request.messages[0].content).toContain("纯英文密度修订");
+      expect(request.messages[0].content).toContain("保留所有译注");
       const paragraph = structuredClone(
         draft.paragraphs.find((p) => p.id === ids[0])!,
       );
@@ -593,4 +595,42 @@ describe("bounded daily editorial revisions", () => {
     expect(journal.checkpoints).toEqual({});
     expect(journal.attempts).toBe(1);
   });
+});
+
+it("recovers whole paragraphs when a density-only cut would drop below six cards, never for a meaning repair", () => {
+  const draft = candidate();
+  const patch = {
+    terms: [],
+    paragraphs: draft.paragraphs
+      .filter((p) => p.segments.some((s) => s.type === "term"))
+      .map((p) => ({
+        ...p,
+        segments: p.segments.map((s) =>
+          s.type === "term" ? { type: "text" as const, text: s.meaning } : s,
+        ),
+      })),
+  };
+  const count = learningEnglishWords(draft, source);
+  const revision = {
+    issues: ["Reduce English"],
+    minimum: 1,
+    maximum: count - 1,
+  };
+  expect(() => applyDailyRevision(source, draft, patch, revision)).toThrow(
+    /at least six/,
+  );
+  const fixed = applyDailyRevision(source, draft, patch, {
+    ...revision,
+    densityOnly: true,
+  });
+  expect(fixed.terms.length).toBeGreaterThanOrEqual(6);
+  expect(fixed.terms.length).toBeLessThan(draft.terms.length);
+  expect(learningEnglishWords(fixed, source)).toBeLessThan(count);
+  expect(() =>
+    applyDailyRevision(source, draft, patch, {
+      ...revision,
+      densityOnly: true,
+      maximum: 1,
+    }),
+  ).toThrow(/must be within/);
 });

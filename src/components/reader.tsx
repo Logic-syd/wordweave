@@ -40,6 +40,7 @@ import { ArticleInbox } from "./article-inbox";
 import { rememberReading } from "@/lib/learning-entry";
 import { DailyLessonBar, SaveLessonButton } from "./daily-lesson";
 import { StudyIntro } from "./study-intro";
+import { ReadingSource } from "./reading-source";
 import { englishProseWordCount } from "@/lib/markdown";
 type SavedSegment = Segment & { occurrenceId?: string };
 const markdownPlugins = [remarkGfm];
@@ -243,6 +244,7 @@ export function Reader({
     rememberReading(initial.id);
   }, [initial.id]);
   const [article, setArticle] = useState(initial);
+  const attribution = article.publication?.attribution;
   const proseWords = useMemo(
     () =>
       article.language === "en"
@@ -730,7 +732,11 @@ export function Reader({
               className={view === "original" ? "selected" : ""}
               onClick={() => switchView("original")}
             >
-              {de ? ui("德语全文") : ui("英文原文")}
+              {de
+                ? ui("德语全文")
+                : attribution
+                  ? ui("英文节选")
+                  : ui("英文原文")}
             </button>
           </div>
           {!de && (
@@ -985,7 +991,11 @@ export function Reader({
         <article className="reading-content">
           <header className="article-heading">
             <div className="eyebrow">
-              {de ? ui("德语日常") : ui("技术英语")}{" "}
+              {de
+                ? ui("德语日常")
+                : attribution
+                  ? ui("英语阅读")
+                  : ui("技术英语")}{" "}
               <span className="meta-dot">·</span>{" "}
               {de
                 ? (article.version?.settings.level ?? settings.level)
@@ -1000,7 +1010,9 @@ export function Reader({
                     ? ui("结构化演示 · ")
                     : ""}
                 {article.origin.startsWith("daily-")
-                  ? ui("免费原创长文", "Free original article")
+                  ? attribution
+                    ? ui("开放许可选文")
+                    : ui("免费原创长文", "Free original article")
                   : article.origin === "demo-authored-long"
                     ? ui(
                         "原创练习长文（AI 辅助）",
@@ -1035,21 +1047,20 @@ export function Reader({
                 </span>
               )}
             </div>
-            {article.sourceUrl && (
-              <a
-                className="source-link"
-                href={article.sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {ui("查看来源 ↗")}
-              </a>
-            )}
+            <ReadingSource
+              sourceUrl={article.sourceUrl}
+              attribution={attribution}
+              ui={ui}
+            />
             <div className="reading-hint">
               <BookOpen size={15} />
               {view === "learning"
                 ? ui("点击带下划线的外语表达，打开语境词卡。")
-                : ui("完整原文已保存。随时切换回学习版，段落位置会尽量保持。")}
+                : attribution
+                  ? ui("点击上方英文标题，阅读完整原文。")
+                  : ui(
+                      "完整原文已保存。随时切换回学习版，段落位置会尽量保持。",
+                    )}
             </div>
           </header>
           {!article.version && view === "learning" && (

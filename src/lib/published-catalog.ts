@@ -68,7 +68,7 @@ export function registerDailyEdition(value: unknown) {
         mode: "tech",
         language: "en",
         origin: `daily-${article.versions[retention].processing.provider}`,
-        sourceUrl: null,
+        sourceUrl: article.attribution?.url ?? null,
         sourceText: article.sourceText,
         sourceBlocks: parseSource(article.sourceText),
         createdAt: edition.publishedAt,
@@ -79,6 +79,7 @@ export function registerDailyEdition(value: unknown) {
         progress: null,
         publication: {
           date: edition.date,
+          attribution: article.attribution,
           provider:
             article.versions[retention].processing.provider === "openai"
               ? "OpenAI"

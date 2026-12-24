@@ -59,3 +59,29 @@ it("restores an untranslated plain block only from the same aligned draft before
     chooseDailyDraft(article.sourceText, "low", polished, other),
   ).toThrow(/real Chinese/);
 });
+
+it("restores Chinese lost around identical word cards but never changes a card or a refusal", () => {
+  const article = seed[0].articles[0];
+  const base = generationSchema.parse(article.versions.low.content);
+  const polished = structuredClone(base);
+  const index = polished.paragraphs.findIndex(
+    (p) =>
+      p.segments.some((s) => s.type === "term") &&
+      p.segments.some(
+        (s) => s.type === "text" && /\p{Script=Han}/u.test(s.text),
+      ) &&
+      /^[a-z]/i.test(p.original!) &&
+      /[a-z]{15}/i.test(p.original!.replace(/\s/g, "")) &&
+      !/[<>`\[]/.test(p.original!),
+  );
+  const p = polished.paragraphs[index];
+  p.segments = p.segments.filter((s) => s.type === "term");
+  const choose = () =>
+    chooseDailyDraft(article.sourceText, "low", polished, base);
+  expect(choose().content.paragraphs[index]).toEqual(base.paragraphs[index]);
+  p.translationStatus = "refused";
+  expect(choose).toThrow();
+  delete p.translationStatus;
+  p.segments[0].text = "unrelated";
+  expect(choose).toThrow();
+});

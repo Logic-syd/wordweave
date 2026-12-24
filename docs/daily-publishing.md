@@ -1,10 +1,35 @@
 # 免费每日阅读 / Free daily reading
 
-当前配置使用 OpenAI Chat Completions，默认 gpt-4.1。柏林时间 23:00 和 23:30 准备次日内容，05:17 补查当天并续跑未完成的任务。GitHub 定时事件可能延迟。历史文章保留原始服务商和调用凭据记录（不含密钥）。
+当前配置使用 OpenAI Chat Completions，由 `gpt-6-luna` 生成和修订，`gpt-6.1-terra` 独立审校。柏林时间 23:00 和 23:30 准备次日内容，05:17 补查当天并续跑未完成的任务。GitHub 定时事件可能延迟。历史文章保留原始服务商和调用凭据记录（不含密钥）。
 
-英语每日两篇原创长文，每篇至少 1,000 个英文正文词。站主的 OpenAI 在发布前生成英文原稿和基础译文，再据此编辑三档语境学习版、逐段润色并独立审校；不为每档重复分块翻译原稿。读者免费阅读，无需 Key；个人文章生成仍使用读者自己的 Key。
+英语每天准备专业、通识各一篇。每篇英文正文至少 1,000 词。OpenAI 在翻译时一并生成中文标题，再从基础译文编辑三档语境学习版、逐段润色并独立审校。读者免费阅读，无需 Key。个人文章生成仍使用读者自己的 Key。
 
-Two original English long reads per day, each with at least 1,000 prose words. The owner's OpenAI account prepares the source and one base translation, then edits the three learning levels and performs a separate editorial review. It does not retranslate every source chunk for each level. Reading is free and needs no key. Personal article generation remains BYOK.
+## 周三选稿与周四预备稿 / Weekly selection
+
+`Select weekly reading` 仅在 main 运行。每周三柏林时间 10:17，工作流选 **8 组共 16 篇新稿**，另留技术和通识各 2 篇作无日期候补。首次选稿从周四排到下周四。下周三即使没跑，周四仍有一整组。此后每周新增 8 组，通常消耗 7 组，余稿排在新稿前面。已选过的网址、标题和正文不再重复采用。选稿与每日翻译、润色和审校分开计费。
+
+- 专业稿来自 [web.dev](https://developers.google.com/site-policies) 和 [Open Source Guides](https://opensource.guide/notices/#licenses)。通识稿来自 [Our World in Data](https://ourworldindata.org/faqs)。核对英文页面、作者和 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 声明。跳过代码示例、图表、第三方素材和无法确认署名的页面。只选完整文本块，验收 1,000–1,700 个英文正文词，署名和节选改编说明随阅读页展示。自动筛选不能完全排除上下文缺失或权利例外，遇到疑问应暂停使用对应来源并核查。
+- 两类各收集最多 20 篇。程序先校验来源、许可、长度和重复，再用一次 OpenAI `gpt-5.4-mini` 请求评选。模型看到的是标题、小标题、开头、中段和结尾样本，以及近期已排标题。候选片段只能用来判断可读性、实用表达、时效和主题组合，不能代替全文审校。模型只返回候选编号和理由，程序核对类别、编号和数量，再从本地取用原文。禁止模型提供新网址或改写来源。
+- 8 组排期用日期锁定。另 2 组候补单独留给编辑核对，不自动替换当日稿件。选齐 8 组但候补不足时，保留已排稿件，周任务报告不足，重跑只补候补。抓取或模型请求失败不清空已有稿件。已选齐的批次重跑不访问模型。
+- 选稿复用已有的 `OPENAI_API_KEY`，私有记录在 `.local/weekly-editor/周三日期/journal.json`。周选用量取该次运行的 `[weekly] cumulative usage`，同一记录的累计值只取最后一次。每日任务仍有独立的请求与输入上限。周选记录不写入内容分支，若在新机器重跑未落盘的批次，可能再次计费。
+- 第一次写入前核对线上 `/reading-capabilities.json` 支持许可署名且选齐 8 组。旧版网页不能识别新来源。切换前及历史日期沿用原有原创流程。合并后先发布新版阅读器，再等周三定时运行，或在 main 上手动运行一次 **Select weekly reading**。
+- 每天只读对应日期的稿件快照。重跑和跨午夜补跑沿用原文、署名、预算和已审版本。切换后若指定稿件缺失或校验失败，该篇停止，不挪用后一天的文章，也不调用模型临时写稿。每日只发布一篇时仍按 1/2 报错。
+- 每个批次按最近的柏林周三识别。同批补跑只补未选齐的组，库存不计入本批新增数。已启用后，即使库存够用，新增不足 8 组也保存本次配齐的组并报告失败，交给原有工单流程跟进。工作流完全漏触发时不会产生失败事件。预留的是英文原稿，发布仍依赖每日作业、模型访问和独立审校。
+- 本地验证使用 Python 3.12、lxml 和 Node 24。在安装依赖后运行 `python3 -m unittest discover -s scripts/weekly` 和 `node_modules/.bin/vitest run tests/daily-queue.test.ts`。前述测试不需密钥。运行 `node --import tsx scripts/weekly-reading.ts .local/selection-preview` 会联网抓取并调用付费模型，选稿保存至本地独立目录，不推送、不生成学习版。
+
+The Wednesday job checks licenses locally and ranks excerpts with one OpenAI request. It schedules eight new technology/general-interest pairs in Berlin calendar order and keeps two undated spare pairs. Each date has immutable source text, credits and a checksum. The last pair in the first batch protects the next Thursday if the following selection is missed. Reruns fill only the remaining pairs of the same batch. The daily job still translates, edits and reviews each article separately. A short batch or a partially published edition fails its workflow.
+
+两种模型使用同一份日期记录，共享请求和输入预算。Luna 的推理强度为 `none`，Terra 用 `low`。换模型后已经通过的文章及原文、已验证的生成阶段和同一内容的合格审校继续复用，历史回执保留实际模型。全新日期从头采用新组合。报告以每个模型最后一次累计用量为准，失败且无回执的调用费用未知。缓存读取、写入已含在输入中，推理已含在输出中。按实际模型分别计价，不累加多次检查的累计值。
+
+## 周三语感抽查 / Weekly style review
+
+柏林时间周三，主分支的定时选稿成功后，`gpt-6.3-astra` 可以抽查最近 7 个自然日内已发布的最多 4 篇文章。程序核对清单、校验值和版本，从三档中选最多 24 段短文。手动选稿、每日发布和补跑均不会调用 Astra。抽查失败不会撤销选稿或改动已发布内容。
+
+- 这项抽查的独立预算为每自然月 5 美元，按每月最多 5 个周三、每个周三最多 1 次请求、每次最多 1 美元控制。请求前先在 `daily-content` 的 `editorial/astra-usage/YYYY-MM-DD.json` 写入日期和随机标识并核对远端提交。记录写入失败就跳过，超时也不重试。标记只表示预留，实际用量见工作流的 `[astra]` 日志。
+- 按 [Astra 标准价格](https://developers.openai.com/api/docs/models/gpt-6.3-astra) 保守估算。以请求 UTF-8 字节数加 2,048 作为输入词元上界，按每百万 20 美元预留，输出含推理最多 6,000 个词元，按每百万 40 美元预留。价格变动需复核 `scripts/astra-style.ts`。此限制只适用于该抽查，不涵盖选稿、Luna、Terra 或账户其他用量。
+- 程序核对原句、英文片段、数字和否定表达，最多缓存 4 组改写对照。Luna 每次润色只参考同档最多 2 组，首次选择随当天进度保存。缓存满 14 天、失效或缺失时，继续原流程。文本规则无法保证语义一致，Terra 仍独立审校每篇三档。
+
+The scheduled Wednesday job can make one optional Astra request after selection. The application reserves at most USD 1 per Wednesday and USD 5 per Berlin calendar month at the documented rates. Only validated excerpts are cached for Luna. A missing cache or failed review leaves publishing unchanged.
 
 ## 启用自动发布 / Enable scheduled publishing
 
@@ -15,11 +40,12 @@ Two original English long reads per day, each with at least 1,000 prose words. T
 | 位置 / Location     | 名称 / Name              | 内容 / Value                                                                                |
 | ------------------- | ------------------------ | ------------------------------------------------------------------------------------------- |
 | Repository secret   | `OPENAI_API_KEY` | 你自己的真实 OpenAI API Key / Your real OpenAI API key                                  |
-| Repository variable | `DAILY_OPENAI_MODEL`   | 你账户可用、支持 JSON 输出的模型标识 / An available model identifier supporting JSON output |
+| Repository variable | `DAILY_OPENAI_MODEL`   | 可选，生成与修订，默认 `gpt-6-luna` / Optional generator |
+| Repository variable | `DAILY_OPENAI_REVIEW_MODEL` | 可选，独立审校，Luna 默认配 `gpt-6.1-terra` / Optional reviewer |
 
-不要把 Key 写进代码、公开变量或 Netlify 的浏览器环境变量。云开发环境中的域名绑定占位密钥不能复制到 Actions；请从 OpenAI 控制台取得真实 Key。默认使用 gpt-4.1，升级或换模型改上述变量即可。
+不要把 Key 写进代码、公开变量或 Netlify 的浏览器环境变量。云开发环境中的域名绑定占位密钥不能复制到 Actions；请从 OpenAI 控制台取得真实 Key。GitHub Actions 会将原先的 `gpt-4.1` 和 `gpt-4.1-2025-04-14` 生成设置自动映射到 Luna。其他自定义生成模型若未指定审校模型，继续用原模型单独审校。周选仍使用 GPT-5.4 mini。
 
-Use a **secret** for the key, not a plain repository variable or a browser/Netlify variable. Domain-bound credential placeholders from a managed development environment cannot be copied to Actions. Obtain the actual key from OpenAI. The default model is gpt-4.1.
+Use a **secret** for the key, not a plain repository variable or a browser/Netlify variable. Domain-bound credential placeholders from a managed development environment cannot be copied to Actions. Obtain the actual key from OpenAI. The scheduled workflow migrates old GPT-4.1 pins to Luna for generation and Terra for review. Other explicit generator overrides retain single-model behavior unless a reviewer is configured.
 
 随后打开 Actions → **Prepare daily reading** → **Run workflow**。日期留空使用柏林当天；填写过去日期只检查或补那一天，不代表今天已生成。任务标题和运行摘要会显示目标日期及累计用量。第一次应确认当天两篇文章出现在公开清单中，而不只是看到绿色的运行状态。
 
@@ -33,7 +59,7 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 晚间排程提交 `3d0821d` 已进入 `main`，34 项日期、缺更检查、修订与成品测试以及 TypeScript、lint 通过，覆盖冬夏令时、月底／年末、午夜延迟及手动历史日期。已从 GitHub 读取两份正式 workflow，确认柏林时区排程且状态均为 active；新代码的只读复核 [47312394531](https://github.com/Logic-syd/wordweave/actions/runs/47312394531) 成功。本次只核对 12 月 4 日的已发布成品，没有发起 DeepSeek 生成；这不代表尚未发生的首轮 23:00 定时运行已验证。
 
-每次作业先通过官方模型列表接口检查 Key 和配置的模型，不发送文章、不发起生成请求；即使旧文章已经存在，也会检查当前凭据。鉴权失败请更新 Actions 中的 `OPENAI_API_KEY`，模型不可用请核对 `DAILY_OPENAI_MODEL`。云环境能调用 OpenAI 不代表 GitHub Actions 的独立密钥也有效。
+每次作业先通过官方模型列表接口检查 Key 和配置的模型，不发送文章、不发起生成请求；即使旧文章已经存在，也会检查当前凭据。鉴权失败请更新 Actions 中的 `OPENAI_API_KEY`，任一模型不可用请核对 `DAILY_OPENAI_MODEL` 和 `DAILY_OPENAI_REVIEW_MODEL`。云环境能调用 OpenAI 不代表 GitHub Actions 的独立密钥也有效。
 
 2026-12-03 排查确认：12 月 2 日有自动任务，但在基础译文的词卡原句校验处失败；截至 12 月 3 日柏林下午，尚无当天自动触发记录。成功的手动补跑不代表定时流程已稳定。定时配置已拆为七个独立条目；GitHub 自身仍可能延迟或丢失调度，不能把这个改动当作已验证的准时保证。
 
@@ -99,11 +125,14 @@ After updating the key, select **Only check OpenAI credentials and model** to ve
 
 The primary cron prepares the next morning's edition at 23:00 Berlin time, with one recovery run at 23:30. Both use GitHub's native `Europe/Berlin` timezone, keeping the local times stable through DST. A delayed or queued run crossing midnight keeps the coming morning's date instead of skipping another day. Health checks at 23:20 and 23:55 verify that upcoming edition; 07:00 verifies the current day. Completion checks retain the publisher's date. Runs are serialized. Published dates reuse their editions without generating again; unfinished stages reuse the edition's cached checkpoints and unchanged budget. GitHub may delay schedules or disable them after repository inactivity; these times are not guaranteed publication deadlines.
 
-Every job first checks the key and configured model against the official model-list endpoint, without sending articles or making generation requests. This check also runs when an older edition already exists. Update the Actions secret `OPENAI_API_KEY` for authentication failures, or check `DAILY_OPENAI_MODEL` if the model is unavailable. Working credentials in the cloud development environment do not establish that GitHub Actions' separate secret is valid.
+Every job first checks the key and configured model against the official model-list endpoint, without sending articles or making generation requests. This check also runs when an older edition already exists. Update the Actions secret `OPENAI_API_KEY` for authentication failures, or check both model variables if either model is unavailable. Working credentials in the cloud development environment do not establish that GitHub Actions' separate secret is valid.
 
 代码在 `main`，公开内容在独立 `daily-content` 分支（首次内容分支需先存在）：
 
 ```text
+sources/index.json                选稿启用日期和许可 / Activation date and license
+sources/reserves/YYYY-MM-DD.json  周三批次的两组候补 / Undated backup pairs
+sources/YYYY-MM-DD.json           选稿周、两篇原稿、署名及校验值 / Weekly batch, source pair, credits and checksums
 index.json                       日期与 SHA-256 清单 / Date and SHA-256 manifest
 editions/YYYY-MM-DD.json          已通过检查的文章，最多两篇 / One or two approved articles
 ```
@@ -114,7 +143,7 @@ The site fetches public JSON and caches it locally. Daily content updates do not
 
 ## 本机运行 / Local run
 
-`npm ci` 后，设置服务端环境变量 `OPENAI_API_KEY`、`DAILY_OPENAI_MODEL`。只允许官方 `api.openai.com` 地址。受管云环境中 Node 直连需使用已有代理：
+`npm ci` 后，设置服务端环境变量 `OPENAI_API_KEY`，可选 `DAILY_OPENAI_MODEL` 和 `DAILY_OPENAI_REVIEW_MODEL`。只允许官方 `api.openai.com` 地址。受管云环境中 Node 直连需使用已有代理：
 
 ```bash
 NODE_USE_ENV_PROXY=1 npm run daily:generate -- --date 2026-11-25
@@ -122,7 +151,7 @@ NODE_USE_ENV_PROXY=1 npm run daily:generate -- --date 2026-11-25
 
 输出默认在 `.local/daily-feed/`，检查通过后才把该目录的清单和文章提交到 `daily-content`。私有 `.local/daily-publisher-openai/<日期>/journal.json` 保存预算、成功分块与检查点；不要提交它。进程被强制终止时可能留锁，确认进程已停止后才移除对应 `publisher.lock`。不要删除 journal 来绕过当天预算。
 
-After `npm ci`, configure `OPENAI_API_KEY` and optionally `DAILY_OPENAI_MODEL`. Only the official OpenAI host is allowed. The command above uses the managed environment's existing Node proxy. Output is staged in `.local/daily-feed/`; publish only its manifest and edition files to `daily-content`. Keep the private journal for resumable work and the day's budget. Remove a stale lock only after confirming the process stopped; never delete the journal to bypass limits.
+After `npm ci`, configure `OPENAI_API_KEY` and optionally `DAILY_OPENAI_MODEL` and `DAILY_OPENAI_REVIEW_MODEL`. Only the official OpenAI host is allowed. The command above uses the managed environment's existing Node proxy. Output is staged in `.local/daily-feed/`; publish only its manifest and edition files to `daily-content`. Keep the private journal for resumable work and the day's budget. Remove a stale lock only after confirming the process stopped; never delete the journal to bypass limits.
 
 默认仍准备两篇，但以文章为单位发布：一篇通过全部检查就先上线，另一篇失败不影响已发布文章。定时作业显式传入 `--publish-ready`，生成过程中逐篇提交并推送到 `daily-content`；作业结束时再检查一次，覆盖后续阶段失败及推送失败后的恢复。剩余篇目失败时作业仍报错并显示实际篇数，不把一篇宣称为两篇完成。重跑只补未发布的永久 ID；已有文章及首次发布时间不可改写或重排。网站按实际篇数显示切换入口，并按新清单校验和刷新缓存，使后来补上的第二篇可见。
 

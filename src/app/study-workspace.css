@@ -495,6 +495,18 @@ body {
 .study-app .reading-meta {
   gap: 6px 12px;
 }
+.reading-attribution {
+  margin-top: 8px;
+  color: var(--study-muted);
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.reading-attribution a {
+  color: var(--study-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
 .study-app .reading-hint {
   margin-top: 8px;
 }

@@ -1,6 +1,7 @@
 // Treat run logs as untrusted. Only fixed categories and GitHub numeric IDs
 // are written to the public tracker. Never quote a job's output or title.
 const titles = {
+  "weekly-selection": "周三选稿失败或未备齐 8 组新稿（16 篇）",
   "term-id": "翻译分块因词条 ID 格式不合规而重复生成",
   "publication-partial": "检查时仅发布一篇（1/2）",
   "publication-missing": "定时发布延迟，检查时当天文章仍缺失",
@@ -18,6 +19,11 @@ const titles = {
   generation: "每日阅读生成失败",
 };
 export function classify(run, job, logs) {
+  if (
+    run.path.endsWith("weekly-reading.yml") ||
+    /Weekly reading (queue missing|source|date)/.test(logs)
+  )
+    return "weekly-selection";
   if ([run.conclusion, job?.conclusion].includes("timed_out")) return "timeout";
   if (run.path.endsWith("daily-reading-health.yml")) {
     if (logs.includes("Partial publication (1/2)"))
@@ -66,6 +72,7 @@ export async function reportFailure(client, repo, id, attempt) {
   ).data;
   if (
     ![
+      ".github/workflows/weekly-reading.yml",
       ".github/workflows/daily-reading.yml",
       ".github/workflows/daily-reading-health.yml",
     ].includes(run.path) ||

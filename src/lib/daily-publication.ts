@@ -41,6 +41,18 @@ const processedVersion = z.object({
   content: generationSchema,
   processing: receiptSchema,
 });
+export const attributionSchema = z.object({
+  url: z
+    .string()
+    .regex(
+      /^https:\/\/(?:web\.dev\/(?:articles|blog)\/[a-zA-Z0-9_-]+|opensource\.guide\/[a-z0-9-]+\/|ourworldindata\.org\/[a-z0-9-]+)$/,
+    ),
+  title: z.string().trim().min(1).max(160),
+  author: z.string().trim().min(1).max(500),
+  license: z.literal("CC BY 4.0"),
+});
+export type Attribution = z.infer<typeof attributionSchema>;
+
 export const dailyArticleSchema = z.object({
   id: dailySampleId,
   title: z.string().min(1).max(120),
@@ -50,7 +62,14 @@ export const dailyArticleSchema = z.object({
     .array(z.url().refine((url) => url.startsWith("https://")))
     .min(1)
     .max(4),
-  sourceProcessing: receiptSchema,
+  attribution: attributionSchema.optional(),
+  sourceProcessing: z.union([
+    receiptSchema,
+    z.object({
+      provider: z.literal("open-license"),
+      sha256: z.string().regex(/^[a-f0-9]{64}$/),
+    }),
+  ]),
   versions: z.object({
     low: processedVersion,
     medium: processedVersion,
@@ -180,6 +199,14 @@ export function validateDailyLearningVersion(
 /** Validate the restored, public artifact again, both before publishing and after fetching. */
 export function validateDailyArticle(value: unknown): DailyArticle {
   const article = dailyArticleSchema.parse(value);
+  if (
+    (article.sourceProcessing.provider === "open-license") !==
+      !!article.attribution ||
+    (article.attribution && article.references[0] !== article.attribution.url)
+  )
+    throw new Error(
+      "Licensed daily reading requires its own attribution and source link.",
+    );
   const blocks = parseSource(article.sourceText);
   const words = englishProseWordCount(blocks);
   if (words < 1000 || words > 1800)

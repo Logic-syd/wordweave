@@ -24,6 +24,8 @@ type Call = {
   completedAt: string;
   inputTokens: number;
   cachedInputTokens?: number;
+  cacheWriteTokens?: number;
+  reasoningTokens?: number;
   incomplete?: boolean;
   outputTokens: number;
 };
@@ -37,21 +39,35 @@ type Journal = {
 export class DailyModel {
   private key: string;
   readonly model: string;
+  readonly reviewModel: string;
   private path: string;
   private journal: Journal;
   private endpoint: string;
+  private weekly: boolean;
   private requestLimit: number;
   private inputLimit: number;
   constructor(
     directory: string,
     options: {
+      weeklySelection?: boolean;
       recoveryAllowance?: boolean;
       recoveryRequests?: number;
       recoveryInputLimit?: number;
     } = {},
   ) {
     this.key = process.env.OPENAI_API_KEY || "";
-    this.model = process.env.DAILY_OPENAI_MODEL || "gpt-4.1";
+    this.weekly = options.weeklySelection === true;
+    this.model = this.weekly
+      ? "gpt-5.4-mini"
+      : process.env.DAILY_OPENAI_MODEL || "gpt-6-luna";
+    // Existing single-model overrides continue to work until a reviewer is set.
+    this.reviewModel = this.weekly
+      ? this.model
+      : process.env.DAILY_OPENAI_REVIEW_MODEL ||
+        (this.model === "gpt-6-luna" ? "gpt-6.1-terra" : this.model);
+    // The weekly style job is the sole budgeted Astra route.
+    if ([this.model, this.reviewModel].some((id) => /astra/i.test(id)))
+      throw new Error("Astra is reserved for the weekly style budget.");
     const base = new URL(
       process.env.DAILY_OPENAI_BASE_URL || "https://api.openai.com/v1",
     );
@@ -150,20 +166,38 @@ export class DailyModel {
     };
   }
   statistics() {
-    return {
-      requests: this.journal.attempts,
-      requestsWithoutUsage: this.journal.attempts - this.journal.calls.length,
-      cachedInputTokens: this.journal.calls.reduce(
+    // All details are subsets of the totals, including reasoning in output.
+    const usage = (calls: Call[]) => ({
+      inputTokens: calls.reduce((sum, c) => sum + c.inputTokens, 0),
+      cachedInputTokens: calls.reduce(
         (sum, c) => sum + (c.cachedInputTokens ?? 0),
         0,
       ),
+      cacheWriteTokens: calls.reduce(
+        (sum, c) => sum + (c.cacheWriteTokens ?? 0),
+        0,
+      ),
+      reasoningTokens: calls.reduce(
+        (sum, c) => sum + (c.reasoningTokens ?? 0),
+        0,
+      ),
+      outputTokens: calls.reduce((sum, c) => sum + c.outputTokens, 0),
+    });
+    const { calls } = this.journal;
+    const byModel = [...new Set(calls.map((c) => c.model))].map((model) => {
+      const records = calls.filter((c) => c.model === model);
+      return { model, requests: records.length, ...usage(records) };
+    });
+    return {
+      requests: this.journal.attempts,
+      requestsWithoutUsage: this.journal.attempts - this.journal.calls.length,
+      byModel,
+      ...usage(calls),
       inputsWithoutCacheDetails: this.journal.calls.reduce(
         (sum, c) =>
           sum + (c.cachedInputTokens === undefined ? c.inputTokens : 0),
         0,
       ),
-      inputTokens: this.journal.calls.reduce((n, c) => n + c.inputTokens, 0),
-      outputTokens: this.journal.calls.reduce((n, c) => n + c.outputTokens, 0),
     };
   }
   /** Check the actual credential, even when a published edition skips generation. */
@@ -207,15 +241,43 @@ export class DailyModel {
       .safeParse(body);
     if (
       !models.success ||
-      !models.data.data.some((entry) => entry.id === this.model)
+      ![this.model, this.reviewModel].every((id) =>
+        models.data.data.some((entry) => entry.id === id),
+      )
     )
       throw new ModelRequestError(
-        "OpenAI 模型列表中没有配置的模型。请核对 DAILY_OPENAI_MODEL；尚未发起文章生成请求。",
+        "OpenAI 模型列表中没有配置的模型。请核对 DAILY_OPENAI_MODEL 和 DAILY_OPENAI_REVIEW_MODEL；尚未发起文章生成请求。",
         "configuration",
         false,
       );
   }
-  async request<T>(
+  request<T>(
+    stage: string,
+    schema: z.ZodType<T>,
+    instruction: string,
+    data: unknown,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    return this.complete(this.model, stage, schema, instruction, data, signal);
+  }
+  review<T>(
+    stage: string,
+    schema: z.ZodType<T>,
+    instruction: string,
+    data: unknown,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    return this.complete(
+      this.reviewModel,
+      stage,
+      schema,
+      instruction,
+      data,
+      signal,
+    );
+  }
+  private async complete<T>(
+    model: string,
     stage: string,
     schema: z.ZodType<T>,
     instruction: string,
@@ -247,7 +309,9 @@ export class DailyModel {
     this.journal.inputCharacters += chars;
     this.save();
     console.log(
-      `[daily] ${stage}: request ${this.journal.attempts}/${this.requestLimit}`,
+      this.weekly
+        ? `[weekly] selecting with ${this.model}`
+        : `[daily] ${stage}: request ${this.journal.attempts}/${this.requestLimit}`,
     );
     let response: Response;
     try {
@@ -262,11 +326,19 @@ export class DailyModel {
           ? AbortSignal.any([signal, AbortSignal.timeout(120000)])
           : AbortSignal.timeout(120000),
         body: JSON.stringify({
-          model: this.model,
+          model,
           messages,
           response_format: { type: "json_object" },
-          temperature: 0.35,
-          max_completion_tokens: 12000,
+          ...(this.weekly
+            ? { reasoning_effort: "low", max_completion_tokens: 5500 }
+            : /^gpt-[56](?:[.-]|$)/.test(model)
+              ? {
+                  reasoning_effort: model.startsWith("gpt-6-luna")
+                    ? "none"
+                    : "low",
+                  max_completion_tokens: 12000,
+                }
+              : { temperature: 0.35, max_completion_tokens: 12000 }),
         }),
       });
     } catch (error) {
@@ -306,9 +378,15 @@ export class DailyModel {
           prompt_tokens_details: z
             .object({
               cached_tokens: z.number().int().nonnegative().optional(),
+              cache_write_tokens: z.number().int().nonnegative().nullish(),
             })
             .nullish(),
           completion_tokens: z.number().int().nonnegative(),
+          completion_tokens_details: z
+            .object({
+              reasoning_tokens: z.number().int().nonnegative().nullish(),
+            })
+            .nullish(),
         }),
       })
       .parse(body);
@@ -323,6 +401,10 @@ export class DailyModel {
       completedAt: new Date().toISOString(),
       inputTokens: result.usage.prompt_tokens,
       cachedInputTokens: result.usage.prompt_tokens_details?.cached_tokens,
+      cacheWriteTokens:
+        result.usage.prompt_tokens_details?.cache_write_tokens ?? undefined,
+      reasoningTokens:
+        result.usage.completion_tokens_details?.reasoning_tokens ?? undefined,
       ...(result.choices[0].finish_reason !== "stop"
         ? { incomplete: true }
         : {}),

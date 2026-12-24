@@ -12,6 +12,7 @@ beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), "wordweave-daily-test-"));
   vi.stubEnv("OPENAI_API_KEY", key);
   vi.stubEnv("DAILY_OPENAI_MODEL", "fixture-model");
+  vi.stubEnv("DAILY_OPENAI_REVIEW_MODEL", undefined);
   vi.stubEnv("DAILY_OPENAI_BASE_URL", "https://api.openai.com/v1");
 });
 afterEach(() => {
@@ -19,15 +20,172 @@ afterEach(() => {
   vi.unstubAllGlobals();
   rmSync(directory, { recursive: true, force: true });
 });
-function success(content = '{"text":"public article"}') {
+function success(
+  content = '{"text":"public article"}',
+  model = "fixture-model",
+) {
   return Response.json({
     id: "fixture-completion",
-    model: "fixture-model",
+    model,
     choices: [{ finish_reason: "stop", message: { content } }],
     usage: { prompt_tokens: 15, completion_tokens: 9 },
   });
 }
 describe("private daily publisher", () => {
+  it("uses Luna for generation and Terra for independent review with a shared daily ledger", async () => {
+    vi.stubEnv("DAILY_OPENAI_MODEL", undefined);
+    const generation = await success(undefined, "gpt-6-luna").json();
+    generation.usage.prompt_tokens_details = {
+      cached_tokens: 4,
+      cache_write_tokens: 7,
+    };
+    generation.usage.completion_tokens_details = { reasoning_tokens: 0 };
+    const review = await success(undefined, "gpt-6.1-terra").json();
+    review.id = "fixture-review";
+    review.usage.prompt_tokens_details = {
+      cached_tokens: 8,
+      cache_write_tokens: 2,
+    };
+    review.usage.completion_tokens_details = { reasoning_tokens: 5 };
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          data: [{ id: "gpt-6-luna" }, { id: "gpt-6.1-terra" }],
+        }),
+      )
+      .mockResolvedValueOnce(Response.json(generation))
+      .mockResolvedValueOnce(Response.json(review));
+    vi.stubGlobal("fetch", fetcher);
+    const model = new DailyModel(directory);
+    await model.checkAccess();
+    const stage = "1.review-v4-fingerprint";
+    await model.request("1.low", schema, "JSON", {});
+    await model.review(stage, schema, "JSON", {});
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    const [draft, verdict] = fetcher.mock.calls
+      .slice(1)
+      .map(([, options]) => JSON.parse(String(options?.body)));
+    expect(draft).toMatchObject({
+      model: "gpt-6-luna",
+      reasoning_effort: "none",
+    });
+    expect(verdict).toMatchObject({
+      model: "gpt-6.1-terra",
+      reasoning_effort: "low",
+    });
+    for (const body of [draft, verdict]) {
+      expect(body.max_completion_tokens).toBe(12000);
+      expect(body).not.toHaveProperty("temperature");
+    }
+    const resumed = new DailyModel(directory);
+    expect(resumed.receipt("1.low").model).toBe("gpt-6-luna");
+    expect(resumed.receipt(stage).model).toBe("gpt-6.1-terra");
+    expect(resumed.statistics()).toMatchObject({
+      requests: 2,
+      requestsWithoutUsage: 0,
+      inputTokens: 30,
+      cachedInputTokens: 12,
+      cacheWriteTokens: 9,
+      outputTokens: 18,
+      reasoningTokens: 5,
+    });
+  });
+  it.each(["gpt-6-luna", "gpt-6.1-terra"])(
+    "stops before generation if only %s is available to the default daily publisher",
+    async (available) => {
+      vi.stubEnv("DAILY_OPENAI_MODEL", undefined);
+      const fetcher = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(Response.json({ data: [{ id: available }] }));
+      vi.stubGlobal("fetch", fetcher);
+      const model = new DailyModel(directory);
+      await expect(model.checkAccess()).rejects.toMatchObject({
+        kind: "configuration",
+        retryable: false,
+      });
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(fetcher).toHaveBeenCalledWith(
+        "https://api.openai.com/v1/models",
+        expect.objectContaining({ method: "GET" }),
+      );
+      expect(model.statistics().requests).toBe(0);
+    },
+  );
+  it("keeps GPT-4.1 parameters for both stages when a custom generator has no reviewer override", async () => {
+    vi.stubEnv("DAILY_OPENAI_MODEL", "gpt-4.1");
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => success(undefined, "gpt-4.1"));
+    vi.stubGlobal("fetch", fetcher);
+    const model = new DailyModel(directory);
+    await model.request("1.low", schema, "JSON", {});
+    await model.review("1.review-v4-fingerprint", schema, "JSON", {});
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    for (const [, options] of fetcher.mock.calls) {
+      const body = JSON.parse(String(options?.body));
+      expect(body).toMatchObject({
+        model: "gpt-4.1",
+        temperature: 0.35,
+        max_completion_tokens: 12000,
+      });
+      expect(body).not.toHaveProperty("reasoning_effort");
+    }
+  });
+  it("honors the reviewer override independently of the generator", async () => {
+    vi.stubEnv("DAILY_OPENAI_MODEL", "gpt-4.1");
+    vi.stubEnv("DAILY_OPENAI_REVIEW_MODEL", "gpt-6-luna");
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(success(undefined, "gpt-6-luna"))
+      .mockResolvedValueOnce(success(undefined, "gpt-4.1"));
+    vi.stubGlobal("fetch", fetcher);
+    const model = new DailyModel(directory);
+    await model.review("2.review-v5-fingerprint", schema, "JSON", {});
+    await model.request("2.high", schema, "JSON", {});
+    const [review, draft] = fetcher.mock.calls.map(([, options]) =>
+      JSON.parse(String(options?.body)),
+    );
+    expect(review).toMatchObject({
+      model: "gpt-6-luna",
+      reasoning_effort: "none",
+    });
+    expect(review).not.toHaveProperty("temperature");
+    expect(draft).toMatchObject({ model: "gpt-4.1", temperature: 0.35 });
+  });
+  it("isolates weekly model settings, request parameters and usage from the daily publisher", async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => success());
+    vi.stubGlobal("fetch", fetcher);
+    const weekly = new DailyModel(join(directory, "weekly"), {
+      weeklySelection: true,
+    });
+    const daily = new DailyModel(directory);
+    expect(weekly.model).toBe("gpt-5.4-mini");
+    expect(daily.model).toBe("fixture-model");
+    await weekly.request("weekly.selection", schema, "JSON", {});
+    expect(daily.statistics().requests).toBe(0);
+    await daily.request("1.source", schema, "JSON", {});
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const [editorBody, dailyBody] = fetcher.mock.calls.map(([, options]) =>
+      JSON.parse(String(options?.body)),
+    );
+    expect(editorBody).toMatchObject({
+      model: "gpt-5.4-mini",
+      reasoning_effort: "low",
+      max_completion_tokens: 5500,
+    });
+    expect(editorBody).not.toHaveProperty("temperature");
+    expect(dailyBody).toMatchObject({
+      model: "fixture-model",
+      temperature: 0.35,
+      max_completion_tokens: 12000,
+    });
+    expect(dailyBody).not.toHaveProperty("reasoning_effort");
+    expect(new DailyModel(directory).statistics().requests).toBe(1);
+    expect(weekly.statistics().requests).toBe(1);
+  });
   it("checks a real credential and model without generating or changing the day's budget", async () => {
     const fetcher = vi.fn(async () =>
       Response.json({ data: [{ id: "fixture-model" }] }),

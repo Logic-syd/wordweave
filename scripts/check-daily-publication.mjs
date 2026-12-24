@@ -10,6 +10,40 @@ export { berlinPublicationDate } from "./daily-schedule.mjs";
 
 const repository = "Logic-syd/wordweave";
 
+// This workflow runs without installing the publisher's Markdown or schema
+// dependencies. Check the same approval thresholds and require real artifacts
+// for all three levels, including historical editions from the old provider.
+function hasReceipt(processing) {
+  const ids = processing?.completionIds;
+  return (
+    Array.isArray(ids) &&
+    ids.length > 0 &&
+    ids.every((id) => typeof id === "string" && id.length > 0)
+  );
+}
+
+function hasReviewedVersions(article) {
+  const review = article.review?.result;
+  return (
+    review?.approved === true &&
+    Array.isArray(review.issues) &&
+    review.issues.length === 0 &&
+    [review.fidelity, review.naturalness, review.learningValue].every(
+      (score) => Number.isFinite(score) && score >= 4 && score <= 5,
+    ) &&
+    hasReceipt(article.review.processing) &&
+    ["low", "medium", "high"].every((level) => {
+      const version = article.versions?.[level];
+      const paragraphs = version?.content?.paragraphs;
+      return (
+        Array.isArray(paragraphs) &&
+        paragraphs.length > 0 &&
+        hasReceipt(version.processing)
+      );
+    })
+  );
+}
+
 /** A missing edition is pending while its own bounded publisher is active.
  * Key-only checks, another date, finished jobs and stale runs cannot suppress
  * a genuine missing-edition alert. */
@@ -119,13 +153,27 @@ export async function checkDailyPublication({
     );
   const edition = JSON.parse(bytes.toString("utf8"));
   if (
-    edition.date !== date ||
+    edition?.date !== date ||
     !Array.isArray(edition.articles) ||
     ![1, 2].includes(edition.articles.length)
   )
     throw new Error(
       "The published edition is incomplete or has a different date.",
     );
+  // Either slot can publish first. A second copy of it cannot complete the day.
+  const remaining = new Set(
+    [1, 2].map((slot) => `sample-daily-${date}-${slot}`),
+  );
+  for (const article of edition.articles) {
+    if (!remaining.delete(article?.id))
+      throw new Error(
+        "The published edition is incomplete or has a different date. Invalid or duplicate article ID.",
+      );
+    if (!hasReviewedVersions(article))
+      throw new Error(
+        "The published edition is incomplete or has a different date. Expected three levels and a passing editorial review.",
+      );
+  }
   // A single approved article stays readable, but the daily target is two.
   if (edition.articles.length === 1)
     return {
