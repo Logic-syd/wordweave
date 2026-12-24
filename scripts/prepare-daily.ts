@@ -579,7 +579,7 @@ async function main() {
           reviewStage = `${prefix}.review-v4-${fingerprint}`;
           const requestReview = (stage: string) =>
             bounded(() =>
-              model.request(
+              model.review(
                 stage,
                 editorialReviewSchema,
                 dailyReviewInstruction +

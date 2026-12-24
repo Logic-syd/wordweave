@@ -278,6 +278,7 @@ describe("bounded daily editorial revisions", () => {
         data.current.terms.every((t: { id: string }) => related.has(t.id)),
       ).toBe(true);
       expect(request.messages[0].content).toContain("双重否定");
+      expect(request.messages[0].content).toContain("明确区分原文说法和译注");
       return completion(change);
     });
     vi.stubGlobal("fetch", fetcher);
@@ -431,6 +432,7 @@ describe("bounded daily editorial revisions", () => {
         data.source.map((b: { id: string }) => b.id),
       );
       expect(request.messages[0].content).toContain("纯英文密度修订");
+      expect(request.messages[0].content).toContain("保留所有译注");
       const paragraph = structuredClone(
         draft.paragraphs.find((p) => p.id === ids[0])!,
       );

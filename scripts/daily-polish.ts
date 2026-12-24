@@ -26,6 +26,24 @@ import {
 } from "./daily-citations";
 
 const proseSchema = generationSchema.pick({ paragraphs: true });
+// Only inflect the first word of a multiword card, inside its already
+// verified sentence. Never move a citation or infer a new phrase.
+export function exactDailyPhraseForm(text: string, sentence: string) {
+  if (
+    !/^[a-z]{3,}(?: [a-z]+)+$/.test(text) ||
+    sourceContainsSentence(sentence.toLowerCase(), text)
+  )
+    return text;
+  const [word, ...tail] = text.split(" ");
+  // ASCII letters and spaces only, enforced above.
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}'’-])${word}(?:s|es|ed|ing) ${tail.join(" ")}(?![\\p{L}\\p{N}'’-])`,
+    "gu",
+  );
+  const matches = sentence.match(pattern);
+  return matches?.length === 1 ? matches[0] : text;
+}
+
 export async function polishDailyVersion(
   model: DailyModel,
   prefix: string,
@@ -169,6 +187,13 @@ source 中 sentences 按顺序给出完整原文，另有 text 时按它保留�
           ),
         };
         validateSourceSentences(content);
+        for (const paragraph of content.paragraphs)
+          for (const segment of paragraph.segments)
+            if (segment.type === "term")
+              segment.text = exactDailyPhraseForm(
+                segment.text,
+                segment.sentence,
+              );
         const mismatches = content.paragraphs.flatMap((p) =>
           p.segments.flatMap((s, index) =>
             s.type === "term" &&

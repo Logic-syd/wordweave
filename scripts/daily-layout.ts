@@ -76,6 +76,29 @@ export function dailyLayout(blocks: SourceBlock[], draft?: Paragraph[]) {
         const p = value.paragraphs[index++];
         if (!p || p.id !== block.id)
           throw new Error("段落数量、顺序或对应 ID 不一致");
+        // Some drafts echo the exact English heading above its translation.
+        // Drop only that duplicate line. Other multiline output still fails.
+        const first = p.segments[0];
+        if (
+          block.kind === "heading" &&
+          !Object.keys(block.protected).length &&
+          p.segments.length === 1 &&
+          first?.type === "text" &&
+          !isParagraphRefusal(p, block.original)
+        ) {
+          const lines = first.text.split(/\r?\n/);
+          if (
+            lines.length === 2 &&
+            lines[0] === block.original &&
+            /^\p{Script=Han}/u.test(lines[1])
+          ) {
+            result.paragraphs.push({
+              ...p,
+              segments: [{ type: "text", text: lines[1] }],
+            });
+            continue;
+          }
+        }
         // A short standalone sentence may come back only as a vocabulary
         // card. Only the exact same example supplies its complete translation.
         const card = p.segments[0];

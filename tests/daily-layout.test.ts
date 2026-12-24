@@ -134,3 +134,27 @@ it("reuses a complete example translation for a card-only sentence, never a part
   data.terms[0].example = "A fast device";
   expect(layout.restore(data)).toEqual(data);
 });
+
+it("removes only an exact English heading echoed above a single translated line", () => {
+  const echoed = example();
+  echoed.paragraphs[0].segments[0].text = "## Performance\n性能";
+  const clean = restoreAndValidate(
+    restore(resolveDailyCitations(echoed, dailyCitationSources(rows))),
+    blocks,
+  );
+  expect(plainSegments(clean.paragraphs[0].segments)).toBe("## 性能");
+  expect(echoed.paragraphs[0].segments[0].text).toBe("## Performance\n性能");
+  for (const text of [
+    "## Different\n性能",
+    "## Performance\n性能\n多余段落",
+    "## Performance\n- 性能",
+  ]) {
+    echoed.paragraphs[0].segments[0].text = text;
+    expect(() =>
+      restoreAndValidate(
+        restore(resolveDailyCitations(echoed, dailyCitationSources(rows))),
+        blocks,
+      ),
+    ).toThrow();
+  }
+});

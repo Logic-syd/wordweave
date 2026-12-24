@@ -7,7 +7,10 @@ import { generationSchema } from "../src/lib/schemas";
 import { parseSource } from "../src/lib/markdown";
 import { validateDailyLearningVersion } from "../src/lib/daily-publication";
 import { DailyModel } from "../scripts/daily-model";
-import { polishDailyVersion } from "../scripts/daily-polish";
+import {
+  exactDailyPhraseForm,
+  polishDailyVersion,
+} from "../scripts/daily-polish";
 import { maskDailyProtectedText } from "../scripts/daily-protected";
 
 let directory: string;
@@ -187,4 +190,23 @@ it("keeps every source-checked draft card eligible and retries invented IDs agai
   expect(() =>
     validateDailyLearningVersion(result, article.sourceText),
   ).not.toThrow();
+});
+
+it("takes a unique inflected phrase from the exact cited sentence only", () => {
+  const lemma = "load content progressively";
+  expect(exactDailyPhraseForm(lemma, "It loads content progressively.")).toBe(
+    "loads content progressively",
+  );
+  for (const sentence of [
+    "It downloads content progressively.",
+    "It loads content progressively-sometimes.",
+    "It loads content very progressively.",
+    "It loads content progressively while loading content progressively.",
+    "It can load content progressively or stop.",
+  ])
+    expect(exactDailyPhraseForm(lemma, sentence)).toBe(lemma);
+  expect(exactDailyPhraseForm("load", "It loads.")).toBe("load");
+  expect(exactDailyPhraseForm("load (.*)", "It loads content.")).toBe(
+    "load (.*)",
+  );
 });
