@@ -1,0 +1,2854 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-24",
+  "publishedAt": "2026-12-24T02:03:15.861Z",
+  "articles": [
+    {
+      "id": "sample-daily-2026-12-24-1",
+      "title": "处理每日学习应用中的时区问题",
+      "topic": "Handling time zones in a daily learning application",
+      "sourceText": "## Introducing the Problem: Time Zones in a Global Learning App\n\nAt the fictional company LearnDaily, the team is building a daily learning application. Users receive a new lesson every day, and their progress is tracked with a streak counter. The app has become popular worldwide, and now users from many countries are signing up. This success brings a new technical challenge: handling time zones correctly so that every user gets a fair daily experience.\n\nThe team notices complaints from users in different countries. Some users say their streak resets at strange times, while others miss a day even though they studied. The problem seems to be related to how the app defines a “day.” The team needs to investigate and decide how to handle time zones for daily content and streaks.\n\n## Understanding the Causes and Trade-Offs\n\nThe original version of LearnDaily was built for a local audience. The backend used the server’s local time to decide when a new day started. When the app went global, this approach caused problems. For example, if the server is in London, users in Tokyo or New York might see their daily lesson reset at odd hours.\n\nOne possible solution is to use Coordinated Universal Time (UTC) for all users. This would make the backend logic simple and consistent. However, it would mean that a new day starts at the same instant for everyone, regardless of their local time. For some users, the daily reset could happen in the middle of the afternoon or late at night.\n\nAlternatively, the app could use each user’s local time zone to determine when a new day starts. This approach feels more natural for users, as their daily lesson would always reset at midnight in their own time zone. However, this adds complexity to the backend and could create edge cases, such as when users travel or change their device’s time zone.\n\n## Investigating the User Experience\n\nTo understand the impact, the team at LearnDaily decides to run a practical investigation. They create test accounts in different time zones and simulate daily usage. They notice that when using server time, users in Asia receive their new lesson in the afternoon, while users in America get it late at night. This makes it difficult for some users to maintain their streaks.\n\nThe team also tests using UTC. This approach is easy to implement, but the user experience is not ideal. Many users expect their daily lesson to reset at midnight, not at a random time. The team realizes that for a learning app, the feeling of a new day is tied to the user’s local experience, not to a global clock.\n\nThey try a third approach: storing each user’s time zone preference and calculating the daily reset based on that. This method works well for most users, but introduces new challenges. For example, what happens if a user travels to a different time zone, or if their device’s time zone changes unexpectedly? The team must decide how to handle these edge cases.\n\n## Dealing with Uncertainty and Limitations\n\nHandling time zones is never perfect. The team discusses several uncertainties. Some users may change their device’s time zone to gain an advantage, such as extending their streak window. Others may travel, and expect the app to adjust automatically. There is also the question of how to handle users who do not set a time zone, or whose devices provide incorrect information.\n\nThe team considers using the device’s reported time zone by default, but allowing users to override it in their profile. This gives users control, but also opens the door to possible abuse. They also discuss whether to lock the time zone after sign-up, or to allow it to change. Locking it makes streaks more predictable, but may frustrate users who move or travel.\n\nAnother limitation is the complexity of daylight saving time (DST). In some regions, the local time jumps forward or backward by an hour. The team needs to make sure that the daily reset logic handles these changes correctly, so that users do not lose or gain extra time unfairly.\n\n## Making a Decision: A Practical Approach\n\nAfter much discussion, the team decides to prioritize user experience. They choose to store each user’s preferred time zone in their profile. By default, the app uses the device’s current time zone at sign-up, but users can change it in their settings. The daily lesson and streak logic use this stored time zone to determine when a new day starts.\n\nTo handle travel and time zone changes, the app prompts users when it detects a different time zone than the one stored. Users can choose to update their profile or keep their previous setting. This approach balances flexibility with fairness.\n\nFor daylight saving time, the app relies on standard libraries that handle DST transitions. The team tests the logic by simulating DST changes in different regions. They find that most libraries handle these cases well, but they add extra tests to catch any edge cases.\n\nThe team also adds clear explanations in the app’s help section. Users can read about how the daily reset works and how to change their time zone if needed. This transparency helps reduce confusion and support requests.\n\n## Key Takeaways for Developers\n\nHandling time zones in a daily learning application is more complex than it first appears. The main challenge is to balance technical simplicity with a user experience that feels fair and natural. Using server time or UTC is easy, but does not match users’ expectations of a “day.”\n\nStoring each user’s time zone and using it for daily logic provides the best experience, but requires careful handling of edge cases. Developers must consider travel, device changes, and daylight saving time. It is important to use reliable libraries and to test thoroughly in different scenarios.\n\nGiving users control over their time zone setting, while providing sensible defaults, helps avoid confusion. Clear communication in the app can prevent misunderstandings and support issues. Finally, developers should accept that some uncertainty is unavoidable, and design their systems to be flexible and robust.\n\nBy thinking carefully about time zones, developers can create daily experiences that work well for users everywhere, supporting fair streaks and enjoyable learning. This approach can be adapted to other types of daily apps, such as fitness trackers or habit builders, wherever the concept of a “day” matters to users.\n\nFurther reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat).",
+      "references": [
+        "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat"
+      ],
+      "sourceProcessing": {
+        "provider": "openai",
+        "model": "gpt-4.1-2025-04-14",
+        "completedAt": "2026-12-24T02:01:45.732Z",
+        "completionIds": [
+          "chatcmpl-EySR8wk7KiHG9RDR9rUdOHBCrvqxj"
+        ],
+        "inputTokens": 378,
+        "outputTokens": 1296
+      },
+      "versions": {
+        "low": {
+          "content": {
+            "title": "如何为全球用户设计每日体验",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "streak counter",
+                "partOfSpeech": "noun",
+                "meaning": "连续学习天数计数器，用于追踪用户连续完成任务的天数。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常见于学习或健身类应用，用于激励用户保持连续性。",
+                "example": "Users receive a new lesson every day, and their progress is tracked with a streak counter.",
+                "exampleTranslation": "用户每天都会收到新课程，他们的进度通过连续天数计数器进行追踪。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "handling time zones correctly",
+                "partOfSpeech": "phrase",
+                "meaning": "正确处理时区相关逻辑，确保不同地区用户的体验一致。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在全球化应用中，需根据用户所在地时区调整功能或内容刷新时间。",
+                "example": "This success brings a new technical challenge: handling time zones correctly so that every user gets a fair daily experience.",
+                "exampleTranslation": "这种成功带来了新的技术挑战：正确处理时区，确保每位用户都能获得公平的每日体验。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "edge cases",
+                "partOfSpeech": "noun",
+                "meaning": "边界情况，指在特殊或极端条件下出现的问题。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "开发中常指少见但必须考虑的特殊用例。",
+                "example": "However, this adds complexity to the backend and could create edge cases, such as when users travel or change their device’s time zone.",
+                "exampleTranslation": "然而，这会增加后端的复杂性，并可能产生边界情况，比如用户旅行或更改设备时区时。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "Coordinated Universal Time (UTC)",
+                "partOfSpeech": "noun",
+                "meaning": "协调世界时，一种全球统一的时间标准。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于跨时区系统中，避免本地时间带来的混淆。",
+                "example": "One possible solution is to use Coordinated Universal Time (UTC) for all users.",
+                "exampleTranslation": "一种可能的解决方案是对所有用户使用协调世界时（UTC）。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "backend logic",
+                "partOfSpeech": "noun",
+                "meaning": "后端逻辑，指服务器端实现的业务规则和处理流程。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "决定应用核心功能如何运行的服务器端代码和流程。",
+                "example": "This would make the backend logic simple and consistent.",
+                "exampleTranslation": "这样可以让后端逻辑变得简单且一致。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "simulate daily usage",
+                "partOfSpeech": "phrase",
+                "meaning": "模拟日常使用，指通过测试账户等方式还原用户的日常操作流程。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于测试产品在不同条件下的表现。",
+                "example": "They create test accounts in different time zones and simulate daily usage.",
+                "exampleTranslation": "他们在不同的时区创建测试账户，并模拟日常使用情况。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "the complexity of daylight saving time (DST)",
+                "partOfSpeech": "phrase",
+                "meaning": "夏令时的复杂性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述夏令时调整带来的时间变化和技术处理难点。",
+                "example": "Another limitation is the complexity of daylight saving time (DST).",
+                "exampleTranslation": "另一个限制是夏令时的复杂性。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "prompts users when it detects a different time zone",
+                "partOfSpeech": "phrase",
+                "meaning": "检测到不同的时区时提示用户",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用在发现用户当前时区与资料中存储的不一致时，主动提醒用户。",
+                "example": "To handle travel and time zone changes, the app prompts users when it detects a different time zone than the one stored.",
+                "exampleTranslation": "为处理旅行和时区变化，应用在检测到不同于存储时区时会提示用户。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t15",
+                "lemma": "careful handling of edge cases",
+                "partOfSpeech": "phrase",
+                "meaning": "对边界情况的细致处理",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在开发过程中要特别注意和处理各种极端或特殊的情况。",
+                "example": "Storing each user’s time zone and using it for daily logic provides the best experience, but requires careful handling of edge cases.",
+                "exampleTranslation": "存储每位用户的时区并用于每日逻辑能带来最佳体验，但需要对边界情况进行细致处理。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t16",
+                "lemma": "test thoroughly in different scenarios",
+                "partOfSpeech": "phrase",
+                "meaning": "在不同场景下进行充分测试",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调要在多种实际环境下对功能进行全面测试，确保健壮性。",
+                "example": "It is important to use reliable libraries and to test thoroughly in different scenarios.",
+                "exampleTranslation": "使用可靠的库并在不同场景下进行充分测试非常重要。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t18",
+                "lemma": "design their systems to be flexible and robust",
+                "partOfSpeech": "phrase",
+                "meaning": "将系统设计得灵活且健壮",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "建议开发者面对不可避免的不确定性时，系统要兼顾灵活性和稳定性。",
+                "example": "Finally, developers should accept that some uncertainty is unavoidable, and design their systems to be flexible and robust.",
+                "exampleTranslation": "最后，开发者应接受某些不确定性不可避免，并将系统设计得灵活且健壮。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t12",
+                "lemma": "clear explanations in the app’s help section",
+                "partOfSpeech": "phrase",
+                "meaning": "在应用帮助部分提供清晰说明",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在应用的帮助文档中详细解释时区和每日重置的相关逻辑。",
+                "example": "The team also adds clear explanations in the app’s help section.",
+                "exampleTranslation": "团队还在应用的帮助部分添加了清晰的说明。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t17",
+                "lemma": "providing sensible defaults",
+                "partOfSpeech": "phrase",
+                "meaning": "提供合理的默认设置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用为用户预设合适的默认选项，减少用户操作负担。",
+                "example": "Giving users control over their time zone setting, while providing sensible defaults, helps avoid confusion.",
+                "exampleTranslation": "在让用户控制时区设置的同时，提供合理的默认值有助于避免混淆。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 介绍问题：全球学习应用中的时区挑战"
+                  }
+                ],
+                "original": "## Introducing the Problem: Time Zones in a Global Learning App"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在虚构公司 LearnDaily，团队正在开发一款每日学习应用。用户每天都会收到新的课程内容，系统通过 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "streak counter",
+                    "termId": "c0_t1",
+                    "meaning": "连续学习天数计数器，用于追踪用户连续完成任务的天数。",
+                    "sentence": "Users receive a new lesson every day, and their progress is tracked with a streak counter."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 来追踪学习进度。随着应用在全球范围内流行，越来越多来自不同国家的用户加入。这一成功也带来了新的技术挑战：必须 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "handling time zones correctly",
+                    "termId": "c0_t2",
+                    "meaning": "正确处理时区相关逻辑，确保不同地区用户的体验一致。",
+                    "sentence": "This success brings a new technical challenge: handling time zones correctly so that every user gets a fair daily experience."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，才能让每位用户都获得公平的每日体验。"
+                  }
+                ],
+                "original": "At the fictional company LearnDaily, the team is building a daily learning application. Users receive a new lesson every day, and their progress is tracked with a streak counter. The app has become popular worldwide, and now users from many countries are signing up. This success brings a new technical challenge: handling time zones correctly so that every user gets a fair daily experience."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队注意到，不同国家的用户开始抱怨。有些人说 streak 会在奇怪的时间被重置，也有用户明明学习了却被判定错过一天。问题似乎出在应用如何定义“天”这个概念。团队需要进一步调查，并决定如何处理每日内容和 streak 的时区逻辑。"
+                  }
+                ],
+                "original": "The team notices complaints from users in different countries. Some users say their streak resets at strange times, while others miss a day even though they studied. The problem seems to be related to how the app defines a “day.” The team needs to investigate and decide how to handle time zones for daily content and streaks."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解原因与权衡"
+                  }
+                ],
+                "original": "## Understanding the Causes and Trade-Offs"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "LearnDaily 的最初版本面向本地用户开发。后端用服务器本地时间来决定新一天的开始。当应用走向全球，这种方式就出现了问题。例如，如果服务器在伦敦，东京或纽约的用户可能会在很奇怪的时间看到每日课程被重置。"
+                  }
+                ],
+                "original": "The original version of LearnDaily was built for a local audience. The backend used the server’s local time to decide when a new day started. When the app went global, this approach caused problems. For example, if the server is in London, users in Tokyo or New York might see their daily lesson reset at odd hours."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一种解决方案是对所有用户统一采用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "Coordinated Universal Time (UTC)",
+                    "termId": "c0_t4",
+                    "meaning": "协调世界时，一种全球统一的时间标准。",
+                    "sentence": "One possible solution is to use Coordinated Universal Time (UTC) for all users."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，这样 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "backend logic",
+                    "termId": "c0_t5",
+                    "meaning": "后端逻辑，指服务器端实现的业务规则和处理流程。",
+                    "sentence": "This would make the backend logic simple and consistent."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 会非常简单和一致。但这意味着新的一天会在全球所有用户的同一时刻开始，无论他们的本地时间如何。对于部分用户来说，每日重置可能会发生在下午或深夜。"
+                  }
+                ],
+                "original": "One possible solution is to use Coordinated Universal Time (UTC) for all users. This would make the backend logic simple and consistent. However, it would mean that a new day starts at the same instant for everyone, regardless of their local time. For some users, the daily reset could happen in the middle of the afternoon or late at night."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种做法是根据每位用户的本地时区来决定新一天的开始时间。这种方式对用户来说更自然，因为每日课程总是在自己时区的午夜重置。但这样会让后端变得更复杂，并且会带来 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c0_t3",
+                    "meaning": "边界情况，指在特殊或极端条件下出现的问题。",
+                    "sentence": "However, this adds complexity to the backend and could create edge cases, such as when users travel or change their device’s time zone."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如用户旅行或更改设备时区时。"
+                  }
+                ],
+                "original": "Alternatively, the app could use each user’s local time zone to determine when a new day starts. This approach feels more natural for users, as their daily lesson would always reset at midnight in their own time zone. However, this adds complexity to the backend and could create edge cases, such as when users travel or change their device’s time zone."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查用户体验"
+                  }
+                ],
+                "original": "## Investigating the User Experience"
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了了解实际影响，LearnDaily 团队决定进行实验。他们在不同时区创建测试账户，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "simulate daily usage",
+                    "termId": "c0_t6",
+                    "meaning": "模拟日常使用，指通过测试账户等方式还原用户的日常操作流程。",
+                    "sentence": "They create test accounts in different time zones and simulate daily usage."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。结果发现，采用服务器时间时，亚洲用户会在下午收到新课程，美洲用户则在深夜收到。这让部分用户很难保持 streak。"
+                  }
+                ],
+                "original": "To understand the impact, the team at LearnDaily decides to run a practical investigation. They create test accounts in different time zones and simulate daily usage. They notice that when using server time, users in Asia receive their new lesson in the afternoon, while users in America get it late at night. This makes it difficult for some users to maintain their streaks."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还测试了使用 UTC。这种方式实现简单，但用户体验并不理想。许多用户期望每日课程在午夜重置，而不是随机时间。团队意识到，对于学习应用来说，新一天的感觉应与用户的本地体验相关，而不是全球统一的时钟。"
+                  }
+                ],
+                "original": "The team also tests using UTC. This approach is easy to implement, but the user experience is not ideal. Many users expect their daily lesson to reset at midnight, not at a random time. The team realizes that for a learning app, the feeling of a new day is tied to the user’s local experience, not to a global clock."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们尝试了第三种方法：为每位用户存储时区偏好，并据此计算每日重置时间。这种方法对大多数用户来说效果良好，但也带来了新挑战。例如，如果用户旅行到其他时区，或者设备时区意外更改，会发生什么？团队必须决定如何处理这些 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c0_t3",
+                    "meaning": "边界情况，指在特殊或极端条件下出现的问题。",
+                    "sentence": "The team must decide how to handle these edge cases."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "They try a third approach: storing each user’s time zone preference and calculating the daily reset based on that. This method works well for most users, but introduces new challenges. For example, what happens if a user travels to a different time zone, or if their device’s time zone changes unexpectedly? The team must decide how to handle these edge cases."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 应对不确定性与局限"
+                  }
+                ],
+                "original": "## Dealing with Uncertainty and Limitations"
+              },
+              {
+                "id": "p0013",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "时区问题永远没有完美方案。团队讨论了多种不确定性。有些用户可能会更改设备的时区以获得某种优势，比如延长 streak 窗口。还有用户会出行，期望应用自动调整设置。此外还要考虑没有设置时区，或设备信息错误的用户该如何处理。"
+                  }
+                ],
+                "original": "Handling time zones is never perfect. The team discusses several uncertainties. Some users may change their device’s time zone to gain an advantage, such as extending their streak window. Others may travel, and expect the app to adjust automatically. There is also the question of how to handle users who do not set a time zone, or whose devices provide incorrect information."
+              },
+              {
+                "id": "p0014",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队考虑默认用设备报告的时区，但允许用户在个人资料中覆盖默认设置。这样用户有更多控制权，但也可能导致被滥用。团队还讨论是否要注册后锁定时区，还是允许更改。锁定时区让 streak 更可预测，但对经常搬家或出行的用户来说可能不便。"
+                  }
+                ],
+                "original": "The team considers using the device’s reported time zone by default, but allowing users to override it in their profile. This gives users control, but also opens the door to possible abuse. They also discuss whether to lock the time zone after sign-up, or to allow it to change. Locking it makes streaks more predictable, but may frustrate users who move or travel."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个限制是 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "the complexity of daylight saving time (DST)",
+                    "termId": "c1_t6",
+                    "meaning": "夏令时的复杂性",
+                    "sentence": "Another limitation is the complexity of daylight saving time (DST)."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。在某些地区，本地时间会因夏令时而前后跳动一小时。团队必须确保每日重置逻辑能正确处理这些变化，避免用户因此不公平地失去或获得额外时间。"
+                  }
+                ],
+                "original": "Another limitation is the complexity of daylight saving time (DST). In some regions, the local time jumps forward or backward by an hour. The team needs to make sure that the daily reset logic handles these changes correctly, so that users do not lose or gain extra time unfairly."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 做决策：实用方案"
+                  }
+                ],
+                "original": "## Making a Decision: A Practical Approach"
+              },
+              {
+                "id": "p0017",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过多次讨论，团队决定优先考虑用户体验。他们选择在用户资料中存储每位用户的首选时区。默认情况下，应用会在注册时采用设备当前时区，但用户可以在设置中更改。每日课程和连续打卡的逻辑会用这个存储的时区来判断新一天的开始。"
+                  }
+                ],
+                "original": "After much discussion, the team decides to prioritize user experience. They choose to store each user’s preferred time zone in their profile. By default, the app uses the device’s current time zone at sign-up, but users can change it in their settings. The daily lesson and streak logic use this stored time zone to determine when a new day starts."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为应对旅行和时区变化，应用会 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "prompts users when it detects a different time zone",
+                    "termId": "c1_t9",
+                    "meaning": "检测到不同的时区时提示用户",
+                    "sentence": "To handle travel and time zone changes, the app prompts users when it detects a different time zone than the one stored."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。用户可以选择更新个人资料或保留原设置。这种方式在灵活性和公平性之间取得平衡。"
+                  }
+                ],
+                "original": "To handle travel and time zone changes, the app prompts users when it detects a different time zone than the one stored. Users can choose to update their profile or keep their previous setting. This approach balances flexibility with fairness."
+              },
+              {
+                "id": "p0019",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于夏令时，应用依赖能处理夏令时切换的标准库。团队通过模拟不同地区的夏令时变化来测试逻辑。发现大多数库表现良好，但也会增加额外测试以覆盖边界情况。"
+                  }
+                ],
+                "original": "For daylight saving time, the app relies on standard libraries that handle DST transitions. The team tests the logic by simulating DST changes in different regions. They find that most libraries handle these cases well, but they add extra tests to catch any edge cases."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还在应用帮助部分添加了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "clear explanations in the app’s help section",
+                    "termId": "c1_t12",
+                    "meaning": "在应用帮助部分提供清晰说明",
+                    "sentence": "The team also adds clear explanations in the app’s help section."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。用户可以查阅每日重置的工作方式以及如何更改时区。这种透明度有助于减少困惑和客服请求。"
+                  }
+                ],
+                "original": "The team also adds clear explanations in the app’s help section. Users can read about how the daily reset works and how to change their time zone if needed. This transparency helps reduce confusion and support requests."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 给开发者的要点总结"
+                  }
+                ],
+                "original": "## Key Takeaways for Developers"
+              },
+              {
+                "id": "p0022",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在每日学习类应用中处理时区，比想象中要复杂。主要挑战是要在技术简洁性与公平自然的用户体验之间取得平衡。虽然直接用服务器时间或 UTC 很简单，但不符合用户对“天”的预期。"
+                  }
+                ],
+                "original": "Handling time zones in a daily learning application is more complex than it first appears. The main challenge is to balance technical simplicity with a user experience that feels fair and natural. Using server time or UTC is easy, but does not match users’ expectations of a “day.”"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "将每位用户的时区存储并用于每日逻辑，体验最佳，但需要 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "careful handling of edge cases",
+                    "termId": "c1_t15",
+                    "meaning": "对边界情况的细致处理",
+                    "sentence": "Storing each user’s time zone and using it for daily logic provides the best experience, but requires careful handling of edge cases."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。开发者还要考虑用户出行、设备变更和夏令时等情况。使用可靠的库并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "test thoroughly in different scenarios",
+                    "termId": "c1_t16",
+                    "meaning": "在不同场景下进行充分测试",
+                    "sentence": "It is important to use reliable libraries and to test thoroughly in different scenarios."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 也非常重要。"
+                  }
+                ],
+                "original": "Storing each user’s time zone and using it for daily logic provides the best experience, but requires careful handling of edge cases. Developers must consider travel, device changes, and daylight saving time. It is important to use reliable libraries and to test thoroughly in different scenarios."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "让用户能控制时区设置，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "providing sensible defaults",
+                    "termId": "c1_t17",
+                    "meaning": "提供合理的默认设置",
+                    "sentence": "Giving users control over their time zone setting, while providing sensible defaults, helps avoid confusion."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，有助于避免混淆。应用内的清晰沟通可以减少误解和客服问题。最后，开发者应接受某些不确定性不可避免，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "design their systems to be flexible and robust",
+                    "termId": "c1_t18",
+                    "meaning": "将系统设计得灵活且健壮",
+                    "sentence": "Finally, developers should accept that some uncertainty is unavoidable, and design their systems to be flexible and robust."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Giving users control over their time zone setting, while providing sensible defaults, helps avoid confusion. Clear communication in the app can prevent misunderstandings and support issues. Finally, developers should accept that some uncertainty is unavoidable, and design their systems to be flexible and robust."
+              },
+              {
+                "id": "p0025",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "只要开发者能认真考虑时区问题，就能为全球用户打造适用的每日体验，既能支持公平 streak，也让学习过程更愉快。这种方法可以适用于其他类型的每日类应用，比如健身追踪器或习惯养成工具，只要“天”的概念对用户重要。"
+                  }
+                ],
+                "original": "By thinking carefully about time zones, developers can create daily experiences that work well for users everywhere, supporting fair streaks and enjoyable learning. This approach can be adapted to other types of daily apps, such as fitness trackers or habit builders, wherever the concept of a “day” matters to users."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-24T02:03:08.828Z",
+            "completionIds": [
+              "chatcmpl-EySS5elRaPSNcghiQoKtiO98JXjCh",
+              "chatcmpl-EySSH6VOVD1iHYyS9boEU7QcVfZKg",
+              "chatcmpl-EySSXVGRSUlvI50fLce63EH3RrR7x"
+            ],
+            "inputTokens": 13987,
+            "outputTokens": 3774
+          }
+        },
+        "medium": {
+          "content": {
+            "title": "如何为全球用户设计每日体验",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "streak counter",
+                "partOfSpeech": "noun",
+                "meaning": "连续学习天数计数器，用于追踪用户连续完成任务的天数。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常见于学习或健身类应用，用于激励用户保持连续性。",
+                "example": "Users receive a new lesson every day, and their progress is tracked with a streak counter.",
+                "exampleTranslation": "用户每天都会收到新课程，他们的进度通过连续天数计数器进行追踪。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "handling time zones correctly",
+                "partOfSpeech": "phrase",
+                "meaning": "正确处理时区相关逻辑，确保不同地区用户的体验一致。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在全球化应用中，需根据用户所在地时区调整功能或内容刷新时间。",
+                "example": "This success brings a new technical challenge: handling time zones correctly so that every user gets a fair daily experience.",
+                "exampleTranslation": "这种成功带来了新的技术挑战：正确处理时区，确保每位用户都能获得公平的每日体验。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "edge cases",
+                "partOfSpeech": "noun",
+                "meaning": "边界情况，指在特殊或极端条件下出现的问题。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "开发中常指少见但必须考虑的特殊用例。",
+                "example": "However, this adds complexity to the backend and could create edge cases, such as when users travel or change their device’s time zone.",
+                "exampleTranslation": "然而，这会增加后端的复杂性，并可能产生边界情况，比如用户旅行或更改设备时区时。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "Coordinated Universal Time (UTC)",
+                "partOfSpeech": "noun",
+                "meaning": "协调世界时，一种全球统一的时间标准。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于跨时区系统中，避免本地时间带来的混淆。",
+                "example": "One possible solution is to use Coordinated Universal Time (UTC) for all users.",
+                "exampleTranslation": "一种可能的解决方案是对所有用户使用协调世界时（UTC）。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "backend logic",
+                "partOfSpeech": "noun",
+                "meaning": "后端逻辑，指服务器端实现的业务规则和处理流程。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "决定应用核心功能如何运行的服务器端代码和流程。",
+                "example": "This would make the backend logic simple and consistent.",
+                "exampleTranslation": "这样可以让后端逻辑变得简单且一致。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "simulate daily usage",
+                "partOfSpeech": "phrase",
+                "meaning": "模拟日常使用，指通过测试账户等方式还原用户的日常操作流程。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于测试产品在不同条件下的表现。",
+                "example": "They create test accounts in different time zones and simulate daily usage.",
+                "exampleTranslation": "他们在不同的时区创建测试账户，并模拟日常使用情况。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "allowing users to override it in their profile",
+                "partOfSpeech": "phrase",
+                "meaning": "允许用户在个人资料中覆盖默认设置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用允许用户在个人资料中手动更改默认的时区设置。",
+                "example": "The team considers using the device’s reported time zone by default, but allowing users to override it in their profile.",
+                "exampleTranslation": "团队考虑默认使用设备报告的时区，但允许用户在个人资料中覆盖它。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "lock the time zone after sign-up",
+                "partOfSpeech": "phrase",
+                "meaning": "注册后锁定时区",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户注册后，应用不允许再更改时区设置。",
+                "example": "They also discuss whether to lock the time zone after sign-up, or to allow it to change.",
+                "exampleTranslation": "他们还讨论了是否在注册后锁定时区，或允许更改。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "the complexity of daylight saving time (DST)",
+                "partOfSpeech": "phrase",
+                "meaning": "夏令时的复杂性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述夏令时调整带来的时间变化和技术处理难点。",
+                "example": "Another limitation is the complexity of daylight saving time (DST).",
+                "exampleTranslation": "另一个限制是夏令时的复杂性。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "store each user’s preferred time zone in their profile",
+                "partOfSpeech": "phrase",
+                "meaning": "在用户资料中存储每位用户的首选时区",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用将用户选择的时区信息保存到个人资料中，用于后续逻辑。",
+                "example": "They choose to store each user’s preferred time zone in their profile.",
+                "exampleTranslation": "他们选择在用户资料中存储每位用户的首选时区。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "the daily lesson and streak logic",
+                "partOfSpeech": "phrase",
+                "meaning": "每日课程和连续打卡的逻辑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用中用于判断新一天开始和连续打卡的相关业务逻辑。",
+                "example": "The daily lesson and streak logic use this stored time zone to determine when a new day starts.",
+                "exampleTranslation": "每日课程和连续打卡的逻辑会用这个存储的时区来判断新一天的开始。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "prompts users when it detects a different time zone",
+                "partOfSpeech": "phrase",
+                "meaning": "检测到不同的时区时提示用户",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用在发现用户当前时区与资料中存储的不一致时，主动提醒用户。",
+                "example": "To handle travel and time zone changes, the app prompts users when it detects a different time zone than the one stored.",
+                "exampleTranslation": "为处理旅行和时区变化，应用在检测到不同于存储时区时会提示用户。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t10",
+                "lemma": "relies on standard libraries that handle DST transitions",
+                "partOfSpeech": "phrase",
+                "meaning": "依赖能处理夏令时切换的标准库",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用使用现有的标准时间库来自动处理夏令时的调整。",
+                "example": "For daylight saving time, the app relies on standard libraries that handle DST transitions.",
+                "exampleTranslation": "对于夏令时，应用依赖能处理夏令时切换的标准库。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t11",
+                "lemma": "add extra tests to catch any edge cases",
+                "partOfSpeech": "phrase",
+                "meaning": "增加额外测试以覆盖边界情况",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队为防止遗漏特殊情况，专门增加了更多测试用例。",
+                "example": "They find that most libraries handle these cases well, but they add extra tests to catch any edge cases.",
+                "exampleTranslation": "他们发现大多数库能很好地处理这些情况，但还是增加了额外测试以覆盖边界情况。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t14",
+                "lemma": "using server time or UTC is easy, but does not match users’ expectations of a “day”",
+                "partOfSpeech": "phrase",
+                "meaning": "使用服务器时间或UTC虽然简单，但不符合用户对“天”的预期",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指出直接用服务器时间或UTC会导致用户体验与实际生活习惯不符。",
+                "example": "Using server time or UTC is easy, but does not match users’ expectations of a “day.”",
+                "exampleTranslation": "使用服务器时间或UTC很简单，但不符合用户对“天”的预期。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t15",
+                "lemma": "careful handling of edge cases",
+                "partOfSpeech": "phrase",
+                "meaning": "对边界情况的细致处理",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在开发过程中要特别注意和处理各种极端或特殊的情况。",
+                "example": "Storing each user’s time zone and using it for daily logic provides the best experience, but requires careful handling of edge cases.",
+                "exampleTranslation": "存储每位用户的时区并用于每日逻辑能带来最佳体验，但需要对边界情况进行细致处理。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t16",
+                "lemma": "test thoroughly in different scenarios",
+                "partOfSpeech": "phrase",
+                "meaning": "在不同场景下进行充分测试",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调要在多种实际环境下对功能进行全面测试，确保健壮性。",
+                "example": "It is important to use reliable libraries and to test thoroughly in different scenarios.",
+                "exampleTranslation": "使用可靠的库并在不同场景下进行充分测试非常重要。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t18",
+                "lemma": "design their systems to be flexible and robust",
+                "partOfSpeech": "phrase",
+                "meaning": "将系统设计得灵活且健壮",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "建议开发者面对不可避免的不确定性时，系统要兼顾灵活性和稳定性。",
+                "example": "Finally, developers should accept that some uncertainty is unavoidable, and design their systems to be flexible and robust.",
+                "exampleTranslation": "最后，开发者应接受某些不确定性不可避免，并将系统设计得灵活且健壮。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "change their device’s time zone to gain an advantage",
+                "partOfSpeech": "phrase",
+                "meaning": "更改设备的时区以获得某种优势",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述用户通过手动修改设备时区以延长打卡窗口或获得其他好处的行为。",
+                "example": "Some users may change their device’s time zone to gain an advantage, such as extending their streak window.",
+                "exampleTranslation": "有些用户可能会更改设备的时区以获得优势，比如延长连续打卡的时间窗口。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "expect the app to adjust automatically",
+                "partOfSpeech": "phrase",
+                "meaning": "期望应用自动调整设置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户在旅行时希望应用能够根据新时区自动切换，无需手动更改。",
+                "example": "Others may travel, and expect the app to adjust automatically.",
+                "exampleTranslation": "其他用户可能会出行，并期望应用能自动调整。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "opens the door to possible abuse",
+                "partOfSpeech": "phrase",
+                "meaning": "可能导致被滥用",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示某项功能的开放可能让用户钻空子或利用漏洞。",
+                "example": "This gives users control, but also opens the door to possible abuse.",
+                "exampleTranslation": "这让用户拥有了控制权，但也可能导致被滥用。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t12",
+                "lemma": "clear explanations in the app’s help section",
+                "partOfSpeech": "phrase",
+                "meaning": "在应用帮助部分提供清晰说明",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在应用的帮助文档中详细解释时区和每日重置的相关逻辑。",
+                "example": "The team also adds clear explanations in the app’s help section.",
+                "exampleTranslation": "团队还在应用的帮助部分添加了清晰的说明。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t13",
+                "lemma": "balance technical simplicity with a user experience that feels fair and natural",
+                "partOfSpeech": "phrase",
+                "meaning": "在技术简洁性与公平自然的用户体验之间取得平衡",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调在设计时区处理方案时，既要保证实现简单，又要让用户觉得合理。",
+                "example": "The main challenge is to balance technical simplicity with a user experience that feels fair and natural.",
+                "exampleTranslation": "主要挑战是要在技术简洁性和公平自然的用户体验之间取得平衡。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t17",
+                "lemma": "providing sensible defaults",
+                "partOfSpeech": "phrase",
+                "meaning": "提供合理的默认设置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用为用户预设合适的默认选项，减少用户操作负担。",
+                "example": "Giving users control over their time zone setting, while providing sensible defaults, helps avoid confusion.",
+                "exampleTranslation": "在让用户控制时区设置的同时，提供合理的默认值有助于避免混淆。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "think carefully about",
+                "partOfSpeech": "phrase",
+                "meaning": "仔细思考、认真考虑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于强调在做决定或设计时需要深入思考某个因素。",
+                "example": "By thinking carefully about time zones, developers can create daily experiences that work well for users everywhere, supporting fair streaks and enjoyable learning.",
+                "exampleTranslation": "通过仔细思考时区，开发者可以为全球用户创造良好的每日体验，支持公平的连续记录和愉快的学习。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "can be adapted to",
+                "partOfSpeech": "phrase",
+                "meaning": "可以适用于、可调整为",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示某种方法或策略能够调整后应用到其他场景。",
+                "example": "This approach can be adapted to other types of daily apps, such as fitness trackers or habit builders, wherever the concept of a “day” matters to users.",
+                "exampleTranslation": "这种方法可以适用于其他类型的每日应用，比如健身追踪器或习惯养成工具，只要“天”的概念对用户重要。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "wherever the concept of a “day” matters to users",
+                "partOfSpeech": "phrase",
+                "meaning": "无论在用户关心“天”这个概念的任何场景",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于强调应用场景的广泛性，只要“天”对用户有意义，都适用。",
+                "example": "This approach can be adapted to other types of daily apps, such as fitness trackers or habit builders, wherever the concept of a “day” matters to users.",
+                "exampleTranslation": "这种方法可以适用于其他类型的每日应用，比如健身追踪器或习惯养成工具，只要“天”的概念对用户重要。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 介绍问题：全球学习应用中的时区挑战"
+                  }
+                ],
+                "original": "## Introducing the Problem: Time Zones in a Global Learning App"
+              },
+              {
+                "id": "p0002",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在虚构公司LearnDaily，团队正在开发一款每日学习应用。用户每天都会收到新的课程内容，他们的学习进度通过 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "streak counter",
+                    "termId": "c0_t1",
+                    "meaning": "连续学习天数计数器，用于追踪用户连续完成任务的天数。",
+                    "sentence": "Users receive a new lesson every day, and their progress is tracked with a streak counter."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 进行追踪。随着应用在全球范围内流行，来自许多国家的用户纷纷注册。这一成功带来了新的技术挑战：必须 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "handling time zones correctly",
+                    "termId": "c0_t2",
+                    "meaning": "正确处理时区相关逻辑，确保不同地区用户的体验一致。",
+                    "sentence": "This success brings a new technical challenge: handling time zones correctly so that every user gets a fair daily experience."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以确保每位用户都能获得公平的每日体验。"
+                  }
+                ],
+                "original": "At the fictional company LearnDaily, the team is building a daily learning application. Users receive a new lesson every day, and their progress is tracked with a streak counter. The app has become popular worldwide, and now users from many countries are signing up. This success brings a new technical challenge: handling time zones correctly so that every user gets a fair daily experience."
+              },
+              {
+                "id": "p0003",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队注意到，来自不同国家的用户有不少投诉。有些用户抱怨 streak 会在奇怪的时间被重置，另一些用户则明明学习了却错过了一天。问题似乎与应用如何定义“天”有关。团队需要进一步调查，并决定如何处理每日内容和 streak 的时区问题。"
+                  }
+                ],
+                "original": "The team notices complaints from users in different countries. Some users say their streak resets at strange times, while others miss a day even though they studied. The problem seems to be related to how the app defines a “day.” The team needs to investigate and decide how to handle time zones for daily content and streaks."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解原因与权衡"
+                  }
+                ],
+                "original": "## Understanding the Causes and Trade-Offs"
+              },
+              {
+                "id": "p0005",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "LearnDaily 的最初版本是为本地用户设计的。后端采用服务器本地时间来决定新一天何时开始。当应用走向全球后，这种做法出现了问题。例如，如果服务器位于伦敦，东京或纽约的用户可能会在很奇怪的时间看到每日课程被重置。"
+                  }
+                ],
+                "original": "The original version of LearnDaily was built for a local audience. The backend used the server’s local time to decide when a new day started. When the app went global, this approach caused problems. For example, if the server is in London, users in Tokyo or New York might see their daily lesson reset at odd hours."
+              },
+              {
+                "id": "p0006",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一种可能的解决方案是对所有用户统一采用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "Coordinated Universal Time (UTC)",
+                    "termId": "c0_t4",
+                    "meaning": "协调世界时，一种全球统一的时间标准。",
+                    "sentence": "One possible solution is to use Coordinated Universal Time (UTC) for all users."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这样可以让 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "backend logic",
+                    "termId": "c0_t5",
+                    "meaning": "后端逻辑，指服务器端实现的业务规则和处理流程。",
+                    "sentence": "This would make the backend logic simple and consistent."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 变得简单且一致。但这意味着新的一天对所有人来说会在同一时刻开始，无论他们的本地时间如何。对于部分用户来说，每日重置可能会发生在下午或深夜。"
+                  }
+                ],
+                "original": "One possible solution is to use Coordinated Universal Time (UTC) for all users. This would make the backend logic simple and consistent. However, it would mean that a new day starts at the same instant for everyone, regardless of their local time. For some users, the daily reset could happen in the middle of the afternoon or late at night."
+              },
+              {
+                "id": "p0007",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种做法是根据每位用户的本地时区来决定新一天的开始时间。这种方式对用户来说更自然，因为每日课程总是在自己时区的午夜重置。然而，这会增加后端的复杂性，并可能产生 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c0_t3",
+                    "meaning": "边界情况，指在特殊或极端条件下出现的问题。",
+                    "sentence": "However, this adds complexity to the backend and could create edge cases, such as when users travel or change their device’s time zone."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如用户旅行或更改设备时区时。"
+                  }
+                ],
+                "original": "Alternatively, the app could use each user’s local time zone to determine when a new day starts. This approach feels more natural for users, as their daily lesson would always reset at midnight in their own time zone. However, this adds complexity to the backend and could create edge cases, such as when users travel or change their device’s time zone."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查用户体验"
+                  }
+                ],
+                "original": "## Investigating the User Experience"
+              },
+              {
+                "id": "p0009",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了了解影响，LearnDaily 团队决定进行实际调查。他们在不同的时区创建测试账户，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "simulate daily usage",
+                    "termId": "c0_t6",
+                    "meaning": "模拟日常使用，指通过测试账户等方式还原用户的日常操作流程。",
+                    "sentence": "They create test accounts in different time zones and simulate daily usage."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们发现，采用服务器时间时，亚洲用户会在下午收到新课程，而美洲用户则在深夜收到。这让部分用户很难保持 streak。"
+                  }
+                ],
+                "original": "To understand the impact, the team at LearnDaily decides to run a practical investigation. They create test accounts in different time zones and simulate daily usage. They notice that when using server time, users in Asia receive their new lesson in the afternoon, while users in America get it late at night. This makes it difficult for some users to maintain their streaks."
+              },
+              {
+                "id": "p0010",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还测试了使用 UTC。这种方式实现简单，但用户体验并不理想。许多用户期望每日课程在午夜重置，而不是随机时间。团队意识到，对于学习应用来说，新一天的感觉应与用户的本地体验相关，而不是全球统一的时钟。"
+                  }
+                ],
+                "original": "The team also tests using UTC. This approach is easy to implement, but the user experience is not ideal. Many users expect their daily lesson to reset at midnight, not at a random time. The team realizes that for a learning app, the feeling of a new day is tied to the user’s local experience, not to a global clock."
+              },
+              {
+                "id": "p0011",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们尝试了第三种方法：为每位用户存储时区偏好，并据此计算每日重置时间。这种方法对大多数用户来说效果良好，但也带来了新挑战。例如，如果用户旅行到其他时区，或者设备时区意外更改，会发生什么？团队必须决定如何处理这些 edge cases。"
+                  }
+                ],
+                "original": "They try a third approach: storing each user’s time zone preference and calculating the daily reset based on that. This method works well for most users, but introduces new challenges. For example, what happens if a user travels to a different time zone, or if their device’s time zone changes unexpectedly? The team must decide how to handle these edge cases."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 应对不确定性与局限"
+                  }
+                ],
+                "original": "## Dealing with Uncertainty and Limitations"
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "处理时区问题从来都不是完美的。团队讨论了多种不确定因素。有些用户可能会 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "change their device’s time zone to gain an advantage",
+                    "termId": "c1_t1",
+                    "meaning": "更改设备的时区以获得某种优势",
+                    "sentence": "Some users may change their device’s time zone to gain an advantage, such as extending their streak window."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如延长 streak 窗口。还有用户会出行，期望应用能 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "expect the app to adjust automatically",
+                    "termId": "c1_t2",
+                    "meaning": "期望应用自动调整设置",
+                    "sentence": "Others may travel, and expect the app to adjust automatically."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。此外，还需要考虑那些没有设置时区，或设备提供了错误信息的用户该如何处理。"
+                  }
+                ],
+                "original": "Handling time zones is never perfect. The team discusses several uncertainties. Some users may change their device’s time zone to gain an advantage, such as extending their streak window. Others may travel, and expect the app to adjust automatically. There is also the question of how to handle users who do not set a time zone, or whose devices provide incorrect information."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队考虑默认使用设备报告的时区，但允许用户在个人资料中 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "allowing users to override it in their profile",
+                    "termId": "c1_t3",
+                    "meaning": "允许用户在个人资料中覆盖默认设置",
+                    "sentence": "The team considers using the device’s reported time zone by default, but allowing users to override it in their profile."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这样用户有了更多控制权，但也 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "opens the door to possible abuse",
+                    "termId": "c1_t4",
+                    "meaning": "可能导致被滥用",
+                    "sentence": "This gives users control, but also opens the door to possible abuse."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们还讨论了注册后是否要 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "lock the time zone after sign-up",
+                    "termId": "c1_t5",
+                    "meaning": "注册后锁定时区",
+                    "sentence": "They also discuss whether to lock the time zone after sign-up, or to allow it to change."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，还是允许更改。锁定时区可以让 streak 更可预测，但会让经常搬家或出行的用户感到不便。"
+                  }
+                ],
+                "original": "The team considers using the device’s reported time zone by default, but allowing users to override it in their profile. This gives users control, but also opens the door to possible abuse. They also discuss whether to lock the time zone after sign-up, or to allow it to change. Locking it makes streaks more predictable, but may frustrate users who move or travel."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个限制是 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "the complexity of daylight saving time (DST)",
+                    "termId": "c1_t6",
+                    "meaning": "夏令时的复杂性",
+                    "sentence": "Another limitation is the complexity of daylight saving time (DST)."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。在某些地区，本地时间会因夏令时而前后跳动一小时。团队必须确保每日重置的逻辑能正确处理这些变化，避免用户因此不公平地失去或获得额外时间。"
+                  }
+                ],
+                "original": "Another limitation is the complexity of daylight saving time (DST). In some regions, the local time jumps forward or backward by an hour. The team needs to make sure that the daily reset logic handles these changes correctly, so that users do not lose or gain extra time unfairly."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 做决策：实用方案"
+                  }
+                ],
+                "original": "## Making a Decision: A Practical Approach"
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过多次讨论，团队决定优先考虑用户体验。他们选择在用户资料中 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "store each user’s preferred time zone in their profile",
+                    "termId": "c1_t7",
+                    "meaning": "在用户资料中存储每位用户的首选时区",
+                    "sentence": "They choose to store each user’s preferred time zone in their profile."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。默认情况下，应用会在注册时采用设备当前时区，但用户可以在设置中更改。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "the daily lesson and streak logic",
+                    "termId": "c1_t8",
+                    "meaning": "每日课程和连续打卡的逻辑",
+                    "sentence": "The daily lesson and streak logic use this stored time zone to determine when a new day starts."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 会用这个存储的时区来判断新一天的开始。"
+                  }
+                ],
+                "original": "After much discussion, the team decides to prioritize user experience. They choose to store each user’s preferred time zone in their profile. By default, the app uses the device’s current time zone at sign-up, but users can change it in their settings. The daily lesson and streak logic use this stored time zone to determine when a new day starts."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为应对旅行和时区变化，应用在检测到当前时区与存储时区不一致时会 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "prompts users when it detects a different time zone",
+                    "termId": "c1_t9",
+                    "meaning": "检测到不同的时区时提示用户",
+                    "sentence": "To handle travel and time zone changes, the app prompts users when it detects a different time zone than the one stored."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。用户可以选择更新个人资料或保留原设置。这种方式在灵活性和公平性之间取得了平衡。"
+                  }
+                ],
+                "original": "To handle travel and time zone changes, the app prompts users when it detects a different time zone than the one stored. Users can choose to update their profile or keep their previous setting. This approach balances flexibility with fairness."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于夏令时，应用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "relies on standard libraries that handle DST transitions",
+                    "termId": "c1_t10",
+                    "meaning": "依赖能处理夏令时切换的标准库",
+                    "sentence": "For daylight saving time, the app relies on standard libraries that handle DST transitions."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队通过模拟不同地区的夏令时变化来测试逻辑。他们发现大多数库表现良好，但还是 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "add extra tests to catch any edge cases",
+                    "termId": "c1_t11",
+                    "meaning": "增加额外测试以覆盖边界情况",
+                    "sentence": "They find that most libraries handle these cases well, but they add extra tests to catch any edge cases."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "For daylight saving time, the app relies on standard libraries that handle DST transitions. The team tests the logic by simulating DST changes in different regions. They find that most libraries handle these cases well, but they add extra tests to catch any edge cases."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还在应用的帮助部分添加了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "clear explanations in the app’s help section",
+                    "termId": "c1_t12",
+                    "meaning": "在应用帮助部分提供清晰说明",
+                    "sentence": "The team also adds clear explanations in the app’s help section."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。用户可以查阅每日重置的工作方式以及如何更改时区。这种透明度有助于减少困惑和客服请求。"
+                  }
+                ],
+                "original": "The team also adds clear explanations in the app’s help section. Users can read about how the daily reset works and how to change their time zone if needed. This transparency helps reduce confusion and support requests."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 给开发者的要点总结"
+                  }
+                ],
+                "original": "## Key Takeaways for Developers"
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在每日学习类应用中处理时区，比想象中要复杂。主要挑战是要 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "balance technical simplicity with a user experience that feels fair and natural",
+                    "termId": "c1_t13",
+                    "meaning": "在技术简洁性与公平自然的用户体验之间取得平衡",
+                    "sentence": "The main challenge is to balance technical simplicity with a user experience that feels fair and natural."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。虽然直接用服务器时间或 UTC 很简单，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Using server time or UTC is easy, but does not match users’ expectations of a “day.”",
+                    "termId": "c1_t14",
+                    "meaning": "使用服务器时间或UTC虽然简单，但不符合用户对“天”的预期",
+                    "sentence": "Using server time or UTC is easy, but does not match users’ expectations of a “day.”"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Handling time zones in a daily learning application is more complex than it first appears. The main challenge is to balance technical simplicity with a user experience that feels fair and natural. Using server time or UTC is easy, but does not match users’ expectations of a “day.”"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "将每位用户的时区存储并用于每日逻辑，体验最佳，但需要 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "careful handling of edge cases",
+                    "termId": "c1_t15",
+                    "meaning": "对边界情况的细致处理",
+                    "sentence": "Storing each user’s time zone and using it for daily logic provides the best experience, but requires careful handling of edge cases."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。开发者还要考虑用户出行、设备变更和夏令时等情况。使用可靠的库并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "test thoroughly in different scenarios",
+                    "termId": "c1_t16",
+                    "meaning": "在不同场景下进行充分测试",
+                    "sentence": "It is important to use reliable libraries and to test thoroughly in different scenarios."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 也非常重要。"
+                  }
+                ],
+                "original": "Storing each user’s time zone and using it for daily logic provides the best experience, but requires careful handling of edge cases. Developers must consider travel, device changes, and daylight saving time. It is important to use reliable libraries and to test thoroughly in different scenarios."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "让用户能控制时区设置，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "providing sensible defaults",
+                    "termId": "c1_t17",
+                    "meaning": "提供合理的默认设置",
+                    "sentence": "Giving users control over their time zone setting, while providing sensible defaults, helps avoid confusion."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，有助于避免混淆。应用内的清晰沟通可以减少误解和客服问题。最后，开发者应接受某些不确定性不可避免，并将系统 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "design their systems to be flexible and robust",
+                    "termId": "c1_t18",
+                    "meaning": "将系统设计得灵活且健壮",
+                    "sentence": "Finally, developers should accept that some uncertainty is unavoidable, and design their systems to be flexible and robust."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Giving users control over their time zone setting, while providing sensible defaults, helps avoid confusion. Clear communication in the app can prevent misunderstandings and support issues. Finally, developers should accept that some uncertainty is unavoidable, and design their systems to be flexible and robust."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "只要开发者能认真 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "thinking carefully about time zones",
+                    "termId": "c2_t1",
+                    "meaning": "仔细思考、认真考虑",
+                    "sentence": "By thinking carefully about time zones, developers can create daily experiences that work well for users everywhere, supporting fair streaks and enjoyable learning."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 时区问题，就能为全球用户打造适用的每日体验，既能支持公平 streak，也让学习过程更愉快。这种方法 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "can be adapted to",
+                    "termId": "c2_t3",
+                    "meaning": "可以适用于、可调整为",
+                    "sentence": "This approach can be adapted to other types of daily apps, such as fitness trackers or habit builders, wherever the concept of a “day” matters to users."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 其他类型的每日类应用，比如健身追踪器或习惯养成工具，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "wherever the concept of a “day” matters to users",
+                    "termId": "c2_t4",
+                    "meaning": "无论在用户关心“天”这个概念的任何场景",
+                    "sentence": "This approach can be adapted to other types of daily apps, such as fitness trackers or habit builders, wherever the concept of a “day” matters to users."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "By thinking carefully about time zones, developers can create daily experiences that work well for users everywhere, supporting fair streaks and enjoyable learning. This approach can be adapted to other types of daily apps, such as fitness trackers or habit builders, wherever the concept of a “day” matters to users."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-24T02:02:37.000Z",
+            "completionIds": [
+              "chatcmpl-EySRH1h0PkrJpcAsL7FkYv4WzwJY3",
+              "chatcmpl-EySRRxDQQr1anFo5CJzC2BBkyM1YW",
+              "chatcmpl-EySRm78lX4PnEJqzoKyUiIrd9AmaR",
+              "chatcmpl-EySRrRBMbw2kJkHwqUEn7SnDelTn2",
+              "chatcmpl-EySS3AdyTUCFh243o03YR3HF5ZacE"
+            ],
+            "inputTokens": 16675,
+            "outputTokens": 12289
+          }
+        },
+        "high": {
+          "content": {
+            "title": "如何为全球用户设计每日体验",
+            "terms": [
+              {
+                "id": "c0_t1",
+                "lemma": "streak counter",
+                "partOfSpeech": "noun",
+                "meaning": "连续学习天数计数器，用于追踪用户连续完成任务的天数。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常见于学习或健身类应用，用于激励用户保持连续性。",
+                "example": "Users receive a new lesson every day, and their progress is tracked with a streak counter.",
+                "exampleTranslation": "用户每天都会收到新课程，他们的进度通过连续天数计数器进行追踪。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t2",
+                "lemma": "handling time zones correctly",
+                "partOfSpeech": "phrase",
+                "meaning": "正确处理时区相关逻辑，确保不同地区用户的体验一致。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "在全球化应用中，需根据用户所在地时区调整功能或内容刷新时间。",
+                "example": "This success brings a new technical challenge: handling time zones correctly so that every user gets a fair daily experience.",
+                "exampleTranslation": "这种成功带来了新的技术挑战：正确处理时区，确保每位用户都能获得公平的每日体验。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t3",
+                "lemma": "edge cases",
+                "partOfSpeech": "noun",
+                "meaning": "边界情况，指在特殊或极端条件下出现的问题。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "开发中常指少见但必须考虑的特殊用例。",
+                "example": "However, this adds complexity to the backend and could create edge cases, such as when users travel or change their device’s time zone.",
+                "exampleTranslation": "然而，这会增加后端的复杂性，并可能产生边界情况，比如用户旅行或更改设备时区时。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t4",
+                "lemma": "Coordinated Universal Time (UTC)",
+                "partOfSpeech": "noun",
+                "meaning": "协调世界时，一种全球统一的时间标准。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "常用于跨时区系统中，避免本地时间带来的混淆。",
+                "example": "One possible solution is to use Coordinated Universal Time (UTC) for all users.",
+                "exampleTranslation": "一种可能的解决方案是对所有用户使用协调世界时（UTC）。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t5",
+                "lemma": "backend logic",
+                "partOfSpeech": "noun",
+                "meaning": "后端逻辑，指服务器端实现的业务规则和处理流程。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "决定应用核心功能如何运行的服务器端代码和流程。",
+                "example": "This would make the backend logic simple and consistent.",
+                "exampleTranslation": "这样可以让后端逻辑变得简单且一致。",
+                "category": "technical"
+              },
+              {
+                "id": "c0_t6",
+                "lemma": "simulate daily usage",
+                "partOfSpeech": "phrase",
+                "meaning": "模拟日常使用，指通过测试账户等方式还原用户的日常操作流程。",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于测试产品在不同条件下的表现。",
+                "example": "They create test accounts in different time zones and simulate daily usage.",
+                "exampleTranslation": "他们在不同的时区创建测试账户，并模拟日常使用情况。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t3",
+                "lemma": "allowing users to override it in their profile",
+                "partOfSpeech": "phrase",
+                "meaning": "允许用户在个人资料中覆盖默认设置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用允许用户在个人资料中手动更改默认的时区设置。",
+                "example": "The team considers using the device’s reported time zone by default, but allowing users to override it in their profile.",
+                "exampleTranslation": "团队考虑默认使用设备报告的时区，但允许用户在个人资料中覆盖它。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t5",
+                "lemma": "lock the time zone after sign-up",
+                "partOfSpeech": "phrase",
+                "meaning": "注册后锁定时区",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户注册后，应用不允许再更改时区设置。",
+                "example": "They also discuss whether to lock the time zone after sign-up, or to allow it to change.",
+                "exampleTranslation": "他们还讨论了是否在注册后锁定时区，或允许更改。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t6",
+                "lemma": "the complexity of daylight saving time (DST)",
+                "partOfSpeech": "phrase",
+                "meaning": "夏令时的复杂性",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述夏令时调整带来的时间变化和技术处理难点。",
+                "example": "Another limitation is the complexity of daylight saving time (DST).",
+                "exampleTranslation": "另一个限制是夏令时的复杂性。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t7",
+                "lemma": "store each user’s preferred time zone in their profile",
+                "partOfSpeech": "phrase",
+                "meaning": "在用户资料中存储每位用户的首选时区",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用将用户选择的时区信息保存到个人资料中，用于后续逻辑。",
+                "example": "They choose to store each user’s preferred time zone in their profile.",
+                "exampleTranslation": "他们选择在用户资料中存储每位用户的首选时区。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t8",
+                "lemma": "the daily lesson and streak logic",
+                "partOfSpeech": "phrase",
+                "meaning": "每日课程和连续打卡的逻辑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用中用于判断新一天开始和连续打卡的相关业务逻辑。",
+                "example": "The daily lesson and streak logic use this stored time zone to determine when a new day starts.",
+                "exampleTranslation": "每日课程和连续打卡的逻辑会用这个存储的时区来判断新一天的开始。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t9",
+                "lemma": "prompts users when it detects a different time zone",
+                "partOfSpeech": "phrase",
+                "meaning": "检测到不同的时区时提示用户",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用在发现用户当前时区与资料中存储的不一致时，主动提醒用户。",
+                "example": "To handle travel and time zone changes, the app prompts users when it detects a different time zone than the one stored.",
+                "exampleTranslation": "为处理旅行和时区变化，应用在检测到不同于存储时区时会提示用户。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t10",
+                "lemma": "relies on standard libraries that handle DST transitions",
+                "partOfSpeech": "phrase",
+                "meaning": "依赖能处理夏令时切换的标准库",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用使用现有的标准时间库来自动处理夏令时的调整。",
+                "example": "For daylight saving time, the app relies on standard libraries that handle DST transitions.",
+                "exampleTranslation": "对于夏令时，应用依赖能处理夏令时切换的标准库。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t11",
+                "lemma": "add extra tests to catch any edge cases",
+                "partOfSpeech": "phrase",
+                "meaning": "增加额外测试以覆盖边界情况",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指团队为防止遗漏特殊情况，专门增加了更多测试用例。",
+                "example": "They find that most libraries handle these cases well, but they add extra tests to catch any edge cases.",
+                "exampleTranslation": "他们发现大多数库能很好地处理这些情况，但还是增加了额外测试以覆盖边界情况。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t14",
+                "lemma": "using server time or UTC is easy, but does not match users’ expectations of a “day”",
+                "partOfSpeech": "phrase",
+                "meaning": "使用服务器时间或UTC虽然简单，但不符合用户对“天”的预期",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指出直接用服务器时间或UTC会导致用户体验与实际生活习惯不符。",
+                "example": "Using server time or UTC is easy, but does not match users’ expectations of a “day.”",
+                "exampleTranslation": "使用服务器时间或UTC很简单，但不符合用户对“天”的预期。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t15",
+                "lemma": "careful handling of edge cases",
+                "partOfSpeech": "phrase",
+                "meaning": "对边界情况的细致处理",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在开发过程中要特别注意和处理各种极端或特殊的情况。",
+                "example": "Storing each user’s time zone and using it for daily logic provides the best experience, but requires careful handling of edge cases.",
+                "exampleTranslation": "存储每位用户的时区并用于每日逻辑能带来最佳体验，但需要对边界情况进行细致处理。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t16",
+                "lemma": "test thoroughly in different scenarios",
+                "partOfSpeech": "phrase",
+                "meaning": "在不同场景下进行充分测试",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调要在多种实际环境下对功能进行全面测试，确保健壮性。",
+                "example": "It is important to use reliable libraries and to test thoroughly in different scenarios.",
+                "exampleTranslation": "使用可靠的库并在不同场景下进行充分测试非常重要。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t18",
+                "lemma": "design their systems to be flexible and robust",
+                "partOfSpeech": "phrase",
+                "meaning": "将系统设计得灵活且健壮",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "建议开发者面对不可避免的不确定性时，系统要兼顾灵活性和稳定性。",
+                "example": "Finally, developers should accept that some uncertainty is unavoidable, and design their systems to be flexible and robust.",
+                "exampleTranslation": "最后，开发者应接受某些不确定性不可避免，并将系统设计得灵活且健壮。",
+                "category": "technical"
+              },
+              {
+                "id": "c1_t1",
+                "lemma": "change their device’s time zone to gain an advantage",
+                "partOfSpeech": "phrase",
+                "meaning": "更改设备的时区以获得某种优势",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "描述用户通过手动修改设备时区以延长打卡窗口或获得其他好处的行为。",
+                "example": "Some users may change their device’s time zone to gain an advantage, such as extending their streak window.",
+                "exampleTranslation": "有些用户可能会更改设备的时区以获得优势，比如延长连续打卡的时间窗口。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t2",
+                "lemma": "expect the app to adjust automatically",
+                "partOfSpeech": "phrase",
+                "meaning": "期望应用自动调整设置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指用户在旅行时希望应用能够根据新时区自动切换，无需手动更改。",
+                "example": "Others may travel, and expect the app to adjust automatically.",
+                "exampleTranslation": "其他用户可能会出行，并期望应用能自动调整。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t4",
+                "lemma": "opens the door to possible abuse",
+                "partOfSpeech": "phrase",
+                "meaning": "可能导致被滥用",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示某项功能的开放可能让用户钻空子或利用漏洞。",
+                "example": "This gives users control, but also opens the door to possible abuse.",
+                "exampleTranslation": "这让用户拥有了控制权，但也可能导致被滥用。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t12",
+                "lemma": "clear explanations in the app’s help section",
+                "partOfSpeech": "phrase",
+                "meaning": "在应用帮助部分提供清晰说明",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指在应用的帮助文档中详细解释时区和每日重置的相关逻辑。",
+                "example": "The team also adds clear explanations in the app’s help section.",
+                "exampleTranslation": "团队还在应用的帮助部分添加了清晰的说明。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t13",
+                "lemma": "balance technical simplicity with a user experience that feels fair and natural",
+                "partOfSpeech": "phrase",
+                "meaning": "在技术简洁性与公平自然的用户体验之间取得平衡",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "强调在设计时区处理方案时，既要保证实现简单，又要让用户觉得合理。",
+                "example": "The main challenge is to balance technical simplicity with a user experience that feels fair and natural.",
+                "exampleTranslation": "主要挑战是要在技术简洁性和公平自然的用户体验之间取得平衡。",
+                "category": "general"
+              },
+              {
+                "id": "c1_t17",
+                "lemma": "providing sensible defaults",
+                "partOfSpeech": "phrase",
+                "meaning": "提供合理的默认设置",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "指应用为用户预设合适的默认选项，减少用户操作负担。",
+                "example": "Giving users control over their time zone setting, while providing sensible defaults, helps avoid confusion.",
+                "exampleTranslation": "在让用户控制时区设置的同时，提供合理的默认值有助于避免混淆。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t1",
+                "lemma": "think carefully about",
+                "partOfSpeech": "phrase",
+                "meaning": "仔细思考、认真考虑",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于强调在做决定或设计时需要深入思考某个因素。",
+                "example": "By thinking carefully about time zones, developers can create daily experiences that work well for users everywhere, supporting fair streaks and enjoyable learning.",
+                "exampleTranslation": "通过仔细思考时区，开发者可以为全球用户创造良好的每日体验，支持公平的连续记录和愉快的学习。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t3",
+                "lemma": "can be adapted to",
+                "partOfSpeech": "phrase",
+                "meaning": "可以适用于、可调整为",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "表示某种方法或策略能够调整后应用到其他场景。",
+                "example": "This approach can be adapted to other types of daily apps, such as fitness trackers or habit builders, wherever the concept of a “day” matters to users.",
+                "exampleTranslation": "这种方法可以适用于其他类型的每日应用，比如健身追踪器或习惯养成工具，只要“天”的概念对用户重要。",
+                "category": "general"
+              },
+              {
+                "id": "c2_t4",
+                "lemma": "wherever the concept of a “day” matters to users",
+                "partOfSpeech": "phrase",
+                "meaning": "无论在用户关心“天”这个概念的任何场景",
+                "grammar": {
+                  "article": "",
+                  "plural": "",
+                  "infinitive": "",
+                  "currentForm": "",
+                  "note": ""
+                },
+                "explanation": "用于强调应用场景的广泛性，只要“天”对用户有意义，都适用。",
+                "example": "This approach can be adapted to other types of daily apps, such as fitness trackers or habit builders, wherever the concept of a “day” matters to users.",
+                "exampleTranslation": "这种方法可以适用于其他类型的每日应用，比如健身追踪器或习惯养成工具，只要“天”的概念对用户重要。",
+                "category": "general"
+              }
+            ],
+            "paragraphs": [
+              {
+                "id": "p0001",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 引入问题：全球学习应用中的时区挑战"
+                  }
+                ],
+                "original": "## Introducing the Problem: Time Zones in a Global Learning App"
+              },
+              {
+                "id": "p0002",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在虚构公司 LearnDaily，团队正在开发一款 daily learning application。用户每天都会收到新的课程内容，他们的学习进度是通过 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "streak counter",
+                    "termId": "c0_t1",
+                    "meaning": "连续学习天数计数器，用于追踪用户连续完成任务的天数。",
+                    "sentence": "Users receive a new lesson every day, and their progress is tracked with a streak counter."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 进行追踪。随着应用在全球范围内流行，来自 many countries 的用户纷纷注册。这一成功也带来了新的技术挑战：团队必须 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "handling time zones correctly",
+                    "termId": "c0_t2",
+                    "meaning": "正确处理时区相关逻辑，确保不同地区用户的体验一致。",
+                    "sentence": "This success brings a new technical challenge: handling time zones correctly so that every user gets a fair daily experience."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，以确保每位用户都能获得公平的每日体验。"
+                  }
+                ],
+                "original": "At the fictional company LearnDaily, the team is building a daily learning application. Users receive a new lesson every day, and their progress is tracked with a streak counter. The app has become popular worldwide, and now users from many countries are signing up. This success brings a new technical challenge: handling time zones correctly so that every user gets a fair daily experience."
+              },
+              {
+                "id": "p0003",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队注意到来自 different countries 的用户有不少投诉。有些用户反映他们的 streak resets at strange times，另一些用户则明明学习了却错过了一天。问题似乎与应用如何定义“day”有关。团队需要进一步调查，并决定如何为 daily content 和 streaks 处理时区问题。"
+                  }
+                ],
+                "original": "The team notices complaints from users in different countries. Some users say their streak resets at strange times, while others miss a day even though they studied. The problem seems to be related to how the app defines a “day.” The team needs to investigate and decide how to handle time zones for daily content and streaks."
+              },
+              {
+                "id": "p0004",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 理解原因与权衡"
+                  }
+                ],
+                "original": "## Understanding the Causes and Trade-Offs"
+              },
+              {
+                "id": "p0005",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "LearnDaily 的 original version 是为本地用户设计的。后端采用服务器本地时间来决定新一天何时开始。当应用 went global 后，这种做法就带来了问题。例如，如果服务器在 London，Tokyo 或 New York 的用户可能会在很奇怪的时间看到每日课程被重置。"
+                  }
+                ],
+                "original": "The original version of LearnDaily was built for a local audience. The backend used the server’s local time to decide when a new day started. When the app went global, this approach caused problems. For example, if the server is in London, users in Tokyo or New York might see their daily lesson reset at odd hours."
+              },
+              {
+                "id": "p0006",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "一种可能的解决方案是对所有用户统一采用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "Coordinated Universal Time (UTC)",
+                    "termId": "c0_t4",
+                    "meaning": "协调世界时，一种全球统一的时间标准。",
+                    "sentence": "One possible solution is to use Coordinated Universal Time (UTC) for all users."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这样可以让 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "backend logic",
+                    "termId": "c0_t5",
+                    "meaning": "后端逻辑，指服务器端实现的业务规则和处理流程。",
+                    "sentence": "This would make the backend logic simple and consistent."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 变得 simple 且一致。但这意味着新的一天会在同一时刻对 everyone 开始，无论他们的 local time 如何。对于部分用户来说，daily reset 可能会发生在下午或深夜。"
+                  }
+                ],
+                "original": "One possible solution is to use Coordinated Universal Time (UTC) for all users. This would make the backend logic simple and consistent. However, it would mean that a new day starts at the same instant for everyone, regardless of their local time. For some users, the daily reset could happen in the middle of the afternoon or late at night."
+              },
+              {
+                "id": "p0007",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一种做法是根据每位用户的 local time zone 来决定新一天的开始时间。这种方式对用户来说更自然，因为 daily lesson 总是在自己时区的 midnight 重置。然而，这会增加后端的复杂性，并可能产生 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c0_t3",
+                    "meaning": "边界情况，指在特殊或极端条件下出现的问题。",
+                    "sentence": "However, this adds complexity to the backend and could create edge cases, such as when users travel or change their device’s time zone."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如用户 travel 或更改 device 的 time zone 时。"
+                  }
+                ],
+                "original": "Alternatively, the app could use each user’s local time zone to determine when a new day starts. This approach feels more natural for users, as their daily lesson would always reset at midnight in their own time zone. However, this adds complexity to the backend and could create edge cases, such as when users travel or change their device’s time zone."
+              },
+              {
+                "id": "p0008",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 调查用户体验"
+                  }
+                ],
+                "original": "## Investigating the User Experience"
+              },
+              {
+                "id": "p0009",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为了了解影响，LearnDaily 团队决定进行 practical investigation。他们在不同的时区创建 test accounts，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "simulate daily usage",
+                    "termId": "c0_t6",
+                    "meaning": "模拟日常使用，指通过测试账户等方式还原用户的日常操作流程。",
+                    "sentence": "They create test accounts in different time zones and simulate daily usage."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队发现，采用 server time 时，亚洲用户会在 afternoon 收到新课程，而美洲用户则在 late at night 收到。这让部分用户很难 maintain their streaks。"
+                  }
+                ],
+                "original": "To understand the impact, the team at LearnDaily decides to run a practical investigation. They create test accounts in different time zones and simulate daily usage. They notice that when using server time, users in Asia receive their new lesson in the afternoon, while users in America get it late at night. This makes it difficult for some users to maintain their streaks."
+              },
+              {
+                "id": "p0010",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还测试了使用 UTC。这种方式 easy to implement，但用户体验并不理想。许多用户 expect their daily lesson to reset at midnight，而不是 random time。团队意识到，对于学习应用来说，the feeling of a new day 应与用户的本地体验相关，而不是 global clock。"
+                  }
+                ],
+                "original": "The team also tests using UTC. This approach is easy to implement, but the user experience is not ideal. Many users expect their daily lesson to reset at midnight, not at a random time. The team realizes that for a learning app, the feeling of a new day is tied to the user’s local experience, not to a global clock."
+              },
+              {
+                "id": "p0011",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "他们尝试了第三种方法：为每位用户 storing each user’s time zone preference，并据此计算 daily reset。这种方法对大多数用户来说效果良好，但也带来了新挑战。例如，如果用户 travels to a different time zone，或者 device 的 time zone changes unexpectedly，会发生什么？团队必须决定如何处理这些 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "edge cases",
+                    "termId": "c0_t3",
+                    "meaning": "边界情况，指在特殊或极端条件下出现的问题。",
+                    "sentence": "The team must decide how to handle these edge cases."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "They try a third approach: storing each user’s time zone preference and calculating the daily reset based on that. This method works well for most users, but introduces new challenges. For example, what happens if a user travels to a different time zone, or if their device’s time zone changes unexpectedly? The team must decide how to handle these edge cases."
+              },
+              {
+                "id": "p0012",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 应对不确定性与局限"
+                  }
+                ],
+                "original": "## Dealing with Uncertainty and Limitations"
+              },
+              {
+                "id": "p0013",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "处理时区问题从来都不是完美的。团队讨论了多种不确定因素。有些用户可能会 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "change their device’s time zone to gain an advantage",
+                    "termId": "c1_t1",
+                    "meaning": "更改设备的时区以获得某种优势",
+                    "sentence": "Some users may change their device’s time zone to gain an advantage, such as extending their streak window."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，比如延长 streak 窗口。还有用户会出行，并且 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "expect the app to adjust automatically",
+                    "termId": "c1_t2",
+                    "meaning": "期望应用自动调整设置",
+                    "sentence": "Others may travel, and expect the app to adjust automatically."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。此外，还需要考虑那些没有设置时区，或设备提供了错误信息的用户该如何处理。"
+                  }
+                ],
+                "original": "Handling time zones is never perfect. The team discusses several uncertainties. Some users may change their device’s time zone to gain an advantage, such as extending their streak window. Others may travel, and expect the app to adjust automatically. There is also the question of how to handle users who do not set a time zone, or whose devices provide incorrect information."
+              },
+              {
+                "id": "p0014",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队考虑默认使用设备报告的时区，但允许 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "allowing users to override it in their profile",
+                    "termId": "c1_t3",
+                    "meaning": "允许用户在个人资料中覆盖默认设置",
+                    "sentence": "The team considers using the device’s reported time zone by default, but allowing users to override it in their profile."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。这样用户有了更多控制权，但也 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "opens the door to possible abuse",
+                    "termId": "c1_t4",
+                    "meaning": "可能导致被滥用",
+                    "sentence": "This gives users control, but also opens the door to possible abuse."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。他们还讨论了是否要 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "lock the time zone after sign-up",
+                    "termId": "c1_t5",
+                    "meaning": "注册后锁定时区",
+                    "sentence": "They also discuss whether to lock the time zone after sign-up, or to allow it to change."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，还是允许更改。锁定时区可以让 streak 更可预测，但会让经常搬家或出行的用户感到不便。"
+                  }
+                ],
+                "original": "The team considers using the device’s reported time zone by default, but allowing users to override it in their profile. This gives users control, but also opens the door to possible abuse. They also discuss whether to lock the time zone after sign-up, or to allow it to change. Locking it makes streaks more predictable, but may frustrate users who move or travel."
+              },
+              {
+                "id": "p0015",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "另一个限制是 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "the complexity of daylight saving time (DST)",
+                    "termId": "c1_t6",
+                    "meaning": "夏令时的复杂性",
+                    "sentence": "Another limitation is the complexity of daylight saving time (DST)."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。在某些地区，本地时间会因夏令时而前后跳动一小时。团队必须确保每日重置的逻辑能正确处理这些变化，避免用户因此不公平地失去或获得额外时间。"
+                  }
+                ],
+                "original": "Another limitation is the complexity of daylight saving time (DST). In some regions, the local time jumps forward or backward by an hour. The team needs to make sure that the daily reset logic handles these changes correctly, so that users do not lose or gain extra time unfairly."
+              },
+              {
+                "id": "p0016",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 做决策：实用方案"
+                  }
+                ],
+                "original": "## Making a Decision: A Practical Approach"
+              },
+              {
+                "id": "p0017",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "经过多次讨论，团队决定优先考虑用户体验。他们选择 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "store each user’s preferred time zone in their profile",
+                    "termId": "c1_t7",
+                    "meaning": "在用户资料中存储每位用户的首选时区",
+                    "sentence": "They choose to store each user’s preferred time zone in their profile."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。默认情况下，应用会在注册时采用设备当前时区，但用户可以在设置中更改。"
+                  },
+                  {
+                    "type": "term",
+                    "text": "the daily lesson and streak logic",
+                    "termId": "c1_t8",
+                    "meaning": "每日课程和连续打卡的逻辑",
+                    "sentence": "The daily lesson and streak logic use this stored time zone to determine when a new day starts."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 会用这个存储的时区来判断新一天的开始。"
+                  }
+                ],
+                "original": "After much discussion, the team decides to prioritize user experience. They choose to store each user’s preferred time zone in their profile. By default, the app uses the device’s current time zone at sign-up, but users can change it in their settings. The daily lesson and streak logic use this stored time zone to determine when a new day starts."
+              },
+              {
+                "id": "p0018",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "为应对旅行和时区变化，应用会 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "prompts users when it detects a different time zone",
+                    "termId": "c1_t9",
+                    "meaning": "检测到不同的时区时提示用户",
+                    "sentence": "To handle travel and time zone changes, the app prompts users when it detects a different time zone than the one stored."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。用户可以选择更新个人资料或保留原设置。这种方式在灵活性和公平性之间取得了平衡。"
+                  }
+                ],
+                "original": "To handle travel and time zone changes, the app prompts users when it detects a different time zone than the one stored. Users can choose to update their profile or keep their previous setting. This approach balances flexibility with fairness."
+              },
+              {
+                "id": "p0019",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "对于夏令时，应用 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "relies on standard libraries that handle DST transitions",
+                    "termId": "c1_t10",
+                    "meaning": "依赖能处理夏令时切换的标准库",
+                    "sentence": "For daylight saving time, the app relies on standard libraries that handle DST transitions."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。团队通过模拟不同地区的夏令时变化来测试逻辑。他们发现大多数库表现良好，但还是 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "add extra tests to catch any edge cases",
+                    "termId": "c1_t11",
+                    "meaning": "增加额外测试以覆盖边界情况",
+                    "sentence": "They find that most libraries handle these cases well, but they add extra tests to catch any edge cases."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "For daylight saving time, the app relies on standard libraries that handle DST transitions. The team tests the logic by simulating DST changes in different regions. They find that most libraries handle these cases well, but they add extra tests to catch any edge cases."
+              },
+              {
+                "id": "p0020",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "团队还在应用的帮助部分添加了 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "clear explanations in the app’s help section",
+                    "termId": "c1_t12",
+                    "meaning": "在应用帮助部分提供清晰说明",
+                    "sentence": "The team also adds clear explanations in the app’s help section."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。用户可以查阅每日重置的工作方式以及如何更改时区。这种透明度有助于减少困惑和客服请求。"
+                  }
+                ],
+                "original": "The team also adds clear explanations in the app’s help section. Users can read about how the daily reset works and how to change their time zone if needed. This transparency helps reduce confusion and support requests."
+              },
+              {
+                "id": "p0021",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "## 给开发者的要点总结"
+                  }
+                ],
+                "original": "## Key Takeaways for Developers"
+              },
+              {
+                "id": "p0022",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "在每日学习类应用中处理时区，比想象中要复杂。主要挑战是要 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "balance technical simplicity with a user experience that feels fair and natural",
+                    "termId": "c1_t13",
+                    "meaning": "在技术简洁性与公平自然的用户体验之间取得平衡",
+                    "sentence": "The main challenge is to balance technical simplicity with a user experience that feels fair and natural."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。虽然直接用服务器时间或 UTC 很简单，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "Using server time or UTC is easy, but does not match users’ expectations of a “day.”",
+                    "termId": "c1_t14",
+                    "meaning": "使用服务器时间或UTC虽然简单，但不符合用户对“天”的预期",
+                    "sentence": "Using server time or UTC is easy, but does not match users’ expectations of a “day.”"
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Handling time zones in a daily learning application is more complex than it first appears. The main challenge is to balance technical simplicity with a user experience that feels fair and natural. Using server time or UTC is easy, but does not match users’ expectations of a “day.”"
+              },
+              {
+                "id": "p0023",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "将每位用户的时区存储并用于每日逻辑，体验最佳，但需要 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "careful handling of edge cases",
+                    "termId": "c1_t15",
+                    "meaning": "对边界情况的细致处理",
+                    "sentence": "Storing each user’s time zone and using it for daily logic provides the best experience, but requires careful handling of edge cases."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。开发者还要考虑用户出行、设备变更和夏令时等情况。使用可靠的库并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "test thoroughly in different scenarios",
+                    "termId": "c1_t16",
+                    "meaning": "在不同场景下进行充分测试",
+                    "sentence": "It is important to use reliable libraries and to test thoroughly in different scenarios."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 也非常重要。"
+                  }
+                ],
+                "original": "Storing each user’s time zone and using it for daily logic provides the best experience, but requires careful handling of edge cases. Developers must consider travel, device changes, and daylight saving time. It is important to use reliable libraries and to test thoroughly in different scenarios."
+              },
+              {
+                "id": "p0024",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "让用户能控制时区设置，并 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "providing sensible defaults",
+                    "termId": "c1_t17",
+                    "meaning": "提供合理的默认设置",
+                    "sentence": "Giving users control over their time zone setting, while providing sensible defaults, helps avoid confusion."
+                  },
+                  {
+                    "type": "text",
+                    "text": "，有助于避免混淆。应用内的清晰沟通可以减少误解和客服问题。最后，开发者应接受某些不确定性不可避免，并将系统 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "design their systems to be flexible and robust",
+                    "termId": "c1_t18",
+                    "meaning": "将系统设计得灵活且健壮",
+                    "sentence": "Finally, developers should accept that some uncertainty is unavoidable, and design their systems to be flexible and robust."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "Giving users control over their time zone setting, while providing sensible defaults, helps avoid confusion. Clear communication in the app can prevent misunderstandings and support issues. Finally, developers should accept that some uncertainty is unavoidable, and design their systems to be flexible and robust."
+              },
+              {
+                "id": "p0025",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "只要开发者能认真 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "thinking carefully about",
+                    "termId": "c2_t1",
+                    "meaning": "仔细思考、认真考虑",
+                    "sentence": "By thinking carefully about time zones, developers can create daily experiences that work well for users everywhere, supporting fair streaks and enjoyable learning."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 时区问题，就能为全球用户打造适用的每日体验，既能支持公平 streak，也让学习过程更愉快。这种方法 "
+                  },
+                  {
+                    "type": "term",
+                    "text": "can be adapted to",
+                    "termId": "c2_t3",
+                    "meaning": "可以适用于、可调整为",
+                    "sentence": "This approach can be adapted to other types of daily apps, such as fitness trackers or habit builders, wherever the concept of a “day” matters to users."
+                  },
+                  {
+                    "type": "text",
+                    "text": " 其他类型的每日类应用，比如健身追踪器或习惯养成工具，"
+                  },
+                  {
+                    "type": "term",
+                    "text": "wherever the concept of a “day” matters to users",
+                    "termId": "c2_t4",
+                    "meaning": "无论在用户关心“天”这个概念的任何场景",
+                    "sentence": "This approach can be adapted to other types of daily apps, such as fitness trackers or habit builders, wherever the concept of a “day” matters to users."
+                  },
+                  {
+                    "type": "text",
+                    "text": "。"
+                  }
+                ],
+                "original": "By thinking carefully about time zones, developers can create daily experiences that work well for users everywhere, supporting fair streaks and enjoyable learning. This approach can be adapted to other types of daily apps, such as fitness trackers or habit builders, wherever the concept of a “day” matters to users."
+              },
+              {
+                "id": "p0026",
+                "translationStatus": "translated",
+                "segments": [
+                  {
+                    "type": "text",
+                    "text": "延伸阅读：[Official documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat)。"
+                  }
+                ],
+                "original": "Further reading: [Official documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat)."
+              }
+            ]
+          },
+          "processing": {
+            "provider": "openai",
+            "model": "gpt-4.1-2025-04-14",
+            "completedAt": "2026-12-24T02:03:14.977Z",
+            "completionIds": [
+              "chatcmpl-EySSIM03dMqMUFc0UzZCfQvElFJCK",
+              "chatcmpl-EySSVACdBMYTJw30ZNLuhW0ZXKNzN",
+              "chatcmpl-EySSb5urqinmDBl0xpLHeQGg8B50Y"
+            ],
+            "inputTokens": 13236,
+            "outputTokens": 4424
+          }
+        }
+      },
+      "review": {
+        "result": {
+          "approved": true,
+          "fidelity": 5,
+          "naturalness": 5,
+          "learningValue": 5,
+          "issues": []
+        },
+        "processing": {
+          "provider": "openai",
+          "model": "gpt-4.1-2025-04-14",
+          "completedAt": "2026-12-24T02:03:15.792Z",
+          "completionIds": [
+            "chatcmpl-EySShrmxZpa4pemDpF6gNgq9fDTNn"
+          ],
+          "inputTokens": 7364,
+          "outputTokens": 31
+        }
+      }
+    }
+  ]
+}
