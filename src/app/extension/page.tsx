@@ -1,9 +1,8 @@
 "use client";
 import { useUI } from "@/components/interface-language";
 import Link from "next/link";
-import { Download, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { SpriteIcon } from "@/components/sprite-icon";
-import { ExtensionSetup } from "@/components/extension-setup";
 import styles from "./extension.module.css";
 
 export default function ExtensionPage() {
@@ -25,50 +24,27 @@ export default function ExtensionPage() {
       <div className={styles.steps}>
         <section className={styles.step}>
           <h2>
-            <span>1</span> {ui("下载")}
+            <span>1</span> {ui("安装语境")}
           </h2>
           <a
-            className={styles.downloadButton}
-            href="/downloads/wordweave-extension.zip"
-            download
+            className={styles.installButton}
+            href="https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll"
+            target="_blank"
+            rel="noopener noreferrer"
           >
-            <Download size={21} /> {ui("下载语境小精灵")}
+            {ui("前往 Chrome 应用商店安装")}
+            <ExternalLink size={18} aria-hidden="true" />
           </a>
           <p className={styles.shortHint}>
-            {ui("电脑上的 Chrome / Edge 都可以。")}
+            {ui("在电脑上打开商店，点击「添加至 Chrome」，再确认添加扩展程序。")}
           </p>
         </section>
         <section className={styles.step}>
           <h2>
-            <span>2</span> {ui("解压")}
+            <span>2</span> {ui("固定到工具栏")}
           </h2>
           <p className={styles.instruction}>
-            {ui("右键刚下载的文件 →")}{" "}
-            <strong>{ui("全部解压")}</strong>
-            {ui("。", ".")}
-          </p>
-          <p className={styles.shortHint}>
-            {ui("Mac 双击文件即可。解压后的文件夹先别删。")}
-          </p>
-        </section>
-        <section className={styles.step}>
-          <h2>
-            <span>3</span> {ui("打开安装页")}
-          </h2>
-          <ExtensionSetup />
-        </section>
-        <section className={styles.step}>
-          <h2>
-            <span>4</span> {ui("加进浏览器")}
-          </h2>
-          <p className={styles.instruction}>
-            {ui("打开", "Turn on ")}
-            <strong>{ui("开发者模式")}</strong> {ui("→ 点")}{" "}
-            <strong>{ui("加载已解压的扩展程序")}</strong>{" "}
-            {ui("→ 选择刚解压的文件夹。")}
-          </p>
-          <p className={styles.shortHint}>
-            {ui("浏览器右上角点拼图 🧩，找到「语境」，固定到工具栏。")}
+            {ui("点击浏览器右上角的拼图图标，找到「语境」，点击旁边的图钉。")}
           </p>
         </section>
       </div>
@@ -94,18 +70,18 @@ export default function ExtensionPage() {
       </p>
       <div className={styles.faq}>
         <details>
-          <summary>{ui("没找到「开发者模式」？")}</summary>
+          <summary>{ui("可以在 Edge 上安装吗？")}</summary>
           <p>
             {ui(
-              "Chrome 安装页在右上角，Edge 通常在左侧。先打开开关，就会出现「加载已解压的扩展程序」。",
+              "可以。在电脑上用 Edge 打开上方的商店链接。如果浏览器提示，请允许来自其他商店的扩展，然后确认添加。",
             )}
           </p>
         </details>
         <details>
-          <summary>{ui("提示无法加载，怎么办？")}</summary>
+          <summary>{ui("如何更新？")}</summary>
           <p>
             {ui(
-              "选择解压后的文件夹，不要选择 ZIP 压缩包。正确的文件夹打开后能看到 manifest.json。如果外面还套着一层文件夹，就再往里选一层。",
+              "从商店安装后，浏览器会自动更新语境。更新后，刷新已打开的网页即可。",
             )}
           </p>
         </details>
@@ -126,12 +102,8 @@ export default function ExtensionPage() {
           </p>
         </details>
         <details>
-          <summary>{ui("如何更新？哪些网页不能翻译？")}</summary>
-          <p>
-            {ui(
-              "下载新版、解压并替换原文件夹，再到安装页点语境的「重新加载」，刷新文章网页即可。保留原文件夹路径，不要卸载插件，以保留设置。暂不支持手机浏览器、PDF 和浏览器设置页。长文可以先划选几段再翻译。",
-            )}
-          </p>
+          <summary>{ui("哪些网页不能翻译？")}</summary>
+          <p>{ui("暂不支持手机浏览器、PDF、浏览器设置页和扩展商店页面。")}</p>
         </details>
       </div>
     </main>
