@@ -38,13 +38,13 @@ export function scopedHeadword<
   )
     return word;
 
-  // If the lemma lost "ohne" or "without", its explanation may describe
-  // the opposite meaning. Use the aligned gloss, never guess a new one.
+  // Notes about a shortened or negated lemma can describe a different
+  // expression. A corrected draft retains only its aligned gloss.
   return {
     ...word,
     lemma: text,
     partOfSpeech: "phrase" as const,
-    ...(polarityChanged && gloss ? { explanation: gloss } : {}),
+    ...(gloss ? { explanation: gloss, grammar: undefined } : {}),
   };
 }
 
@@ -196,7 +196,7 @@ export function checkPair(
   const meanings = policy.knownMeanings?.(c.text) ?? [];
   const anchor = c.anchor.toLowerCase();
   if (meanings.some((m) => m.toLowerCase() === anchor)) return;
-  // A different, explicit technical sense already present in this sentence
+  // A different, explicit dictionary sense already present in this sentence
   // is evidence against the proposed alignment. Never invent a replacement.
   if (
     meanings.some(

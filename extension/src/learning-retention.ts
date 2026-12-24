@@ -1,4 +1,5 @@
 import { checkPair } from "../../src/lib/term-alignment";
+import type { DraftPolicy } from "../../src/lib/learning-draft";
 import {
   citationSources,
   restoreCitation,
@@ -180,6 +181,59 @@ type Range = { start: number; end: number };
 type Match = Range & { candidate: Candidate; meaning: string; score: number };
 const overlaps = (a: Range, b: Range) => a.start < b.end && a.end > b.start;
 
+// Keep the full dictionary in the extension worker. Use the same phrase and
+// domain senses as local selection, never a component of a longer phrase.
+export function englishMeanings(form: string) {
+  const phrase = expressionMeanings(form);
+  if (phrase.length) return phrase;
+  const word = professionalWord(form) ?? learningWord(form);
+  return word?.meanings.filter((m) => m.length >= 2) ?? [];
+}
+
+// Older responses provide mixed segments. Locate each proposed replacement in
+// the reconstructed translation before it can consume a retention slot.
+export function conflictingLegacyTerms(
+  segments: Segment[],
+  sources: { text: string }[],
+  policy: DraftPolicy,
+) {
+  const rejected = new Set<Segment>();
+  if (!segments.some((s) => s.type === "term")) return rejected;
+  const text = segments
+    .map((s) => (s.type === "term" ? s.meaning : s.text))
+    .join("");
+  const targets = Array.from(
+    sentenceParts(
+      text,
+      new Intl.Segmenter(policy.targetLanguage, { granularity: "sentence" }),
+    ),
+  );
+  let offset = 0;
+  for (const segment of segments) {
+    const start = offset;
+    offset +=
+      segment.type === "term" ? segment.meaning.length : segment.text.length;
+    if (segment.type !== "term") continue;
+    const index = targets.findIndex(
+      (t) => start >= t.index && offset <= t.index + t.segment.length,
+    );
+    if (
+      index < 0 ||
+      sources.length !== targets.length ||
+      sources[index].text !== segment.sentence ||
+      checkPair(
+        segment.sentence,
+        targets[index].segment,
+        text.slice(0, start),
+        { text: segment.text, anchor: segment.meaning },
+        policy,
+      )
+    )
+      rejected.add(segment);
+  }
+  return rejected;
+}
+
 /** Local only: add aligned terms to free or AI Chinese without retranslation.
  * Existing AI terms and protected code/link markers are never rewritten. */
 export function retainLearningExpressions(
@@ -233,6 +287,9 @@ export function retainLearningExpressions(
     ),
   );
   for (const candidate of candidates) {
+    // A dictionary match elsewhere in a merged paragraph cannot identify
+    // which sentence it translates. Keep the provider's plain text instead.
+    if (targets.length !== candidate.sentenceCount) continue;
     if (
       existing.some(
         (e) =>
@@ -275,15 +332,12 @@ export function retainLearningExpressions(
       const end = start + meaning.length;
       if (existing.some((e) => overlaps(e, { start, end }))) continue;
       const part = targets[candidate.sentenceIndex];
-      if (
-        targets.length === candidate.sentenceCount &&
-        (start < part.index || end > part.index + part.segment.length)
-      )
+      if (start < part.index || end > part.index + part.segment.length)
         continue;
       if (
         checkPair(
           candidate.sentence,
-          targets.length === candidate.sentenceCount ? part.segment : text,
+          part.segment,
           text.slice(0, start),
           { text: candidate.text, anchor: meaning },
           { ...languages, knownMeanings: () => candidate.meanings },

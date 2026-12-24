@@ -29,6 +29,7 @@ async function fromDraft(
               sentence: "wws_p_" + sentenceIndex,
               partOfSpeech: "noun",
               category: "general",
+              grammar: { note: lemma },
               explanation:
                 pair.targetLanguage === "en" ? "In context." : "原文表达。",
               exampleTranslation: translation.split(/(?<=。)/u)[sentenceIndex],
@@ -109,6 +110,14 @@ it.each([
     "code review",
     "代码审查和自动化测试",
   ],
+  [
+    enZh,
+    "The price increase shocked consumers.",
+    "价格上涨让消费者震惊。",
+    "price increase",
+    "decrease",
+    "价格上涨",
+  ],
 ] as const)(
   "keeps the complete phrase with its gloss in %s %s",
   async (pair, source, translated, form, lemma, meaning) => {
@@ -120,8 +129,8 @@ it.each([
       lemma,
       meaning,
     );
-    if (form === "Ohne Freigabe")
-      expect(cards[0]?.word.explanation).toBe(meaning);
+    expect(cards[0]?.word.explanation).toBe(meaning);
+    expect(cards[0]?.word.grammar.note).toBeFalsy();
     expect(cards).toMatchObject([
       {
         form,

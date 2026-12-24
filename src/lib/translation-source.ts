@@ -26,15 +26,17 @@ export function expressionBudget(
 }
 
 // Intl can end "Many (most?) outputs ..." at the closing parenthesis.
-// Merge a short aside only when the surrounding sentence continues in lowercase.
+// Also keep Chinese asides like "许多（也许是大多数？）输出" together.
 export function* sentenceParts(text: string, segmenter: Intl.Segmenter) {
   let index = 0;
   let joinedBreaks = 0;
   for (const part of segmenter.segment(text)) {
     const end = part.index + part.segment.length;
     if (
-      /\p{L}\s+\([^()]{1,60}[?!]\)\s+$/u.test(part.segment) &&
-      /\p{Ll}/u.test(text[end] ?? "")
+      (/\p{L}\s+\([^()]{1,60}[?!]\)\s+$/u.test(part.segment) &&
+        /\p{Ll}/u.test(text[end] ?? "")) ||
+      (/\p{Script=Han}（[^（）]{1,60}[？！]）$/u.test(part.segment) &&
+        /\p{Script=Han}/u.test(text[end] ?? ""))
     ) {
       joinedBreaks++;
       continue;

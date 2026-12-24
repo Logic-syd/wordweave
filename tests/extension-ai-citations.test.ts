@@ -123,6 +123,12 @@ describe("AI source citations", () => {
     );
     expect(article.version!.paragraphs).toHaveLength(4);
     const occurrences = article.version!.occurrences;
+    // The question mark inside the Chinese aside must not shift later cards.
+    expect(
+      occurrences.some(
+        (item) => item.sourceId === "b3" && item.form === "a second look",
+      ),
+    ).toBe(true);
     expect(
       occurrences.find(
         (item) =>

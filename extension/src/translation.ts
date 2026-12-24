@@ -79,6 +79,8 @@ import {
   citationContainsForm,
 } from "./ai-citations";
 import {
+  conflictingLegacyTerms,
+  englishMeanings,
   retainLearningExpressions,
   retentionDensity,
 } from "./learning-retention";
@@ -328,6 +330,12 @@ function responseText(raw: unknown, provider: AIProvider) {
   return z.string().parse(envelope.choices[0].message.content);
 }
 
+function extensionPolicy(pair: LanguagePair): DraftPolicy {
+  return pair.sourceLanguage === "de"
+    ? germanPolicy(pair.targetLanguage)
+    : { ...englishPolicy, knownMeanings: englishMeanings };
+}
+
 function validateGenerated(
   result: Generation,
   blocks: SourceBlock[],
@@ -450,26 +458,22 @@ function validateGenerated(
   const used = new Set<string>();
   const supplemental: Generation["terms"] = [];
   const supplementalPrefix = `l${crypto.randomUUID().slice(0, 8)}`;
+  const policy = extensionPolicy(pair);
+  const sources = citationSources(blocks, pair.sourceLanguage);
   let changed = legacy !== result;
   const paragraphs = legacy.paragraphs.map((paragraph, index) => {
-    // Recovered paragraphs are already aligned. Keep processing their neighbors.
-    if (paragraph !== result.paragraphs[index]) {
-      for (const item of paragraph.segments)
-        if (item.type === "term") used.add(item.termId);
-      return paragraph;
-    }
     const sourceSegments =
       pair.sourceLanguage === "de" && pair.targetLanguage === "zh-CN"
         ? deduplicateGermanGlosses(paragraph.segments)
         : paragraph.segments;
     if (sourceSegments !== paragraph.segments) changed = true;
+    const sentences = sources[index].sentences;
+    const rejected = conflictingLegacyTerms(sourceSegments, sentences, policy);
     const selected =
       pair.sourceLanguage === "de"
         ? selectGermanTerms(
-            sourceSegments,
-            citationSources([blocks[index]], "de")[0]
-              .sentences.map((s) => s.text)
-              .join(" "),
+            sourceSegments.filter((s) => !rejected.has(s)),
+            sentences.map((s) => s.text).join(" "),
             result.terms,
             retentionDensity(blocks[index], retention, pair).target,
           )
@@ -479,6 +483,7 @@ function validateGenerated(
       segments: sourceSegments.reduce<Segment[]>((segments, segment) => {
         if (segment.type === "term") {
           if (
+            !rejected.has(segment) &&
             keep(segment.text, segment.sentence) &&
             (!selected || selected.has(segment))
           ) {
@@ -500,7 +505,13 @@ function validateGenerated(
         return segments;
       }, []),
     };
-    if (pair.sourceLanguage === "de") return cleaned;
+    // Do not reinsert a rejected expression or re-plan a recovered paragraph.
+    if (
+      pair.sourceLanguage === "de" ||
+      rejected.size ||
+      paragraph !== result.paragraphs[index]
+    )
+      return cleaned;
     const filled = retainLearningExpressions(
       blocks[index],
       cleaned.segments,
@@ -602,10 +613,7 @@ async function aiTranslation(
   if (!context.ai)
     throw new TranslationError("请在插件设置中填写自己的 AI 服务与 API Key。");
   const pair = translationLanguages(context);
-  const policy =
-    pair.sourceLanguage === "de"
-      ? germanPolicy(pair.targetLanguage)
-      : englishPolicy;
+  const policy = extensionPolicy(pair);
   const connection = context.ai;
   context.signal?.throwIfAborted();
   const provider = providerOf(connection);
