@@ -1,5 +1,5 @@
 /**
- * Browser UI checks using real compiled extension scripts and ExtensionSetup.
+ * Browser UI checks using real compiled extension scripts and the install page.
  * chrome.* is an explicit in-page test bridge. No extension is installed, no
  * administrator policy is bypassed, and no provider/backend request is sent.
  */
@@ -127,7 +127,6 @@ try {
     const context = await browser.newContext({
       viewport,
       deviceScaleFactor,
-      permissions: ["clipboard-read", "clipboard-write"],
     });
     contexts.add(context);
     const page = await context.newPage();
@@ -1089,38 +1088,40 @@ try {
     }
   });
 
-  await check("the four-step install page copies browser management addresses and fits a mobile screen", async () => {
+  await check("the install link opens the existing Chrome Web Store listing in a separate tab", async () => {
     const { page, errors, externalRequests } = await fixture("/setup.html");
     await expect(page.getByRole("heading", { name: uiName("把小精灵装进浏览器") })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /^1\s*下载(?:\s|$)/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /^2\s*解压(?:\s|$)/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /^3\s*打开安装页(?:\s|$)/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /^4\s*加进浏览器(?:\s|$)/ })).toBeVisible();
-    await expect(page.getByText(/邀请码/)).toHaveCount(0);
-    await page.getByRole("button", { name: uiName("复制 Chrome 安装页地址") }).click();
-    await expect(page.getByRole("status")).toContainText("已复制！粘贴到浏览器最上方的地址栏，按回车。");
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "chrome://extensions");
-    await page.getByRole("button", { name: uiName("复制 Edge 安装页地址") }).click();
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "edge://extensions");
-    await page.setViewportSize({ width: 390, height: 844 });
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
-    await page.screenshot({ path: join(screenshots, "install-mobile.png"), fullPage: true });
+    const listing = "https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll";
+    const install = page.getByRole("link", { name: uiName("前往 Chrome 应用商店安装") });
+    await expect(install).toHaveAttribute("href", listing);
+    await expect(install).toHaveAttribute("target", "_blank");
+    await expect(install).toHaveAttribute("rel", /\bnoopener\b/);
+    await expect(install).toHaveAttribute("rel", /\bnoreferrer\b/);
+    await expect(install).not.toHaveAttribute("download");
+    // Observe the new tab's outgoing request without serving a fake Web Store page.
+    const context = page.context();
+    await context.route("**/*", (route) => route.abort());
+    const [request] = await Promise.all([
+      context.waitForEvent("request", { predicate: r => r.url() === listing, timeout: 5000 }),
+      install.click(),
+    ]);
+    assert.ok(request.isNavigationRequest());
+    await expect(page).toHaveURL(baseURL + "/setup.html");
     assert.deepEqual(errors, []);
     assert.deepEqual(externalRequests, []);
   });
 
-  await check("blocked clipboard access offers a selected installation address for manual copying", async () => {
-    const { page, errors } = await fixture("/setup.html");
-    await page.evaluate(() => Object.defineProperty(navigator.clipboard, "writeText", {
-      configurable: true,
-      value: async () => { throw new DOMException("Fixture clipboard denied", "NotAllowedError"); },
-    }));
-    await page.getByRole("button", { name: uiName("复制 Chrome 安装页地址") }).click();
-    const address = page.getByRole("textbox", { name: uiName("安装页地址") });
-    await expect(address).toHaveValue("chrome://extensions");
-    await expect(page.getByRole("status")).toContainText("请复制下面的地址");
-    await expect.poll(() => address.evaluate((input) => input.selectionEnd - input.selectionStart)).toBe("chrome://extensions".length);
+  await check("the mobile install page keeps privacy and example links without unpacked install instructions", async () => {
+    const { page, errors, externalRequests } = await fixture("/setup.html", { viewport: { width: 390, height: 844 } });
+    await expect(page.getByRole("link", { name: uiName("前往 Chrome 应用商店安装") })).toBeVisible();
+    await expect(page.getByRole("link", { name: uiName("插件隐私说明") })).toHaveAttribute("href", "/extension/privacy");
+    await expect(page.locator('a[href="https://react.dev/learn/state-as-a-snapshot"]')).toBeVisible();
+    await expect(page.locator('a[download], a[href*=".zip" i]')).toHaveCount(0);
+    await expect(page.getByRole("main")).not.toContainText(/邀请码|开发者模式|解压|复制 (Chrome|Edge) 安装页地址|ZIP/i);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+    await page.screenshot({ path: join(screenshots, "install-mobile.png"), fullPage: true });
     assert.deepEqual(errors, []);
+    assert.deepEqual(externalRequests, []);
   });
 
   console.log(`\n${passed} extension/setup browser UI checks passed. chrome.* is a test bridge; installation, permission dialogs, worker lifecycle, and real providers were not tested.`);

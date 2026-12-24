@@ -77,8 +77,7 @@
   color: #914663;
   font-size: 14px;
 }
-.downloadButton,
-.copyButton {
+.installButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -90,68 +89,33 @@
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
-}
-.downloadButton {
   background: #975a76;
   color: #fff;
   border: 1px solid #975a76;
-  min-width: 260px;
+  max-width: 100%;
+  text-align: center;
 }
-.downloadButton:hover {
+.installButton svg {
+  flex-shrink: 0;
+}
+.installButton:hover {
   background: #824560;
 }
-.copyButton {
-  background: #faf7f8;
-  color: #6e4e60;
-  border: 1px solid #e9d8e0;
-  font-size: 14px;
-  flex: 1;
-}
-.copyButton:hover {
-  background: #f6e9ee;
-}
-.downloadButton:focus-visible,
-.copyButton:focus-visible,
-.address:focus-visible,
+.installButton:focus-visible,
 .faq summary:focus-visible {
   outline: 3px solid #bc7c9a;
   outline-offset: 4px;
-}
-.copyGrid {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
 }
 .instruction {
   line-height: 1.95;
   font-size: 16px;
   margin: 0;
 }
-.instruction strong {
-  color: #3d5147;
-  font-weight: 600;
-}
 .shortHint {
   color: #6c756e;
   font-size: 13px;
   line-height: 1.8;
   margin: 12px 0 0;
-}
-.status {
-  color: #496d56;
-  font-size: 13px;
-  line-height: 1.7;
-  margin: 12px 0 0;
-}
-.status:empty {
-  display: none;
-}
-.address {
-  width: 100%;
-  padding: 12px;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-  margin-top: 12px;
 }
 .ready {
   padding: 30px 28px;
@@ -221,15 +185,9 @@
   .step {
     padding: 22px 18px;
   }
-  .copyGrid {
-    flex-direction: column;
-  }
-  .downloadButton {
+  .installButton {
     width: 100%;
-    min-width: 0;
-  }
-  .copyButton {
-    width: 100%;
+    padding-inline: 12px;
   }
   .instruction {
     font-size: 15px;
