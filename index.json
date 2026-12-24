@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "editions": [
     {
+      "date": "2026-12-25",
+      "sha256": "8de9048f8770780c56f9a62e26f428ec39c0f07e452a5dc6ca7b8a78ee09751a"
+    },
+    {
       "date": "2026-12-24",
       "sha256": "b68a2a5f7bf4b4f054942313eccda2c78ab4fa86df80d3d99253f44ec0d6955a"
     },
