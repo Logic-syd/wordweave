@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.0.1",
   "translation": "Original sample prose; recorded actual Google free translation, rendered by this release's extractor, reading renderer and word card. No AI request or invented translation result. This local demonstration is not a native-extension installation check.",
   "translationCapturedAt": "2026-12-01T16:00:31.655Z",
   "translationSha256": "4aa31116ef9c47a96073460328be989bf10f6599e14caa75e16ff0e4d192294a",
@@ -10,7 +10,7 @@
   "controls": "Shipped popup.html/popup.js/ui.css inside a local presentation frame. Initial chrome.* reads use default free-mode settings, default appearance and an empty notebook. No credentials or account data.",
   "promo": "Existing project sprite and factual product copy rendered locally.",
   "shippedFilesSha256": {
-    "manifest.json": "424fa09dd68b8acf102fad4aa65921ccd6f8d7babf26528ce67bd70c798052b6",
+    "manifest.json": "d185471d4f5800063722ddcac200916b1b215d1299b4fb5b27da2d66af54e9eb",
     "background.js": "03dc278776429d695ea0fcdf3251b8e1e0304a5386677e1a334c4a293f45b844",
     "content.js": "f8586aedfc4dabbf0fe287fee1eead0d414fd094fa75b70e205d1d9c27005791",
     "popup.js": "80c7d498a5d11c2e9c1f9b30eaf756c2cb20067a24401a432889509520332c34",
@@ -23,8 +23,8 @@
     "ui.css": "4a1a59944d1474a44fa11c4fc9a378587a9a7d9c2a10f33d45f67ee8953e75ed",
     "popup.html": "42c9e1f9f55babbd4d91896196d1b6f3ebadd086254537362fef9bbe56a9e45e",
     "options.html": "68b5331a89c41028b6ac45d4fcfc424e96fa79f75105782bc2092847b6da0645",
-    "privacy.html": "d498b971d113e13514dd00a640fb74c632d7404652c0ccce6cf73d27b51da487",
-    "usage.html": "1c304a8949205a27ad73a928f20ef40f717cfce67f349c23ce9490575cdc174f"
+    "privacy.html": "8bf7738d1fac9aabf1f9affd238ae3e90ed95f2e0a69e4f37886336796931ab7",
+    "usage.html": "4fa68d7ddbcf7e5de11d2feae98c38207932ea871e01848c97ad02368450fbba"
   },
   "sizes": {
     "reading-1280x800.png": [

@@ -4,7 +4,7 @@
 
 ## 简体中文
 
-**2.0.0 已提交审核。** [送审基线与安装包校验](../docs/extension-release.md)记录了对应的 Git 标签和文件哈希。已发布版本以 [Chrome 网上应用店](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll) 为准。
+**2.0.0 已在 [Chrome 网上应用店](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll) 上架。** 当前修复版为 2.0.1，尚未提交审核。[发布指南](../docs/extension-release.md)记录了上架基线和补丁版本的编号规则。
 
 语境把网页译成学习版，在译文中保留部分原文词组。支持**英译中、德译中和德译英**。插件独立运行，无需登录[阅读器](../README.md#简体中文)或启动[听说工作台](../workbench/README.md#简体中文)。
 
@@ -42,7 +42,7 @@
 
 ## English
 
-**Version 2.0.0 has been submitted for review.** The [release guide](../docs/extension-release.md) records the Git tag and package checksum. See the [Chrome Web Store listing](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll) for the published version.
+**Version 2.0.0 is live on the [Chrome Web Store](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll).** The 2.0.1 patch is awaiting submission. The [release guide](../docs/extension-release.md) records the published build and patch numbering policy.
 
 Wordweave keeps selected source expressions in translated pages. It supports **English to Simplified Chinese and German to Simplified Chinese or English**. The extension runs independently of the [reader](../README.md#english) and [listening workbench](../workbench/README.md#english). The interface is in Chinese.
 
@@ -115,9 +115,9 @@ CI uses mocked services. See `test-results/extension-check/summary.md` for the l
 
 ### 发布 / Release
 
-运行发布命令后，检查 `extension/release/v2.0.0/`。先公开隐私说明和使用须知，再向原商店条目上传 `wordweave-chrome-2.0.0.zip`。构建不会自动提交审核。
+运行发布命令后，检查 `extension/release/v2.0.1/`。核对公开的隐私说明和使用须知，再向原商店条目上传 `wordweave-chrome-2.0.1.zip`。构建不会自动提交审核。
 
-Review `extension/release/v2.0.0/` after packaging. Publish both notices and upload only `wordweave-chrome-2.0.0.zip` to the existing store item. The build never submits for review.
+Review `extension/release/v2.0.1/` after packaging. Verify both public notices and upload only `wordweave-chrome-2.0.1.zip` to the existing store item. The build never submits for review.
 
 - [发布说明 / Release guide](../docs/extension-release.md) · [商店提交 / Store submission](store/chrome/submission.md)
 - [回归流程 / Regression](../docs/extension-regression-workflow.md) · [翻译评测 / Evaluation](../docs/extension-translation-evaluation.md) · [论坛用例 / Forums](../docs/extension-prelaunch-bugs.md)

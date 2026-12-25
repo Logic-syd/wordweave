@@ -1,6 +1,12 @@
 # 语境插件发布指南
 
-## 2.0.0 送审基线
+## 2.0.1 修复版，尚未送审
+
+本版修复词卡标题与释义的对应关系，统一朗读与收藏使用的原文词形，并精简 AI 词卡返回字段。详见[精简前后的实测记录](extension-compact-draft.md)。记录中的 2.0.0 是调整版本号前的本地测试包。
+
+2.0 系列修复按补丁号递增。可在同一待提交版本中合并多项修复。已提交的版本保留原包和标签，下一批修复使用下一个编号，例如 2.0.1 送审后使用 2.0.2。
+
+## 2.0.0 已上架基线
 
 送审包对应 [`extension-v2.0.0`](https://github.com/Logic-syd/wordweave/tree/extension-v2.0.0)。[PR #10](https://github.com/Logic-syd/wordweave/pull/10) 合并后的 `e36a4a3` 也标为 2.0.0，但缺少送审前最后的词卡、生词本兼容和换肤入口改动。
 
@@ -41,7 +47,7 @@ echo '3d2cca7b4524b44b5a9c1321567c00f8ca252cb736f30fea8798096c467333a5  public/d
 1. **真机更新。** 用单独的 Chrome 配置备份测试生词。开发者模式覆盖原目录再重新加载，保留扩展 ID。核对设置、生词、恢复原文、授权及重启，按[主流程、专项与站点用例](extension-core-regression.md)记录实测范围。
 2. **待复核项。** 分别检查[论坛正文](extension-prelaunch-bugs.md)和[嵌词及词卡](extension-term-alignment.md)。无法登录或未运行的场景单独记录。真实模型费用需要另行授权。
 3. **公开说明。** 将当前版本隐私说明和使用须知发布在公开 HTTPS 页面。未登录时验证两个页面和互相跳转的链接，在后台填写有效网址并核对数据披露。
-4. **更新原商品。** 在[开发者后台](https://chrome.google.com/webstore/devconsole)选择 [现有商品](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll)，只上传 `wordweave-chrome-2.0.0.zip`。按[商店提交指南](../extension/store/chrome/submission.md)复核版本、权限、文案和分发范围后提交。
+4. **更新原商品。** 在[开发者后台](https://chrome.google.com/webstore/devconsole)选择 [现有商品](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll)，只上传 `wordweave-chrome-2.0.1.zip`。按[商店提交指南](../extension/store/chrome/submission.md)复核版本、权限、文案和分发范围后提交。
 
 ## 历史记录
 
