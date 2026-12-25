@@ -124,7 +124,10 @@ function freeFixture(url: URL) {
   ]);
 }
 
-export function replayTransport(provider: Run["provider"]): Transport {
+export function replayTransport(
+  provider: Run["provider"],
+  format: "compact" | "full" = "compact",
+): Transport {
   let requests = 0;
   return {
     ai:
@@ -145,13 +148,25 @@ export function replayTransport(provider: Run["provider"]): Transport {
         throw new Error("Unmasked test fixture");
       const { blocks }: { blocks: Parameters<typeof fixtureReply>[0][] } =
         JSON.parse(JSON.parse(body).messages.at(-1).content);
-      const paragraphs = blocks.map((block) =>
-        fixtureReply(
+      const paragraphs = blocks.map((block) => {
+        const row = fixtureReply(
           block,
           cases.find((c) => c.id === block.id)!,
-        ),
-      );
-      const content = JSON.stringify({ title: "Fixture", paragraphs });
+        );
+        if (format === "full") return row;
+        return {
+          ...row,
+          candidates: row.candidates.map(
+            ({ sentence, text, anchor, partOfSpeech }) => ({
+              sentence,
+              text,
+              anchor,
+              pos: partOfSpeech,
+            }),
+          ),
+        };
+      });
+      const content = JSON.stringify({ paragraphs });
       return Response.json({
         choices: [{ finish_reason: "stop", message: { content } }],
       });

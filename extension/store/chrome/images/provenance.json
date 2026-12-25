@@ -11,7 +11,7 @@
   "promo": "Existing project sprite and factual product copy rendered locally.",
   "shippedFilesSha256": {
     "manifest.json": "424fa09dd68b8acf102fad4aa65921ccd6f8d7babf26528ce67bd70c798052b6",
-    "background.js": "25930333a8ed9476c264c753aa0b8b96ef57ebf0138900173fdb09090415c78a",
+    "background.js": "03dc278776429d695ea0fcdf3251b8e1e0304a5386677e1a334c4a293f45b844",
     "content.js": "f8586aedfc4dabbf0fe287fee1eead0d414fd094fa75b70e205d1d9c27005791",
     "popup.js": "80c7d498a5d11c2e9c1f9b30eaf756c2cb20067a24401a432889509520332c34",
     "options.js": "c86f4086acf371c0430e805f719d68f9b8c11f653120a8c95c74f385579eebb0",

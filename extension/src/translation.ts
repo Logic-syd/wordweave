@@ -81,6 +81,8 @@ import {
 import {
   conflictingLegacyTerms,
   englishMeanings,
+  localDraftWord,
+  preferredExpression,
   retainLearningExpressions,
   retentionDensity,
 } from "./learning-retention";
@@ -674,7 +676,11 @@ async function aiTranslation(
           const inputs = draftRetry
             ? allInputs.filter(draftRetry.needsRetry)
             : allInputs;
-          const request = draftRequest(inputs, policy, strictDraft);
+          const request = draftRequest(
+            inputs,
+            policy,
+            strictDraft ? "compact-strict" : "compact",
+          );
           const { system } = request;
           try {
             const raw = await requestJson(
@@ -698,7 +704,10 @@ async function aiTranslation(
                       content: JSON.stringify({
                         ...pair,
                         retention: context.retention,
-                        blocks: request.blocks,
+                        blocks: request.blocks.map((block) => ({
+                          ...block,
+                          prefer: preferredExpression(block, pair),
+                        })),
                         ...(validationFeedback && { validationFeedback }),
                       }),
                     },
@@ -742,6 +751,7 @@ async function aiTranslation(
             const generation = draft
               ? assembleLearningDraft(draft, allInputs, {
                   ...policy,
+                  localWord: localDraftWord(pair),
                   fallbackCandidates: localSuggestions(pair, supplemented),
                   onCandidateRejected:
                     context.onCandidateRejected &&

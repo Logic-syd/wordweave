@@ -470,6 +470,16 @@ try {
         assert.ok(Array.isArray(paragraphs) && paragraphs.length);
         const selected = aiMode; await delay(100);
         if (selected === "http-failure") return response.writeHead(401).end(JSON.stringify({ error: { message: `Deliberate provider echo ${secret}` } }));
+        if (selected === "compact") {
+          assert.equal(data.blocks.length, 1);
+          const block = data.blocks[0];
+          assert.equal(block.sentences[1].text, "The pilot checked the engine.");
+          const content = JSON.stringify({ paragraphs: [{
+            id: block.id, chinese: "乘客上了飞机。飞行员检查了发动机。",
+            candidates: [{ sentence: block.sentences[1].id, text: "pilot", anchor: "飞行员", pos: "noun" }],
+          }] });
+          return response.end(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content } }] }));
+        }
         return response.end(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: selected === "invalid" ? "not valid JSON" : JSON.stringify(aiGeneration(paragraphs)) } }] }));
       }
       response.writeHead(404).end();
@@ -685,6 +695,36 @@ try {
   }
   assert.equal(googleRequests, aiGoogleBefore); assert.ok(!JSON.stringify(store["wordweave.translation.cache"]).includes(secret), "Raw key must not enter translation cache");
   report("Personal AI uses its configured endpoint; HTTP/JSON failure keeps source, redacts echoed key, never falls back to free/website, and retries explicitly");
+  aiMode = "compact";
+  await page.goto(`${fixtureUrl}/ai-compact`);
+  const selectFlight = () => page.evaluate(() => {
+    const target = document.querySelector("#target");
+    target.textContent = "The passengers boarded. The pilot checked the engine.";
+    const range = document.createRange(); range.selectNodeContents(target);
+    const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+  });
+  const beforeCompact = aiRequests;
+  await selectFlight(); await openController(true); await generate();
+  const pilot = page.getByRole("button", { name: "查看词卡：pilot", exact: true });
+  const pilotCard = page.getByRole("dialog", { name: "词卡：pilot", exact: true });
+  await pilot.click();
+  await expect(pilotCard).toContainText("The pilot checked the engine.");
+  await expect(pilotCard).toContainText("飞行员检查了发动机。");
+  await expect(pilotCard).not.toContainText("乘客");
+  await expect(pilotCard).not.toContainText("表达说明");
+  await pilotCard.getByRole("button", { name: "加入生词本", exact: true }).click();
+  const savedPilot = pilotCard.getByRole("button", { name: "已加入", exact: true });
+  await expect(savedPilot).toBeEnabled();
+  worker.close(); worker = createWorker();
+  await page.reload(); await selectFlight(); await openController(true); await generate();
+  await pilot.click(); await expect(savedPilot).toBeEnabled();
+  assert.equal((await readBook()).entries.find((entry) => entry.form === "pilot")?.sentence, "The pilot checked the engine.");
+  await savedPilot.click();
+  await expect(pilotCard.getByRole("button", { name: "加入生词本", exact: true })).toBeEnabled();
+  assert.equal(aiRequests - beforeCompact, 1);
+  assert.equal(googleRequests, aiGoogleBefore);
+  aiMode = "valid";
+  report("Compact AI cards cite only the selected sentence, save locally and survive worker and page restart without another model request");
   const detachedUrl = `${fixtureUrl}/detached`;
   const detachedInput = { type: "ww:job:start", retention: "medium", translationMode: "ai", input: { title: "Detached task", sourceUrl: detachedUrl, blocks: [{ id: "b0", markdown: sentence }] } };
   const beforeDetached = aiRequests; const submitted = await Promise.all(Array.from({ length: 4 }, () => sendData(detachedInput, pageSender(detachedUrl))));

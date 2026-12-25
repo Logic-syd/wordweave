@@ -47,6 +47,11 @@ export type DraftPolicy = {
   sourceLanguage: "en" | "de";
   targetLanguage: "zh-CN" | "en";
   knownMeanings?: (form: string) => readonly string[];
+  /** Enables compact replies only for clients with a local vocabulary. */
+  localWord?: (
+    form: string,
+    pos: Candidate["partOfSpeech"],
+  ) => Pick<Candidate, "lemma" | "category">;
   keepExpression: (form: string, sentence: string) => boolean;
   checkTranslation?: (
     translation: string,
@@ -68,6 +73,12 @@ const candidateSchema = z.object({
     .or(z.literal(""))
     .default(""),
 });
+const compactSchema = candidateSchema
+  .pick({ text: true, anchor: true })
+  .extend({
+    sentence: z.string().trim().min(1).max(100),
+    pos: termSchema.shape.partOfSpeech,
+  });
 const draftSchema = (source: DraftPolicy["sourceLanguage"]) =>
   z.object({
     title: generationSchema.shape.title,
@@ -137,6 +148,14 @@ export type DraftInput = ReturnType<typeof draftInputs>[number];
 type Span = { start: number; end: number };
 type Aligned = Candidate & Span & { source: Span; score: number };
 const overlaps = (a: Span, b: Span) => a.start < b.end && b.start < a.end;
+type TargetPart = { index: number; segment: string };
+
+function targetParts(base: string, policy: DraftPolicy): TargetPart[] {
+  const segmenter = new Intl.Segmenter(policy.targetLanguage, {
+    granularity: "sentence",
+  });
+  return Array.from(sentenceParts(base, segmenter));
+}
 
 // A repeated term can be placed only if it occurs once in each corresponding
 // sentence, and its complete example identifies the exact translated sentence.
@@ -144,9 +163,9 @@ function anchorStart(
   base: string,
   c: Candidate,
   input: DraftInput,
-  policy: DraftPolicy,
+  chinese: boolean,
+  targets: TargetPart[],
 ) {
-  const chinese = policy.targetLanguage === "zh-CN";
   const start = uniqueStart(base, c.anchor, chinese);
   if (
     start >= 0 ||
@@ -155,10 +174,6 @@ function anchorStart(
     base.indexOf(c.anchor) === base.lastIndexOf(c.anchor)
   )
     return start;
-  const segmenter = new Intl.Segmenter(policy.targetLanguage, {
-    granularity: "sentence",
-  });
-  const targets = Array.from(sentenceParts(base, segmenter));
   if (targets.length !== input.sentences.length) return -1;
   let position = -1;
   for (const [i, source] of input.sentences.entries()) {
@@ -181,19 +196,13 @@ function targetSentence(
   base: string,
   c: Candidate,
   input: DraftInput,
-  policy: DraftPolicy,
+  chinese: boolean,
   start: number,
+  target: TargetPart[],
 ) {
   const end = start + c.anchor.length;
-  const chinese = policy.targetLanguage === "zh-CN";
   if (input.sentences.length === 1) return base;
   const at = input.sentences.findIndex((s) => s.id === c.sentence);
-  const target = Array.from(
-    sentenceParts(
-      base,
-      new Intl.Segmenter(policy.targetLanguage, { granularity: "sentence" }),
-    ),
-  );
   const part = target[at];
   if (!part || start < part.index || end > part.index + part.segment.length)
     return;
@@ -224,24 +233,59 @@ function align(
   input: DraftInput,
   policy: DraftPolicy,
   report?: DraftPolicy["onCandidateRejected"],
+  targets = targetParts(base, policy),
 ): Aligned | undefined {
   function reject(reason: Rejection) {
     report?.(input.id, reason);
     return undefined;
   }
-  const parsed = candidateSchema.safeParse(value);
-  if (!parsed.success) return reject("fields");
-  const c = parsed.data;
+  const localWord =
+    value && typeof value === "object" && "pos" in value
+      ? policy.localWord
+      : undefined;
+  let c: Candidate;
+  if (localWord) {
+    const parsed = compactSchema.safeParse(value);
+    if (!parsed.success) return reject("fields");
+    const { sentence, text, anchor, pos } = parsed.data;
+    c = {
+      sentence,
+      text,
+      anchor,
+      partOfSpeech: pos,
+      ...localWord(text, pos),
+      // The card already shows the aligned gloss. It hides a duplicate
+      // explanation instead of introducing a second unverified definition.
+      explanation: anchor,
+      exampleTranslation: "",
+    };
+  } else {
+    const parsed = candidateSchema.safeParse(value);
+    if (!parsed.success) return reject("fields");
+    c = parsed.data;
+  }
   // Only an absent reference can use the sole local sentence. An explicit
   // unknown or cross-block ID must never fall back to another sentence.
-  const sentence =
+  const sourceIndex =
     !c.sentence && input.sentences.length === 1
-      ? input.sentences[0].text
-      : input.sentences.find((s) => s.id === c.sentence)?.text;
+      ? 0
+      : input.sentences.findIndex((s) => s.id === c.sentence);
+  const sentence = input.sentences[sourceIndex]?.text;
   if (!sentence || sentence.length > 1200) return reject("sentence");
-  // Only a one-to-one, unformatted paragraph can double as the translation
-  // of the cited sentence. Never copy a whole multi-sentence paragraph.
-  if (!c.exampleTranslation) {
+  if (localWord) {
+    // The local example must come from the very sentence used for placement.
+    // Never use the entire paragraph to paper over merged/split sentences.
+    if (targets.length !== input.sentences.length)
+      return reject("anchor-sentence");
+    const example = targets[sourceIndex].segment.trim();
+    if (
+      !termSchema.shape.exampleTranslation.safeParse(example).success ||
+      sentence.match(marker)?.some((token) => !example.includes(token))
+    )
+      return reject("example");
+    c.exampleTranslation = example;
+  } else if (!c.exampleTranslation) {
+    // Legacy callers may omit the example for a single plain sentence only.
     if (
       input.kind !== "paragraph" ||
       input.protectedTokens ||
@@ -293,10 +337,11 @@ function align(
   )
     return reject("language");
   const sourceStart = uniqueStart(sentence, c.text);
-  const start = anchorStart(base, c, input, policy);
+  const chinese = policy.targetLanguage === "zh-CN";
+  const start = anchorStart(base, c, input, chinese, targets);
   if (sourceStart < 0) return reject("source-match");
   if (start < 0) return reject("anchor-match");
-  const target = targetSentence(base, c, input, policy, start);
+  const target = targetSentence(base, c, input, chinese, start, targets);
   if (!target) return reject("anchor-sentence");
   const conflict = checkPair(sentence, target, base.slice(0, start), c, policy);
   if (conflict) return reject(conflict);
@@ -364,7 +409,8 @@ function select(
 ) {
   const chosen: Aligned[] = [];
   const budget = Math.min(remaining, input.learningDensity.target);
-  if (!budget) return chosen;
+  if (!budget || !draft.candidates.length) return chosen;
+  const targets = targetParts(draft.translation, policy);
   const candidates = draft.candidates
     .flatMap((value) => {
       const item = align(
@@ -373,6 +419,7 @@ function select(
         input,
         policy,
         policy.onCandidateRejected,
+        targets,
       );
       if (!item) return [];
       if (!draft.translation.includes(item.text)) return [item];

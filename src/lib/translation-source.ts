@@ -30,9 +30,17 @@ export function expressionBudget(
 export function* sentenceParts(text: string, segmenter: Intl.Segmenter) {
   let index = 0;
   let joinedBreaks = 0;
+  const german = segmenter.resolvedOptions().locale.startsWith("de");
   for (const part of segmenter.segment(text)) {
     const end = part.index + part.segment.length;
     if (
+      // The period in a German day-of-month ordinal is not sentence-final.
+      // Otherwise "ab dem 1. Mai" would introduce a spurious citation.
+      (german &&
+        /(?:^|\s)(?:0?[1-9]|[12]\d|3[01])\.\s+$/u.test(part.segment) &&
+        /^(?:Januar|Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b/u.test(
+          text.slice(end),
+        )) ||
       (/\p{L}\s+\([^()]{1,60}[?!]\)\s+$/u.test(part.segment) &&
         /\p{Ll}/u.test(text[end] ?? "")) ||
       (/\p{Script=Han}（[^（）]{1,60}[？！]）$/u.test(part.segment) &&

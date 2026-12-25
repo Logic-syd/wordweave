@@ -1,5 +1,5 @@
 import { checkPair } from "../../src/lib/term-alignment";
-import type { DraftPolicy } from "../../src/lib/learning-draft";
+import type { DraftInput, DraftPolicy } from "../../src/lib/learning-draft";
 import {
   citationSources,
   restoreCitation,
@@ -90,6 +90,43 @@ export function curatedExpressions(text: string, pair: LanguagePair) {
       score: category === "technical" ? 100 : 70,
     };
   });
+}
+
+// With fewer suggestions, a generic single word can crowd out a useful
+// expression. Suggest at most one exact span from the already masked input.
+// The provider still has to find the right sense and a usable translation.
+export function preferredExpression(
+  block: Pick<DraftInput, "sentences"> & { target: number },
+  pair: LanguagePair,
+) {
+  if (!block.target) return;
+  const text = block.sentences.map((s) => s.text).join(" | ");
+  const phrase = curatedExpressions(text, pair)
+    .filter(({ match }) => match[0].length <= 40 && match[0] !== text)
+    // Prefer a complete compound for Chinese. For an English frame,
+    // preserve source order instead of favouring longer German nouns.
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        (pair.targetLanguage === "en"
+          ? 0
+          : b.match[0].length - a.match[0].length) ||
+        a.match.index! - b.match.index!,
+    )[0];
+  if (phrase) {
+    const form = phrase.match[0];
+    // A reference can disambiguate a compound or a translated link label.
+    // Never prescribe an English inflection for a German surface form.
+    const reference =
+      pair.targetLanguage === "zh-CN" &&
+      (form.includes(" ") ||
+        phrase.category === "technical" ||
+        text.slice(0, phrase.match.index).endsWith("⟧"));
+    return reference && phrase.meanings[0] ? [form, phrase.meanings[0]] : form;
+  }
+  if (pair.sourceLanguage === "en")
+    for (const [form] of text.matchAll(wordPattern))
+      if (form !== text && professionalWord(form)) return form;
 }
 
 export function selectExpressions(
@@ -188,6 +225,35 @@ export function englishMeanings(form: string) {
   if (phrase.length) return phrase;
   const word = professionalWord(form) ?? learningWord(form);
   return word?.meanings.filter((m) => m.length >= 2) ?? [];
+}
+
+// Never stem arbitrary text or infer the sense of a homograph from spelling.
+// The provider still chooses the part of speech in context. The same form
+// and dictionary checks as the notebook determine whether a lemma is useful.
+export function localDraftWord(
+  pair: LanguagePair,
+): NonNullable<DraftPolicy["localWord"]> {
+  return (form, pos) => {
+    if (pair.sourceLanguage === "de") {
+      const entry = germanExpressions(form, pair.targetLanguage).find(
+        (item) => item.match[0] === form,
+      );
+      return {
+        lemma:
+          entry &&
+          (entry.partOfSpeech === pos || entry.partOfSpeech === "other")
+            ? entry.lemma
+            : form,
+        category: entry?.category ?? "general",
+      };
+    }
+    const professional = professionalWord(form);
+    const word = professional ?? learningWord(form);
+    return {
+      lemma: word?.partOfSpeech === pos ? word.lemma : form,
+      category: professional ? "technical" : expressionCategory(form),
+    };
+  };
 }
 
 // Older responses provide mixed segments. Locate each proposed replacement in

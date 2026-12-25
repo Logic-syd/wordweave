@@ -9,7 +9,7 @@ import { parseSource } from "../src/lib/markdown";
 import { settingsSchema, type Segment } from "../src/lib/schemas";
 import { draft, source } from "./fixtures/english-translation-gpt.json";
 
-// The same sanitized GPT-4.1-mini response drives both entry points offline.
+// Both wire formats below use the same sanitized GPT-4.1-mini draft.
 const context = {
   id: "shared",
   retention: "medium" as const,
@@ -39,8 +39,25 @@ const prose = (segments: Segment[]) =>
   segments.map((s) => (s.type === "term" ? s.meaning : s.text)).join("");
 
 describe("shared English learning translation", () => {
-  it("uses the same prompt and reconstructs the same text, glosses and citations on both clients", async () => {
-    const fetcher = vi.fn<typeof fetch>(async () => response(draft));
+  it("shares translation rules, glosses and citations across full web and compact extension replies", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () =>
+      response({
+        paragraphs: [
+          {
+            id: paragraph.id,
+            chinese: paragraph.chinese,
+            candidates: paragraph.candidates.map(
+              ({ sentence, text, anchor, partOfSpeech }) => ({
+                sentence,
+                text,
+                anchor,
+                pos: partOfSpeech,
+              }),
+            ),
+          },
+        ],
+      }),
+    );
     const article = await translateArticle(input, context, fetcher);
     const englishCompletion = vi
       .fn<(prompt: string) => Promise<typeof draft>>()
@@ -55,9 +72,15 @@ describe("shared English learning translation", () => {
     );
     expect(fetcher).toHaveBeenCalledOnce();
     expect(englishCompletion).toHaveBeenCalledOnce();
-    expect(
-      JSON.parse(String(fetcher.mock.calls[0][1]?.body)).messages[0].content,
-    ).toBe(englishCompletion.mock.calls[0][0]);
+    const prompt = JSON.parse(String(fetcher.mock.calls[0][1]?.body))
+      .messages[0].content;
+    const webPrompt = englishCompletion.mock.calls[0][0];
+    expect(webPrompt).toContain("exampleTranslation");
+    const common = webPrompt.slice(0, webPrompt.indexOf("lemma 填"));
+    expect(common).toContain("sentences[].id");
+    expect(prompt.startsWith(common)).toBe(true);
+    expect(prompt).not.toContain("exampleTranslation");
+    expect(prompt).toContain('"pos"');
     const segments = article.version!.paragraphs[0].segments;
     const visible = (ss: Segment[]) =>
       ss.map((s) =>
