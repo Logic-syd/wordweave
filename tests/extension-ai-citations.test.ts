@@ -6,6 +6,7 @@ import {
 import type { Generation } from "../src/lib/schemas";
 import { parseSource } from "../src/lib/markdown";
 import { citationSources } from "../src/lib/translation-source";
+import { resolveAICitations } from "../extension/src/ai-citations";
 import recorded from "../extension/tests/fixtures/deepseek-citations.json";
 import recordedForms from "../extension/tests/fixtures/deepseek-source-forms.json";
 
@@ -118,7 +119,7 @@ describe("AI source citations", () => {
     });
     const article = await translateArticle(
       { ...input(), blocks: records },
-      context,
+      { ...context, retention: "high" },
       fetcher,
     );
     expect(article.version!.paragraphs).toHaveLength(4);
@@ -129,13 +130,21 @@ describe("AI source citations", () => {
         (item) => item.sourceId === "b3" && item.form === "a second look",
       ),
     ).toBe(true);
+    // The title has one slot. Both original forms must still be repaired
+    // before selection, even though only the first one can be displayed.
+    const title = recordedForms.find((r) => r.blocks[0].id === "b0")!;
+    const repaired = resolveAICitations(
+      structuredClone(title.generation) as Generation,
+      citationSources(article.sourceBlocks, "en"),
+    );
     expect(
-      occurrences.find(
-        (item) =>
-          item.sourceId === "b0" &&
-          item.form.toLowerCase() === "critical thinking",
-      )!.form,
-    ).toBe("Critical thinking");
+      repaired.paragraphs[0].segments
+        .filter((s) => s.type === "term")
+        .map((s) => s.text),
+    ).toEqual(["agents", "Critical thinking"]);
+    expect(
+      occurrences.filter((o) => o.sourceId === "b0").map((o) => o.form),
+    ).toEqual(["agents"]);
     expect(
       occurrences.find(
         (item) => item.sourceId === "b2" && item.word.lemma === "agents",
@@ -318,32 +327,36 @@ describe("AI source citations", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
-  it("turns an actual DeepSeek all-text response into grounded inline word cards", async () => {
-    const fetcher = vi.fn<typeof fetch>(async () =>
-      envelope(structuredClone(recorded.generation) as Generation),
-    );
-    const article = await translateArticle(
-      input(recorded.source),
-      context,
-      fetcher,
-    );
-    const forms = article.version!.occurrences.map((item) => item.form);
-    expect(forms).toContain("critical thinking");
-    expect(forms).toContain("skepticism");
-    expect(forms).toContain("agentic workflows");
-    expect(forms).toContain("bought into");
-    expect(forms).toContain("advocate");
-    expect(forms).not.toContain("humble");
-    expect(forms).not.toContain("info");
-    expect(forms).not.toContain("engineers");
-    for (const occurrence of article.version!.occurrences) {
-      expect(occurrence.sentence).toContain(occurrence.form);
-      expect(recorded.source.replace(/\*\*/g, "")).toContain(
-        occurrence.sentence,
+  it.each(["medium", "high"] as const)(
+    "turns an actual DeepSeek all-text response into grounded inline word cards at %s",
+    async (retention) => {
+      const fetcher = vi.fn<typeof fetch>(async () =>
+        envelope(structuredClone(recorded.generation) as Generation),
       );
-    }
-    expect(fetcher).toHaveBeenCalledOnce();
-  });
+      const article = await translateArticle(
+        input(recorded.source),
+        { ...context, retention },
+        fetcher,
+      );
+      const forms = article.version!.occurrences.map((item) => item.form);
+      expect(forms).toContain("critical thinking");
+      expect(forms).toContain("skepticism");
+      expect(forms).toContain("agentic workflows");
+      expect(forms).toContain("bought into");
+      expect(forms).toHaveLength(retention === "medium" ? 5 : 6);
+      expect(forms.includes("advocate")).toBe(retention === "high");
+      expect(forms).not.toContain("humble");
+      expect(forms).not.toContain("info");
+      expect(forms).not.toContain("engineers");
+      for (const occurrence of article.version!.occurrences) {
+        expect(occurrence.sentence).toContain(occurrence.form);
+        expect(recorded.source.replace(/\*\*/g, "")).toContain(
+          occurrence.sentence,
+        );
+      }
+      expect(fetcher).toHaveBeenCalledOnce();
+    },
+  );
 
   it.each([
     [

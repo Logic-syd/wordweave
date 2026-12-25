@@ -3,27 +3,14 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import type { SourceBlock } from "./markdown";
-import type { Settings } from "./schemas";
 
 const parser = unified().use(remarkParse).use(remarkGfm);
 export const readable = (text: string) => toString(parser.parse(text));
-export const retentionInterval = { low: 35, medium: 20, high: 12 } as const;
-
-export function shortExpressionLimit(
-  letters: number,
-  retention: Settings["retention"],
-) {
-  if (letters > 120) return;
-  return retention === "high" ? 3 : 2;
-}
-
-export function expressionBudget(
-  wordCount: number,
-  retention: Settings["retention"],
-) {
-  const interval = retentionInterval[retention];
-  return { wordCount, interval, target: Math.ceil(wordCount / interval) };
-}
+export {
+  retentionInterval,
+  shortExpressionLimit,
+  expressionBudget,
+} from "./learning-density";
 
 // Intl can end "Many (most?) outputs ..." at the closing parenthesis.
 // Also keep Chinese asides like "许多（也许是大多数？）输出" together.

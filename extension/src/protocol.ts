@@ -51,6 +51,8 @@ export type JobRecord = {
   id: string;
   status: "pending" | "running" | "succeeded" | "failed";
   error?: string;
+  /** Only errors isolated to specific rows may let later reading windows proceed. */
+  paragraphFailure?: boolean;
   article?: ArticleDetail;
   progress?: { stage: string; completed: number; total: number };
   translationMode?: TranslationMode;
@@ -61,7 +63,7 @@ export type JobRecord = {
 export type ArticleInput = {
   title: string;
   sourceUrl: string;
-  blocks: { id: string; markdown: string }[];
+  blocks: { id: string; markdown: string; wordOffset?: number }[];
 };
 export type { NotebookEntry };
 export type NotebookSnapshot = {

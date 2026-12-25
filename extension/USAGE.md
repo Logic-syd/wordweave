@@ -1,6 +1,6 @@
 # 语境插件使用须知 · Wordweave Extension Usage Notice
 
-适用于插件 2.0.1，更新于 2026-12-25。本说明不适用于独立网页版或旧版安装包。
+适用于插件 2.0.2，更新于 2026-12-25。本说明不适用于独立网页版或旧版安装包。
 
 ## 简体中文
 
@@ -11,6 +11,10 @@
 在普通网页或 X 长文中点「翻译本页」，免费和 AI 模式都会先翻译当前屏幕上的完整段落，并预译下方约两屏和上方少量内容。停在原处时，插件不会继续发送远处的正文。滚动后，附近待译段落会发给同一服务商。
 
 点「翻译剩余全文」，插件会按批次处理其余段落。「恢复原文」会暂停后续批次。「显示翻译」只显示已有译文，点「继续随读随译」才恢复按阅读位置翻译。
+
+免费和 AI 翻译按本次识别的原文顺序累计词数。少、中、多三档分别约每 35、20、12 词保留一个表达。没有合适的表达时，保留完整译文。
+
+个别段落校验失败时，插件保留该段原文并继续翻译后文。点「定位未译」查看位置，点「补译缺失 N 段」仅重试这些段落。遇到鉴权失败、限流或网络故障时，后续请求会暂停。
 
 ### 第三方服务与费用
 
@@ -59,7 +63,7 @@ Key 仅保存在扩展的本次浏览器会话存储，保存后不回显，不�
 
 ## English
 
-Applies to extension version 2.0.1, updated 2026-12-25. This notice does not cover the separate web app or older packages.
+Applies to extension version 2.0.2, updated 2026-12-25. This notice does not cover the separate web app or older packages.
 
 Free translation needs no account or key. AI translation is optional. Before connecting your own API, review the following information about costs, data, and supported features.
 
@@ -68,6 +72,10 @@ Free translation needs no account or key. AI translation is optional. Before con
 On regular web pages and long X articles, **翻译本页** starts with whole paragraphs on screen, roughly two screens ahead and a little above. This applies to both free and AI translation. While you stay in place, distant passages wait. Scrolling sends nearby untranslated paragraphs to the same provider.
 
 Select **翻译剩余全文** to translate the rest in batches. **恢复原文** pauses future batches. **显示翻译** shows existing translations without resending text. Select **继续随读随译** to resume translation as you scroll.
+
+Free and AI translation count source words across paragraphs in reading order. Low, medium and high density aim for one expression per 35, 20 and 12 source words respectively. Where no expression fits, the translation can appear without a card.
+
+If a single paragraph fails validation, you can keep reading the rest. Use **定位未译** to find untranslated passages and **补译缺失 N 段** to retry only those passages. Authentication failures, rate limits and connection errors pause further requests.
 
 ### Third-party services and charges
 

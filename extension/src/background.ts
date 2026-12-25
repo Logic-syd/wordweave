@@ -24,6 +24,7 @@ import {
   type NotebookSource,
 } from "./notebook-store";
 import { discoverModels } from "./translation";
+import { TranslationError } from "./translation-network";
 import { translateJobArticle } from "./retry-article";
 import {
   APPEARANCE_KEY,
@@ -543,10 +544,10 @@ const notebookId = async (identity: string) =>
   (await digest(identity)).slice(0, 32);
 async function providerSignature(value: ExtensionConfig) {
   return value.translationMode === "free"
-    ? `google-free-v14-grammar:${JSON.stringify(translationLanguages(value))}`
+    ? `google-free-v15-density:${JSON.stringify(translationLanguages(value))}`
     : digest(
         JSON.stringify({
-          provider: `native-providers-v14-grammar:${value.aiProvider}`,
+          provider: `native-providers-v15-density:${value.aiProvider}`,
           ...translationLanguages(value),
           baseUrl: normalizeAIBaseUrl(value.aiBaseUrl),
           model: value.aiModel.trim(),
@@ -603,6 +604,11 @@ function validateInput(
       typeof block.id !== "string" ||
       !/^[a-zA-Z0-9_-]{1,50}$/.test(block.id) ||
       seen.has(block.id) ||
+      (block.wordOffset !== undefined &&
+        (typeof block.wordOffset !== "number" ||
+          !Number.isSafeInteger(block.wordOffset) ||
+          block.wordOffset < 0 ||
+          block.wordOffset > MAX_PAGE_BATCHES * MAX_CHARACTERS)) ||
       typeof block.markdown !== "string" ||
       !block.markdown.trim()
     )
@@ -629,6 +635,9 @@ function publicJob(job: LocalJob, afterRevision?: number): JobRecord {
   return {
     id: job.id,
     status: persistenceError ? "failed" : job.status,
+    ...(!persistenceError && job.paragraphFailure
+      ? { paragraphFailure: true }
+      : {}),
     translationMode: job.translationMode,
     revision,
     ...(persistenceError || job.error
@@ -753,6 +762,7 @@ async function execute(
         (liveResults.get(job.id)?.revision ?? current.revision ?? 0) + 1;
       current.progress = liveResults.get(job.id)?.progress;
       current.status = "succeeded";
+      delete current.paragraphFailure;
       current.error = undefined;
       current.runToken = null;
       current.touched = Date.now();
@@ -776,6 +786,8 @@ async function execute(
         const partial = liveResults.get(job.id);
         if (partial?.article) Object.assign(current, partial);
         current.status = "failed";
+        if (error instanceof TranslationError && error.scope === "paragraph")
+          current.paragraphFailure = true;
         current.runToken = null;
         current.error = safeError(error, value);
         await persist(data, job.id);
@@ -831,7 +843,13 @@ async function startJob(
   if (previous) {
     if (previous.input.sourceUrl !== input.sourceUrl)
       throw new RequestError("网页已切换，请重新识别正文。", 403);
-    if (previous.status !== "succeeded" || persistenceFailures.has(previous.id))
+    // A verified, isolated gap may be filled later. A service, permission or
+    // storage failure must still stop all automatic follow-up requests.
+    if (
+      persistenceFailures.has(previous.id) ||
+      (previous.status !== "succeeded" &&
+        !(previous.status === "failed" && previous.paragraphFailure))
+    )
       throw new RequestError("上一批未完成，请先完成上一批翻译。", 409);
     if (previous.providerSignature !== signature)
       throw new RequestError("翻译设置已更改，请重新识别正文。", 409);
@@ -1238,14 +1256,11 @@ async function handle(
           ).length >= 2
         )
           throw new RequestError("已有两篇文章正在翻译，请稍后重试。", 429);
-        // Keep verified AI rows on disk while retrying. Other tabs can still
+        // Keep verified rows on disk while retrying. Other tabs can still
         // display those rows, even if the worker stops before a new response.
-        const previous = liveResults.get(job.id)?.article ?? job.article;
-        job.article = job.translationMode === "ai" ? previous : undefined;
+        job.article = liveResults.get(job.id)?.article ?? job.article;
         if (!job.article) {
-          const cards =
-            previous?.version?.occurrences.map(notebookSource) ??
-            (await interruptedCards(job.id)).current;
+          const cards = (await interruptedCards(job.id)).current;
           if (cards.length) {
             retryCards.set(job, cards);
             await checkpointCards(job, []);
@@ -1254,6 +1269,7 @@ async function handle(
         job.revision =
           (liveResults.get(job.id)?.revision ?? job.revision ?? 0) + 1;
         job.status = "running";
+        delete job.paragraphFailure;
         job.error = undefined;
         job.progress = undefined;
         job.workerId = workerId;

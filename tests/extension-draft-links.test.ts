@@ -205,7 +205,12 @@ for (const pair of supportedLanguagePairs) {
         await expect(result).rejects.toThrow();
         expect(requests()).toHaveLength(2);
         expect(requests()[1].blocks).toHaveLength(1);
-        expect(onPartial).not.toHaveBeenCalled();
+        expect(onPartial).toHaveBeenCalledOnce();
+        expect(onPartial.mock.calls[0][0].version.paragraphs).toMatchObject([
+          { sourceId: "b0", position: 0 },
+          { sourceId: "b2", position: 2 },
+        ]);
+        expect(onPartial.mock.calls[0][0].parallelSourceIds).toBeUndefined();
       },
     );
   });

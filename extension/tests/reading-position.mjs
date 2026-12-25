@@ -3,13 +3,13 @@ import { expect } from "@playwright/test";
 
 // Three paragraphs per viewport. Stable heights keep the scroll tests
 // independent of the test browser's fonts and the fixture translation length.
-function article(language, x = false) {
+function article(language, x = false, count = 96) {
   const text =
     language === "de"
       ? "Die Mannschaft prüft vor dem nächsten Spiel die taktischen Änderungen."
       : "The team reviews tactical changes before the next game.";
   const paragraphs = Array.from(
-    { length: 96 },
+    { length: count },
     (_, i) => `<p id="p${i}">Passage ${i} ${text} ${text}</p>`,
   ).join("");
   const body = x
@@ -102,6 +102,139 @@ export async function readingPositionChecks(harness, check) {
       },
     );
   }
+  for (const mode of ["free", "ai"]) {
+    await check(
+      `reading position (${mode}): read past three bad paragraphs and repair only the affected windows`,
+      async () => {
+        // Each paragraph has the linked word "Passage" and two nine-word
+        // sentences. The destination, code, brand and number do not count.
+        const page = await fixture(
+          article("en", false, 64).replaceAll(
+            "Passage ",
+            '<a href="/reference">Passage</a> <code>call this</code> React ',
+          ),
+        );
+        const panel = page.locator("[data-wordweave-ui] .panel");
+        const action = (name) =>
+          panel.getByRole("button", { name, exact: true });
+        const translated = (i) =>
+          page.locator(`#p${i} [data-wordweave-learning]`);
+        // Free mode has one damaged window, AI mode has two.
+        const missing = mode === "free" ? [1, 3, 6] : [1, 3, 44];
+        await installController(page, {
+          mode,
+          missingIds: missing.map((i) => "b" + i),
+          paragraphFailure: true,
+        });
+        await command(page);
+        await expect(translated(0)).toHaveCount(1);
+        await expect(translated(1)).toHaveCount(0);
+        await scrollToParagraph(page, 42);
+        await expect(translated(42)).toHaveCount(1);
+        if (await action("展开").isVisible()) await action("展开").click();
+        await action("翻译剩余全文").click();
+        await expect(panel).toContainText("已翻译 61 / 64 段正文");
+        await expect(panel.getByText("3 段未完成，已保留原文。")).toBeVisible();
+        await expect(panel.getByText("语境 · 翻译完成")).toHaveCount(0);
+        const all = page.locator("[data-wordweave-learning]");
+        await expect(all).toHaveCount(61);
+        for (const i of missing) await expect(translated(i)).toHaveCount(0);
+        const originalViews = await all.elementHandles();
+        const before = await sent(page);
+        assert.equal(before.length, 64);
+        assert.equal(new Set(before).size, 64);
+        assert.deepEqual(
+          await page.evaluate(() => window.wordOffsets.flat()),
+          before.map((text) => Number(text.match(/React (\d+)/)[1]) * 19),
+        );
+        await expect(page.locator("#p1")).not.toBeInViewport();
+        for (const i of missing) {
+          await action("定位未译").click();
+          await expect(page.locator(`#p${i}`)).toBeInViewport();
+        }
+        const retry = action("补译缺失 3 段");
+        await retry.evaluate((b) => b.click());
+        assert.deepEqual(await page.evaluate(() => window.retriedJobs), []);
+        await retry.click();
+        await expect(all).toHaveCount(64);
+        await expect(panel.getByText("语境 · 翻译完成")).toHaveCount(1);
+        await expect(retry).toHaveCount(0);
+        await expect(action("定位未译")).toHaveCount(0);
+        for (const i of missing) await expect(translated(i)).toHaveCount(1);
+        assert.ok(
+          await page.evaluate(
+            (views) => views.every((node) => node.isConnected),
+            originalViews,
+          ),
+        );
+        await command(page, "ww:restore");
+        await expect(all).toHaveCount(0);
+        await command(page, "ww:show-translation");
+        await expect(all).toHaveCount(64);
+        assert.deepEqual(
+          await page.evaluate(() => window.retriedJobs),
+          mode === "free" ? ["j0"] : ["j0", "j1"],
+        );
+        assert.deepEqual(await sent(page), before);
+        await page.close();
+      },
+    );
+  }
+  await check(
+    "the launcher exposes gaps, and an edited gap requires a fresh scan instead of retrying stale text",
+    async () => {
+      const page = await fixture(article("en", false, 5));
+      await installController(page, {
+        mode: "ai",
+        missingIds: ["b1"],
+        paragraphFailure: true,
+      });
+      await page.evaluate(() =>
+        window.contentListener(
+          { type: "ww:launcher:show", enabled: true },
+          { id: "fixture", url: "chrome-extension://fixture/popup.html" },
+          () => {},
+        ),
+      );
+      const action = (name) => page.getByRole("button", { name, exact: true });
+      await action("语境：翻译本页").click();
+      await action("语境：查看翻译问题").click();
+      await expect(action("补译缺失 1 段")).toBeVisible();
+      await page.locator("#p1").evaluate((p) => {
+        p.textContent = "The updated story now describes a new approach to the game.";
+      });
+      await action("补译缺失 1 段").click();
+      await expect(action("重新识别正文")).toBeVisible();
+      assert.deepEqual(await page.evaluate(() => window.retriedJobs), []);
+      assert.equal((await sent(page)).length, 5);
+      await action("重新识别正文").click();
+      await expect(page.locator("[data-wordweave-learning]")).toHaveCount(5);
+      await expect(page.getByText("语境 · 翻译完成")).toHaveCount(1);
+      await expect(action("定位未译")).toHaveCount(0);
+      assert.equal((await sent(page)).length, 6);
+      assert.match((await sent(page)).at(-1), /updated story/);
+      await page.close();
+    },
+  );
+  await check(
+    "a service failure still pauses reading even with valid partial results",
+    async () => {
+      const page = await fixture(article("en"));
+      await page.clock.install();
+      await installController(page, { mode: "ai", missingIds: ["b1"] });
+      await command(page);
+      await expect(page.getByText("翻译服务暂时无法连接。")).toBeVisible();
+      await expect(page.locator("#p0 [data-wordweave-learning]")).toHaveCount(
+        1,
+      );
+      const before = await sent(page);
+      await scrollToParagraph(page, 42);
+      await page.clock.runFor(1000);
+      assert.deepEqual(await sent(page), before);
+      assert.deepEqual(await page.evaluate(() => window.retriedJobs), []);
+      await page.close();
+    },
+  );
   await check(
     "an explicit multi-screen selection translates exactly the selected paragraphs in one job",
     async () => {

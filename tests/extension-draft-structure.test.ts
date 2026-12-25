@@ -146,7 +146,12 @@ describe("WW-FORUM-002 · numbered paragraphs", () => {
         translateArticle(input, { ...context, onPartial }, fetcher),
       ).rejects.toThrow();
       expect(fetcher).toHaveBeenCalledTimes(2);
-      expect(onPartial).not.toHaveBeenCalled();
+      if (rows[0] === first) {
+        expect(onPartial).toHaveBeenCalledOnce();
+        expect(onPartial.mock.calls[0][0].version.paragraphs).toMatchObject([
+          { sourceId: "b0" },
+        ]);
+      } else expect(onPartial).not.toHaveBeenCalled();
     }
   });
 

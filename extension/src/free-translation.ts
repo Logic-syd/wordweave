@@ -91,19 +91,26 @@ export async function freeTranslation(
             dt: "t",
             q: piece,
           }).toString();
-          return googleText(
-            await requestJson(
-              fetcher,
-              url,
-              { method: "GET" },
-              {
-                timeout: 30000,
-                limit: 256 * 1024,
-                label: "免费翻译",
-                signal: controller.signal,
-              },
-            ),
-          );
+          try {
+            return googleText(
+              await requestJson(
+                fetcher,
+                url,
+                { method: "GET" },
+                {
+                  timeout: 30000,
+                  limit: 256 * 1024,
+                  label: "免费翻译",
+                  signal: controller.signal,
+                },
+              ),
+            );
+          } catch (error) {
+            // Stop before releasing this queue slot. Subsequent aborts must
+            // not mask the first provider error (e.g. HTTP 429).
+            controller.abort(error);
+            throw error;
+          }
         }),
       );
     }
@@ -233,7 +240,11 @@ export async function freeTranslation(
       // Even when every token occurs once, pairs can be reversed,
       // crossed or empty. Never emit that result, even provisionally.
       if (source.linkBoundaries?.length) return null;
-      throw error;
+      throw new TranslationError(
+        error instanceof Error ? error.message : "段落结构校验失败。",
+        false,
+        "paragraph",
+      );
     }
   };
   // The retry projects only the validation input. The original source and
@@ -246,7 +257,17 @@ export async function freeTranslation(
       try {
         let result = await attempt(block, index, false);
         if (!result && block.linkBoundaries?.length) {
-          sources[index] = parallelSource(block);
+          try {
+            sources[index] = parallelSource(block);
+          } catch {
+            // A visible URL may become an automatic link without its delimiters.
+            // Keep this row untouched instead of submitting unsafe fallback text.
+            throw new TranslationError(
+              "无法安全拆分本段链接，已保留原文。",
+              false,
+              "paragraph",
+            );
+          }
           result = await attempt(sources[index], index, true);
         }
         if (!result)
@@ -259,14 +280,15 @@ export async function freeTranslation(
         onProgress?.(++completed, blocks.length);
         return result.candidate;
       } catch (error) {
-        // Invalid paragraph data must not cancel otherwise valid paragraphs.
-        // Network/auth/rate-limit failures still stop queued service requests.
-        if (error instanceof TranslationError && error.scope === "request")
-          controller.abort();
+        // Only a known bad paragraph may be skipped. Storage and rendering
+        // errors should stop the queue just like a provider outage.
+        if (!(error instanceof TranslationError && error.scope === "paragraph"))
+          controller.abort(error);
         throw error;
       }
     }),
   );
+  controller.signal.throwIfAborted();
   const failures = settled.filter((result) => result.status === "rejected");
   if (failures.length) {
     const reasons = [

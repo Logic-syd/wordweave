@@ -56,6 +56,7 @@ export function parallelSource(block: SourceBlock): SourceBlock {
   return {
     id: block.id,
     kind: block.kind,
+    wordOffset: block.wordOffset,
     masked,
     protected: protectedParts,
     original: masked.replace(

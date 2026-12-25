@@ -10,6 +10,8 @@ export type SourceBlock = {
   kind: string;
   original: string;
   masked: string;
+  /** Visible source words preceding this block, before any viewport split. */
+  wordOffset?: number;
   protected: Record<string, string>;
   linkBoundaries?: { open: string; close: string }[];
 };

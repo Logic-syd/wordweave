@@ -1,10 +1,10 @@
+import { proseBudget } from "../../src/lib/learning-density";
 import { checkPair } from "../../src/lib/term-alignment";
 import type { DraftInput, DraftPolicy } from "../../src/lib/learning-draft";
 import {
   citationSources,
   restoreCitation,
   sentenceParts,
-  expressionBudget,
   readable,
 } from "../../src/lib/translation-source";
 import { isLiteral, type SourceBlock } from "../../src/lib/markdown";
@@ -39,21 +39,8 @@ function unmaskSpaces(value: string) {
 export function retentionDensity(
   block: SourceBlock,
   retention: Retention,
-  pair: Partial<LanguagePair> = {},
 ) {
-  const wordCount = [
-    ...prose(block).matchAll(
-      pair.sourceLanguage === "de" ? germanWordPattern : wordPattern,
-    ),
-  ].length;
-  const budget = expressionBudget(wordCount, retention);
-  const target = wordCount
-    ? Math.min(
-        Math.max({ low: 1, medium: 2, high: 3 }[retention], budget.target),
-        Math.max(1, Math.ceil(wordCount / 4)),
-      )
-    : 0;
-  return { ...budget, target };
+  return proseBudget(prose(block), retention, block.wordOffset);
 }
 
 type Candidate = {
@@ -312,7 +299,8 @@ export function retainLearningExpressions(
 ): { segments: Segment[]; terms: Term[] } {
   if (isLiteral(block)) return { segments, terms: [] };
   const languages = translationLanguages(pair);
-  const density = retentionDensity(block, retention, languages);
+  const density = retentionDensity(block, retention);
+  if (!density.target) return { segments, terms: [] };
   const candidates = selectExpressions(block, languages);
   const text = segments.map((s) => s.text).join("");
   const source = prose(block);
@@ -464,12 +452,25 @@ export function retainLearningExpressions(
         m.candidate.wordIndex >= left &&
         m.candidate.wordIndex < right,
     );
-    choices.sort(
-      (a, b) =>
+    choices.sort((a, b) => {
+      // As for AI suggestions, prefer a longer German compound when a
+      // single slot is shared by equally well-aligned Chinese glosses.
+      if (
+        density.target === 1 &&
+        languages.sourceLanguage === "de" &&
+        languages.targetLanguage === "zh-CN"
+      )
+        return (
+          b.score - a.score ||
+          b.candidate.text.length - a.candidate.text.length ||
+          a.candidate.start - b.candidate.start
+        );
+      return (
         b.score -
         Math.abs(b.candidate.wordIndex - center) -
-        (a.score - Math.abs(a.candidate.wordIndex - center)),
-    );
+        (a.score - Math.abs(a.candidate.wordIndex - center))
+      );
+    });
     if (choices[0]) chosen.push(choices[0]);
   }
   // Fill empty windows from the nearest reliable alternatives, favoring gaps

@@ -646,7 +646,9 @@ try {
     await page.locator("[data-wordweave-learning]").waitFor();
     const mixed = await page.locator("[data-wordweave-learning]").evaluate((host) => host.shadowRoot.textContent);
     assert.ok(mixed.includes("are important"));
-    assert.ok(mixed.includes("Datenschutz"));
+    // At medium density this ten-word sentence has a single slot.
+    assert.ok(mixed.includes("Datenverarbeitung"));
+    assert.equal(await page.locator("[data-wordweave-learning] .term").count(), 1);
     assert.equal(/[\u3400-\u9fff]/.test(mixed), false);
     assert.deepEqual(await page.evaluate(() => window.translations), [{ source: "de", target: "zh-CN" }, { source: "de", target: "en" }]);
     await command({ type: "ww:restore" });

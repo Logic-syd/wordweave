@@ -289,7 +289,12 @@ export async function collect(
       durationMs: 0,
       draft: null,
     };
-    const blocks = samples.map((c) => ({ id: c.id, markdown: c.source }));
+    // Independent one-paragraph documents share a transport call, not a budget.
+    const blocks = samples.map((c) => ({
+      id: c.id,
+      markdown: c.source,
+      wordOffset: 0,
+    }));
     let partial: ArticleDetail | undefined;
     try {
       const article = await translateArticle(

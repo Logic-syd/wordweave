@@ -8,7 +8,9 @@ import {
 } from "./openai-draft-format";
 import {
   type DraftPolicy,
-  assembleLearningDraft,
+  type LearningDraft,
+  type DraftInput,
+  assembleDraft,
   draftInputs,
   isLearningDraft,
   readLearningDraft,
@@ -30,6 +32,7 @@ import {
 } from "./ai-draft-recovery";
 import {
   citationSources,
+  readable,
   shortExpressionLimit,
 } from "../../src/lib/translation-source";
 import { z } from "zod";
@@ -53,6 +56,8 @@ import {
   parseSource,
   restoreAndValidate,
   MarkdownStructureError,
+  hasBrokenLinkBoundaries,
+  protectedTokenError,
   type SourceBlock,
 } from "../../src/lib/markdown";
 import {
@@ -65,10 +70,12 @@ import type { OccurrenceView, Word } from "../../src/lib/types";
 import {
   MAX_BLOCKS,
   MAX_CHARACTERS,
+  MAX_PAGE_BATCHES,
   type ArticleDetail,
   type ArticleInput,
   type Retention,
 } from "./protocol";
+import { wordCount } from "../../src/lib/learning-density";
 import { freeTranslation } from "./free-translation";
 import { keepAIExpression } from "../../src/lib/english-policy";
 import { hasSourceProse, translationProse } from "./translation-prose";
@@ -155,6 +162,11 @@ const inputSchema = z
         z.object({
           id: z.string().regex(/^[a-zA-Z0-9_-]{1,50}$/),
           markdown: z.string().min(1).max(MAX_CHARACTERS),
+          wordOffset: z
+            .int()
+            .min(0)
+            .max(MAX_PAGE_BATCHES * MAX_CHARACTERS)
+            .optional(),
         }),
       )
       .min(1)
@@ -471,13 +483,14 @@ function validateGenerated(
     if (sourceSegments !== paragraph.segments) changed = true;
     const sentences = sources[index].sentences;
     const rejected = conflictingLegacyTerms(sourceSegments, sentences, policy);
+    let available = retentionDensity(blocks[index], retention).target;
     const selected =
       pair.sourceLanguage === "de"
         ? selectGermanTerms(
             sourceSegments.filter((s) => !rejected.has(s)),
             sentences.map((s) => s.text).join(" "),
             result.terms,
-            retentionDensity(blocks[index], retention, pair).target,
+            available,
           )
         : null;
     const cleaned = {
@@ -487,8 +500,10 @@ function validateGenerated(
           if (
             !rejected.has(segment) &&
             keep(segment.text, segment.sentence) &&
+            available > 0 &&
             (!selected || selected.has(segment))
           ) {
+            available--;
             used.add(segment.termId);
           } else {
             if (
@@ -562,47 +577,78 @@ function namespaceChunk(result: Generation, index: number) {
   };
 }
 
-// Only isolate a verified, ordered draft after a layout mismatch. Validate
-// every sibling (including its cards and markup) before keeping any of it.
-// Any other validation error propagates through the normal batch checks.
-function isolateLayoutErrors(
-  generation: Generation,
+// The envelope, order and IDs have already passed batch checks. Only draft
+// rows are self-contained: legacy replies can share a term across paragraphs.
+function validateDraftRows(
+  draft: LearningDraft,
+  inputs: DraftInput[],
   sources: SourceBlock[],
   context: TranslationContext,
-  pair: LanguagePair,
+  policy: DraftPolicy,
 ) {
   const failed = new Set<string>();
-  const checkpoint: Generation = {
-    title: generation.title,
+  const accepted: Generation = {
+    title: draft.title,
     paragraphs: [],
     terms: [],
   };
-  const terms = new Map(generation.terms.map((term) => [term.id, term]));
-  for (const [i, paragraph] of generation.paragraphs.entries()) {
-    const used = new Set(
-      paragraph.segments.flatMap((s) => (s.type === "term" ? [s.termId] : [])),
-    );
+  let refused = false;
+  let markup = false;
+  for (const [i, row] of draft.paragraphs.entries()) {
+    const source = sources[i];
+    if (row.id !== source.id || row.id !== inputs[i].id)
+      throw new Error("补译段落 ID 不符");
+    // Preserve the shared 100-card limit and monotonically assigned IDs.
+    // Cards from a rejected row must not enter this or any later checkpoint.
+    const terms = accepted.terms.slice();
     try {
-      const row = validateGenerated(
-        {
-          title: generation.title,
-          paragraphs: [paragraph],
-          terms: Array.from(used, (id) => terms.get(id)!),
-        },
-        [sources[i]],
+      const paragraph = assembleDraft(row, inputs[i], terms, policy);
+      if (paragraph.translationStatus === "refused") {
+        refused = true;
+        failed.add(row.id);
+        continue;
+      }
+      if (
+        protectedTokenError(source, row.translation) ||
+        hasBrokenLinkBoundaries(source, row.translation)
+      ) {
+        markup = true;
+        failed.add(row.id);
+        context.onDraftIssue?.(row.id, "protected-marker");
+        continue;
+      }
+      const generation = generationSchema.parse({
+        title: draft.title,
+        paragraphs: [paragraph],
+        terms: terms.slice(accepted.terms.length),
+      });
+      restoreHeadingLevels(generation, [source]);
+      restoreEscapedNumbering(generation, [source]);
+      const checked = validateGenerated(
+        generation,
+        [source],
         context.retention,
-        pair,
+        policy,
         true,
       );
-      checkpoint.paragraphs.push(...row.paragraphs);
-      checkpoint.terms.push(...row.terms);
+      accepted.paragraphs.push(...checked.paragraphs);
+      accepted.terms.push(...checked.terms);
     } catch (error) {
-      if (!(error instanceof MarkdownStructureError)) throw error;
-      failed.add(error.blockId);
-      context.onDraftIssue?.(error.blockId, "markdown-structure");
+      // Only local assembly/validation runs here. Transport, credential and
+      // storage failures must stay outside this loop and abort the request.
+      if (
+        !(error instanceof MarkdownStructureError) &&
+        !(error instanceof TranslationError) &&
+        !(error instanceof z.ZodError) &&
+        !(error instanceof Error && error.constructor === Error)
+      )
+        throw error;
+      failed.add(row.id);
+      if (error instanceof MarkdownStructureError)
+        context.onDraftIssue?.(row.id, "markdown-structure");
     }
   }
-  return { failed, checkpoint };
+  return { accepted, failed, refused, markup };
 }
 
 async function aiTranslation(
@@ -623,9 +669,21 @@ async function aiTranslation(
     connection,
     provider === "anthropic" ? "messages" : "chat/completions",
   );
-  const prose = blocks.filter(
-    (block) => !isLiteral(block) && hasSourceProse(block.masked),
-  );
+  const prose: SourceBlock[] = [];
+  const passthrough: Generation = {
+    title: "AI 学习版",
+    terms: [],
+    paragraphs: [],
+  };
+  for (const block of blocks) {
+    if (!isLiteral(block) && hasSourceProse(block.masked)) prose.push(block);
+    else
+      passthrough.paragraphs.push({
+        id: block.id,
+        original: block.original,
+        segments: [{ type: "text", text: block.original }],
+      });
+  }
   const model =
     connection.model?.trim() ||
     (prose.length
@@ -651,6 +709,7 @@ async function aiTranslation(
     completed,
     total: chunks.length,
   });
+  let paragraphFailure: TranslationError | undefined;
   const results = await Promise.all(
     chunks.map((chunk, index) =>
       queue(async () => {
@@ -747,69 +806,63 @@ async function aiTranslation(
               if (!draft) throw new Error("补译缺少译文底稿");
               draft = draftRetry.merge(draft);
             }
-            const supplemented = new Set<string>();
-            const generation = draft
-              ? assembleLearningDraft(draft, allInputs, {
-                  ...policy,
-                  localWord: localDraftWord(pair),
-                  fallbackCandidates: localSuggestions(pair, supplemented),
-                  onCandidateRejected:
-                    context.onCandidateRejected &&
-                    ((id, reason) => {
-                      if (!draftRetry || draftRetry.needsRetry({ id }))
-                        context.onCandidateRejected?.(id, reason);
-                    }),
-                })
-              : resolveAICitations(
-                  generationSchema.parse(response),
-                  citationSources(chunk, pair.sourceLanguage),
-                );
-            if (
-              generation.paragraphs.some(
-                (p) => p.translationStatus === "refused",
+            if (!draft) {
+              const legacy = resolveAICitations(
+                generationSchema.parse(response),
+                citationSources(chunk, pair.sourceLanguage),
+              );
+              if (
+                legacy.paragraphs.some((p) => p.translationStatus === "refused")
               )
-            )
-              throw new TranslationError("AI 未能翻译此段，已保留原文。");
-            if (draft && !validationFeedback) {
-              draftRetry = planDraftRetry(draft, chunk);
-              if (draftRetry) {
-                for (const { id } of draftRetry.requested)
-                  context.onDraftIssue?.(id, "protected-marker");
-                validationFeedback = `只补译所列段落，按原 ID 和顺序返回。请将可见文字完整译成${targetName(pair.targetLanguage)}，当前所列保护标记须各保留一次，不要添加链接。`;
-                continue;
-              }
-            }
-            restoreHeadingLevels(generation, sources);
-            restoreEscapedNumbering(generation, sources);
-            try {
+                throw new TranslationError("AI 未能翻译此段，已保留原文。");
+              restoreHeadingLevels(legacy, sources);
+              restoreEscapedNumbering(legacy, sources);
               result = validateGenerated(
-                generation,
+                legacy,
                 sources,
                 context.retention,
                 pair,
-                !!draft,
               );
-            } catch (error) {
-              if (!(error instanceof MarkdownStructureError)) throw error;
-              if (!draft || validationFeedback) {
-                context.onDraftIssue?.(error.blockId, "markdown-structure");
-                throw error;
-              }
-              const isolated = isolateLayoutErrors(
-                generation,
-                sources,
-                context,
-                pair,
-              );
-              draftRetry = planDraftRetry(draft, chunk, isolated.failed);
-              if (!draftRetry) throw error;
-              if (isolated.checkpoint.paragraphs.length)
-                checkpoint = isolated.checkpoint;
-              validationFeedback =
-                "只补译所列段落，按原 ID 和顺序返回。保留原编号与保护标记，不添加列表、标题或链接。";
+              break;
+            }
+            const supplemented = new Set<string>();
+            const { accepted, failed, refused, markup } = validateDraftRows(
+              draft,
+              allInputs,
+              sources,
+              context,
+              {
+                ...policy,
+                localWord: localDraftWord(pair),
+                fallbackCandidates: localSuggestions(pair, supplemented),
+                onCandidateRejected:
+                  context.onCandidateRejected &&
+                  ((id, reason) => {
+                    if (!draftRetry || draftRetry.needsRetry({ id }))
+                      context.onCandidateRejected?.(id, reason);
+                  }),
+              },
+            );
+            if (failed.size && !validationFeedback && !refused) {
+              draftRetry = planDraftRetry(draft, chunk, failed);
+              if (accepted.paragraphs.length) checkpoint = accepted;
+              validationFeedback = `只补译所列段落，按原 ID 和顺序返回。请将可见文字完整译成${targetName(pair.targetLanguage)}，保护标记须各保留一次，不添加列表、标题或链接。`;
               continue;
             }
-            if (draft && context.onDraftStats) {
+            if (failed.size) {
+              const reason = refused
+                ? "AI 未能翻译此段。"
+                : markup
+                  ? "AI 输出未通过代码或链接保护检查。"
+                  : "AI 输出未通过译文或段落结构检查。";
+              paragraphFailure ??= new TranslationError(
+                `第 ${index + 1}/${chunks.length} 批未完成。${reason}已保留原文。`,
+                false,
+                "paragraph",
+              );
+            }
+            result = accepted;
+            if (context.onDraftStats && !failed.size) {
               stats = { candidates: 0, selected: 0, supplemented: 0 };
               for (const [i, row] of draft.paragraphs.entries()) {
                 stats.candidates += row.candidates.length;
@@ -821,7 +874,7 @@ async function aiTranslation(
               }
             }
             for (const id of draftRetry?.parallelIds ?? [])
-              parallelSourceIds.add(id);
+              if (!failed.has(id)) parallelSourceIds.add(id);
             break;
           } catch (error) {
             if (signal.aborted) throw new TranslationError("AI 翻译已停止。");
@@ -869,7 +922,7 @@ async function aiTranslation(
         // A display or storage failure must never purchase another translation.
         const named = namespaceChunk(result, index);
         try {
-          await onResult(named);
+          if (named.paragraphs.length) await onResult(named);
           if (stats) context.onDraftStats?.(stats);
           context.onProgress?.({
             stage: "translating",
@@ -884,22 +937,21 @@ async function aiTranslation(
       }),
     ),
   );
+  // Only a literal or a row with no source prose may use the original.
+  // Never count a rejected translation as a successful paragraph.
+  if (paragraphFailure) {
+    if (passthrough.paragraphs.length) await onResult(passthrough);
+    throw paragraphFailure;
+  }
   const paragraphs = new Map(
-    results
+    [...results, passthrough]
       .flatMap((result) => result.paragraphs)
       .map((paragraph) => [paragraph.id, paragraph]),
   );
   return {
     title: "AI 学习版",
     terms: results.flatMap((result) => result.terms),
-    paragraphs: blocks.map(
-      (block) =>
-        paragraphs.get(block.id) ?? {
-          id: block.id,
-          original: block.original,
-          segments: [{ type: "text", text: block.original }],
-        },
-    ),
+    paragraphs: blocks.map((block) => paragraphs.get(block.id)!),
   };
 }
 
@@ -936,6 +988,7 @@ export async function translateArticle(
     throw new TranslationError(
       "正文无效或超过单次 80 段 / 20,000 字符上限，请选取较短内容。正文没有被截断。",
     );
+  let offset = 0;
   const blocks = valid.data.blocks.map((block, index) => {
     if (/⟦PROTECTED_\d+_\d+⟧/.test(block.markdown))
       throw new TranslationError("原文包含保留的保护标记，请改选其他段落。");
@@ -953,11 +1006,20 @@ export async function translateArticle(
         "网页段落结构不受支持，请选取普通正文或标题。",
       );
     const source = parsed[0];
+    const wordOffset = block.wordOffset ?? offset;
+    if (
+      valid.data.blocks[index + 1]?.wordOffset === undefined &&
+      index + 1 < valid.data.blocks.length
+    )
+      offset =
+        wordOffset +
+        (isLiteral(source) ? 0 : wordCount(readable(source.masked)));
     const rename = (text: string) =>
       text.replace(/⟦PROTECTED_0_(\d+)⟧/g, `⟦PROTECTED_${index}_$1⟧`);
     return {
       ...source,
       id: block.id,
+      wordOffset,
       masked: translationProse(rename(source.masked)),
       protected: Object.fromEntries(
         Object.entries(source.protected).map(([token, value]) => [
@@ -1010,12 +1072,13 @@ export async function translateArticle(
   };
   let result: Generation;
   const completed = context.completedSourceIds;
+  // Filter after assigning IDs, marker indices and density to the full input.
+  const pendingBlocks = completed?.size
+    ? blocks.filter((block) => !completed.has(block.id))
+    : blocks;
   if (context.mode === "ai")
     result = await aiTranslation(
-      // Mask first so local IDs, code and link tokens keep their source indices.
-      completed?.size
-        ? blocks.filter((block) => !completed.has(block.id))
-        : blocks,
+      pendingBlocks,
       context,
       fetcher,
       emit,
@@ -1023,7 +1086,7 @@ export async function translateArticle(
     );
   else {
     result = await freeTranslation(
-      blocks,
+      pendingBlocks,
       context.retention,
       fetcher,
       (completed, total) =>

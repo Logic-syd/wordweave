@@ -1,3 +1,4 @@
+import { proseBudget, wordCount } from "./learning-density";
 import {
   checkPair,
   scopedHeadword,
@@ -14,12 +15,7 @@ import {
   type Segment,
   type Settings,
 } from "./schemas";
-import {
-  citationSources,
-  expressionBudget,
-  sentenceParts,
-  shortExpressionLimit,
-} from "./translation-source";
+import { citationSources, sentenceParts } from "./translation-source";
 
 type Retention = Settings["retention"];
 
@@ -109,17 +105,7 @@ export type Candidate = z.infer<typeof candidateSchema>;
 export type LearningDraft = z.infer<ReturnType<typeof draftSchema>>;
 type Draft = LearningDraft["paragraphs"][number];
 
-const brands =
-  /\b(?:React|PostgreSQL|Next\.js|Node\.js|GitHub|DeepSeek|OpenAI|TypeScript|JavaScript|Microsoft|Apple|Google)\b/g;
 const marker = /⟦PROTECTED_\d+_\d+⟧/g;
-const word =
-  /\p{Script=Latin}[\p{Script=Latin}\p{M}]*(?:['’‘‐‑-]\p{Script=Latin}[\p{Script=Latin}\p{M}]*)*/gu;
-function wordCount(text: string) {
-  return (
-    text.replace(marker, " ").replace(brands, " ").match(word)?.length ?? 0
-  );
-}
-
 export function draftInputs(
   blocks: SourceBlock[],
   retention: Retention,
@@ -128,12 +114,7 @@ export function draftInputs(
   return citationSources(blocks, source).map(({ block, sentences }) => {
     const protectedTokens = Object.keys(block.protected);
     const prose = sentences.map((s) => s.text).join(" ");
-    const learningDensity = expressionBudget(wordCount(prose), retention);
-    const letters =
-      prose.replace(marker, "").match(/\p{Script=Latin}/gu)?.length ?? 0;
-    const maximum = shortExpressionLimit(letters, retention);
-    if (maximum)
-      learningDensity.target = Math.min(learningDensity.target, maximum);
+    const learningDensity = proseBudget(prose, retention, block.wordOffset);
     return {
       id: block.id,
       kind: block.kind,

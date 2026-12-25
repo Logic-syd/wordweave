@@ -4,7 +4,7 @@
 
 ## 简体中文
 
-**2.0.0 已在 [Chrome 网上应用店](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll) 上架。** 当前修复版为 2.0.1，尚未提交审核。[发布指南](../docs/extension-release.md)记录了上架基线和补丁版本的编号规则。
+**2.0.0 已在 [Chrome 网上应用店](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll) 上架。** 当前修复版为 2.0.2，尚未提交审核。[发布指南](../docs/extension-release.md)记录了上架基线和补丁版本的编号规则。
 
 语境把网页译成学习版，在译文中保留部分原文词组。支持**英译中、德译中和德译英**。插件独立运行，无需登录[阅读器](../README.md#简体中文)或启动[听说工作台](../workbench/README.md#简体中文)。
 
@@ -12,8 +12,8 @@
 
 1. 打开有英文或德文正文的网页，点工具栏的语境图标。选择原文和译文语言。德语网页选「Deutsch」，再选「简体中文」或「English」。
 2. 点「翻译本页」，或先在网页选中文字，再点「翻译选中段落」。普通网页和 X 长文从当前阅读位置开始，滚动时继续发送附近待译段落。点「翻译剩余全文」可处理其余部分。
-3. 点保留的原文表达查看释义、原句和发音。少、中、多三档以每 35、20、12 个原文词保留一个表达为目标。找不到可靠对应时，整段可能只显示译文。释义可设为首次、始终或点击时显示。
-4. 点「恢复原文」暂停后续批次。「显示翻译」重现已有结果。「继续随读随译」才恢复按阅读位置翻译。部分失败时，保留已完成的段落，按面板提示补译或重新保存。
+3. 点保留的原文表达查看释义、原句和发音。免费和 AI 翻译按本次识别的原文顺序累计词数。少、中、多三档分别约每 35、20、12 词保留一个表达。没有合适的表达时，保留完整译文。释义可设为首次、始终或点击时显示。
+4. 点「恢复原文」暂停后续批次。「显示翻译」重现已有结果。「继续随读随译」才恢复按阅读位置翻译。个别段落校验失败时，插件保留该段原文并继续翻译后文。点「定位未译」查看位置，点「补译缺失 N 段」仅重试这些段落。遇到鉴权失败、限流或网络故障时，后续请求会暂停。
 
 点右上角「换肤」，可选择樱花粉、雾蓝、松叶绿或石墨灰，显示模式可跟随系统、浅色或深色。外观保存在本机，切换时不重新翻译。
 
@@ -42,7 +42,7 @@
 
 ## English
 
-**Version 2.0.0 is live on the [Chrome Web Store](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll).** The 2.0.1 patch is awaiting submission. The [release guide](../docs/extension-release.md) records the published build and patch numbering policy.
+**Version 2.0.0 is live on the [Chrome Web Store](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll).** The 2.0.2 patch is awaiting submission. The [release guide](../docs/extension-release.md) records the published build and patch numbering policy.
 
 Wordweave keeps selected source expressions in translated pages. It supports **English to Simplified Chinese and German to Simplified Chinese or English**. The extension runs independently of the [reader](../README.md#english) and [listening workbench](../workbench/README.md#english). The interface is in Chinese.
 
@@ -50,8 +50,8 @@ Wordweave keeps selected source expressions in translated pages. It supports **E
 
 1. Open a page with visible English or German text. Click the toolbar icon and choose the source and target languages. For German, select **Deutsch**, then **简体中文** or **English**.
 2. Choose **翻译本页** to translate the page or select text first and choose **翻译选中段落**. On regular pages and long X articles, scrolling sends nearby untranslated paragraphs to the selected service. Choose **翻译剩余全文** to translate the rest.
-3. Click a source expression for its meaning, original sentence and pronunciation. Low, medium and high density aim for one expression per 35, 20 and 12 source words respectively. Paragraphs without a reliable match can appear fully translated.
-4. Choose **恢复原文** to pause and restore the page. **显示翻译** shows existing results. **继续随读随译** resumes translation as you scroll. If a batch fails, follow the panel prompt to retry or save again.
+3. Click a source expression for its meaning, original sentence and pronunciation. Free and AI translation count source words across paragraphs in reading order. Low, medium and high density aim for one expression per 35, 20 and 12 source words respectively. Where no expression fits, the translation can appear without a card.
+4. Choose **恢复原文** to pause and restore the page. **显示翻译** shows existing results. **继续随读随译** resumes translation as you scroll. If a single paragraph fails validation, you can keep reading the rest. Use **定位未译** to find untranslated passages and **补译缺失 N 段** to retry only those passages. Authentication failures, rate limits and connection errors pause further requests.
 
 Select **换肤** (Themes) to choose pink, blue, green or gray and a system, light or dark display mode. Changing themes keeps the current translation.
 
@@ -115,9 +115,9 @@ CI uses mocked services. See `test-results/extension-check/summary.md` for the l
 
 ### 发布 / Release
 
-运行发布命令后，检查 `extension/release/v2.0.1/`。核对公开的隐私说明和使用须知，再向原商店条目上传 `wordweave-chrome-2.0.1.zip`。构建不会自动提交审核。
+运行发布命令后，检查 `extension/release/v2.0.2/`。核对公开的隐私说明和使用须知，再向原商店条目上传 `wordweave-chrome-2.0.2.zip`。构建不会自动提交审核。
 
-Review `extension/release/v2.0.1/` after packaging. Verify both public notices and upload only `wordweave-chrome-2.0.1.zip` to the existing store item. The build never submits for review.
+Review `extension/release/v2.0.2/` after packaging. Verify both public notices and upload only `wordweave-chrome-2.0.2.zip` to the existing store item. The build never submits for review.
 
 - [发布说明 / Release guide](../docs/extension-release.md) · [商店提交 / Store submission](store/chrome/submission.md)
 - [回归流程 / Regression](../docs/extension-regression-workflow.md) · [翻译评测 / Evaluation](../docs/extension-translation-evaluation.md) · [论坛用例 / Forums](../docs/extension-prelaunch-bugs.md)

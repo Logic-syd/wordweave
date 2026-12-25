@@ -1,3 +1,4 @@
+import { wordCount } from "../../src/lib/learning-density";
 import { instagramCaption } from "./instagram";
 import { readingSite } from "./reading-sites";
 import { MAX_BLOCKS, MAX_CHARACTERS, MAX_PAGE_BATCHES } from "./protocol";
@@ -45,6 +46,7 @@ const INLINE_WIDGET = "button,[role=button],svg";
 export type ExtractedBlock = {
   id: string;
   markdown: string;
+  wordOffset?: number;
   element: HTMLElement;
   snapshot: string;
   openingEnd?: ChildNode;
@@ -70,14 +72,21 @@ function escapeMarkdown(text: string) {
     .replace(/([`*_{}\[\]<>#!|~.+&-])/g, "\\$1");
 }
 
-function inlineMarkdown(node: Node): string {
-  if (node.nodeType === Node.TEXT_NODE)
-    return escapeMarkdown((node.textContent ?? "").replace(/\s+/g, " "));
+function inlineMarkdown(node: Node, prose?: string[]): string {
+  if (node.nodeType === Node.TEXT_NODE) {
+    const text = (node.textContent ?? "").replace(/\s+/g, " ");
+    prose?.push(text);
+    return escapeMarkdown(text);
+  }
   if (!(node instanceof HTMLElement)) return "";
   if (node.matches(EXCLUDED)) return "";
+  if (node.tagName === "BR" || node.tagName === "CODE") prose?.push(" ");
   if (node.tagName === "BR") return " ";
-  if (node.tagName === "IMG")
-    return escapeMarkdown(node.getAttribute("alt") ?? "");
+  if (node.tagName === "IMG") {
+    const alt = node.getAttribute("alt") ?? "";
+    prose?.push(alt);
+    return escapeMarkdown(alt);
+  }
   if (node.tagName === "CODE") {
     const value = node.textContent ?? "";
     const runs = value.match(/`+/g) ?? [];
@@ -92,7 +101,9 @@ function inlineMarkdown(node: Node): string {
         : "";
     return `${delimiter}${pad}${value}${pad}${delimiter}`;
   }
-  const content = Array.from(node.childNodes, inlineMarkdown).join("");
+  const content = Array.from(node.childNodes, (child) =>
+    inlineMarkdown(child, prose),
+  ).join("");
   if (node.tagName === "A") {
     try {
       const url = new URL(node.getAttribute("href") ?? "", document.baseURI);
@@ -125,16 +136,15 @@ export function extractionSnapshot(
   useMarkdownSnapshot = false,
 ) {
   return useMarkdownSnapshot
-    ? Array.from(element.childNodes, inlineMarkdown).join("").trim()
+    ? Array.from(element.childNodes, (node) => inlineMarkdown(node))
+        .join("")
+        .trim()
     : element.innerHTML;
 }
 
 // HN puts the first paragraph directly inside .commtext. Stop at the
 // first block (including our own translation), leaving later <p>s independent.
-function hnOpening(
-  element: HTMLElement,
-  intersects?: (node: Node) => boolean,
-) {
+function hnOpening(element: HTMLElement, intersects?: (node: Node) => boolean) {
   if (
     element.closest(EXCLUDED) ||
     !element.getClientRects().length ||
@@ -152,8 +162,7 @@ function hnOpening(
         getComputedStyle(node).visibility === "hidden"
       )
         continue;
-      if (node.matches("code") && /[\r\n]/.test(node.textContent ?? ""))
-        return;
+      if (node.matches("code") && /[\r\n]/.test(node.textContent ?? "")) return;
     } else if (node.nodeType !== Node.TEXT_NODE) continue;
     nodes.push(node);
   }
@@ -163,7 +172,12 @@ function hnOpening(
   const latin = (text.match(/\p{Script=Latin}/gu) ?? []).length;
   if (latin < 3 || latin <= (text.match(/[\u3400-\u9fff]/g) ?? []).length)
     return;
-  return { end, markdown: nodes.map(inlineMarkdown).join("").trim() };
+  const prose: string[] = [];
+  const markdown = nodes
+    .map((node) => inlineMarkdown(node, prose))
+    .join("")
+    .trim();
+  return { end, markdown, words: wordCount(prose.join("")) };
 }
 
 export function blockSnapshot(block: ExtractedBlock) {
@@ -804,7 +818,10 @@ export function extractPage(
   const hnItem =
     location.hostname === "news.ycombinator.com" &&
     location.pathname === "/item";
-  const openings = new Map<HTMLElement, { end: ChildNode; markdown: string }>();
+  const openings = new Map<
+    HTMLElement,
+    NonNullable<ReturnType<typeof hnOpening>>
+  >();
   if (hnItem) {
     for (const comment of document.querySelectorAll<HTMLElement>(".commtext")) {
       const opening = hnOpening(comment, intersects);
@@ -834,22 +851,31 @@ export function extractPage(
     throw new Error(
       "这些段落包含多行行内代码，为保持代码原样已跳过。请选取其他正文段落。 ",
     );
+  // Assign positions before the reader chooses a viewport. Gather only
+  // visible prose during serialization, never link targets or inline code.
+  let offset = 0;
   const blocks = safeElements
     .map((element, index) => {
       const opening = openings.get(element);
+      const prose: string[] = [];
+      const content =
+        opening?.markdown ??
+        Array.from(element.childNodes, (node) => inlineMarkdown(node, prose))
+          .join("")
+          .trim();
+      const wordOffset = offset;
+      offset += opening?.words ?? wordCount(prose.join(""));
       if (opening)
         return {
           id: `b${index}`,
-          markdown: opening.markdown,
+          markdown: content,
+          wordOffset,
           element,
           openingEnd: opening.end,
           snapshot: opening.markdown,
           heading: false,
           presentation: "parallel" as const,
         };
-      const content = Array.from(element.childNodes, inlineMarkdown)
-        .join("")
-        .trim();
       const level = headingLevel(element);
       const heading = level ? `${"#".repeat(level)} ` : "";
       const useMarkdownSnapshot =
@@ -859,6 +885,7 @@ export function extractPage(
       return {
         id: `b${index}`,
         markdown: heading + content,
+        wordOffset,
         element,
         snapshot: useMarkdownSnapshot ? content : element.innerHTML,
         heading: !!level,

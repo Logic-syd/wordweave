@@ -17,8 +17,12 @@ import {
 } from "../extension/src/learning-retention";
 import { parseSource } from "../src/lib/markdown";
 
-const source =
-  "Datenschutz und Zuverlässigkeit sind wichtige Voraussetzungen für eine sichere Datenverarbeitung.";
+const statement =
+  "Datenschutz und Zuverlässigkeit sind wichtige Voraussetzungen für eine sichere Datenverarbeitung";
+const source = statement + ".";
+const twoSlotSource =
+  statement +
+  " bei allen Unternehmen, die täglich sensible Informationen verarbeiten oder an Dritte weitergeben.";
 const input = (markdown = source) => ({
   title: "Deutscher Artikel",
   sourceUrl: "https://example.org/de",
@@ -35,9 +39,14 @@ const response = (value: unknown) =>
   new Response(JSON.stringify(value), {
     headers: { "content-type": "application/json" },
   });
+const translatedTail = {
+  en: " are important prerequisites for secure data processing in companies that process or share sensitive information every day.",
+  "zh-CN":
+    "是安全数据处理的重要前提条件，对所有每天处理或向第三方提供敏感信息的企业都如此。",
+};
 const translations = {
-  en: "Data protection and reliability are important prerequisites for secure data processing.",
-  "zh-CN": "数据保护和可靠性是安全数据处理的重要前提条件。",
+  en: "Data protection and reliability" + translatedTail.en,
+  "zh-CN": "数据保护和可靠性" + translatedTail["zh-CN"],
 };
 const text = (article: Awaited<ReturnType<typeof translateArticle>>) =>
   article
@@ -121,9 +130,13 @@ describe("German translation with source-grounded learning terms", () => {
         expect(request.searchParams.get("tl")).toBe(target);
         return response([[[translations[target]]]]);
       });
-      const article = await translateArticle(input(), context(target), fetcher);
+      const article = await translateArticle(
+        input(twoSlotSource),
+        context(target),
+        fetcher,
+      );
       expect(article.language).toBe("de");
-      expect(article.version!.occurrences.length).toBeGreaterThanOrEqual(2);
+      expect(article.version!.occurrences).toHaveLength(2);
       expect(text(article)).toContain("Datenschutz");
       expect(text(article)).toContain("Datenverarbeitung");
       expect(text(article)).toContain(
@@ -131,8 +144,8 @@ describe("German translation with source-grounded learning terms", () => {
       );
       for (const occurrence of article.version!.occurrences) {
         expect(occurrence.word.language).toBe("de");
-        expect(source).toContain(occurrence.form);
-        expect(occurrence.sentence).toBe(source);
+        expect(twoSlotSource).toContain(occurrence.form);
+        expect(occurrence.sentence).toBe(twoSlotSource);
       }
       expect(fetcher).toHaveBeenCalledTimes(1); // No per-word network lookups.
     },
@@ -147,6 +160,16 @@ describe("German translation with source-grounded learning terms", () => {
       ).rejects.toThrow("未完成");
     },
   );
+  it("prefers a longer aligned German compound over another equally ranked word for a single slot", async () => {
+    const article = await translateArticle(
+      input("Die Datenverarbeitung erfordert einen guten Datenschutz bei jeder Anfrage."),
+      context("zh-CN"),
+      async () => response([[["每次请求的数据处理都需要良好的数据保护。"]]]),
+    );
+    expect(article.version!.occurrences.map((o) => o.form)).toEqual([
+      "Datenverarbeitung",
+    ]);
+  });
   it("counts umlauts and ß as whole words and never keeps compound fragments or auxiliary words", () => {
     expect(
       [
@@ -163,7 +186,7 @@ describe("German translation with source-grounded learning terms", () => {
     expect(keepGermanExpression("Zuverlässigkeit", source)).toBe(true);
     const block = parseSource(source)[0];
     expect(
-      retentionDensity(block, "medium", { sourceLanguage: "de" }).wordCount,
+      retentionDensity(block, "medium").wordCount,
     ).toBe(10);
     expect(
       selectExpressions(block, { sourceLanguage: "de" }).map((c) => c.text),
@@ -280,10 +303,7 @@ describe("German translation with source-grounded learning terms", () => {
                         },
                         {
                           type: "text",
-                          text:
-                            target === "en"
-                              ? " are important prerequisites for secure data processing."
-                              : "是安全数据处理的重要前提条件。",
+                          text: translatedTail[target],
                         },
                       ],
                     },
@@ -294,9 +314,26 @@ describe("German translation with source-grounded learning terms", () => {
           ],
         });
       });
-      const article = await translateArticle(input(), c, fetcher);
+      const article = await translateArticle(input(twoSlotSource), c, fetcher);
       expect(article.language).toBe("de");
-      expect(article.version!.occurrences).toHaveLength(2);
+      expect(
+        article.version!.occurrences.map((o) => [
+          o.form,
+          o.meaning,
+          o.sentence,
+        ]),
+      ).toEqual([
+        [
+          "Datenschutz",
+          target === "en" ? "data protection" : "数据保护",
+          twoSlotSource,
+        ],
+        [
+          "Zuverlässigkeit",
+          target === "en" ? "reliability" : "可靠性",
+          twoSlotSource,
+        ],
+      ]);
       expect(text(article)).toContain(
         target === "en" ? "are important" : "重要",
       );

@@ -26,6 +26,9 @@ const extensionId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const extensionUrl = `chrome-extension://${extensionId}/`;
 const secret = `fixture-only-${randomBytes(24).toString("hex")}`;
 const sentence = "React batches state updates to avoid unnecessary re-renders.";
+// At medium density the two repeated expressions need two real reading
+// slots each. Keep the cited sentence intact and add context to both copies.
+const recurringParagraph = sentence + " In the example below, we click the same small button two times in a row and wait a little while to see what the numbers look like when both changes take effect.";
 const expression = "re-renders";
 const shipSource = "However, I wouldn't do that when deciding how to invest our money, how to advise our kids on their careers, or at work: what we should build, what changes affect what users, whether it's safe to ship.";
 const professionalSource = "Part of the reason it's hard to self-correct for this is that agentic workflows are pleasant. Getting fast, pleasant, often-correct answers is refreshing in a busy day, but that's also why it's easy to relax your vigilance.";
@@ -76,6 +79,7 @@ function googleTranslation(source) {
   const plain = source;
   const dictionary = new Map([
     [sentence, "React 批量处理状态更新，以避免不必要的重新渲染。"],
+    [recurringParagraph, "React 批量处理状态更新，以避免不必要的重新渲染。在下方的例子里，我们连按两次同一枚小按钮，稍等片刻，看看两次改动都生效时的数值。"],
     [expression, "重新渲染"], ["state updates", "状态更新"],
     [shipSource, "不过，涉及理财、孩子的前途，或工作中该做什么、哪些人会受到影响、能否安全交付时，我不会这么做。"],
     [professionalSource, professionalChinese],
@@ -436,6 +440,7 @@ try {
         const selected = googleMode; await delay(selected === "delayed" && source.startsWith("Read the") ? 1200 : 25);
         if (selected === "http-failure") return response.writeHead(503).end(JSON.stringify({ error: `intentional fixture failure ${secret}` }));
         let translated = googleTranslation(source);
+        if (selected === "manual-link-retry") linkRecoveryRequests.push(source);
         if (selected === "damaged-markers" || selected === "unsafe-link-retry") {
           linkRecoveryRequests.push(source);
           assert.doesNotMatch(source, /reference\?from=fixture/);
@@ -487,10 +492,12 @@ try {
   });
   providerUrl = await listen(providerServer);
   const html = await readFile(path.join(root, "extension/tests/fixtures/article.html"));
+  const recurringArticle = html.toString().replaceAll(sentence, recurringParagraph);
   const xFeedHtml = await readFile(path.join(root, "extension/tests/fixtures/x-feed.html"));
   const xArticleHtml = await readFile(process.env.WORDWEAVE_X_SNAPSHOT || path.join(root, "extension/tests/fixtures/x-article.html"));
   fixtureServer = createServer((request, response) => {
     response.setHeader("Content-Type", "text/html; charset=utf-8");
+    if (request.url === "/article") return response.end(recurringArticle);
     if (request.url === "/x-article") response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
     response.end(request.url === "/x-article" ? xArticleHtml : ["/x-feed", "/punctuation", "/density"].includes(request.url) ? xFeedHtml : html);
   });
@@ -655,6 +662,7 @@ try {
   report("Restore original and Show translation round-trip from the in-page result without new jobs or provider calls");
   const requestsBeforeCache = googleRequests;
   const input = pageMessages.find((message) => message.type === "ww:job:start");
+  assert.deepEqual(input.input.blocks.map(block => block.wordOffset), [0, 2, 41, 50, 89]);
   const duplicates = await Promise.all(Array.from({ length: 5 }, () => sendData(input, pageSender(page.url()))));
   assert.equal(new Set(duplicates.map((value) => value.id)).size, 1); assert.equal(duplicates[0].id, freeJob.id); assert.equal(googleRequests, requestsBeforeCache);
   await sendData({ type: "ww:preferences:set", glossMode: "click" }, pageSender(page.url()));
@@ -771,7 +779,8 @@ try {
   linkRecoveryRequests.length = 0;
   googleMode = "unsafe-link-retry";
   await openController();
-  await expect(page.getByText(/1 段未完成.*链接/)).toBeVisible({ timeout: 25000 });
+  await expect(page.getByText("1 段未完成，已保留原文。")).toBeVisible({ timeout: 25000 });
+  await expect(page.getByRole("button", { name: "定位未译", exact: true })).toBeVisible();
   assert.equal(linkRecoveryRequests.filter(source => source.startsWith("Read the ")).length, 2);
   await expect(page.locator('a[href*="unexpected.invalid"]')).toHaveCount(0);
   await expect(page.locator("#protected + [data-wordweave-post]")).toHaveCount(0);
@@ -808,8 +817,12 @@ try {
   assert.equal(providerRequests.length, beforeBookmark);
   report("A visible safe to ship card survives a later link failure and worker restarts. Save, reopen and remove work without translating again");
   await page.getByRole("button", { name: "展开", exact: true }).click();
-  googleMode = "valid";
-  await page.getByRole("button", { name: "重新翻译", exact: true }).click(); await generate();
+  linkRecoveryRequests.length = 0;
+  googleMode = "manual-link-retry";
+  await page.getByRole("button", { name: "补译缺失 1 段", exact: true }).click(); await generate();
+  assert.equal(linkRecoveryRequests.length, 1, "The manual retry must not resend completed paragraphs");
+  assert.match(linkRecoveryRequests[0], /^Read the .*React guide.* when the event happens\.$/);
+  await expect(ship).toBeVisible();
   await expect(page.locator("#protected [data-wordweave-learning]")).toHaveCount(1);
   await expect(page.locator("#protected a")).toHaveAttribute("href", new URL(originalHref, fixtureUrl).href);
   await expect(page.locator("#protected [data-wordweave-learning]")).not.toContainText("错误结果中的保护标记");
@@ -1093,7 +1106,7 @@ try {
   await book.waitForURL("https://popup.fixture.invalid/notebook.html");
   await book.setViewportSize({width:1150,height:840});
   await expect(book.locator("#entries article")).toHaveCount(bookRows.length);
-  await expect(book.locator("#entries")).toContainText("Datenschutz");
+  await expect(book.locator("#entries")).toContainText("Datenverarbeitung");
   await expect(book.locator("#entries")).toContainText("agentic workflows");
   const webVocabulary = "https://weavie.netlify.app/vocabulary";
   const webVisits = [];
@@ -1127,7 +1140,7 @@ try {
   assert.equal(providerRequests.length, beforeManage);
   await book.locator('[data-language="de"]').click();
   await expect(book.locator("#entries article")).toHaveCount(german.article.version.occurrences.length);
-  await book.locator("#search").fill("数据保护");
+  await book.locator("#search").fill("数据处理");
   await expect(book.locator("#entries article")).toHaveCount(1);
   const [download] = await Promise.all([book.waitForEvent("download"),book.locator("#export").click()]);
   const exported = JSON.parse(await readFile(await download.path(),"utf8"));

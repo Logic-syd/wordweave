@@ -16,7 +16,7 @@
 
 ## 实现顺序
 
-1. [来源与密度](../src/lib/translation-source.ts)和[底稿处理](../src/lib/learning-draft.ts)为段落和句子分配编号。AI 路径按段计算有效原词数，排除保护标记及部分品牌，除以 35、20 或 12 后向上取整。中档 40 个有效原词对应 2 个表达名额。词组占一个名额。短段另有上限，缺少可靠对应时允许纯译。
+1. [来源与密度](../src/lib/translation-source.ts)和[底稿处理](../src/lib/learning-draft.ts)为段落和句子分配编号。插件在分屏前按原文顺序记录各段之前的有效词数，跳过行内代码、链接地址和部分品牌。免费和 AI 使用[同一算法](../src/lib/learning-density.ts)，按 35、20 或 12 词的间隔，计算段尾和段首累计名额之差。中档 40 个有效原词无论分成一段还是四个短段，都有 2 个表达名额。选区独立计算。词组占一个名额。短段另有上限，缺少可靠对应时允许纯译。
 2. 模型给出完整译文、原句编号 `sentence`、原文片段 `text` 与译词 `anchor`。[PR #8](https://github.com/Logic-syd/wordweave/pull/8) 在[受支持的 OpenAI 英译中请求](../extension/src/openai-draft-format.ts)里约束编号。仅在当前批次不超过 64 个编号且序列化长度不超过 1024 时枚举。其他请求仍执行本地校验。
 3. [底稿处理](../src/lib/learning-draft.ts)检查原文词形、译文位置和句子归属。[PR #9](https://github.com/Logic-syd/wordweave/pull/9) 补充了[词对检查](../src/lib/term-alignment.ts)，覆盖部分中文句式、德语可分动词、英语冠词、否定和数字冲突。通过校验后再竞争名额。
 4. [本地补词](../extension/src/draft-supplement.ts)在满足条件时利用已有词典和译文，不增加模型请求。免费路径由[本地选词](../extension/src/learning-retention.ts)处理。[词卡](../extension/src/word-card.ts)显示原句与词义，用户确认收藏后才写入[生词本](../extension/src/notebook-store.ts)。

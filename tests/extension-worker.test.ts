@@ -3,6 +3,7 @@ import { createHash, webcrypto } from "node:crypto";
 import { runInNewContext } from "node:vm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { translateArticle } from "../extension/src/translation";
+import { TranslationError } from "../extension/src/translation-network";
 import type {
   ExtensionResponse,
   NotebookSnapshot,
@@ -91,6 +92,7 @@ type Translate = (
 type Job = {
   id: string;
   status: "pending" | "running" | "succeeded" | "failed";
+  paragraphFailure?: boolean;
   article?: ArticleDetail;
   error?: string;
   revision?: number;
@@ -333,6 +335,8 @@ function createWorker(
   runInNewContext(workerCode, {
     chrome,
     fetch,
+    Error,
+    __testTranslationError: TranslationError,
     crypto: webcrypto,
     URL,
     TextEncoder,
@@ -843,14 +847,18 @@ beforeAll(async () => {
       {
         name: "controlled-translation",
         setup(plugin) {
-          plugin.onResolve({ filter: /\/translation(?:\.ts)?$/ }, () => ({
-            path: "translation-fixture",
-            namespace: "worker-test",
-          }));
+          plugin.onResolve(
+            { filter: /\/translation(?:-network)?(?:\.ts)?$/ },
+            () => ({
+              path: "translation-fixture",
+              namespace: "worker-test",
+            }),
+          );
           plugin.onLoad({ filter: /.*/, namespace: "worker-test" }, () => ({
             loader: "js",
             contents: `
         export const translateArticle = (...args) => globalThis.__testTranslate(...args);
+        export const TranslationError = globalThis.__testTranslationError;
         export const discoverModels = (...args) => globalThis.__testDiscoverModels(...args);
       `,
           }));
@@ -2162,33 +2170,35 @@ describe("private local notebook", () => {
     expect(restarted.translate).not.toHaveBeenCalled();
   });
 
-  it("keeps the previous tab's card valid during an out-of-order retry, then drops it", async () => {
-    let retry = false;
+  it("keeps an interrupted tab's card valid until the replacement result is saved", async () => {
+    // A worker suspended mid-request has a session card checkpoint but no
+    // completed paragraphs on disk. A normal failed job now reuses its rows.
+    const interrupted = createWorker({
+      translate: async (input, context) => {
+        context.onPartial?.(fixtureArticle(input, context));
+        return new Promise(() => {});
+      },
+    });
+    const { id } = success<Job>(await interrupted.send(startMessage));
+    const get = { type: "ww:job:get", id };
+    const ref = card(success<Job>(await interrupted.send(get)));
     let finish!: () => void;
     const pending = new Promise<void>((resolve) => {
       finish = resolve;
     });
     const worker = createWorker({
+      store: structuredClone(interrupted.store),
+      sessionStore: structuredClone(interrupted.sessionStore),
       translate: async (input, context) => {
         const article = fixtureArticle(input, context);
-        if (!retry) {
-          context.onPartial?.(article);
-          throw new Error("another paragraph failed");
-        }
         article.version!.occurrences[0].id = "other-occurrence";
         context.onPartial?.(article);
         await pending;
         return article;
       },
     });
-    const { id } = success<Job>(await worker.send(startMessage));
-    const get = { type: "ww:job:get", id };
-    await vi.waitFor(async () =>
-      expect(success<Job>(await worker.send(get)).status).toBe("failed"),
-    );
-    const ref = card(success<Job>(await worker.send(get)));
+    expect(success<Job>(await worker.send(get)).status).toBe("failed");
     const otherTab = { ...pageSender, tab: { ...pageSender.tab, id: 8 } };
-    retry = true;
     success(await worker.send({ type: "ww:job:retry", id }, otherTab));
     try {
       const partial = success<Job>(await worker.send(get, otherTab));
@@ -2415,7 +2425,213 @@ describe("local worker translation cache", () => {
     expect(worker.translate).toHaveBeenCalledTimes(1);
   });
 
+  it("checks source offsets before insertion and separates density windows in the cache", async () => {
+    const worker = createWorker();
+    const startAt = (wordOffset: unknown) =>
+      worker.send({
+        ...startMessage,
+        input: {
+          ...startMessage.input,
+          blocks: [{ ...startMessage.input.blocks[0], wordOffset }],
+        },
+      });
+    for (const invalid of [-1, 0.1, "10", null, 400_001])
+      expect(await startAt(invalid)).toMatchObject({ ok: false, status: 400 });
+    expect(worker.translate).not.toHaveBeenCalled();
+    const first = success<Job>(await startAt(0));
+    await completed(worker, first.id);
+    const later = success<Job>(await startAt(10));
+    await completed(worker, later.id);
+    expect(success<Job>(await startAt(10)).id).toBe(later.id);
+    expect(first.id).not.toBe(later.id);
+    expect(worker.translate).toHaveBeenCalledTimes(2);
+    expect(worker.translate.mock.calls[1][0].blocks[0]).toMatchObject({
+      wordOffset: 10,
+    });
+  });
+
+  it("continues after a completely untranslated window only for isolated paragraph failures", async () => {
+    const worker = createWorker({
+      translate: async (input, context) => {
+        if (!context.continuation)
+          throw new TranslationError("链接边界损坏", false, "paragraph");
+        return fixtureArticle(input, context);
+      },
+    });
+    const { id } = success<Job>(await worker.send(startMessage));
+    const get = { type: "ww:job:get", id };
+    await vi.waitFor(async () =>
+      expect(success<Job>(await worker.send(get))).toMatchObject({
+        status: "failed",
+        paragraphFailure: true,
+      }),
+    );
+    expect(success<Job>(await worker.send(get)).article).toBeUndefined();
+    const next = nextBatch(id);
+    const other = otherPage();
+    expect(
+      await worker.send(
+        {
+          ...next,
+          input: { ...next.input, sourceUrl: other.url },
+        },
+        other,
+      ),
+    ).toMatchObject({ ok: false, status: 403 });
+    const resumed = await startAndComplete(worker, next);
+    expect(resumed.id).not.toBe(id);
+    expect(resumed.paragraphFailure).toBeUndefined();
+    expect(worker.translate).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([401, 429])(
+    "halts automatic follow-up after HTTP %i even with a bad paragraph",
+    async (status) => {
+      const calls: string[] = [];
+      const worker = createWorker({
+        translate: (input, context) =>
+          translateArticle(
+            input,
+            context as Parameters<typeof translateArticle>[1],
+            async (url) => {
+              const text = new URL(String(url)).searchParams.get("q")!;
+              calls.push(text);
+              if (text.startsWith("Invalid")) return Response.json([[[text]]]);
+              return Response.json({}, { status });
+            },
+          ),
+      });
+      const { id } = success<Job>(
+        await worker.send({
+          ...startMessage,
+          input: {
+            ...startMessage.input,
+            blocks: [
+              {
+                id: "b0",
+                markdown: "Invalid output leaves this paragraph untranslated.",
+              },
+              { id: "b1", markdown: "The service is failing now." },
+              ...Array.from({ length: 10 }, (_, n) => ({
+                id: "b" + (n + 2),
+                markdown: "This must not be sent " + n + ".",
+              })),
+            ],
+          },
+        }),
+      );
+      await vi.waitFor(async () => {
+        const failed = success<Job>(
+          await worker.send({ type: "ww:job:get", id }),
+        );
+        expect(failed.status).toBe("failed");
+        expect(failed.paragraphFailure).toBeUndefined();
+        expect(failed.error).toContain(String(status));
+      });
+      expect(await worker.send(nextBatch(id))).toMatchObject({
+        ok: false,
+        status: 409,
+      });
+      expect(calls.length).toBeLessThanOrEqual(3);
+    },
+  );
+
+  it("retains 61 good free translations and fills only 3 failed links after worker restart", async () => {
+    const linked = [2, 22, 51];
+    const blocks = Array.from({ length: 64 }, (_, n) => ({
+      id: "b" + n,
+      markdown:
+        "Paragraph " +
+        n +
+        " explains " +
+        (linked.includes(n)
+          ? "[code review](https://private.invalid/" + n + ")"
+          : "code review") +
+        " before every release.",
+    }));
+    let damaged = true;
+    const calls: number[] = [];
+    const provider: typeof fetch = async (url) => {
+      const text = new URL(String(url)).searchParams.get("q")!;
+      if (text.startsWith("React "))
+        return Response.json([[["稍后会渲染其他内容。"]]]);
+      const n = Number(/^Paragraph (\d+)/.exec(text)![1]);
+      calls.push(n);
+      const [open = "", close = ""] = text.match(/ZXQWW\w+QXZ/g) ?? [];
+      if (damaged && linked.includes(n))
+        return Response.json([
+          [
+            [
+              open
+                ? "丢失了链接。"
+                : "新增[违规链接](https://unsafe.invalid)。",
+            ],
+          ],
+        ]);
+      return Response.json([
+        [["本段解释发布前的" + open + "代码审查" + close + "。"]],
+      ]);
+    };
+    const translate: Translate = (input, context) =>
+      translateArticle(
+        input,
+        context as Parameters<typeof translateArticle>[1],
+        provider,
+      );
+    const worker = createWorker({ translate });
+    const { id } = success<Job>(
+      await worker.send({
+        ...startMessage,
+        input: { ...startMessage.input, blocks },
+      }),
+    );
+    const get = { type: "ww:job:get", id };
+    await vi.waitFor(
+      async () =>
+        expect(success<Job>(await worker.send(get))).toMatchObject({
+          status: "failed",
+          paragraphFailure: true,
+        }),
+      { timeout: 5000 },
+    );
+    const saved = success<Job>(await worker.send(get)).article!.version!;
+    expect(saved.paragraphs).toHaveLength(61);
+    expect(saved.paragraphs.at(-1)?.position).toBe(63);
+    expect(saved.occurrences.length).toBeGreaterThan(0);
+    expect(JSON.stringify(saved)).not.toContain("unsafe.invalid");
+    expect(calls).toHaveLength(67);
+    const restarted = createWorker({
+      store: structuredClone(worker.store),
+      translate,
+    });
+    const followup = await startAndComplete(restarted, nextBatch(id));
+    expect(followup.status).toBe("succeeded");
+    damaged = false;
+    calls.length = 0;
+    const retry = { type: "ww:job:retry", id };
+    expect(await restarted.send(retry, otherPage())).toMatchObject({
+      status: 403,
+    });
+    await Promise.all([restarted.send(retry), restarted.send(retry)]);
+    const ready = await completed(restarted, id);
+    expect(ready.paragraphFailure).toBeUndefined();
+    expect(calls).toEqual(linked);
+    const version = ready.article!.version!;
+    expect(version.paragraphs.map((p) => p.sourceId)).toEqual(
+      blocks.map((b) => b.id),
+    );
+    expect(
+      version.paragraphs.filter((p) => !linked.includes(p.position)),
+    ).toEqual(saved.paragraphs);
+    expect(
+      version.occurrences.filter(
+        (o) => !linked.includes(Number(o.sourceId.slice(1))),
+      ),
+    ).toEqual(saved.occurrences);
+  });
+
   it.each([
+    'google-free-v14-grammar:{"sourceLanguage":"en","targetLanguage":"zh-CN"}',
     "google-free-v5-inline-vocabulary-only",
     "google-free-v6-professional-terms",
     "google-free-v7-prose-escapes",
