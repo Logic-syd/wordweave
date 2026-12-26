@@ -43,6 +43,10 @@ echo '3d2cca7b4524b44b5a9c1321567c00f8ca252cb736f30fea8798096c467333a5  public/d
 3. **公开说明。** 将当前版本隐私说明和使用须知发布在公开 HTTPS 页面。未登录时验证两个页面和互相跳转的链接，在后台填写有效网址并核对数据披露。
 4. **更新原商品。** 在[开发者后台](https://chrome.google.com/webstore/devconsole)选择 [现有商品](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll)，只上传 `wordweave-chrome-2.0.0.zip`。按[商店提交指南](../extension/store/chrome/submission.md)复核版本、权限、文案和分发范围后提交。
 
+## 发布后收尾
+
+按[分支收尾清单](branch-workflow.md#收尾清单)核对所有工作区、未推送提交、已合入分支和仍在使用的下载地址。保留发布标签、包哈希、未测范围和关联的回归用例。新功能与修复继续使用独立分支。
+
 ## 历史记录
 
 [整合前后的分支关系与旧版本复盘](https://github.com/Logic-syd/wordweave/blob/6234f19/docs/extension-release.md)保留在对应提交中。新的缺陷和复测结果写到关联 Issue，发布说明只维护当前可执行步骤。
