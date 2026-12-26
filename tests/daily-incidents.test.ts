@@ -14,6 +14,7 @@ import { sha256 } from "../scripts/daily-journal";
 import { syntheticFixture, reject, pass } from "./fixtures/daily-recovery";
 import { replayDaily } from "../scripts/daily-replay";
 import { proposeDailyRepair } from "../scripts/daily-proposal";
+import { inspectSavedRepairs } from "../scripts/inspect-daily";
 import { sourceForReplay } from "../scripts/daily-checkpoints";
 import { generationSchema, type Generation } from "../src/lib/schemas";
 import {
@@ -283,6 +284,29 @@ it("Q12 a stalled v4 double reversal can only produce an offline proposal", () =
   const digest = () =>
     sha256(readFileSync(join(f.work, "journal.json"), "utf8"));
   const expected = digest();
+  const inspection = inspectSavedRepairs(f);
+  const [tech, general] = inspection.repairEvidence;
+  expect(tech).toMatchObject({
+    slot: "1",
+    level: "medium",
+    parent: a.fingerprint(),
+    card: {
+      status: "preview",
+      cardDelta: 1,
+      textPreserved: true,
+      paragraphs: ["p0023", "p0025"],
+    },
+  });
+  expect(general.density).toHaveLength(8);
+  for (const diff of general.density) {
+    expect(diff.beforeWords).toBeLessThan(diff.afterWords);
+    expect(diff.beforeFlag).toBeNull();
+    expect(diff.afterFlag).toBe("check-clause");
+    expect(diff.changed).toBe(true);
+  }
+  expect(JSON.stringify(inspection.repairEvidence)).not.toMatch(
+    /视口|Check the|合成|synthetic-|Teams check|viewport/,
+  );
   const proposal = proposeDailyRepair({
     ...f,
     slot: "1",
@@ -306,6 +330,7 @@ it("Q12 a stalled v4 double reversal can only produce an offline proposal", () =
     "medium.paragraphs.p0023.segments.0.termId",
   );
   expect(proposal.candidateFingerprint).not.toBe(a.fingerprint());
+  expect(tech.card?.candidateFingerprint).toBe(proposal.candidateFingerprint);
   expect(digest()).toBe(expected);
 }, 60000);
 

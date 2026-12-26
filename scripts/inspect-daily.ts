@@ -3,6 +3,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import {
+  learningParagraphWords,
   publicationDate,
   publicationLevels,
   validateDailyArticle,
@@ -27,6 +28,13 @@ import {
 } from "./daily-journal";
 import { planTargetedRepair, replayDaily } from "./daily-replay";
 import { savedReviews } from "./daily-resume";
+import { parseSource } from "../src/lib/markdown";
+import { dailyRepetitionChecks } from "./daily-overlap";
+import {
+  planCardSense,
+  localCardSensePatch,
+  applyCardSensePatch,
+} from "./daily-card-sense";
 
 type Options = { date: string; work: string; output: string };
 const slots = ["1", "2"] as const;
@@ -238,6 +246,90 @@ export function inspectDaily(options: Options) {
   return readVerifiedPlan(options).report;
 }
 
+// Only the read-only CLI probes stalled drafts. Do not copy proposals,
+// sentences or teaching fields into the inspection artifact or journal.
+export function inspectSavedRepairs(options: Options) {
+  const { date, output } = options;
+  const { report, journal } = readVerifiedPlan(options);
+  const repairEvidence = report.targets.map(({ slot, level, parent }) => {
+    const source = sourceForReplay(journal, output, date, slot);
+    const replay = replayDaily({ date, slot, journal, source });
+    const plan = planTargetedRepair(replay.report, level, "targeted-plan-v1");
+    const { sourceText } = source;
+    const draft = replay.versions[level].content;
+    const context = {
+      sourceText,
+      draft,
+      level,
+      parent,
+      issues: plan.issues.map((i) => i.issue),
+    };
+    const prior = replay.lastDensity[level];
+    const ids = new Set(plan.issues.flatMap((i) => i.paragraphIds));
+    const blocks = parseSource(sourceText);
+    const flags = (content: typeof draft) =>
+      new Map(
+        dailyRepetitionChecks(content, blocks).map((i) => [
+          i.paragraphId,
+          i.reason,
+        ]),
+      );
+    const density = [];
+    if (prior) {
+      const beforeFlags = flags(prior.before),
+        afterFlags = flags(prior.after);
+      for (const [index, row] of prior.before.paragraphs.entries()) {
+        if (!ids.has(row.id)) continue;
+        const after = prior.after.paragraphs[index];
+        if (after.id !== row.id)
+          throw new Error("Unmatched density comparison.");
+        density.push({
+          paragraphId: row.id,
+          changed:
+            JSON.stringify(row.segments) !== JSON.stringify(after.segments),
+          beforeWords: learningParagraphWords(row),
+          afterWords: learningParagraphWords(after),
+          beforeFlag: beforeFlags.get(row.id) ?? null,
+          afterFlag: afterFlags.get(row.id) ?? null,
+        });
+      }
+    }
+    const probe = () => {
+      try {
+        const card = planCardSense(context);
+        const patch = card && localCardSensePatch(context, card);
+        if (!card || !patch) return;
+        const updated = applyCardSensePatch(context, card, patch);
+        const prose = (c: typeof draft) =>
+          JSON.stringify(
+            c.paragraphs.map((p) => p.segments.map((s) => s.text)),
+          );
+        return {
+          status: "preview" as const,
+          candidateFingerprint: dailyVersionsFingerprint(sourceText, {
+            ...replay.versions,
+            [level]: { content: updated },
+          }),
+          cardDelta: updated.terms.length - draft.terms.length,
+          textPreserved: prose(updated) === prose(draft),
+          paragraphs: [
+            ...new Set(
+              card.targets.flatMap((t) =>
+                t.occurrences.map((o) => o.paragraphId),
+              ),
+            ),
+          ],
+        };
+      } catch {
+        // An optional preview cannot change the verified rejection.
+        return { status: "blocked" as const };
+      }
+    };
+    return { slot, level, parent, density, card: probe() };
+  });
+  return { ...report, repairEvidence };
+}
+
 export function migrateDailyCopy(
   options: Options,
   destination: string,
@@ -300,7 +392,7 @@ if (
           values["copy-to"],
           values["expect-sha256"] ?? "",
         )
-      : inspectDaily(options);
+      : inspectSavedRepairs(options);
     console.log(JSON.stringify(report, null, 2));
   } catch (error) {
     console.error(

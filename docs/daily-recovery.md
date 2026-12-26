@@ -20,6 +20,7 @@ npm run --silent daily:inspect -- \
 - `reviewFingerprint` 只对应当前三档。`lastReviewFingerprint` 可能指向改动前的旧稿。`reviews` 保留独立审校原结论。`unresolved` 只按审校中明确指出的档位、段落和实际匹配的词卡定位。空数组表示没有证据，不能据此自动改写。
 - `status=stalled` 表示原样返回、循环、同一问题再次出现或两轮修订用尽。`targets` 给出需要检查的档位和变更后必须作废的审校。它不会执行补丁。新稿须待独立复审。
 - `status=published` 只核对现存成品、来源、清单校验值与回执。它不提供重新发布路径，也不能证明原始人工修订过程。
+- 只读命令的 `repairEvidence` 按目标稿列出脱敏对照。`card.status=preview` 只表示离线预览可构造，核对候选指纹、正文是否保留、词卡数量变化和需复审的段落。`blocked` 表示无法安全预览。`density` 逐段对比上一次英文保留量修订前后的词数和重复提示。对照不输出译文，也不能代替独立审校。
 
 ## 预览定向修订
 
