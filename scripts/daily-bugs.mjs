@@ -5,6 +5,7 @@ const titles = {
   "term-id": "翻译分块因词条 ID 格式不合规而重复生成",
   "publication-partial": "检查时仅发布一篇（1/2）",
   "publication-missing": "定时发布延迟，检查时当天文章仍缺失",
+  "publication-blocked": "发布任务已触发，检查时仍无成品",
   integrity: "公开文章与清单校验失败",
   health: "无法完成公开文章检查",
   credentials: "每日阅读模型配置或访问检查失败",
@@ -18,6 +19,28 @@ const titles = {
   setup: "每日阅读运行环境准备失败",
   generation: "每日阅读生成失败",
 };
+// Status is diagnostic only. Never copy a log-supplied URL, issue number,
+// error message, free text or other instructions into the public tracker.
+const observations = {
+  active:
+    "有发布任务仍在处理，第二篇可能追加中。待任务结束再判断是否最终缺篇。",
+  failed: "发布任务已触发，最近一次运行失败。请核对对应的生成或交付工单。",
+  untriggered: "检查时尚未发现目标日期的发布运行。",
+  stale: "发布运行已创建，等待时间超过正常范围。",
+  cancelled: "发布任务已触发，之后取消或跳过。",
+  completed: "发布运行显示完成，公开成品尚未齐全。",
+  unknown: "无法核实触发记录，请核对发布运行。",
+};
+function publisherStatus(logs) {
+  const matches = [
+    ...logs.matchAll(/(?:^|\s)\[daily-health\] publisher=([a-z]+)\r?$/gm),
+  ];
+  if (!matches.length) return;
+  const status = matches[0][1];
+  return matches.length === 1 && Object.hasOwn(observations, status)
+    ? status
+    : "unknown";
+}
 export function classify(run, job, logs) {
   if (
     run.path.endsWith("weekly-reading.yml") ||
@@ -28,9 +51,16 @@ export function classify(run, job, logs) {
   if (run.path.endsWith("daily-reading-health.yml")) {
     if (logs.includes("Partial publication (1/2)"))
       return "publication-partial";
-    if (logs.includes("has not been published")) return "publication-missing";
+    if (logs.includes("has not been published")) {
+      const status = publisherStatus(logs);
+      if (status === "failed" || status === "cancelled")
+        return "publication-blocked";
+      if (status === "completed") return "delivery";
+      if (status === "unknown" || status === "active") return "health";
+      return "publication-missing";
+    }
     if (
-      /checksum|does not match the manifest|incomplete or has a different date/i.test(
+      /checksum|does not match the manifest|incomplete or has a different date|Invalid (?:duplicate )?daily index/i.test(
         logs,
       )
     )
@@ -38,6 +68,10 @@ export function classify(run, job, logs) {
     return "health";
   }
   const step = job?.steps?.find((s) => s.conclusion === "failure")?.name ?? "";
+  if (step === "Report the actual publication date and usage")
+    return logs.includes("Partial publication (1/2)")
+      ? "publication-partial"
+      : "delivery";
   if (/Check private configuration|Check OpenAI access/.test(step))
     return "credentials";
   if (/Publish any approved|Open the public content/.test(step))
@@ -52,7 +86,12 @@ export function classify(run, job, logs) {
   if (/budget exhausted/i.test(logs)) return "budget";
   if (/English words must be within|retention must increase/i.test(logs))
     return "retention";
-  if (/editorial repair limit/i.test(logs)) return "review";
+  if (
+    /editorial repair limit|stalled reason=(?:validation-limit|ambiguous-card|source-copy)/i.test(
+      logs,
+    )
+  )
+    return "review";
   if (/word-card (sentence|quotation)|词卡原句与/.test(logs)) return "citation";
   if (/JSON Schema 校验|invalid_format|invalid_type/.test(logs))
     return "schema";
@@ -103,7 +142,12 @@ export async function reportFailure(client, repo, id, attempt) {
   const key = classify(run, job, logs);
   const marker = `<!-- daily-bug:${key} -->`;
   const link = `https://github.com/${repo.owner}/${repo.repo}/actions/runs/${id}/attempts/${run.run_attempt}`;
-  const record = `[失败记录 ${id} · 第 ${run.run_attempt} 次](${link})`;
+  const status = run.path.endsWith("daily-reading-health.yml")
+    ? publisherStatus(logs)
+    : undefined;
+  const record =
+    `[失败记录 ${id} · 第 ${run.run_attempt} 次](${link})` +
+    (status ? "\n\n" + observations[status] : "");
   const all = await client.paginate(issues.listForRepo, {
     ...repo,
     labels: "bug",

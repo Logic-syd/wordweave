@@ -105,19 +105,28 @@ export const DAILY_FEED =
   "https://raw.githubusercontent.com/Logic-syd/wordweave/daily-content";
 export const MAX_EDITION_BYTES = 3 * 1024 * 1024;
 
-export function learningEnglishWords(content: Generation, sourceText: string) {
-  const blocks = parseSource(sourceText);
+/** Caller selects prose blocks. Count segment boundaries exactly as in the
+ * published version, even when a term is adjacent to another English word. */
+export function learningParagraphWords(row: Generation["paragraphs"][number]) {
   return (
-    content.paragraphs
-      .filter((p) =>
-        ["paragraph", "list", "blockquote"].includes(
-          blocks.find((b) => b.id === p.id)?.kind ?? "",
-        ),
-      )
-      .flatMap((p) => p.segments)
+    row.segments
       .map((s) => s.text)
       .join(" ")
       .match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g)?.length ?? 0
+  );
+}
+
+export function learningEnglishWords(content: Generation, sourceText: string) {
+  const prose = new Set(
+    parseSource(sourceText)
+      .filter((block) =>
+        ["paragraph", "list", "blockquote"].includes(block.kind),
+      )
+      .map((block) => block.id),
+  );
+  return content.paragraphs.reduce(
+    (total, p) => total + (prose.has(p.id) ? learningParagraphWords(p) : 0),
+    0,
   );
 }
 

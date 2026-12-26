@@ -28,25 +28,28 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write(f'value={value}\n')
           PY
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: daily-content
+          path: .local/daily-feed
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --ignore-scripts
       - uses: actions/cache/restore@v4
         with:
           path: .local/daily-publisher-openai/${{ steps.day.outputs.value }}/journal.json
           key: inspect-daily-${{ github.run_id }}
           restore-keys: daily-editor-openai-v1-${{ steps.day.outputs.value }}-
-      - name: Export generated drafts and review results only
+          fail-on-cache-miss: true
+      - name: Verify saved drafts and export the recovery plan only
         env:
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
-        run: |
-          python3 - <<'PY'
-          import json, os, pathlib, re
-          day = os.environ['PUBLICATION_DATE']
-          journal = json.loads(pathlib.Path(f'.local/daily-publisher-openai/{day}/journal.json').read_text())
-          selected = {key: value for key, value in journal['checkpoints'].items()
-                      if re.fullmatch(r'\d+\.(?:source|(?:low|medium|high)(?:\.(?:polish-v1|revision-v[234]-[a-f0-9]+))?|review-v[45]-[a-f0-9]+)', key)}
-          report = {'date': day, 'attempts': journal['attempts'], 'inputCharacters': journal['inputCharacters'], 'drafts': selected}
-          pathlib.Path('daily-reading-inspection.json').write_text(json.dumps(report, ensure_ascii=False))
-          print(f"Exported {len(selected)} generated checkpoints; no credentials, request headers, or model calls.")
-          PY
+        run: node --import tsx scripts/inspect-daily.ts --date "$PUBLICATION_DATE" > daily-reading-inspection.json
       - uses: actions/upload-artifact@v4
         with:
           name: daily-reading-inspection-${{ steps.day.outputs.value }}

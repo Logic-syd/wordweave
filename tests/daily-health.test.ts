@@ -247,7 +247,7 @@ it("uses the Berlin day across midnight and rejects impossible requested dates",
 });
 
 it("reports a checksum-valid single article as partial until the second arrives", async () => {
-  const fetcher = feed([second]);
+  const fetcher = activeFeed([second], []);
   expect(
     await checkDailyPublication({ date, token: "fixture-key", fetcher, now }),
   ).toMatchObject({
@@ -257,5 +257,186 @@ it("reports a checksum-valid single article as partial until the second arrives"
     date,
     reason: expect.stringContaining("1/2"),
   });
-  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
+function publisher(status: string, conclusion: string | null, changes = {}) {
+  return {
+    id: 51880159058,
+    display_title: "Publish daily reading · nightly (Europe/Berlin)",
+    head_branch: "main",
+    event: "schedule",
+    status,
+    conclusion,
+    created_at: "2026-12-03T12:53:00Z",
+    run_started_at: "2026-12-03T12:53:00Z",
+    ...changes,
+  };
+}
+function activeFeed(
+  articles: unknown[],
+  workflow_runs: unknown[],
+  total_count = workflow_runs.length,
+) {
+  const files = feed(articles);
+  return vi.fn<typeof fetch>(async (url) => {
+    if (String(url).includes("actions/workflows/"))
+      return Response.json({ total_count, workflow_runs });
+    if (articles.length === 0)
+      return file(JSON.stringify({ schemaVersion: 1, editions: [] }));
+    return files(url);
+  });
+}
+it.each([
+  ["failed", [publisher("completed", "failure")]],
+  ["untriggered", []],
+  [
+    "untriggered",
+    [
+      publisher("completed", "failure", {
+        display_title: "Check OpenAI access · " + date,
+      }),
+    ],
+  ],
+  [
+    "untriggered",
+    [publisher("in_progress", null, { head_branch: "unrelated" })],
+  ],
+  ["completed", [publisher("completed", "success")]],
+  [
+    "stale",
+    [
+      publisher("in_progress", null, {
+        run_started_at: "2026-12-03T12:01:00Z",
+      }),
+    ],
+  ],
+] as const)(
+  "#2 distinguishes %s from a missing edition",
+  async (status, runs) => {
+    const fetcher = activeFeed([], Array.from(runs));
+    const result = await checkDailyPublication({
+      date,
+      token: "",
+      now,
+      fetcher,
+    });
+    expect(result).toMatchObject({ published: false, publisherStatus: status });
+    expect("pending" in result && result.pending === true).toBe(false);
+    if (status === "failed")
+      expect(result).toHaveProperty(
+        "runUrl",
+        expect.stringContaining("/51880159058"),
+      );
+  },
+);
+it("#2 never concludes no trigger from a truncated history", async () => {
+  const fetcher = activeFeed([], [], 50);
+  const result = await checkDailyPublication({ date, token: "", now, fetcher });
+  expect(result).toMatchObject({
+    published: false,
+    publisherStatus: "unknown",
+  });
+});
+it("#11/#14 a partial publication stays partial during a real append and after a terminal failure", async () => {
+  for (const [status, conclusion] of [
+    ["in_progress", null],
+    ["completed", "failure"],
+  ] as const) {
+    const result = await checkDailyPublication({
+      date,
+      token: "",
+      now,
+      fetcher: activeFeed([first], [publisher(status, conclusion)]),
+    });
+    expect(result).toMatchObject({
+      partial: true,
+      published: false,
+      articles: 1,
+      publisherStatus: status === "completed" ? "failed" : "active",
+    });
+    expect("pending" in result && result.pending === true).toBe(
+      status === "in_progress",
+    );
+    expect(result).toMatchObject({ reason: expect.stringContaining("1/2") });
+  }
+});
+it("#11 refuses duplicate index rows even when the first row matches the file", async () => {
+  const fetcher = feed([first, second]);
+  const index = await (await fetcher("index.json")).json();
+  const parsed = JSON.parse(
+    Buffer.from(index.content, "base64").toString("utf8"),
+  );
+  parsed.editions.push(parsed.editions[0]);
+  fetcher.mockResolvedValueOnce(file(JSON.stringify(parsed)));
+  await expect(
+    checkDailyPublication({ date, token: "", now, fetcher }),
+  ).rejects.toThrow(/duplicate|ambiguous/i);
+});
+it("#14 rechecks the manifest once when a verified append raced the first read", async () => {
+  const initial = feed([first]),
+    next = feed([first, second]);
+  next.mockResolvedValueOnce(await initial("index.json"));
+  expect(
+    await checkDailyPublication({ date, token: "", now, fetcher: next }),
+  ).toMatchObject({ published: true, articles: 2 });
+});
+
+it("#2 checks a limited Berlin window and never claims a missed trigger on an unavailable or malformed history", async () => {
+  const fetcher = activeFeed([], []);
+  expect(
+    await checkDailyPublication({ date, token: "", now, fetcher }),
+  ).toMatchObject({ publisherStatus: "untriggered" });
+  const query = new URL(String(fetcher.mock.calls.at(-1)![0])).searchParams;
+  expect(query.get("branch")).toBe("main");
+  expect(query.get("created")).toBe(">=2026-12-01");
+  for (const bad of [
+    Response.json({}, { status: 503 }),
+    Response.json({
+      total_count: 1,
+      workflow_runs: [{ ...publisher("completed", "failure"), id: null }],
+    }),
+  ]) {
+    const broken = activeFeed([], []);
+    broken
+      .mockResolvedValueOnce(
+        file(JSON.stringify({ schemaVersion: 1, editions: [] })),
+      )
+      .mockResolvedValueOnce(bad);
+    expect(
+      await checkDailyPublication({ date, token: "", now, fetcher: broken }),
+    ).toMatchObject({ publisherStatus: "unknown" });
+  }
+});
+it("#11 rejects blank reviews, empty paragraph objects and missing article sources even with matching checksums", async () => {
+  for (const delta of [
+    { sourceText: " " },
+    {
+      review: {
+        ...first.review,
+        result: { ...first.review.result, naturalness: null },
+      },
+    },
+    {
+      review: {
+        ...first.review,
+        processing: { ...first.review.processing, completionIds: [" "] },
+      },
+    },
+    {
+      versions: {
+        ...first.versions,
+        medium: { ...first.versions.medium, content: { paragraphs: [{}] } },
+      },
+    },
+  ]) {
+    await expect(
+      checkDailyPublication({
+        date,
+        token: "",
+        now,
+        fetcher: feed([{ ...first, ...delta }, second]),
+      }),
+    ).rejects.toThrow("incomplete");
+  }
 });

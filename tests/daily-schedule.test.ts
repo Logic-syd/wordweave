@@ -92,3 +92,21 @@ it("completion checks retain the publisher's date after midnight and distinguish
   ).toBe("2026-12-01");
   expect(berlinPublicationDate(now)).toBe("2026-12-05");
 });
+
+it.each([
+  ["nightly (Europe/Berlin) 23:00", "2026-12-25T22:00:05Z"],
+  ["nightly (Europe/Berlin) 23:30", "2026-12-26T02:32:21Z"],
+  ["today (Europe/Berlin) 05:17", "2026-12-26T10:57:32Z"],
+  ["today (Europe/Berlin) 05:17", "2026-12-26T22:01:00Z"],
+])(
+  "#2 attributes the labelled %s run by creation time even when delayed",
+  (label, createdAt) => {
+    expect(
+      publicationDateForRun({
+        runTitle: "Publish daily reading · " + label,
+        createdAt,
+        now: new Date("2026-12-27T09:30:00Z"),
+      }),
+    ).toBe("2026-12-26");
+  },
+);

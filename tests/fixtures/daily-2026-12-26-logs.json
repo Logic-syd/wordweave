@@ -1,0 +1,109 @@
+{
+  "date": "2026-12-26",
+  "sourceCommit": "1387dde71ae5de71c983b82bb7665607cc87fe39",
+  "runs": [51880159058, 51884473712, 51937823188],
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "evidence": "Published source excerpts and logged rejections only. There is no original translation or journal here.",
+  "tech": {
+    "section": "tech",
+    "date": "2026-12-26",
+    "originalWords": 1192,
+    "sourceFingerprint": "43950cfa00b559740b260f2dd15a33ba62006b7e6b9b97155baa996e1fa40f1b",
+    "anchors": [
+      {
+        "id": "p0023",
+        "kind": "paragraph",
+        "sha256": "08d32c76221c38167448181012f72a33417b94b37092a6359f084d750d05fab8",
+        "source": "Users can use your PWA on any screen size, and all of its content is available at any viewport size."
+      }
+    ],
+    "credit": {
+      "url": "https://web.dev/articles/pwa-checklist",
+      "title": "What makes a good Progressive Web App?",
+      "author": "Pete LePage, Sam Richard · Google (web.dev)",
+      "license": "CC BY 4.0"
+    },
+    "review": {
+      "approved": false,
+      "fidelity": 4,
+      "naturalness": 4,
+      "learningValue": 3,
+      "issues": [
+        "medium 档 p0023：词卡“viewport size”的释义写成了“视口”，并解释为网页内容可见的区域；该表达指的是“视口尺寸”，而非视口本身。"
+      ]
+    },
+    "candidateFingerprint": "0d36034205784eae487b"
+  },
+  "general": {
+    "section": "general",
+    "date": "2026-12-26",
+    "originalWords": 1554,
+    "sourceFingerprint": "e3ba0a67ed82cd558de9721a5b5a558865405323a4e6704e5d670307fcde7373",
+    "anchors": [
+      {
+        "id": "p0008",
+        "kind": "paragraph",
+        "sha256": "852095e09254f6b3a18a2d46b44bc19154148b93835644e8a5d4e670d630aa6c",
+        "source": "What’s immediately obvious is how much of this growth has come from Sub-Saharan Africa; it’s home to more than half of the world’s accounts. In 2023, there were over 330 million active mobile money accounts in the region; more than one mobile money account for every four people."
+      },
+      {
+        "id": "p0016",
+        "kind": "paragraph",
+        "sha256": "83c0c9ebff16d65380d9f8136e1c13f692b3a29307ff6f36847a166a42057ccc",
+        "source": "In 2014, one-third of adults in Sub-Saharan Africa had a bank account. By 2021, this had increased to more than half. That means that almost all of the growth in this share has come from those getting a mobile money account (either on its own or alongside one from a financial institution)."
+      },
+      {
+        "id": "p0021",
+        "kind": "paragraph",
+        "sha256": "aa50447a2e36abc5f6bbb0e6d5f586c4e13e54f2a5e318d84c1ab39218a4a05a",
+        "source": "Why does this rapid development matter? Most of us probably think of our bank accounts as boring services — possibly even a chore to manage — but the ability to easily deposit and transfer money via a mobile phone unlocks life-changing opportunities for many."
+      },
+      {
+        "id": "p0024",
+        "kind": "paragraph",
+        "sha256": "5123989658bbed8d58dd260ee33c610921f2950baf0b609ab043b72f07bcb9d7",
+        "source": "When sending and receiving money becomes easier, people can make different decisions about where and how they earn a living. If you exclusively handle money in the form of cash, you need to be close to your family if you want to give them money often and easily. You can’t move to a town or city far from your home village."
+      },
+      {
+        "id": "p0026",
+        "kind": "paragraph",
+        "sha256": "fa35810345c3bc41c05909bf1c4a7db2132db6ae68c0b1548095581a9fcb352d",
+        "source": "In rural Mozambique, researchers ran an experiment to understand the impact of mobile money on employment. With access to mobile money services, more people started moving from rural villages to cities, with a higher probability of finding a job with higher wages than farming. These results have been replicated in other studies."
+      },
+      {
+        "id": "p0031",
+        "kind": "paragraph",
+        "sha256": "8de587b5d9b595122003860ad0a2098eea3d13ec05590b423e76121ffbcb29a5",
+        "source": "I’ve discussed how mobile money helps people study or work elsewhere while continuing to support their families through regular transfers. But there's another, perhaps less visible way mobile money protects people in developing countries: as a shield against unexpected income shocks."
+      },
+      {
+        "id": "p0032",
+        "kind": "paragraph",
+        "sha256": "464d6c4d426fefc318bde08678aa425463c29c1e7cd0516e5847971cf4accbf6",
+        "source": "Life throws curveballs. Your business crumbles overnight. The job you counted on vanishes. The crops you carefully nurtured yield half what you expected. These unexpected income shocks are severe disruptions for those living in poverty; small financial shifts can determine whether schooling or healthcare is affordable."
+      },
+      {
+        "id": "p0033",
+        "kind": "paragraph",
+        "sha256": "5c9a7440a7e35a50c02d44a95da3eec42635b085e0fd3f3d3433d51773381974",
+        "source": "When limited to cash, only those physically close can help during unexpected crises. They must physically hand you money when you need it most. Mobile money changes this dynamic: with a simple message, you can reach family or friends miles away, borrowing just enough to maintain stability when times are tough."
+      }
+    ],
+    "credit": {
+      "url": "https://ourworldindata.org/mobile-money-why-it-matters",
+      "title": "There are now more than half a billion mobile money accounts in the world, mostly in Africa — here's why this matters",
+      "author": "Simon van Teutem",
+      "license": "CC BY 4.0"
+    },
+    "review": {
+      "approved": false,
+      "fidelity": 4,
+      "naturalness": 2,
+      "learningValue": 3,
+      "issues": [
+        "high 档 p0008、p0016、p0021、p0024、p0026、p0031、p0032、p0033：多处先完整陈述中文，再重复对应英文分句，连续堆砌双语复述，明显妨碍阅读。"
+      ]
+    },
+    "candidateFingerprint": "d9beaab0cc3e5374fa49"
+  }
+}

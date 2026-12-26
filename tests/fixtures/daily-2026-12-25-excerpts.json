@@ -1,0 +1,251 @@
+{
+  "edition": "2026-12-25",
+  "sha256": "8de9048f8770780c56f9a62e26f428ec39c0f07e452a5dc6ca7b8a78ee09751a",
+  "origin": "https://github.com/Logic-syd/wordweave/blob/1387dde71ae5de71c983b82bb7665607cc87fe39/editions/2026-12-25.json",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "changes": "Selected public learning-text excerpts. Retained the affected list items, original paragraph IDs and inline card boundaries. Removed receipts and reviews. The beforeText field is the earlier local version of the same CC BY passage before the density edit.",
+  "tech": {
+    "credit": {
+      "url": "https://web.dev/articles/user-centric-performance-metrics",
+      "title": "User-centric performance metrics",
+      "author": "Philip Walton · Google (web.dev)",
+      "license": "CC BY 4.0"
+    },
+    "rows": [
+      {
+        "id": "p0003",
+        "original": "- Two sites may finish loading in the exact same amount of time, yet one may seem to load faster (if it loads content progressively rather than waiting until the end to display anything).",
+        "segments": [
+          {
+            "type": "text",
+            "text": "- "
+          },
+          {
+            "type": "text",
+            "text": "两个网站的加载总耗时可能完全相同，但其中一个看起来更快。比如，前者采用渐进式加载（it "
+          },
+          {
+            "type": "term",
+            "text": "loads content progressively",
+            "termId": "c0_t2",
+            "meaning": "逐步加载内容",
+            "sentence": "Two sites may finish loading in the exact same amount of time, yet one may seem to load faster (if it loads content progressively rather than waiting until the end to display anything)."
+          },
+          {
+            "type": "text",
+            "text": "），后者则等到最后才显示内容。"
+          }
+        ]
+      },
+      {
+        "id": "p0025",
+        "original": "- Total Blocking Time (TBT): measures the total amount of time between FCP and TTI where the main thread was blocked for long enough to prevent input responsiveness. (lab)\n- Cumulative Layout Shift (CLS): measures the cumulative score of all unexpected layout shifts that occur between when the page starts loading and when its lifecycle state changes to hidden. (lab, field)",
+        "segments": [
+          {
+            "type": "text",
+            "text": "- "
+          },
+          {
+            "type": "term",
+            "text": "Total Blocking Time (TBT)",
+            "termId": "c1_t11",
+            "meaning": "总阻塞时间（TBT）",
+            "sentence": "Total Blocking Time (TBT): measures the total amount of time between FCP and TTI where the main thread was blocked for long enough to prevent input responsiveness. (lab)"
+          },
+          {
+            "type": "text",
+            "text": "：衡量从 FCP 到 TTI 期间，主线程因长任务而无法及时响应输入的阻塞时间。（实验室。译注：每项长任务只计超过 50 毫秒的部分，再将这些时间相加。）"
+          },
+          {
+            "type": "text",
+            "text": "\n- "
+          },
+          {
+            "type": "term",
+            "text": "Cumulative Layout Shift (CLS)",
+            "termId": "c1_t12",
+            "meaning": "累积布局偏移（CLS）",
+            "sentence": "Cumulative Layout Shift (CLS): measures the cumulative score of all unexpected layout shifts that occur between when the page starts loading and when its lifecycle state changes to hidden. (lab, field)"
+          },
+          {
+            "type": "text",
+            "text": "：原文将其描述为页面从开始加载到转为隐藏期间，所有意外布局偏移的累计分数。（实验室、真实用户环境。译注：按现行定义，CLS 取各会话窗口中最高的累计偏移分数。）"
+          }
+        ]
+      },
+      {
+        "id": "p0028",
+        "segments": [
+          {
+            "type": "text",
+            "text": "前面介绍的"
+          },
+          {
+            "type": "term",
+            "text": "performance metrics",
+            "termId": "c1_t7",
+            "meaning": "性能指标",
+            "sentence": "The performance metrics covered earlier are good for getting a general understanding of the performance characteristics of most sites on the web."
+          },
+          {
+            "type": "text",
+            "text": "有助于大致了解网络上大多数网站的性能特征。它们也为各网站提供一套通用指标，便于将自身表现与竞争对手进行比较。"
+          }
+        ],
+        "original": "The performance metrics covered earlier are good for getting a general understanding of the performance characteristics of most sites on the web. They're also good for having a common set of metrics for sites to compare their performance against their competitors."
+      }
+    ],
+    "terms": [
+      {
+        "id": "c0_t2",
+        "lemma": "load content progressively",
+        "partOfSpeech": "phrase",
+        "meaning": "逐步加载内容",
+        "grammar": {
+          "article": "",
+          "plural": "",
+          "infinitive": "",
+          "currentForm": "",
+          "note": ""
+        },
+        "explanation": "指内容分阶段呈现，而不是等到全部加载完成后才显示。",
+        "example": "The page loads content progressively so users can start reading sooner.",
+        "exampleTranslation": "页面逐步加载内容，让用户能更早开始阅读。",
+        "category": "technical"
+      },
+      {
+        "id": "c1_t11",
+        "lemma": "Total Blocking Time (TBT)",
+        "partOfSpeech": "noun",
+        "meaning": "总阻塞时间（TBT）",
+        "grammar": {
+          "article": "",
+          "plural": "",
+          "infinitive": "",
+          "currentForm": "",
+          "note": ""
+        },
+        "explanation": "衡量主线程阻塞并妨碍输入响应的总时长。",
+        "example": "Total Blocking Time (TBT) increases when long tasks block the main thread.",
+        "exampleTranslation": "长任务阻塞主线程时，总阻塞时间（TBT）会增加。",
+        "category": "technical"
+      },
+      {
+        "id": "c1_t12",
+        "lemma": "Cumulative Layout Shift (CLS)",
+        "partOfSpeech": "noun",
+        "meaning": "累积布局偏移（CLS）",
+        "grammar": {
+          "article": "",
+          "plural": "",
+          "infinitive": "",
+          "currentForm": "",
+          "note": ""
+        },
+        "explanation": "汇总页面加载期间发生的意外布局偏移。",
+        "example": "Cumulative Layout Shift (CLS) captures unexpected page movement.",
+        "exampleTranslation": "累积布局偏移（CLS）记录页面的意外移动。",
+        "category": "technical"
+      },
+      {
+        "id": "c1_t7",
+        "lemma": "performance metrics",
+        "partOfSpeech": "noun",
+        "meaning": "性能指标",
+        "grammar": {
+          "article": "",
+          "plural": "",
+          "infinitive": "",
+          "currentForm": "",
+          "note": ""
+        },
+        "explanation": "用于衡量系统或页面性能的指标。",
+        "example": "Performance metrics help teams identify bottlenecks.",
+        "exampleTranslation": "性能指标帮助团队找出瓶颈。",
+        "category": "technical"
+      }
+    ],
+    "qualifier": {
+      "original": "- A site might be fast for one user (on a fast network with a powerful device) but slow for another user (on a slow network with a low-end device).",
+      "text": "- 同一个网站，对网络和设备条件不同的人来说，可能 fast for one user (on a fast network with a powerful device) but slow for another user (on a slow network with a low-end device)。"
+    },
+    "tbtFeedback": {
+      "origin": "Dec 26 independent review of the edited Dec 25 sample, not the failed Dec 26 edition. Retained the three location-specific issues only.",
+      "issues": [
+        "[card-sense] low p0025 c1_t11 Total Blocking Time (TBT)：词卡解释未限定 FCP 到 TTI 的时间范围，也未说明仅累计每项长任务超过 50 毫秒的部分，容易误认为统计所有阻塞时间，与正文译注不一致。",
+        "[card-sense] medium p0025 c1_t11 Total Blocking Time (TBT)：词卡解释未限定 FCP 到 TTI 的时间范围，也未说明仅累计每项长任务超过 50 毫秒的部分，容易误认为统计所有阻塞时间，与正文译注不一致。",
+        "[card-sense] high p0025 c1_t11 Total Blocking Time (TBT)：词卡解释未限定 FCP 到 TTI 的时间范围，也未说明仅累计每项长任务超过 50 毫秒的部分，容易误认为统计所有阻塞时间，与正文译注不一致。"
+      ]
+    }
+  },
+  "general": {
+    "credit": {
+      "url": "https://ourworldindata.org/great-global-redistributor-money-sent-brought-back-migrants-remittances",
+      "title": "The great global redistributor we never hear about: money sent or brought back by migrants",
+      "author": "Simon van Teutem, Tuna Acisu",
+      "license": "CC BY 4.0"
+    },
+    "rows": [
+      {
+        "id": "p0016",
+        "segments": [
+          {
+            "type": "text",
+            "text": "这也意味着，流入最贫困国家的钱很少（very little money reaches the poorest countries），而那里的人最需要这笔钱。低收入国家人口占全球人口的9%，收到的移民汇款却仅占总额的1.7%。"
+          }
+        ],
+        "original": "This also means that very little money reaches the poorest countries, where people need it the most. Low-income countries receive just 1.7% of all money sent or brought back by migrants, despite being home to 9% of the global population.",
+        "level": "medium",
+        "beforeText": "这也意味着，流入最贫困国家的钱很少，而那里的人最需要这笔钱。低收入国家人口占全球人口的9%，收到的移民汇款却仅占总额的1.7%。"
+      },
+      {
+        "id": "p0024",
+        "segments": [
+          {
+            "type": "text",
+            "text": "在低收入和中低收入国家，移民寄回或带回的额外100美元，可能决定孩子是挨饿还是能吃饱（the difference between a child going hungry and a child getting enough to eat）。研究显示，移民汇款能减少儿童营养不良，帮助孩子长得更健康、更强壮。"
+          }
+        ],
+        "original": "In low-income and lower-middle-income countries, an extra $100 from money sent or brought back by migrants can be the difference between a child going hungry and a child getting enough to eat. Research shows that money sent back by migrants reduces child malnutrition, helping children grow healthier and stronger.",
+        "level": "medium",
+        "beforeText": "在低收入和中低收入国家，移民寄回或带回的额外100美元，可能决定孩子是挨饿还是能吃饱。研究显示，移民汇款能减少儿童营养不良，帮助孩子长得更健康、更强壮。"
+      },
+      {
+        "id": "p0010",
+        "segments": [
+          {
+            "type": "text",
+            "text": "然而，2021年，移民寄回或带回的钱是外国援助总额的三倍多。我们不常听到这些资金流动，但它们的规模要大得多。"
+          }
+        ],
+        "original": "However, the amount of money sent or brought back by migrants was more than three times larger than foreign aid in 2021. We don’t often hear about these flows, but their scale is far bigger.",
+        "level": "high"
+      },
+      {
+        "id": "p0016",
+        "segments": [
+          {
+            "type": "text",
+            "text": "这也意味着，最贫困国家得到的资金很少，那里的人最需要这笔钱（where people need it the most）。低收入国家的人口占全球人口的9%，但收到的移民寄回或带回资金仅占总额的1.7%（just 1.7% of all money sent or brought back by migrants）。"
+          }
+        ],
+        "original": "This also means that very little money reaches the poorest countries, where people need it the most. Low-income countries receive just 1.7% of all money sent or brought back by migrants, despite being home to 9% of the global population.",
+        "level": "high",
+        "beforeText": "这也意味着，最贫困国家得到的资金很少，尽管那里的人最需要这笔钱。低收入国家的人口占全球人口的9%，收到的移民汇款却仅占所有移民寄回或带回资金的1.7%。"
+      },
+      {
+        "id": "p0030",
+        "segments": [
+          {
+            "type": "text",
+            "text": "如果政府希望让移民更容易帮助家人，降低这些交易成本就至关重要（lowering these transaction costs is key）。手续费走势正在朝正确方向发展（moving in the right direction）。汇款中位手续费已从2011年的8%降至2020年的6%（has dropped from 8% in 2011 to 6% in 2020）。"
+          }
+        ],
+        "original": "If governments want to make it easier for migrants to help their families, lowering these transaction costs is key. Fees are moving in the right direction. The median fee for sending money has dropped from 8% in 2011 to 6% in 2020.",
+        "level": "high",
+        "beforeText": "如果政府希望让移民更容易帮助家人，降低这些交易成本就至关重要。手续费走势正在改善：汇款中位手续费已从2011年的8%降至2020年的6%。"
+      }
+    ],
+    "lowComparison": "然而，2021年移民寄回或带回的钱超过外国援助总额的三倍。我们不常听到这类资金流动，但其规模大得多。"
+  }
+}

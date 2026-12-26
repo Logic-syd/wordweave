@@ -531,3 +531,87 @@ it("accounts for cached input and truncated completions once across resumes", as
     inputsWithoutCacheDetails: 15,
   });
 });
+
+describe("R15 persistent daily limits across restarts", () => {
+  function remaining(attempts: number, inputCharacters = 562744) {
+    const file = join(directory, "journal.json");
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        attempts,
+        inputCharacters,
+        calls: [],
+        checkpoints: {},
+      }),
+    );
+    return () => JSON.parse(readFileSync(file, "utf8"));
+  }
+
+  it("charges request 50 before sending and blocks request 51 before fetch on both paths", async () => {
+    const read = remaining(49);
+    const mock = vi.fn(async () => {
+      expect(read().attempts).toBe(50);
+      expect(read().inputCharacters).toBeGreaterThan(562744);
+      return success();
+    });
+    vi.stubGlobal("fetch", mock);
+    const model = new DailyModel(directory);
+    await model.request("1.medium", schema, "JSON", {});
+    const sealed = read();
+    for (const instance of [model, new DailyModel(directory)]) {
+      await expect(
+        instance.review("1.review", schema, "JSON", {}),
+      ).rejects.toThrow(/budget/);
+      expect(read()).toEqual(sealed);
+    }
+    expect(mock).toHaveBeenCalledTimes(1);
+    expect(sealed.calls).toHaveLength(1);
+    expect(model.runUsage()).toMatchObject({
+      addedAttempts: 1,
+      cumulativeAttempts: 50,
+    });
+  });
+
+  it.each(["TimeoutError", "AbortError", "TypeError"])(
+    "retains a charged %s with no invented completion",
+    async (name) => {
+      const read = remaining(49);
+      const mock = vi.fn(async () => {
+        throw Object.assign(new Error("synthetic transport"), { name });
+      });
+      vi.stubGlobal("fetch", mock);
+      await expect(
+        new DailyModel(directory).request("1.medium", schema, "JSON", {}),
+      ).rejects.toThrow();
+      expect(read()).toMatchObject({ attempts: 50, calls: [] });
+      const resumed = new DailyModel(directory);
+      expect(resumed.statistics()).toMatchObject({
+        requests: 50,
+        requestsWithoutUsage: 50,
+      });
+      await expect(
+        resumed.request("1.medium", schema, "JSON", {}),
+      ).rejects.toThrow(/budget/);
+      expect(mock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    [49, 1199999, "short"],
+    [31, 562744, "x".repeat(160001)],
+  ] as const)(
+    "rejects over-limit inputs before transport or accounting (prior attempts %i)",
+    async (attempts, chars, text) => {
+      const read = remaining(attempts, chars);
+      const before = read();
+      const mock = vi.fn();
+      vi.stubGlobal("fetch", mock);
+      await expect(
+        new DailyModel(directory).request("1.medium", schema, "JSON", { text }),
+      ).rejects.toThrow(/budget/);
+      expect(read()).toEqual(before);
+      expect(mock).not.toHaveBeenCalled();
+    },
+  );
+});

@@ -19,7 +19,10 @@ export function dailyEditorialPolicyFingerprint(date: string, slot: number) {
 
 export function dailyVersionsFingerprint(
   sourceText: string,
-  versions: DailyArticle["versions"],
+  versions: Record<
+    (typeof publicationLevels)[number],
+    Pick<DailyArticle["versions"]["medium"], "content">
+  >,
 ) {
   return createHash("sha256")
     .update(

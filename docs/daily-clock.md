@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-代码和测试已准备；**只有给 Netlify 的生产 Functions 配置 `DAILY_CLOCK_GITHUB_TOKEN` 并部署后，外部触发才会生效**。没有这个变量时函数返回 `unconfigured`，不发请求。当前开发云环境里能访问 GitHub，不代表 Netlify 已配置凭据。
+独立触发依赖已部署的生产 Functions 和 `DAILY_CLOCK_GITHUB_TOKEN`。未配置时函数返回 `unconfigured`，不发请求。有效调度窗口内以 HTTP 503 标明缺少配置，窗口外返回 HTTP 200。正常派发的 HTTP 202 仅表示 GitHub 接受请求。还需核对同日自动运行的创建时间、启动时间和公开清单。
 
 2026-12-08 验证：35 项时钟、日期和缺更检查测试，TypeScript、修改文件 lint、网站生产构建、独立函数 esbuild 打包和语法检查通过。使用已确认发布两篇的 12 月 8 日期次做真实 API 联调：[48032947319](https://github.com/Logic-syd/wordweave/actions/runs/48032947319)。这是开发环境对 GitHub 触发入口的验证，不是 Netlify 生产令牌已配置或晚间定时已经运行的证明。
 

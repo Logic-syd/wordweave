@@ -137,3 +137,28 @@ it("deploys a scheduled-only wrapper that remains unconfigured without the Netli
   const response = await handler();
   expect(await response.json()).toMatchObject({ status: "unconfigured" });
 });
+
+it("#2 treats the missing clock credential as an operational failure in a real dispatch window only", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubEnv("DAILY_CLOCK_GITHUB_TOKEN", "");
+    const network = vi.fn();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", network);
+    vi.setSystemTime(new Date("2026-12-25T22:00:00Z"));
+    const broken = await handler();
+    expect(broken.status).toBe(503);
+    expect(await broken.json()).toMatchObject({
+      status: "unconfigured",
+      decision: { date: "2026-12-26", purpose: "prepare" },
+    });
+    expect(log).toHaveBeenCalledOnce();
+    vi.setSystemTime(new Date("2026-12-25T21:00:00Z"));
+    expect((await handler()).status).toBe(200);
+    expect(log).toHaveBeenCalledOnce();
+    expect(network).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
