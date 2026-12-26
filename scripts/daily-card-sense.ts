@@ -78,6 +78,22 @@ export class UnsafeCardSplit extends Error {
   }
 }
 
+// Inline glosses may include a definition in the same field. Require an
+// explicit headword and an affirmative browser-area or dimension qualifier.
+function knownViewportGloss(value: string) {
+  const meaning = value.normalize("NFKC").trim();
+  const gloss = meaning.match(
+    /^视口(?:的?(?:尺寸|大小))?(?:\s*[,;:(]\s*(.+))?$/u,
+  );
+  if (!gloss) return false;
+  const note = gloss[1];
+  if (!note) return true;
+  if (/不|非|未|无|另指|或指|而是|也指/.test(note)) return false;
+  return /(?:可见|可视|显示|呈现).*(?:区域|范围|部分|空间)|宽(?:度)?.{0,6}高(?:度)?/.test(
+    note,
+  );
+}
+
 // #18: one glossary ID was assigned to two different expressions. Preserve
 // the original ID for its headword and allocate the other deterministically.
 // Neither the reviewer nor a model patch may choose the ID or either sense.
@@ -204,9 +220,9 @@ export function planCardSense(context: RepairContext) {
         /例句|正文|词性|语法/.test(issues[0])
       )
         throw new UnsafeCardSplit("review");
-      const known = (m: string) => ["视口", "视口尺寸"].includes(m);
-      if (!known(term.meaning)) throw new UnsafeCardSplit("definition");
-      if (!occurrences.every((o) => known(o.before.meaning)))
+      if (!knownViewportGloss(term.meaning))
+        throw new UnsafeCardSplit("definition");
+      if (!occurrences.every((o) => knownViewportGloss(o.before.meaning)))
         throw new UnsafeCardSplit("inline");
       if (
         !occurrences.every(({ before: s }) =>

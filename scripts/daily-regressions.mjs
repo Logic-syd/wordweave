@@ -37,7 +37,7 @@ export const dailyRegressions = {
     Q06: 1,
     Q09: 2,
     Q11: 11,
-    Q12: 18,
+    Q12: 23,
     Q13: 1,
   },
   "daily-repetition-formats": { Q06: 6 },

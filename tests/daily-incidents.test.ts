@@ -202,6 +202,23 @@ it.each(["p0023", "p0025"] as const)(
   },
 );
 
+it.each([
+  "视口（浏览器中显示网页内容的可见区域）",
+  "视口，即网页可见区域",
+  "视口尺寸：网页可视区域的宽度和高度",
+])("Q12 recognizes an explicit qualified glossary head %s", (definition) => {
+  const { ctx, card, other } = sharedViewport();
+  card.meaning = definition;
+  other.meaning = "视口，指浏览器中可见的区域";
+  const plan = planCardSense(ctx)!;
+  const next = applyCardSensePatch(ctx, plan, localCardSensePatch(ctx, plan));
+  expect(
+    next.terms
+      .filter((t) => t.lemma.startsWith("viewport"))
+      .map((t) => t.meaning),
+  ).toEqual(["视口", "视口尺寸"]);
+});
+
 it("Q12 a shared ID cannot accept a one-card rewrite for both referents", () => {
   const { ctx, card } = sharedViewport();
   const plan = planCardSense(ctx)!;
@@ -217,6 +234,8 @@ it("Q12 a shared ID cannot accept a one-card rewrite for both referents", () => 
 it.each([
   "unrelated usage",
   "uncertain meaning",
+  "unrelated qualifier",
+  "contradictory qualifier",
   "wrong quote",
   "user card",
   "another card",
@@ -230,6 +249,9 @@ it.each([
   if (reason === "unrelated usage")
     row(ctx.draft, "p0025").segments.push({ ...other, text: "content" });
   if (reason === "uncertain meaning") card.meaning = "浏览器窗口";
+  if (reason === "unrelated qualifier") card.meaning = "视口，即银行客户账户";
+  if (reason === "contradictory qualifier")
+    card.meaning = "视口，并非网页可见区域";
   if (reason === "wrong quote")
     other.sentence = "All content is available at any viewport size.";
   if (reason === "user card") card.reviewVocabularyId = "personal";
