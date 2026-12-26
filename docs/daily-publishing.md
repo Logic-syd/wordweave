@@ -6,6 +6,8 @@
 
 ## 周三选稿与周四预备稿 / Weekly selection
 
+从 2026-12-25 起，每日发布只接受排期中的授权原文。即使整个 `sources` 目录丢失或起始日期异常，也不能退回付费原创。每篇先独立核对日期、来源、许可、摘要和 1,000 至 1,700 英文正文词。任一篇不合格时，另一篇仍可单独发布。两篇齐全才显示发布完成。
+
 `Select weekly reading` 仅在 main 运行。每周三柏林时间 10:17，工作流选 **8 组共 16 篇新稿**，另留技术和通识各 2 篇作无日期候补。首次选稿从周四排到下周四。下周三即使没跑，周四仍有一整组。此后每周新增 8 组，通常消耗 7 组，余稿排在新稿前面。已选过的网址、标题和正文不再重复采用。选稿与每日翻译、润色和审校分开计费。
 
 - 专业稿来自 [web.dev](https://developers.google.com/site-policies) 和 [Open Source Guides](https://opensource.guide/notices/#licenses)。通识稿来自 [Our World in Data](https://ourworldindata.org/faqs)。核对英文页面、作者和 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 声明。跳过代码示例、图表、第三方素材和无法确认署名的页面。只选完整文本块，验收 1,000–1,700 个英文正文词，署名和节选改编说明随阅读页展示。自动筛选不能完全排除上下文缺失或权利例外，遇到疑问应暂停使用对应来源并核查。
@@ -79,6 +81,8 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 ### 缺更检查与邮件提醒 / Missing-edition checks and email
 
+当前检查以 `daily-content` 的唯一日期记录、成品 SHA-256、两篇不同来源及各自三档和审校回执为准。若读取期间刚好追加第二篇，只重新读取一次清单核对文件摘要。`1/2` 一律显示部分发布，健康检查以非零状态退出。即使另一篇正在处理，也不提前报告完成。状态分类见[每日故障处理](daily-bugs.md)。对失败稿的检查和修订预览见[离线恢复](daily-recovery.md)。
+
 2026-12-08 排查：当天两次自动生成仍使用 `670389d`。第一篇在润色阶段四次出现笼统的词卡 ID 错误；旧代码给模型展示完整草稿，却只允许均匀抽样后的部分词卡 ID。第二篇的原始混排含 instead of 与「而是」重复、谓语衔接和人名一致性问题；两轮旧修订没有修好，补跑又复用相同的失败修订检查点。两篇均未发布。累计 27 次请求尝试、194,926 记录 tokens、531,586 输入字符，凭据检查均成功；缺更检查报错符合公开清单当时最新为 12 月 7 日的事实。另有调度延迟：23:00 首跑实际到次日柏林 08:19 才启动。
 
 本次修复将润色候选和允许 ID 使用同一完整、已校验词表，并在输出 schema 中枚举允许 ID，拒绝真正编造的 ID；专业候选优先展示，词卡数量上限作为编辑目标。英文保留量规则集中在 `src/lib/daily-retention.ts`，发布、恢复和密度修订共享 30% 档差。语义修订先保证句子完整，不额外强加 50% 档差；合并后仍重新测量三档并通过最终发布检查。人工精确修订允许先修语义再补密度，不产生批准、不绕过最终审校。检查点导出增加基础混排稿，便于区分词卡不足、未知 ID 与草稿/候选不一致。82 项每日内容测试、TypeScript 和修改文件 lint 通过；是否恢复上线以实际公开成品和后续复核为准。
@@ -143,15 +147,17 @@ The site fetches public JSON and caches it locally. Daily content updates do not
 
 ## 本机运行 / Local run
 
-`npm ci` 后，设置服务端环境变量 `OPENAI_API_KEY`，可选 `DAILY_OPENAI_MODEL` 和 `DAILY_OPENAI_REVIEW_MODEL`。只允许官方 `api.openai.com` 地址。受管云环境中 Node 直连需使用已有代理：
+故障排查先按[离线检查与恢复](daily-recovery.md)核对原件并验证副本。这一步无需密钥，也不运行生成命令。只有确认获准执行正常生成时才使用以下命令。默认要求存在同日期的活动账本。全新日期首次启动需显式提供 `--start-new`，不得用于恢复丢失的缓存。
+
+`npm ci` 后，设置服务端环境变量 `OPENAI_API_KEY`，可选 `DAILY_OPENAI_MODEL` 和 `DAILY_OPENAI_REVIEW_MODEL`。只允许官方 `api.openai.com` 地址。受管云环境中 Node 直连需使用已有代理。
 
 ```bash
-NODE_USE_ENV_PROXY=1 npm run daily:generate -- --date 2026-11-25
+NODE_USE_ENV_PROXY=1 npm run daily:generate -- --date "$PUBLICATION_DATE"
 ```
 
 输出默认在 `.local/daily-feed/`，检查通过后才把该目录的清单和文章提交到 `daily-content`。私有 `.local/daily-publisher-openai/<日期>/journal.json` 保存预算、成功分块与检查点；不要提交它。进程被强制终止时可能留锁，确认进程已停止后才移除对应 `publisher.lock`。不要删除 journal 来绕过当天预算。
 
-After `npm ci`, configure `OPENAI_API_KEY` and optionally `DAILY_OPENAI_MODEL` and `DAILY_OPENAI_REVIEW_MODEL`. Only the official OpenAI host is allowed. The command above uses the managed environment's existing Node proxy. Output is staged in `.local/daily-feed/`; publish only its manifest and edition files to `daily-content`. Keep the private journal for resumable work and the day's budget. Remove a stale lock only after confirming the process stopped; never delete the journal to bypass limits.
+For [offline inspection](daily-recovery.md), no provider key is needed. The generation command resumes an active dated ledger. Reserve `--start-new` for a verified first start. After `npm ci`, configure `OPENAI_API_KEY` and optionally `DAILY_OPENAI_MODEL` and `DAILY_OPENAI_REVIEW_MODEL`. Only the official OpenAI host is allowed. The command above uses the managed environment's existing Node proxy. Output is staged in `.local/daily-feed/`; publish only its manifest and edition files to `daily-content`. Keep the private journal for resumable work and the day's budget. Remove a stale lock only after confirming the process stopped; never delete the journal to bypass limits.
 
 默认仍准备两篇，但以文章为单位发布：一篇通过全部检查就先上线，另一篇失败不影响已发布文章。定时作业显式传入 `--publish-ready`，生成过程中逐篇提交并推送到 `daily-content`；作业结束时再检查一次，覆盖后续阶段失败及推送失败后的恢复。剩余篇目失败时作业仍报错并显示实际篇数，不把一篇宣称为两篇完成。重跑只补未发布的永久 ID；已有文章及首次发布时间不可改写或重排。网站按实际篇数显示切换入口，并按新清单校验和刷新缓存，使后来补上的第二篇可见。
 
@@ -170,13 +176,13 @@ The default job still prepares two articles, but publishes each approved article
 - 审校输入使用已还原的真实原文、三档全文及行内／词卡释义，不用占位符原文与真实译文比较。完全相同的段落通过 `sameAs` 复用，减少重复输入；不截断段落。人工修订记录在 `src/content/daily-editorial-revisions.json`，绑定日期、篇次、原稿指纹和精确文字；修订后仍校验三档结构与英文密度，并重新取得针对修订稿的模型审校结果。
 - 润色只缓存校验合格的完整版本；结构或保护标记不合格的草稿不缓存为可复用结果，避免后续任务反复读取同一份坏草稿而无法恢复。
 - 每日期 journal 上限 **50 次模型请求、1,200,000 输入字符**，每次输入最多 160,000 字符、输出最多 12,000 tokens / 2 MiB。整次作业 24 分钟、单请求 120 秒，普通失败有限重试，遇到鉴权、余额、拒绝或不可重试错误停止。这些是保护上限，不是每日预估用量或精确账单；供应商可能对失败调用收费。
-- Actions 缓存只保存该日期的 journal，重跑复用成功阶段；缓存被删除、失效或换日期会失去该日期预算记录，不能代替供应商账户的消费限制。定期查看 OpenAI 余额与实际用量。
+- Actions 缓存只保存该日期的 journal，重跑复用成功阶段。已生成日期的缓存丢失、过期或与日期不符时停止恢复。检查点不能代替供应商账户的消费限制。定期查看 OpenAI 余额与实际用量。
 
 Drafts target 1,200–1,500 English prose words, with an accepted range of 1,000–1,700. A valid thousand-word draft is not discarded merely for falling below 1,100. Each article requires at least 1,000 words, exact protected content and paragraph alignment, real word-card occurrences, increasing English retention, and a passing separate editorial review. Approved articles publish independently; existing articles are immutable and a partial edition may only append its other approved article. Shared credential, budget or deadline failures stop further generation. Review is model-based and does not establish perfect linguistic or factual accuracy.
 
 Each article allows at most two targeted repair rounds for editorial issues or insufficient separation between retention levels. Repairs reuse the source and translations, changing only the relevant paragraphs and cards. Source quotations, protected content and retention remain validated. Reviews are checkpointed against the exact text, so changed content must be reviewed again. Repairs and reviews count against the same persisted daily budget; counters are never reset. Additional English replaces matching Chinese expressions across paragraphs. Repairs that append a full English source paragraph to pad retention are rejected. A revised repair algorithm uses a new repair checkpoint namespace while preserving sources, base translations and cumulative usage. An article that still fails is not published. Polishing checkpoints only validated complete versions, so structurally invalid drafts cannot repeatedly block recovery runs.
 
-The persisted daily journal caps requests at **50**, total input characters at **1,200,000**, per-request input at 160,000 characters, and output at 12,000 tokens / 2 MiB. Jobs have a 24-minute deadline and 120-second request timeout, with bounded retries and terminal handling for authentication, balance, refusal and non-retryable errors. These caps are not usage forecasts or a precise monetary budget; failed requests may be billed. Actions caches preserve completed stages and counters, but cache deletion/expiry or a different date can reset available state. Monitor actual provider usage and account limits.
+The persisted daily journal caps requests at **50**, total input characters at **1,200,000**, per-request input at 160,000 characters, and output at 12,000 tokens / 2 MiB. Jobs have a 24-minute deadline and 120-second request timeout, with bounded retries and terminal handling for authentication, balance, refusal and non-retryable errors. These caps are not usage forecasts or a precise monetary budget; failed requests may be billed. Actions caches preserve completed stages and counters. Missing, stale or mismatched recovery data must stop the run. Monitor actual provider usage and account limits.
 
 听力、口语和德语仍使用原有内置轮换；这套每日编辑流程当前覆盖英语阅读。没有新建账户系统、公开站主付费 API 或编辑管理页面。PostgreSQL、Prisma 和原服务端 API 继续保留。
 

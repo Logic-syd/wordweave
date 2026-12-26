@@ -1,5 +1,11 @@
 name: Prepare daily reading
-run-name: "${{ inputs.check_only && 'Check OpenAI access' || 'Publish daily reading' }} · ${{ inputs.date || (github.event_name == 'schedule' && 'nightly (Europe/Berlin)' || 'today (Europe/Berlin)') }}"
+run-name: >-
+  ${{ inputs.check_only && 'Check OpenAI access' || 'Publish daily reading' }} ·
+  ${{ inputs.date ||
+      (github.event.schedule == '0 23 * * *' && 'nightly (Europe/Berlin) 23:00') ||
+      (github.event.schedule == '30 23 * * *' && 'nightly (Europe/Berlin) 23:30') ||
+      (github.event.schedule == '17 5 * * *' && 'today (Europe/Berlin) 05:17') ||
+      'today (Europe/Berlin)' }}
 on:
   schedule:
     # Prepare the coming morning's edition at 23:00 Berlin, retry at 23:30.
@@ -84,10 +90,18 @@ jobs:
           git -C .local/daily-feed config user.name 'WordWeave daily editor'
           git -C .local/daily-feed config user.email '41898282+github-actions[bot]@users.noreply.github.com'
       - uses: actions/cache/restore@v4
+        id: journal
         with:
           path: .local/daily-publisher-openai/${{ steps.day.outputs.value }}/journal.json
           key: daily-editor-openai-v1-${{ steps.day.outputs.value }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: daily-editor-openai-v1-${{ steps.day.outputs.value }}-
+      - name: Verify the previous daily ledger before starting or resuming
+        id: ledger
+        if: ${{ !inputs.check_only }}
+        env:
+          PUBLICATION_DATE: ${{ steps.day.outputs.value }}
+          CACHE_KEY: ${{ steps.journal.outputs.cache-matched-key }}
+        run: node --import tsx scripts/daily-start.ts
       - name: Check OpenAI access without generating content
         id: access
         env:
@@ -104,42 +118,46 @@ jobs:
           key: weavie-style-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: weavie-style-v1-
       - name: Prepare and validate both articles
+        id: prepare
         if: ${{ !inputs.check_only }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
           RECOVERY_ALLOWANCE: ${{ inputs.recovery_allowance }}
           RECOVERY_REQUESTS: ${{ inputs.recovery_requests }}
+          LEDGER_MODE: ${{ steps.ledger.outputs.mode }}
           RECOVERY_INPUT_LIMIT: ${{ inputs.recovery_input_limit }}
         run: |
           args=(--date "$PUBLICATION_DATE" --publish-ready)
+          if [[ "$LEDGER_MODE" == 'start' ]]; then args+=(--start-new); fi
           if [[ "$RECOVERY_ALLOWANCE" == 'true' ]]; then
             args+=(--recovery-allowance --recovery-requests "${RECOVERY_REQUESTS:-3}" --recovery-input-limit "${RECOVERY_INPUT_LIMIT:-1300000}")
           fi
           npm run daily:generate -- "${args[@]}"
       - uses: actions/cache/save@v4
-        if: ${{ always() && !inputs.check_only }}
+        if: ${{ always() && !inputs.check_only && steps.ledger.outcome == 'success' && steps.prepare.outcome != 'skipped' && steps.ledger.outputs.mode != 'complete' }}
         with:
           path: .local/daily-publisher-openai/${{ steps.day.outputs.value }}/journal.json
           key: daily-editor-openai-v1-${{ steps.day.outputs.value }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Publish any approved articles, including after a later failure
         id: publish
-        if: ${{ always() && !inputs.check_only }}
+        if: ${{ always() && !inputs.check_only && steps.ledger.outcome == 'success' && steps.prepare.outcome != 'skipped' }}
         env:
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
         run: |
           if [[ ! -f ".local/daily-feed/editions/$PUBLICATION_DATE.json" ]]; then
             echo 'No approved article is ready; previously published content is unchanged.'
-            echo 'published=false' >> "$GITHUB_OUTPUT"
+            echo 'available=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           node --import tsx scripts/daily-delivery.ts --date "$PUBLICATION_DATE" --publish
-          echo 'published=true' >> "$GITHUB_OUTPUT"
+          echo 'available=true' >> "$GITHUB_OUTPUT"
       - name: Report the actual publication date and usage
         if: always()
         env:
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
-          PUBLISH_OUTCOME: ${{ steps.publish.outputs.published }}
+          ARTICLES_AVAILABLE: ${{ steps.publish.outputs.available }}
+          INITIAL_ATTEMPTS: ${{ steps.ledger.outputs.before }}
           CHECK_ONLY: ${{ inputs.check_only }}
           ACCESS_OUTCOME: ${{ steps.access.outcome }}
           RECOVERY_ALLOWANCE: ${{ inputs.recovery_allowance }}
@@ -148,18 +166,20 @@ jobs:
           node --input-type=module <<'NODE'
           import { appendFileSync, existsSync, readFileSync } from 'node:fs';
           const date = process.env.PUBLICATION_DATE || 'unavailable';
-          const published = process.env.PUBLISH_OUTCOME === 'true';
+          const available = process.env.ARTICLES_AVAILABLE === 'true';
           const checkOnly = process.env.CHECK_ONLY === 'true';
           const editionPath = `.local/daily-feed/editions/${date}.json`;
-          const articleCount = published && existsSync(editionPath)
+          const articleCount = available && existsSync(editionPath)
             ? JSON.parse(readFileSync(editionPath, 'utf8')).articles.length : 0;
           const lines = [
             `## 每日阅读 / Daily reading · ${date}`,
             checkOnly
               ? `仅检查凭据，未生成或发布文章。检查结果 / Credentials-only check; no articles generated or published. Result: ${process.env.ACCESS_OUTCOME}.`
-              : published
-              ? `已发布或复用 ${date} 的 ${articleCount}/2 篇成品${articleCount < 2 ? '；剩余文章单独等待修复，已发布内容可以正常阅读' : ''}。 / ${articleCount}/2 approved articles are available; an unfinished article does not block the rest.`
-              : '本次未发布。网站保留最近一期；请查看失败步骤。 / Nothing published by this run. The site keeps the last successful edition. Inspect the failed step.',
+              : articleCount === 2
+              ? '发布完成 (2/2)。两篇成品均可阅读。 / Both articles are available (2/2).'
+              : articleCount === 1
+              ? '部分发布 (1/2)。已通过的一篇可阅读，本期仍缺一篇。 / Partial publication (1/2). One article remains unfinished.'
+              : '本次未确认发布。请查看失败步骤。 / Publication unconfirmed. Inspect the failed step.',
           ];
           const journalPath = `.local/daily-publisher-openai/${date}/journal.json`;
           if (/^\d{4}-\d{2}-\d{2}$/.test(date) && existsSync(journalPath)) {
@@ -176,15 +196,22 @@ jobs:
               usage.set(c.model, row);
             }
             lines.push(`各模型有回执的累计用量 / Cumulative usage by model: ${JSON.stringify(Object.fromEntries(usage))}`);
-            const reviews = new Map();
-            for (const [stage, value] of Object.entries(journal.checkpoints ?? {})) {
-              if (!/^\d+\.review-v[45]-/.test(stage) || !value || typeof value !== 'object') continue;
-              reviews.set(stage.split('.')[0], { approved: value.approved, fidelity: value.fidelity, naturalness: value.naturalness, learningValue: value.learningValue, issues: Array.isArray(value.issues) ? value.issues.slice(0, 12) : [] });
+            if (/^\d+$/.test(process.env.INITIAL_ATTEMPTS ?? ''))
+              lines.push(`本次新增尝试 / New attempts: ${journal.attempts - Number(process.env.INITIAL_ATTEMPTS)}.`);
+            // An unlinked old approval must never stand in for the current candidate.
+            for (const article of ['1','2']) {
+              const state = journal.progress?.[article];
+              if (!state) continue;
+              const review = state.candidateFingerprint && state.candidateFingerprint === state.reviewFingerprint
+                ? journal.checkpoints?.[state.reviewStage] : undefined;
+              const summary = { status: state.status, candidate: state.candidateFingerprint, review: state.reviewFingerprint,
+                reason: state.stalledReason, approved: review?.approved, fidelity: review?.fidelity,
+                naturalness: review?.naturalness, learningValue: review?.learningValue, issues: review?.issues?.length };
+              lines.push(`第 ${article} 篇候选稿 / Candidate for article ${article}: ${JSON.stringify(summary)}`);
             }
-            for (const [article, review] of reviews)
-              lines.push(`最近审校记录 / Latest saved review for article ${article}: ${JSON.stringify(review)}`);
           }
           lines.push('模型列表检查不生成文章；请求尝试和记录 tokens 不是服务商的最终账单。 / Model-list checks do not generate content. Attempts and recorded tokens are not a billing statement.');
           console.log(lines.join('\n\n'));
           appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n\n') + '\n');
+          if (!checkOnly && articleCount !== 2) process.exitCode = 1;
           NODE

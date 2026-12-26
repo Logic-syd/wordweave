@@ -225,7 +225,6 @@ export async function generateTranslated(
     ) => Promise<Generation>;
   } = {},
 ): Promise<Generation> {
-  const all: Generation = { title: "学习文章", terms: [], paragraphs: [] };
   const englishCompletion =
     mode === "tech" ? options.englishCompletion : undefined;
   const budget = options.retryBudget ?? new GenerationRetryBudget();
@@ -443,6 +442,17 @@ export async function generateTranslated(
     },
     signal,
   );
+  return assembleTranslatedChunks(blocks, chunks, translated);
+}
+
+/** Offline checkpoint verification uses exactly the same ID namespaces and
+ * literal restoration as normal translation. No provider is consulted. */
+export function assembleTranslatedChunks(
+  blocks: SourceBlock[],
+  chunks: SourceBlock[][],
+  translated: Generation[],
+): Generation {
+  const all: Generation = { title: "学习文章", terms: [], paragraphs: [] };
   const untranslated = translated.flatMap((part) => part.untranslated ?? []);
   if (untranslated.length) {
     if (

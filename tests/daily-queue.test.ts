@@ -8,7 +8,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { runDaily } from "../scripts/prepare-daily";
+import { asWorkingJournal, serializeJournal } from "../scripts/daily-journal";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   futureDates,
@@ -321,7 +322,7 @@ it("requires a credit, canonical URL, clean prose and an intact snapshot", () =>
   expect(() => scheduledSource(feed, thursday, "tech")).toThrow(/checksum/);
 });
 
-it("restores the same article without charging a draft request, even with no budget left", () => {
+it("restores the same article without charging a draft request, even with no budget left", async () => {
   const feed = temporary();
   const work = temporary();
   const source = selectCandidate(candidate("tech", 0), "tech");
@@ -337,47 +338,38 @@ it("restores the same article without charging a draft request, even with no bud
   const journal = join(work, "journal.json");
   writeFileSync(
     journal,
-    JSON.stringify({
-      version: 1,
-      attempts: 50,
-      inputCharacters: 1200000,
-      calls: [],
-      checkpoints: {},
-    }),
-  );
-  const run = () =>
-    spawnSync(
-      process.execPath,
-      [
-        "--import",
-        "tsx",
-        "--import",
-        "data:text/javascript,globalThis.fetch=()=>process.exit(99)",
-        "scripts/prepare-daily.ts",
-        "--date",
-        thursday,
-        "--output",
-        feed,
-        "--work",
-        work,
-      ],
-      {
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          OPENAI_API_KEY: "offline-no-key-used",
-          DAILY_OPENAI_BASE_URL: "https://api.openai.com/v1",
+    serializeJournal(
+      asWorkingJournal(
+        {
+          version: 1,
+          attempts: 50,
+          inputCharacters: 1200000,
+          calls: [],
+          checkpoints: { "1.source": source },
         },
-      },
-    );
-  for (let i = 0; i < 2; i++) {
-    const stopped = run();
-    expect(stopped.status).toBe(1);
-    expect(stopped.stderr).toMatch(/budget exhausted/);
-    const saved = JSON.parse(readFileSync(journal, "utf8"));
-    expect(saved.attempts).toBe(50);
-    expect(saved.calls).toEqual([]);
-    expect(saved.checkpoints["1.source"]).toEqual(source);
+        thursday,
+      ),
+    ),
+  );
+  const network = vi.fn(() => {
+    throw new Error("Offline test");
+  });
+  vi.stubGlobal("fetch", network);
+  vi.stubEnv("OPENAI_API_KEY", "offline-no-key-used");
+  try {
+    for (let i = 0; i < 2; i++) {
+      await expect(
+        runDaily({ date: thursday, output: feed, work }),
+      ).rejects.toThrow(/budget exhausted/);
+      expect(network).not.toHaveBeenCalled();
+      const saved = JSON.parse(readFileSync(journal, "utf8"));
+      expect(saved.attempts).toBe(50);
+      expect(saved.calls).toEqual([]);
+      expect(saved.checkpoints["1.source"]).toEqual(source);
+    }
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   }
 }, 15000);
 

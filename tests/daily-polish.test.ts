@@ -9,9 +9,40 @@ import { validateDailyLearningVersion } from "../src/lib/daily-publication";
 import { DailyModel } from "../scripts/daily-model";
 import {
   exactDailyPhraseForm,
+  planPolishWords,
   polishDailyVersion,
 } from "../scripts/daily-polish";
 import { maskDailyProtectedText } from "../scripts/daily-protected";
+
+it("Q01 distributes the English goal before rewriting all three levels, including list items", () => {
+  const prose =
+    "Readers check the actual width and height in different situations. ".repeat(
+      40,
+    );
+  const blocks = parseSource(
+    [
+      "# Heading",
+      prose,
+      "- " + prose + "\n- " + prose,
+      "```js\nconst flag = true;\n```",
+      prose.repeat(2),
+    ].join("\n\n"),
+  );
+  const suggestions = (level: "low" | "medium" | "high") => {
+    const plan = planPolishWords(blocks, level);
+    expect(plan.get("p0001")).toBeUndefined();
+    expect(plan.get("p0004")).toBeUndefined();
+    expect(plan.get("p0003")).toBeGreaterThan(plan.get("p0002")!);
+    return [...plan.values()].reduce((sum, n) => sum + n, 0);
+  };
+  const low = suggestions("low");
+  const medium = suggestions("medium");
+  const high = suggestions("high");
+  expect(low).toBeGreaterThanOrEqual(30);
+  expect(medium).toBeGreaterThanOrEqual(low * 1.3);
+  expect(high).toBeGreaterThanOrEqual(medium * 1.3);
+  expect(high).toBeLessThanOrEqual(550);
+});
 
 let directory: string;
 beforeEach(() => {
@@ -152,6 +183,10 @@ it("keeps every source-checked draft card eligible and retries invented IDs agai
     ).toBe(true);
     for (const [i, block] of blocks.entries()) {
       const row = data.source[i];
+      if (block.kind === "paragraph" && !Object.keys(block.protected).length)
+        expect(row.targetWords).toBeTypeOf("number");
+      if (block.kind === "heading")
+        expect(row).not.toHaveProperty("targetWords");
       expect(
         row.text ??
           row.sentences.map((s: { text: string }) => s.text).join(" "),

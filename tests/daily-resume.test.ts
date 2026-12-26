@@ -86,3 +86,19 @@ it("does not borrow an approval for changed text, source, rejected reviews or id
     restoreApprovedDailyVersions(article.sourceText, "1", equal),
   ).toBeUndefined();
 });
+
+it("R14 requires a full-card verdict for a v6 revision and replay for a local edit", () => {
+  const { article, stage, checkpoints } = fixture();
+  checkpoints["1.medium.revision-v6-" + "a".repeat(20)] =
+    checkpoints["1.medium.polish-v1"];
+  delete checkpoints["1.medium.polish-v1"];
+  const restore = () =>
+    restoreApprovedDailyVersions(article.sourceText, "1", checkpoints);
+  expect(restore()).toBeUndefined();
+  checkpoints[stage.replace("v4", "v7")] = checkpoints[stage];
+  delete checkpoints[stage];
+  expect(restore()?.review.version).toBe(7);
+  checkpoints["1.medium.local-v1-" + "a".repeat(20)] =
+    article.versions.medium.content;
+  expect(restore()).toBeUndefined();
+});
