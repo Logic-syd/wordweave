@@ -1,5 +1,6 @@
+import type { NotebookPriority } from "./notebook-priority";
 import { proseBudget } from "../../src/lib/learning-density";
-import { checkPair } from "../../src/lib/term-alignment";
+import { checkPair, containsAlignedWord } from "../../src/lib/term-alignment";
 import type { DraftInput, DraftPolicy } from "../../src/lib/learning-draft";
 import {
   citationSources,
@@ -14,11 +15,13 @@ import {
   expressionCategory,
   expressionMeanings,
   learningExpressionPattern,
+  sameLearningExpression,
 } from "./expression-meanings";
 import { learningWord, professionalWord } from "./learning-words";
 import { keepAIExpression } from "../../src/lib/english-policy";
 import {
   germanExpressions,
+  germanForm,
   germanWordPattern,
   keepGermanExpression,
 } from "./german-words";
@@ -27,7 +30,25 @@ import {
   sourceName,
   targetName,
   type LanguagePair,
+  type SourceLanguage,
 } from "./languages";
+
+// Keep dictionaries in the worker. A shared word can appear in several forms,
+// so the evidence belongs to this occurrence, not to the stored vocabulary ID.
+export function verifiedFormLemma(
+  form: string,
+  lemma: string,
+  language: SourceLanguage,
+) {
+  if (form === lemma) return;
+  if (language === "de")
+    return germanForm(form)?.lemma === lemma ? lemma : undefined;
+  if (
+    form.toLowerCase() !== lemma.toLowerCase() &&
+    (learningWord(form)?.lemma === lemma || sameLearningExpression(form, lemma))
+  )
+    return lemma;
+}
 
 const wordPattern = /(?<![\w'’\-])[A-Za-z]+(?:[-'’][A-Za-z]+)*(?![\w'’\-])/g;
 function prose(block: SourceBlock) {
@@ -36,10 +57,7 @@ function prose(block: SourceBlock) {
 function unmaskSpaces(value: string) {
   return value.replace(/⟦PROTECTED_\d+_\d+⟧/g, " ");
 }
-export function retentionDensity(
-  block: SourceBlock,
-  retention: Retention,
-) {
+export function retentionDensity(block: SourceBlock, retention: Retention) {
   return proseBudget(prose(block), retention, block.wordOffset);
 }
 
@@ -222,9 +240,7 @@ export function localDraftWord(
 ): NonNullable<DraftPolicy["localWord"]> {
   return (form, pos) => {
     if (pair.sourceLanguage === "de") {
-      const entry = germanExpressions(form, pair.targetLanguage).find(
-        (item) => item.match[0] === form,
-      );
+      const entry = germanForm(form);
       return {
         lemma:
           entry &&
@@ -287,53 +303,26 @@ export function conflictingLegacyTerms(
   return rejected;
 }
 
-/** Local only: add aligned terms to free or AI Chinese without retranslation.
- * Existing AI terms and protected code/link markers are never rewritten. */
-export function retainLearningExpressions(
+type ExistingTerm = Range & {
+  segment: Extract<Segment, { type: "term" }>;
+  wordIndex: number;
+  sourceRange: Range;
+};
+
+// Only the current source, translation and bundled dictionary supply spans.
+// A saved card can rank a match, never introduce a new word or translation.
+function alignedExpressions(
   block: SourceBlock,
-  segments: Segment[],
-  retention: Retention,
-  idPrefix: string,
-  label: "免费翻译" | "本地补充",
-  pair: Partial<LanguagePair> = {},
-): { segments: Segment[]; terms: Term[] } {
-  if (isLiteral(block)) return { segments, terms: [] };
-  const languages = translationLanguages(pair);
-  const density = retentionDensity(block, retention);
-  if (!density.target) return { segments, terms: [] };
+  text: string,
+  languages: LanguagePair,
+  existing: ExistingTerm[] = [],
+) {
   const candidates = selectExpressions(block, languages);
-  const text = segments.map((s) => s.text).join("");
-  const source = prose(block);
-  const sourceWords = [
-    ...source.matchAll(
-      languages.sourceLanguage === "de" ? germanWordPattern : wordPattern,
-    ),
-  ];
-  const existing: (Range & {
-    segment: Extract<Segment, { type: "term" }>;
-    wordIndex: number;
-    sourceRange: Range;
-  })[] = [];
-  let offset = 0;
-  for (const segment of segments) {
-    if (segment.type === "term") {
-      const start = source.indexOf(segment.text);
-      existing.push({
-        start: offset,
-        end: offset + segment.text.length,
-        segment,
-        wordIndex: sourceWords.filter((w) => w.index! < start).length,
-        sourceRange: { start, end: start + segment.text.length },
-      });
-    }
-    offset += segment.text.length;
-  }
-  if (existing.length >= density.target) return { segments, terms: [] };
   const matches: Match[] = [];
   const translated =
     languages.targetLanguage === "en" ? text.toLowerCase() : text;
   // Offsets must refer to the unmodified draft, even with Unicode case folding.
-  if (translated.length !== text.length) return { segments, terms: [] };
+  if (translated.length !== text.length) return [];
   const targets = Array.from(
     sentenceParts(
       text,
@@ -418,17 +407,100 @@ export function retainLearningExpressions(
       matches.push(span);
   }
   // A phrase outranks its component words only when both sides align.
-  const aligned = matches.filter(
+  return matches.filter(
     (m) =>
-      !matches.some(
-        (other) =>
-          other.candidate.start <= m.candidate.start &&
-          other.candidate.end >= m.candidate.end &&
-          other.start <= m.start &&
-          other.end >= m.end &&
-          other.candidate.text.length > m.candidate.text.length,
+      !matches.some((other) =>
+        containsAlignedWord(other.candidate, other, m.candidate, m),
       ),
   );
+}
+
+// Compact AI replies may suggest just one expression. Offer omitted, verified
+// matches to the same draft validator without changing the model request.
+export function preferredLocalCandidates(
+  block: SourceBlock,
+  input: DraftInput,
+  translation: string,
+  proposed: unknown[],
+  languages: LanguagePair,
+  priority: NotebookPriority,
+) {
+  if (
+    input.kind !== "paragraph" ||
+    input.protectedTokens ||
+    /[⟦⟧]/.test(translation)
+  )
+    return [];
+  const mentioned = new Set(
+    proposed.flatMap((c) =>
+      c && typeof c === "object" && "text" in c && typeof c.text === "string"
+        ? [c.text.trim().toLowerCase()]
+        : [],
+    ),
+  );
+  return alignedExpressions(block, translation, languages)
+    .filter(
+      ({ candidate, meaning }) =>
+        !mentioned.has(candidate.text.toLowerCase()) &&
+        priority(candidate.text, meaning, candidate.lemma),
+    )
+    .slice(0, 100)
+    .map(({ candidate, meaning }) => ({
+      text: candidate.text,
+      anchor: meaning,
+      sentence: input.sentences[candidate.sentenceIndex].id,
+      pos: candidate.partOfSpeech,
+    }));
+}
+
+/** Local only: add aligned terms to free or AI Chinese without retranslation.
+ * Existing AI terms and protected code/link markers are never rewritten. */
+export function retainLearningExpressions(
+  block: SourceBlock,
+  segments: Segment[],
+  retention: Retention,
+  idPrefix: string,
+  label: "免费翻译" | "本地补充",
+  pair: Partial<LanguagePair> = {},
+  priority?: NotebookPriority,
+): { segments: Segment[]; terms: Term[] } {
+  if (isLiteral(block)) return { segments, terms: [] };
+  const languages = translationLanguages(pair);
+  const density = retentionDensity(block, retention);
+  if (!density.target) return { segments, terms: [] };
+  const text = segments.map((s) => s.text).join("");
+  const source = prose(block);
+  const sourceWords = [
+    ...source.matchAll(
+      languages.sourceLanguage === "de" ? germanWordPattern : wordPattern,
+    ),
+  ];
+  const existing: ExistingTerm[] = [];
+  let offset = 0;
+  for (const segment of segments) {
+    if (segment.type === "term") {
+      const start = source.indexOf(segment.text);
+      existing.push({
+        start: offset,
+        end: offset + segment.text.length,
+        segment,
+        wordIndex: sourceWords.filter((w) => w.index! < start).length,
+        sourceRange: { start, end: start + segment.text.length },
+      });
+    }
+    offset += segment.text.length;
+  }
+  if (existing.length >= density.target) return { segments, terms: [] };
+  const aligned = alignedExpressions(block, text, languages, existing);
+  const preferred = new Set(
+    priority
+      ? aligned.filter(({ candidate, meaning }) =>
+          priority(candidate.text, meaning, candidate.lemma),
+        )
+      : [],
+  );
+  const byPriority = (a: Match, b: Match) =>
+    Number(preferred.has(b)) - Number(preferred.has(a));
   const chosen: Match[] = [];
   const available = (m: Match) =>
     !chosen.some(
@@ -453,6 +525,8 @@ export function retainLearningExpressions(
         m.candidate.wordIndex < right,
     );
     choices.sort((a, b) => {
+      const preference = byPriority(a, b);
+      if (preference) return preference;
       // As for AI suggestions, prefer a longer German compound when a
       // single slot is shared by equally well-aligned Chinese glosses.
       if (
@@ -487,7 +561,7 @@ export function retainLearningExpressions(
         : 0);
     const next = aligned
       .filter(available)
-      .sort((a, b) => score(b) - score(a))[0];
+      .sort((a, b) => byPriority(a, b) || score(b) - score(a))[0];
     if (!next) break;
     chosen.push(next);
   }

@@ -43,13 +43,11 @@ import {
   type LanguagePair,
 } from "./languages";
 import {
-  germanExpressions,
   keepGermanExpression,
   selectGermanTerms,
   deduplicateGermanGlosses,
 } from "./german-words";
-import { learningWord } from "./learning-words";
-import { sameLearningExpression } from "./expression-meanings";
+import type { NotebookPriority } from "./notebook-priority";
 import {
   chunkBlocks,
   isLiteral,
@@ -90,8 +88,10 @@ import {
   englishMeanings,
   localDraftWord,
   preferredExpression,
+  preferredLocalCandidates,
   retainLearningExpressions,
   retentionDensity,
+  verifiedFormLemma,
 } from "./learning-retention";
 import {
   inferAIProvider,
@@ -133,6 +133,8 @@ export type TranslationContext = Partial<LanguagePair> & {
   ai?: AIConnection;
   /** Background-only. Already validated rows of the same job on manual retry. */
   completedSourceIds?: ReadonlySet<string>;
+  /** In-memory only. Never serialize this lookup into prompts, jobs or pages. */
+  notebookPriority?: NotebookPriority;
   /** A reader has already received the first screen of this article. */
   continuation?: boolean;
   signal?: AbortSignal;
@@ -356,6 +358,7 @@ function validateGenerated(
   retention: Retention,
   pair: LanguagePair,
   assembled = false,
+  priority?: NotebookPriority,
 ) {
   const keep =
     pair.sourceLanguage === "de" ? keepGermanExpression : keepAIExpression;
@@ -483,27 +486,43 @@ function validateGenerated(
     if (sourceSegments !== paragraph.segments) changed = true;
     const sentences = sources[index].sentences;
     const rejected = conflictingLegacyTerms(sourceSegments, sentences, policy);
-    let available = retentionDensity(blocks[index], retention).target;
+    const available = retentionDensity(blocks[index], retention).target;
+    const eligible = sourceSegments.filter(
+      (s): s is Extract<Segment, { type: "term" }> =>
+        s.type === "term" && !rejected.has(s) && keep(s.text, s.sentence),
+    );
+    const preferred = new Set<Segment>(
+      priority
+        ? eligible.filter((s) =>
+            priority(
+              s.text,
+              s.meaning,
+              result.terms.find((t) => t.id === s.termId)?.lemma,
+            ),
+          )
+        : [],
+    );
     const selected =
       pair.sourceLanguage === "de"
         ? selectGermanTerms(
-            sourceSegments.filter((s) => !rejected.has(s)),
+            eligible,
             sentences.map((s) => s.text).join(" "),
             result.terms,
             available,
+            preferred,
           )
-        : null;
+        : new Set<Segment>(
+            eligible
+              .sort(
+                (a, b) => Number(preferred.has(b)) - Number(preferred.has(a)),
+              )
+              .slice(0, available),
+          );
     const cleaned = {
       ...paragraph,
       segments: sourceSegments.reduce<Segment[]>((segments, segment) => {
         if (segment.type === "term") {
-          if (
-            !rejected.has(segment) &&
-            keep(segment.text, segment.sentence) &&
-            available > 0 &&
-            (!selected || selected.has(segment))
-          ) {
-            available--;
+          if (selected.has(segment)) {
             used.add(segment.termId);
           } else {
             if (
@@ -536,6 +555,7 @@ function validateGenerated(
       `${supplementalPrefix}_${index}`,
       "本地补充",
       pair,
+      priority,
     );
     if (filled.terms.length) {
       changed = true;
@@ -602,7 +622,27 @@ function validateDraftRows(
     // Cards from a rejected row must not enter this or any later checkpoint.
     const terms = accepted.terms.slice();
     try {
-      const paragraph = assembleDraft(row, inputs[i], terms, policy);
+      const priority = context.notebookPriority;
+      const paragraph = assembleDraft(
+        row,
+        inputs[i],
+        terms,
+        priority
+          ? {
+              ...policy,
+              prefer: priority,
+              preferredCandidates: (input, translation, proposed) =>
+                preferredLocalCandidates(
+                  source,
+                  input,
+                  translation,
+                  proposed,
+                  policy,
+                  priority,
+                ),
+            }
+          : policy,
+      );
       if (paragraph.translationStatus === "refused") {
         refused = true;
         failed.add(row.id);
@@ -822,6 +862,8 @@ async function aiTranslation(
                 sources,
                 context.retention,
                 pair,
+                false,
+                context.notebookPriority,
               );
               break;
             }
@@ -866,11 +908,21 @@ async function aiTranslation(
               stats = { candidates: 0, selected: 0, supplemented: 0 };
               for (const [i, row] of draft.paragraphs.entries()) {
                 stats.candidates += row.candidates.length;
-                const count = result.paragraphs[i].segments.filter(
-                  (s) => s.type === "term",
-                ).length;
-                if (supplemented.has(row.id)) stats.supplemented += count;
-                else stats.selected += count;
+                for (const segment of result.paragraphs[i].segments) {
+                  if (segment.type !== "term") continue;
+                  const local =
+                    supplemented.has(row.id) ||
+                    (context.notebookPriority &&
+                      !row.candidates.some(
+                        (item) =>
+                          item &&
+                          typeof item === "object" &&
+                          "text" in item &&
+                          item.text === segment.text,
+                      ));
+                  if (local) stats.supplemented++;
+                  else stats.selected++;
+                }
               }
             }
             for (const id of draftRetry?.parallelIds ?? [])
@@ -1096,27 +1148,12 @@ export async function translateArticle(
         await emit(generation);
       },
       translationLanguages(context),
+      context.notebookPriority,
     );
   }
   await emitQueue;
   context.signal?.throwIfAborted();
   return makeArticle(valid.data, blocks, result, context, parallelSourceIds);
-}
-
-// Keep dictionaries in the worker. A shared word can appear in several forms,
-// so the evidence belongs to this occurrence, not to the stored vocabulary ID.
-function verifiedLemma(form: string, word: Word, pair: LanguagePair) {
-  const { lemma } = word;
-  if (form === lemma) return;
-  if (pair.sourceLanguage === "de")
-    return germanExpressions(form, pair.targetLanguage).find(
-      (entry) => entry.match[0] === form && entry.lemma === lemma,
-    )?.lemma;
-  if (
-    form.toLowerCase() !== lemma.toLowerCase() &&
-    (learningWord(form)?.lemma === lemma || sameLearningExpression(form, lemma))
-  )
-    return lemma;
 }
 
 async function makeArticle(
@@ -1162,7 +1199,11 @@ async function makeArticle(
         vocabularyId: word.id,
         sourceId: paragraph.id,
         form: segment.text,
-        verifiedLemma: verifiedLemma(segment.text, word, pair),
+        verifiedLemma: verifiedFormLemma(
+          segment.text,
+          word.lemma,
+          sourceLanguage,
+        ),
         meaning: segment.meaning,
         sentence: segment.sentence,
         targetKind: "new",

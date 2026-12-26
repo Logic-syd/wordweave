@@ -3,12 +3,15 @@ import remarkParse from "remark-parse";
 import type { RootContent, PhrasingContent } from "mdast";
 import type { OccurrenceView } from "../../src/lib/types";
 import { DEFAULT_APPEARANCE, themeById, type ThemeId } from "./appearance";
+import { highlightKey } from "./notebook-shared";
+import { preservePosition } from "./reading-position";
+import { POST_SELECTOR, blockSnapshot, type ExtractedBlock } from "./extract";
 import {
-  POST_SELECTOR,
-  blockSnapshot,
-  type ExtractedBlock,
-} from "./extract";
-import type { ArticleDetail, GlossMode } from "./protocol";
+  DEFAULT_REPEAT,
+  type ArticleDetail,
+  type GlossMode,
+  type RepeatMode,
+} from "./protocol";
 
 type Paragraph = NonNullable<ArticleDetail["version"]>["paragraphs"][number];
 type SavedSegment = Paragraph["segments"][number] & { occurrenceId?: string };
@@ -24,6 +27,41 @@ type DomRecord = {
   observer?: MutationObserver;
   reattaching?: boolean;
 };
+type InlineTerm = {
+  source: HTMLElement;
+  first: boolean;
+  node: HTMLElement;
+  occurrence: OccurrenceView;
+  wrapper: HTMLElement;
+  paint: HTMLElement;
+  translated: Text;
+  retained: boolean;
+  sense: string;
+};
+
+// A model's guessed lemma cannot combine unrelated words. Allow only the
+// dictionary-attested form on the card, otherwise keep the actual spelling.
+function readingSense(occurrence: OccurrenceView) {
+  const language = occurrence.word.language;
+  const form = (
+    occurrence.verifiedLemma ||
+    occurrence.form ||
+    occurrence.vocabularyId
+  )
+    .normalize("NFKC")
+    .trim()
+    .replace(/\s+/gu, " ");
+  return JSON.stringify([
+    language,
+    language === "de" ? form : form.toLowerCase(),
+    occurrence.meaning
+      .normalize("NFKC")
+      .trim()
+      .replace(/\s+/gu, " ")
+      .toLowerCase(),
+  ]);
+}
+
 const parser = unified().use(remarkParse);
 // Text lives on the site's background, which may be different from the UI's
 // color scheme. Mix the theme with the surrounding text instead of assuming
@@ -50,21 +88,6 @@ function element<K extends keyof HTMLElementTagNameMap>(
   const node = document.createElement(name);
   if (text !== undefined) node.textContent = text;
   return node;
-}
-
-function preservePosition(blocks: ExtractedBlock[], action: () => void) {
-  const anchor = blocks
-    .map((block) => block.element)
-    .find(
-      (node) => node.isConnected && node.getBoundingClientRect().bottom > 60,
-    );
-  const top = anchor?.getBoundingClientRect().top;
-  action();
-  if (anchor?.isConnected && top !== undefined)
-    window.scrollBy({
-      top: anchor.getBoundingClientRect().top - top,
-      behavior: "instant",
-    });
 }
 
 /** No HTML strings from the model are ever interpreted as markup. */
@@ -167,8 +190,9 @@ function markdownFragment(
       /^[\p{Script=Latin}0-9]/u.test(text.data)
     ) {
       const space = document.createTextNode(" ");
-      if (term) term.before(space);
-      else text.before(space);
+      // Synthetic spaces belong to the Latin expression, not its translation.
+      if (term) term.prepend(space);
+      else previousTerm?.append(space);
     }
     previous = text;
   }
@@ -184,14 +208,12 @@ export class ReadingReplacement {
   private view: "learning" | "original" = "learning";
   private occurrences = new Map<string, OccurrenceView>();
   private clicked = new Set<string>();
-  private glosses: {
-    source: HTMLElement;
-    first: boolean;
-    node: HTMLElement;
-    occurrence: OccurrenceView;
-    button: HTMLButtonElement;
-  }[] = [];
+  private glosses: InlineTerm[] = [];
   private glossMode: GlossMode;
+  readonly jobId: string;
+  get hasTerms() {
+    return this.glosses.length > 0;
+  }
   private route = location.href;
   private skippedIds = new Set<string>();
   get skipped() {
@@ -205,7 +227,9 @@ export class ReadingReplacement {
       occurrence: OccurrenceView,
       trigger: HTMLElement,
     ) => void,
+    private readonly orderWithinPage = false,
   ) {
+    this.jobId = article.id;
     this.glossMode = glossMode;
     this.setTheme(DEFAULT_APPEARANCE.theme);
     this.append(article);
@@ -237,7 +261,10 @@ export class ReadingReplacement {
       for (const block of this.blocks) {
         const paragraph = paragraphs.get(block.id);
         if (!paragraph || this.processed.has(block.id)) continue;
-        if (!block.element.isConnected || blockSnapshot(block) !== block.snapshot) {
+        if (
+          !block.element.isConnected ||
+          blockSnapshot(block) !== block.snapshot
+        ) {
           this.skippedIds.add(block.id);
           continue;
         }
@@ -338,35 +365,60 @@ export class ReadingReplacement {
         if (this.view === "original") this.swap(record, "original");
       }
     });
-    preservePosition(this.blocks, () =>
-      ReadingReplacement.orderGlosses([this]),
-    );
+    if (!this.orderWithinPage) ReadingReplacement.orderTerms([this]);
   }
-  // A reader may visit the middle first. Compare paragraph hosts because
-  // terms in separate shadow roots have no shared document order.
-  static orderGlosses(views: ReadingReplacement[]) {
-    const first = new Map<string, ReadingReplacement["glosses"][number]>();
-    for (const view of views) {
-      for (const gloss of view.glosses) {
-        const id = gloss.occurrence.vocabularyId;
-        const earlier = first.get(id);
-        if (
-          !gloss.source.isConnected ||
-          view.skippedIds.has(gloss.occurrence.sourceId)
-        )
+  // The reader can start in the middle or repair an earlier gap. Count by
+  // document order across jobs. Reuse the same buttons when a limit is lifted.
+  static orderTerms(
+    views: ReadingReplacement[],
+    mode: RepeatMode = DEFAULT_REPEAT,
+  ) {
+    const limit = mode === "once" ? 1 : mode === "twice" ? 2 : Infinity;
+    const blocks: ExtractedBlock[] = [];
+    const terms = views.flatMap((view) => {
+      const current = new Set<HTMLElement>();
+      for (const record of view.records) {
+        if (view.skippedIds.has(record.block.id) || !view.intact(record))
           continue;
-        if (
-          !earlier ||
-          gloss.source.compareDocumentPosition(earlier.source) &
-            Node.DOCUMENT_POSITION_FOLLOWING
-        )
-          first.set(id, gloss);
+        blocks.push(record.block);
+        current.add(record.block.element);
       }
-    }
-    for (const view of views) {
-      for (const gloss of view.glosses)
-        gloss.first = first.get(gloss.occurrence.vocabularyId) === gloss;
-      view.updateGlosses();
+      return view.glosses.filter((term) => current.has(term.source));
+    });
+    // Terms inside one host are already in reading order. Terms in different
+    // shadow roots can only be compared via their paragraph hosts.
+    terms.sort((a, b) =>
+      a.source === b.source
+        ? 0
+        : a.source.compareDocumentPosition(b.source) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
+    );
+    const counts = new Map<string, number>();
+    return preservePosition(blocks, () => {
+      for (const term of terms) {
+        const count = counts.get(term.sense) ?? 0;
+        counts.set(term.sense, count + 1);
+        term.first = count === 0;
+        const retain = count < limit;
+        if (term.retained === retain) continue;
+        term.retained = retain;
+        if (term.retained) term.translated.replaceWith(term.wrapper);
+        else term.wrapper.replaceWith(term.translated);
+      }
+      for (const view of views) view.updateGlosses();
+    });
+  }
+
+  setHighlights(saved: ReadonlySet<string>) {
+    for (const { paint, occurrence } of this.glosses) {
+      const marked = saved.has(highlightKey(occurrence));
+      if (marked === !!paint.title) continue;
+      paint.title = marked ? "已收藏" : "";
+      paint.style.cssText = marked
+        ? "background:color-mix(in srgb,var(--ww-reading-accent) 26%,transparent);box-shadow:inset 0 -.105em color-mix(in srgb,var(--ww-reading-accent) 82%,currentColor);border-radius:.15em;-webkit-box-decoration-break:clone;box-decoration-break:clone"
+        : "";
     }
   }
   private discardPost(record: DomRecord) {
@@ -379,7 +431,8 @@ export class ReadingReplacement {
   reconcileXPosts() {
     for (const record of this.records) {
       const { postHost, block } = record;
-      if (!postHost || block.openingEnd || this.skippedIds.has(block.id)) continue;
+      if (!postHost || block.openingEnd || this.skippedIds.has(block.id))
+        continue;
       if (!this.sourceMatches(record)) {
         this.discardPost(record);
       } else if (
@@ -415,8 +468,9 @@ export class ReadingReplacement {
         .filter((record) => this.intact(record))
         .map((record) => record.block.id),
     );
-    return [...this.occurrences.values()].filter((occurrence) =>
-      sources.has(occurrence.sourceId),
+    return this.glosses.filter(
+      ({ occurrence, retained }) =>
+        retained && sources.has(occurrence.sourceId),
     ).length;
   }
   private makeTerm(segment: SavedSegment, source: HTMLElement) {
@@ -426,7 +480,14 @@ export class ReadingReplacement {
     if (!occurrence) return document.createTextNode(segment.text);
     const wrapper = element("span");
     wrapper.className = "term";
-    const button = element("button", segment.text);
+    const button = element("button");
+    // All terms expose identical markup. Paint inside a private layer rather
+    // than putting saved flags, IDs or tooltips in the page-readable tree.
+    const label = element("span", segment.text);
+    const paint = element("span");
+    paint.append(element("slot"));
+    label.attachShadow({ mode: "closed" }).append(paint);
+    button.append(label);
     button.type = "button";
     button.dataset.occurrence = occurrence.id;
     button.setAttribute("aria-label", `查看词卡：${segment.text}`);
@@ -445,7 +506,11 @@ export class ReadingReplacement {
     this.glosses.push({
       node: gloss,
       occurrence,
-      button,
+      wrapper,
+      paint,
+      translated: document.createTextNode(occurrence.meaning),
+      sense: readingSense(occurrence),
+      retained: true,
       source,
       first: false,
     });
@@ -464,7 +529,8 @@ export class ReadingReplacement {
         (record.postHost.isConnected &&
           (record.block.openingEnd
             ? record.postHost.previousSibling === record.block.openingEnd
-            : record.postHost.previousElementSibling === record.block.element) &&
+            : record.postHost.previousElementSibling ===
+              record.block.element) &&
           record.postHost.contains(record.learningNode))) &&
       this.sourceMatches(record)
     );

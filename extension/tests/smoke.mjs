@@ -30,6 +30,8 @@ const sentence = "React batches state updates to avoid unnecessary re-renders.";
 // slots each. Keep the cited sentence intact and add context to both copies.
 const recurringParagraph = sentence + " In the example below, we click the same small button two times in a row and wait a little while to see what the numbers look like when both changes take effect.";
 const expression = "re-renders";
+const notebookSeed = "Our engineers rely on code review to avoid problems when deploying new features.";
+const notebookChoice = "We use code review and continuous integration for each release.";
 const shipSource = "However, I wouldn't do that when deciding how to invest our money, how to advise our kids on their careers, or at work: what we should build, what changes affect what users, whether it's safe to ship.";
 const professionalSource = "Part of the reason it's hard to self-correct for this is that agentic workflows are pleasant. Getting fast, pleasant, often-correct answers is refreshing in a busy day, but that's also why it's easy to relax your vigilance.";
 // Captured from the real free provider during the 0.4.3 screenshot regression.
@@ -81,6 +83,8 @@ function googleTranslation(source) {
     [sentence, "React 批量处理状态更新，以避免不必要的重新渲染。"],
     [recurringParagraph, "React 批量处理状态更新，以避免不必要的重新渲染。在下方的例子里，我们连按两次同一枚小按钮，稍等片刻，看看两次改动都生效时的数值。"],
     [expression, "重新渲染"], ["state updates", "状态更新"],
+    [notebookSeed, "我们的工程师依靠代码审查，在部署新功能时避免问题。"],
+    [notebookChoice, "每次发布我们都采用代码审查和持续集成。"],
     [shipSource, "不过，涉及理财、孩子的前途，或工作中该做什么、哪些人会受到影响、能否安全交付时，我不会这么做。"],
     [professionalSource, professionalChinese],
     [punctuationSource, punctuationChinese],
@@ -135,9 +139,10 @@ async function providerFetch(input, init = {}) {
   }
   return fetch(target, init);
 }
-async function saveStore(values) {
+async function saveStore(values, changed = values) {
   Object.assign(store, structuredClone(values));
   await writeFile(storageFile, JSON.stringify(store), { mode: 0o600 });
+  worker?.localChanged?.(Object.fromEntries(Object.keys(changed).map(key => [key, { newValue: store[key] }])), "local");
 }
 function createWorker() {
   let listener, accessLevelSet = false;
@@ -166,7 +171,7 @@ function createWorker() {
       onMessage: { addListener(fn) { listener = fn; } },
       onInstalled: { addListener() {} }, onStartup: { addListener() {} }, openOptionsPage: async () => {},
     },
-    storage: { session: {
+    storage: { onChanged: { addListener(fn) { instance.localChanged = fn; } }, session: {
       async setAccessLevel(value) { assert.equal(value.accessLevel, "TRUSTED_CONTEXTS"); },
       async get(key) { return structuredClone({ [key]: sessionStore[key] }); },
       async set(values) { Object.assign(sessionStore, structuredClone(values)); },
@@ -181,7 +186,11 @@ function createWorker() {
         return structuredClone({ ...keys, ...Object.fromEntries(Object.keys(keys).filter((key) => key in store).map((key) => [key, store[key]])) });
       },
       set: saveStore,
-      async remove(keys) { for (const key of Array.isArray(keys) ? keys : [keys]) delete store[key]; await saveStore({}); },
+      async remove(keys) {
+        const changed = {};
+        for (const key of [keys].flat()) { delete store[key]; changed[key] = undefined; }
+        await saveStore({}, changed);
+      },
       async getBytesInUse(keys) {
         const requested = keys == null ? Object.keys(store) : [keys].flat();
         return requested.filter(key => key in store).reduce((total, key) =>
@@ -524,6 +533,15 @@ try {
     const response = await worker.send(message, source.page.url().startsWith("https://popup.fixture.invalid/") ? { id: extensionId, url: `${extensionUrl}${new URL(source.frame.url()).pathname.slice(1)}` } : pageSender(source.page.url()));
     assert.ok(!JSON.stringify(response).includes(secret), "AI secret leaked to content response"); return response;
   });
+  await context.exposeBinding("__notebookPriority", async ({ frame }, key, value) => {
+    assert.equal(frame.url(), "https://popup.fixture.invalid/notebook.html");
+    assert.ok(["wordweave.priority.enabled","wordweave.highlight.enabled"].includes(key));
+    if (value !== undefined) {
+      assert.equal(typeof value, "boolean");
+      await saveStore({ [key]: value });
+    }
+    return { [key]: store[key] };
+  });
   await context.addInitScript(({ id, base }) => {
     window.__wordweaveSmokeListeners = [];
     window.chrome = { runtime: {
@@ -531,6 +549,18 @@ try {
       onMessage: { addListener: (listener) => window.__wordweaveSmokeListeners.push(listener) },
     } };
     if (location.href === "https://popup.fixture.invalid/notebook.html") {
+      const changes = [];
+      chrome.storage = {
+        onChanged: { addListener: fn => changes.push(fn) },
+        local: {
+          get: key => window.__notebookPriority(key),
+          async set(values) {
+            const [[key, newValue]] = Object.entries(values);
+            await window.__notebookPriority(key, newValue);
+            changes.forEach(fn => fn({ [key]: { newValue } }, "local"));
+          },
+        },
+      };
       const bridge = window.__notebookBridge = { listeners: [], navigations: [], onRemoved: [], elapsed: 0 };
       const now = Date.now;
       Date.now = () => now() + bridge.elapsed;
@@ -589,7 +619,27 @@ try {
   assert.equal(freeJob.status, "succeeded");
   noPrivateInput(freeJob.article.sourceText.replaceAll("setCount((n) => n + 1)", "[expected-protected-source]"));
   report("Real content/worker flow translates in place using only mocked Google; code/link protection and first-occurrence glosses survive");
-  const term = page.getByRole("button", { name: `查看词卡：${expression}`, exact: true }); await term.first().click();
+  const term = page.getByRole("button", { name: "查看词卡：" + expression, exact: true });
+  const control = page.getByRole("combobox", { name:"同一词义保留次数" });
+  const panelExpand = page.getByRole("button", { name: "展开", exact: true });
+  if (await panelExpand.isVisible()) await panelExpand.click();
+  const shown = await term.last().elementHandle();
+  const beforeLimit = providerRequests.length;
+  await expect(control).toHaveValue("twice");
+  await page.locator("[data-wordweave-ui] .panel").screenshot({ path: path.join(results, "repeat-control.png") });
+  await control.selectOption("once");
+  await expect(term).toHaveCount(1);
+  await expect(page.locator("#repeat [data-wordweave-learning]")).toContainText("重新渲染");
+  await expect(page.locator("#repeat").getByRole("button", { name: "查看词卡：" + expression })).toHaveCount(0);
+  await control.selectOption("all");
+  await expect(term).toHaveCount(2);
+  assert.equal(await shown.evaluate(node => node.isConnected), true);
+  await control.selectOption("twice");
+  await expect(control).toBeEnabled();
+  assert.equal(providerRequests.length, beforeLimit);
+  report("Per-sense limits restore the exact translation and can bring back the same buttons with no requests");
+  launcherPage = page;
+  await term.first().click();
   const card = page.getByRole("dialog", { name: `词卡：${expression}`, exact: true }); await expect(card).toContainText(sentence);
   const bookSender = { id: extensionId, url: extensionUrl + "notebook.html" };
   const readBook = () => sendData({ type: "ww:notebook:list" }, bookSender);
@@ -601,8 +651,16 @@ try {
   await add.evaluate(node => node.click());
   assert.equal((await readBook()).entries.length, 0);
   assert.equal(pageMessages.some(message => message.type === "ww:notebook:set"), false);
+  const savedPixels = () => term.last().screenshot({ animations:"disabled" });
+  const visibleMarkup = () => term.last().evaluate(node => node.outerHTML);
+  const unsavedPixels = await savedPixels();
+  const unsavedMarkup = await visibleMarkup();
   await add.click();
   await expect(added).toBeEnabled();
+  await expect.poll(async () => !(await savedPixels()).equals(unsavedPixels)).toBe(true);
+  assert.equal(await visibleMarkup(), unsavedMarkup, "no bookmark state in page-readable attributes");
+  const highlightPixels = await savedPixels();
+  await page.locator("#repeat").screenshot({ path:path.join(results, "bookmarked-in-article.png") });
   const savedWords = await readBook();
   assert.equal(savedWords.entries.length, 1);
   assert.equal(savedWords.entries[0].form, expression);
@@ -611,8 +669,11 @@ try {
   await until(() => openedTabs.includes(bookSender.url), "opens only the notebook URL");
   await added.click(); await expect(add).toBeEnabled();
   assert.equal((await readBook()).entries.length, 0);
+  await expect.poll(async () => (await savedPixels()).equals(unsavedPixels)).toBe(true);
   await add.click(); await expect(added).toBeEnabled();
+  await expect.poll(async () => (await savedPixels()).equals(highlightPixels)).toBe(true);
   assert.equal(providerRequests.length, beforeSave);
+  report("Saving, removing and re-saving changes the paint of the same word elsewhere but not its page-readable markup");
   report("Notebook only changes after a trusted save or removal and makes no provider request");
   await expect(card.getByRole("button", { name: "朗读", exact: true })).toBeVisible();
   await page.screenshot({ path: path.join(results, "desktop-word-card.png"), fullPage: true });
@@ -670,6 +731,7 @@ try {
   await page.reload(); await openController(); await generate(); assert.equal(googleRequests, requestsBeforeCache);
   assert.equal((await sendData({ type: "ww:preferences:get" }, pageSender(page.url()))).glossMode, "click");
   for (const gloss of await page.locator("#target .gloss").all()) await expect(gloss).toBeHidden();
+  await expect.poll(async () => (await savedPixels()).equals(highlightPixels)).toBe(true);
   await term.first().evaluate(node => node.click());
   await expect(card).toHaveCount(0);
   await term.first().click(); await expect(card).toContainText(sentence); await expect(added).toBeEnabled();
@@ -1059,10 +1121,6 @@ try {
   await expect(mixed.locator('button[aria-label^="查看词卡："]')).toHaveCount(6);
   assert.equal(googleRequests - beforeDensity, 1);
   report("User's 113-word paragraph shows six English expressions across the Chinese translation at medium, preserves original DOM, and toggles without extra provider calls");
-  // Model the popup's destruction by closing its actual Chromium page while
-  // the mocked permission promise is unresolved. The real worker/content bundles
-  // must finish from onAdded, without any permission callback from that page.
-  await context.route("https://launcher.fixture.invalid/**", route => route.fulfill({ contentType: "text/html", body: html }));
   await context.route("https://popup.fixture.invalid/**", async route => {
     const name = new URL(route.request().url()).pathname.slice(1);
     if (!["popup.html", "popup.js", "options.html", "options.js", "ui.css", "icons/icon.svg", "icons/icon-32.png", "notebook.html", "notebook.js", "notebook.css", "notebook-file.css"].includes(name))
@@ -1070,6 +1128,87 @@ try {
     const contentType = name.endsWith(".png") ? "image/png" : name.endsWith(".js") ? "application/javascript" : name.endsWith(".css") ? "text/css" : name.endsWith(".svg") ? "image/svg+xml" : "text/html";
     return route.fulfill({ contentType, body: await readFile(path.join(root, "extension/dist", name)) });
   });
+  {
+    // Distinct URLs ensure each choice is made for fresh prose, not a cached job.
+    const requests = providerRequests.length;
+    const originalBook = (await readBook()).entries;
+    const choice = page.locator('article button[aria-label^="查看词卡："]');
+    const review = page.getByRole("dialog", { name: "词卡：code review", exact: true });
+    async function readChoice(pathname, source, expected) {
+      await page.goto(`${fixtureUrl}/notebook-${pathname}`);
+      await page.locator("article").evaluate((article, text) => {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = text;
+        article.replaceChildren(paragraph);
+      }, source);
+      await openController(); await generate();
+      await expect(choice).toHaveCount(1);
+      await expect(choice).toHaveAttribute("aria-label", "查看词卡：" + expected);
+    }
+    await readChoice("before", notebookChoice, "continuous integration");
+    await readChoice("seed", notebookSeed, "code review");
+    launcherPage = page;
+    const paint = () => choice.screenshot({ animations: "disabled" });
+    await page.mouse.move(10,10);
+    const plainChoice = await paint();
+    await choice.click();
+    await review.getByRole("button", { name: "加入生词本", exact: true }).click();
+    await expect(review.locator(".bookmark")).toHaveAttribute("aria-pressed", "true");
+    const settings = await context.newPage();
+    await settings.goto("https://popup.fixture.invalid/notebook.html");
+    const highlight = settings.getByRole("switch", { name: "高亮已收藏词", exact: true });
+    const toggle = settings.getByRole("switch", { name: "优先保留生词", exact: true });
+    await expect(highlight).toBeChecked();
+    await page.mouse.move(10,10);
+    await expect.poll(async () => !(await paint()).equals(plainChoice)).toBe(true);
+    const highlightedChoice = await paint();
+    await highlight.click();
+    await expect.poll(async () => (await paint()).equals(plainChoice)).toBe(true);
+    await expect(review.locator(".bookmark")).toHaveAttribute("aria-pressed", "true");
+    await expect(toggle).toBeChecked();
+    await settings.reload();
+    await expect(highlight).not.toBeChecked();
+    await expect(highlight).toBeVisible();
+    await highlight.click();
+    await expect.poll(async () => (await paint()).equals(highlightedChoice)).toBe(true);
+    const entry = (await readBook()).entries.find(row => row.form === "code review");
+    await sendData({ type:"ww:notebook:remove", id:entry.id },bookSender);
+    await expect(review.locator(".bookmark")).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(async () => (await paint()).equals(plainChoice)).toBe(true);
+    await sendData({ type:"ww:notebook:merge", entries:[entry] },bookSender);
+    await expect(review.locator(".bookmark")).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await paint()).equals(highlightedChoice)).toBe(true);
+    report("The separate highlighter switch, imports and removals update the active page and its open card without retranslating");
+    launcherPage = undefined;
+    await expect(toggle).toBeChecked();
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toBeEnabled();
+    await settings.reload();
+    await expect(highlight).toBeChecked();
+    await expect(toggle).toBeEnabled();
+    await expect(toggle).not.toBeChecked();
+    await readChoice("off", notebookChoice, "continuous integration");
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await expect(toggle).toBeEnabled();
+    await settings.close();
+    await readChoice("saved", notebookChoice, "code review");
+    await choice.click();
+    await expect(review).toContainText(notebookChoice);
+    await expect(review).not.toContainText(notebookSeed);
+    await expect(review.locator(".meaning")).toContainText("代码审查");
+    await review.getByRole("button", { name: "已加入", exact: true }).click();
+    await expect(review.locator(".bookmark")).toHaveAttribute("aria-pressed", "false");
+    await readChoice("removed", notebookChoice, "continuous integration");
+    assert.deepEqual((await readBook()).entries, originalBook);
+    assert.equal(providerRequests.length - requests, 5);
+    report("Notebook priority persists and uses one slot with the current sentence. Turning it off or deleting the word restores the default, with one request per page");
+  }
+  // Model the popup's destruction by closing its actual Chromium page while
+  // the mocked permission promise is unresolved. The real worker/content bundles
+  // must finish from onAdded, without any permission callback from that page.
+  await context.route("https://launcher.fixture.invalid/**", route => route.fulfill({ contentType: "text/html", body: html }));
   await context.exposeBinding("__hasHostAccess", (_source, options) => hasHostAccess(options));
   await context.exposeBinding("__launcherPermissionPrompt", (_source, details) => {
     assert.deepEqual(details.origins, ["https://*/*"]);
@@ -1098,8 +1237,13 @@ try {
   const german = await jobDone(germanJob.id, germanSender);
   assert.equal(german.status, "succeeded");
   const beforeManage = providerRequests.length;
-  for (const word of german.article.version.occurrences)
+  const germanWords = german.article.version.occurrences;
+  assert.ok(germanWords.length > 0);
+  for (const word of germanWords)
     await sendData({type:"ww:notebook:set",saved:true,jobId:germanJob.id,occurrenceId:word.id,vocabularyId:word.vocabularyId},germanSender);
+  const germanMarks = await sendData({type:"ww:notebook:marks",jobIds:[germanJob.id]},germanSender);
+  assert.deepEqual([...germanMarks].sort(), [...germanWords].map((word) => JSON.stringify([word.id,word.vocabularyId])).sort());
+  report("Saved German cards can be highlighted in the German job without a new translation");
   await sendData({type:"ww:preferences:set", sourceLanguage:"en", targetLanguage:"zh-CN"});
   const bookRows = (await readBook()).entries;
   const [book] = await Promise.all([context.waitForEvent("page"),popup.locator(".notebook-link").click()]);

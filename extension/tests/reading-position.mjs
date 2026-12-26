@@ -363,7 +363,9 @@ export async function readingPositionChecks(harness, check) {
       });
       await command(page);
       const gloss = page.locator("article .gloss:not([hidden])");
+      const retained = page.locator("article button[data-occurrence]");
       await expect(gloss).toHaveCount(1);
+      await expect(retained).toHaveCount(2);
       const before = await sent(page);
       assert.ok(
         before.length < 10 && before.some((t) => t.includes("Passage 40 ")),
@@ -372,6 +374,9 @@ export async function readingPositionChecks(harness, check) {
       await page.mouse.wheel(0, -12000);
       await expect(page.locator("#p0 .gloss")).toBeVisible();
       await expect(gloss).toHaveCount(1);
+      await expect(retained).toHaveCount(2);
+      await expect(page.locator("#p1 button[data-occurrence]")).toHaveCount(1);
+      await expect(page.locator("#p40 [data-wordweave-learning]")).toHaveText("球队");
       const count = (await sent(page)).length;
       await command(page, "ww:restore");
       await page.mouse.wheel(0, 18000);
@@ -380,11 +385,14 @@ export async function readingPositionChecks(harness, check) {
       await page.clock.runFor(1000);
       assert.equal((await sent(page)).length, count);
       await expect(gloss).toHaveCount(1);
+      await expect(retained).toHaveCount(2);
       await page.getByRole("button", { name: "继续随读随译" }).click();
       await expect(page.locator("#p60 [data-wordweave-learning]")).toHaveCount(
         1,
       );
       await expect(gloss).toHaveCount(1);
+      await expect(retained).toHaveCount(2);
+      await expect(page.locator("#p60 [data-wordweave-learning]")).toHaveText("球队");
       const inputs = await sent(page);
       assert.equal(new Set(inputs).size, inputs.length);
       await page.close();

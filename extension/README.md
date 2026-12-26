@@ -4,7 +4,7 @@
 
 ## 简体中文
 
-**2.0.0 已在 [Chrome 网上应用店](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll) 上架。** 当前修复版为 2.0.2，尚未提交审核。[发布指南](../docs/extension-release.md)记录了上架基线和补丁版本的编号规则。
+**2.0.0 已在 [Chrome 网上应用店](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll) 上架。** 当前版本为 2.0.4，尚未提交审核。[发布指南](../docs/extension-release.md)记录了上架基线和补丁版本的编号规则。
 
 语境把网页译成学习版，在译文中保留部分原文词组。支持**英译中、德译中和德译英**。插件独立运行，无需登录[阅读器](../README.md#简体中文)或启动[听说工作台](../workbench/README.md#简体中文)。
 
@@ -18,6 +18,10 @@
 点右上角「换肤」，可选择樱花粉、雾蓝、松叶绿或石墨灰，显示模式可跟随系统、浅色或深色。外观保存在本机，切换时不重新翻译。
 
 ### 本机生词本与备份
+
+「优先保留生词」和「高亮已收藏词」默认开启，可在生词本分别关闭。新翻译在原有密度内优先选择释义匹配的收藏词。高亮会用主题色标出译文中已收藏的原文词，收藏和移除后即时更新。
+
+展开网页上的语境面板，在「同一词义保留次数」中选择每页仅 1 次、每页最多 2 次（默认）或不限制。超出次数后直接显示对应译文。改动立即生效，不重新翻译。「保留原文词的释义」只控制括号里的释义。
 
 点词卡上的「加入生词本」保存，点「已加入」移除。打开「生词本」可按语言筛选、搜索和查看原句。容量为 4 MiB，满后需手动移除词条。清除翻译缓存不会删除生词。
 
@@ -42,7 +46,7 @@
 
 ## English
 
-**Version 2.0.0 is live on the [Chrome Web Store](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll).** The 2.0.2 patch is awaiting submission. The [release guide](../docs/extension-release.md) records the published build and patch numbering policy.
+**Version 2.0.0 is live on the [Chrome Web Store](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll).** Version 2.0.4 is awaiting submission. The [release guide](../docs/extension-release.md) records the published build and patch numbering policy.
 
 Wordweave keeps selected source expressions in translated pages. It supports **English to Simplified Chinese and German to Simplified Chinese or English**. The extension runs independently of the [reader](../README.md#english) and [listening workbench](../workbench/README.md#english). The interface is in Chinese.
 
@@ -56,6 +60,10 @@ Wordweave keeps selected source expressions in translated pages. It supports **E
 Select **换肤** (Themes) to choose pink, blue, green or gray and a system, light or dark display mode. Changing themes keeps the current translation.
 
 ### Local vocabulary notebook and backups
+
+**优先保留生词** (prioritize saved expressions) and **高亮已收藏词** (highlight saved expressions) are independently enabled by default in the notebook. Priority applies to new translations within the density limit. Highlights use your theme color and update when you save or remove an expression.
+
+In the reading panel, **同一词义保留次数** limits repeated expressions with the same meaning to once or twice per page (twice by default), or lets you turn the limit off. Later occurrences show the translated text. Changes apply immediately without retranslating. Gloss display controls only the explanation in parentheses.
 
 Use **加入生词本** on a card to save it and **已加入** to remove it. Open **生词本** to search and filter by language. The notebook has a 4 MiB limit. Remove entries manually to free up space. Clearing the translation cache leaves saved words intact.
 
@@ -116,9 +124,9 @@ CI uses mocked services. See `test-results/extension-check/summary.md` for the l
 
 ### 发布 / Release
 
-运行发布命令后，检查 `extension/release/v2.0.2/`。确认放行命令退出码为 0、报告对应同一份 ZIP，再核对真机更新、隐私说明和使用须知。向原商店条目上传 `wordweave-chrome-2.0.2.zip`。构建不会自动提交审核。
+运行发布命令后，检查 `extension/release/v2.0.4/`。确认放行命令退出码为 0、报告对应同一份 ZIP，再核对真机更新、隐私说明和使用须知。向原商店条目上传 `wordweave-chrome-2.0.4.zip`。构建不会自动提交审核。
 
-Review `extension/release/v2.0.2/` after packaging. Check that the translation gate exits with code 0 for that ZIP, test the native upgrade and verify both public notices. Upload only `wordweave-chrome-2.0.2.zip` to the existing store item. The build never submits for review.
+Review `extension/release/v2.0.4/` after packaging. Check that the translation gate exits with code 0 for that ZIP, test the native upgrade and verify both public notices. Upload only `wordweave-chrome-2.0.4.zip` to the existing store item. The build never submits for review.
 
 - [发布说明 / Release guide](../docs/extension-release.md) · [商店提交 / Store submission](store/chrome/submission.md)
 - [回归流程 / Regression](../docs/extension-regression-workflow.md) · [翻译评测 / Evaluation](../docs/extension-translation-evaluation.md) · [论坛用例 / Forums](../docs/extension-prelaunch-bugs.md)

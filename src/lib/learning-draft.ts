@@ -1,6 +1,7 @@
 import { proseBudget, wordCount } from "./learning-density";
 import {
   checkPair,
+  containsAlignedWord,
   scopedHeadword,
   uniqueStart,
   type PairConflict,
@@ -33,6 +34,13 @@ type Rejection =
   | "selection";
 
 export type DraftPolicy = {
+  /** Optional local ranking. Only aligned expressions are eligible. */
+  prefer?: (form: string, meaning: string, lemma?: string) => boolean;
+  preferredCandidates?: (
+    input: DraftInput,
+    translation: string,
+    proposed: unknown[],
+  ) => unknown[];
   /** Optional, local suggestions for a paragraph with no usable model card. */
   fallbackCandidates?: (
     input: DraftInput,
@@ -392,27 +400,41 @@ function select(
   const budget = Math.min(remaining, input.learningDensity.target);
   if (!budget || !draft.candidates.length) return chosen;
   const targets = targetParts(draft.translation, policy);
-  const candidates = draft.candidates
-    .flatMap((value) => {
-      const item = align(
-        value,
-        draft.translation,
-        input,
-        policy,
-        policy.onCandidateRejected,
-        targets,
-      );
-      if (!item) return [];
-      if (!draft.translation.includes(item.text)) return [item];
-      policy.onCandidateRejected?.(input.id, "already-retained");
-      return [];
-    })
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        b.anchor.length - a.anchor.length ||
-        a.start - b.start,
+  const preferred = new Set<Aligned>();
+  const candidates = draft.candidates.flatMap((value) => {
+    const item = align(
+      value,
+      draft.translation,
+      input,
+      policy,
+      policy.onCandidateRejected,
+      targets,
     );
+    if (!item) return [];
+    if (!draft.translation.includes(item.text)) return [item];
+    policy.onCandidateRejected?.(input.id, "already-retained");
+    return [];
+  });
+  if (policy.prefer) {
+    for (const item of candidates) {
+      if (
+        policy.prefer(item.text, item.anchor, item.lemma) &&
+        !candidates.some(
+          (other) =>
+            other.sentence === item.sentence &&
+            containsAlignedWord(other.source, other, item.source, item),
+        )
+      )
+        preferred.add(item);
+    }
+  }
+  candidates.sort(
+    (a, b) =>
+      Number(preferred.has(b)) - Number(preferred.has(a)) ||
+      b.score - a.score ||
+      b.anchor.length - a.anchor.length ||
+      a.start - b.start,
+  );
   const available = (c: Aligned) =>
     !chosen.some(
       (other) =>
@@ -466,7 +488,24 @@ export function assembleDraft(
   if (!translation.trim()) throw new Error("模型没有返回译文底稿");
   policy.checkTranslation?.(translation, input, draft.candidates);
   const remaining = 100 - terms.length;
-  let selected = select({ ...draft, translation }, input, remaining, policy);
+  // Local suggestions must not affect normalization or validation of the
+  // provider response. They go through the same alignment and density gates.
+  const extras =
+    remaining && input.learningDensity.target
+      ? policy.preferredCandidates?.(input, translation, draft.candidates)
+      : undefined;
+  let selected = select(
+    {
+      ...draft,
+      translation,
+      candidates: extras?.length
+        ? [...draft.candidates, ...extras]
+        : draft.candidates,
+    },
+    input,
+    remaining,
+    policy,
+  );
   if (
     !selected.length &&
     remaining &&

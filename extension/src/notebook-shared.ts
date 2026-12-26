@@ -1,4 +1,12 @@
+export const NOTEBOOK_HIGHLIGHT_KEY = "wordweave.highlight.enabled";
+export const NOTEBOOK_PRIORITY_KEY = "wordweave.priority.enabled";
 export const NOTEBOOK_PREFIX = "wordweave.notebook.v1.";
+
+// A retry can reuse a paragraph position for a different expression.
+// Match the same pair of opaque IDs as the word card, never just the position.
+export function highlightKey(card: { id: string; vocabularyId: string }) {
+  return JSON.stringify([card.id, card.vocabularyId]);
+}
 
 // Keep the spelling of this occurrence. The dictionary key is only a display
 // fallback for legacy records that did not retain the original form.

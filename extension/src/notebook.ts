@@ -3,6 +3,8 @@ import { bindAppearancePage } from "./appearance-page";
 import {
   expressionTitle,
   NOTEBOOK_PREFIX,
+  NOTEBOOK_HIGHLIGHT_KEY,
+  NOTEBOOK_PRIORITY_KEY,
   notebookFormIndex,
 } from "./notebook-shared";
 import { bindNotebookFile } from "./notebook-file";
@@ -29,6 +31,8 @@ const remove = document.querySelector<HTMLButtonElement>("#confirm-remove")!;
 const cancel = document.querySelector<HTMLButtonElement>("#cancel-remove")!;
 const exportButton = document.querySelector<HTMLButtonElement>("#export")!;
 bindNotebookFile();
+void bindReadingSwitch("priority", NOTEBOOK_PRIORITY_KEY);
+void bindReadingSwitch("highlight", NOTEBOOK_HIGHLIGHT_KEY);
 const error = document.querySelector<HTMLElement>("#error")!;
 const pageSize = 20;
 const parts = new Map([
@@ -48,6 +52,45 @@ let revision = 0;
 let toRemove: NotebookEntry | undefined;
 let stale = false;
 let refreshTimer: number | undefined;
+
+async function bindReadingSwitch(name: "priority" | "highlight", key: string) {
+  const toggle = document.querySelector<HTMLInputElement>("#notebook-" + name)!;
+  const warning = document.querySelector<HTMLElement>("#" + name + "-error")!;
+  let saved: boolean | undefined;
+  let changesSeen = 0;
+  function display(value: unknown) {
+    saved = value !== false;
+    toggle.checked = saved;
+    toggle.hidden = false;
+    warning.textContent = "";
+  }
+  // An update from another notebook tab takes precedence over a delayed read or write.
+  chrome.storage?.onChanged?.addListener((changes, area) => {
+    if (area !== "local" || !changes[key]) return;
+    changesSeen++;
+    display(changes[key].newValue);
+  });
+  toggle.addEventListener("change", async () => {
+    const next = toggle.checked;
+    const before = changesSeen;
+    toggle.disabled = true;
+    try {
+      await chrome.storage.local.set({ [key]: next });
+      if (before === changesSeen) display(next);
+    } catch {
+      toggle.checked = saved !== false;
+      warning.textContent = "设置未保存，请重试。";
+    } finally {
+      toggle.disabled = false;
+    }
+  });
+  try {
+    const result = await chrome.storage.local.get(key);
+    if (!changesSeen) display(result[key]);
+  } catch {
+    if (!changesSeen) warning.textContent = "暂时无法读取设置，请刷新后重试。";
+  }
+}
 
 function makeRow(entry: NotebookEntry) {
   const article = row.content

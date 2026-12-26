@@ -2,6 +2,7 @@ import { build } from "esbuild";
 import { createHash, webcrypto } from "node:crypto";
 import { runInNewContext } from "node:vm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { highlightKey } from "../extension/src/notebook-shared";
 import { translateArticle } from "../extension/src/translation";
 import { TranslationError } from "../extension/src/translation-network";
 import type {
@@ -1537,6 +1538,7 @@ describe("private local notebook", () => {
       vocabularyId: occurrence.vocabularyId,
     };
     return {
+      mark: highlightKey(occurrence),
       state: { type: "ww:notebook:state", ...ref },
       set: (saved: boolean) => ({ type: "ww:notebook:set", ...ref, saved }),
     };
@@ -1553,6 +1555,296 @@ describe("private local notebook", () => {
     });
     success(await worker.send(card(job).set(true)));
   };
+
+  it("shares one attested phrase alias without merging lexical senses or removing ambiguous saves", async () => {
+    const trade = {
+      ...imported,
+      form: "trade-off",
+      lemma: "trade-off",
+      meaning: "权衡",
+    };
+    const worker = createWorker({
+      translate: async (input, context) => {
+        const article = fixtureArticle(input, context);
+        const occurrence = article.version!.occurrences[0];
+        occurrence.form = trade.form;
+        occurrence.meaning = trade.meaning;
+        occurrence.word.lemma = trade.lemma;
+        occurrence.word.partOfSpeech = input.title;
+        return article;
+      },
+    });
+    const open = async (title: string) =>
+      card(
+        await startAndComplete(worker, {
+          ...startMessage,
+          input: { ...startMessage.input, title },
+        }),
+      );
+    const noun = await open("noun");
+    const phrase = await open("phrase");
+    const verb = await open("verb");
+    success(await worker.send(noun.set(true)));
+    expect(success(await worker.send(phrase.state))).toEqual({ saved: true });
+    expect(success(await worker.send(verb.state))).toEqual({ saved: false });
+    const check = {
+      type: "ww:notebook:marks",
+      jobIds: [phrase.state.jobId, verb.state.jobId],
+    };
+    expect(success(await worker.send(check))).toEqual([phrase.mark]);
+    success(await worker.send(phrase.set(true)));
+    expect((await read(worker)).entries.map((row) => row.partOfSpeech)).toEqual(
+      ["noun"],
+    );
+    success(await worker.send(phrase.set(false)));
+    expect((await read(worker)).entries).toHaveLength(0);
+    success(await worker.send(phrase.set(true)));
+    expect(success(await worker.send(noun.state))).toEqual({ saved: true });
+    success(
+      await worker.send(
+        merge(
+          ["noun", "verb"].map((partOfSpeech) => ({ ...trade, partOfSpeech })),
+        ),
+        notebook,
+      ),
+    );
+    success(await worker.send(phrase.set(false)));
+    expect(success(await worker.send(phrase.state))).toEqual({ saved: false });
+    expect(success(await worker.send(check))).toEqual([verb.mark]);
+    success(await worker.send(phrase.set(false)));
+    expect(
+      (await read(worker)).entries.map((row) => row.partOfSpeech).sort(),
+    ).toEqual(["noun", "verb"]);
+  });
+
+  // Both phrases align unambiguously, but this ten-word paragraph has one
+  // slot. Without a saved word, the normal planner picks the second phrase.
+  const sharedText =
+    "We use code review and continuous integration for each release.";
+  const savedText = "Our team now relies on code review for every change.";
+  const savedEntry = {
+    ...imported,
+    form: "code review",
+    lemma: "code review",
+    meaning: "代码审查",
+    sentence: "Confidential code review notes must stay in the notebook.",
+  };
+  const priorityWorker = (store: Store = {}) => {
+    const requests: string[] = [];
+    const worker = createWorker({
+      store,
+      translate: (input, context) =>
+        translateArticle(
+          input,
+          context as Parameters<typeof translateArticle>[1],
+          async (url) => {
+            const text = new URL(String(url)).searchParams.get("q")!;
+            requests.push(text);
+            return Response.json([
+              [
+                [
+                  text === savedText
+                    ? "我们的团队现在每次改动都依靠代码审查。"
+                    : "每次发布我们都采用代码审查和持续集成。",
+                ],
+              ],
+            ]);
+          },
+        ),
+    });
+    const run = async (title: string, expected: string) => {
+      const job = await startAndComplete(worker, {
+        ...startMessage,
+        input: {
+          ...startMessage.input,
+          title,
+          blocks: [{ id: "b0", markdown: sharedText }],
+        },
+      });
+      expect(
+        job.article!.version!.occurrences.map((o) => [o.form, o.sentence]),
+      ).toEqual([[expected, sharedText]]);
+      return job;
+    };
+    return { worker, run, requests };
+  };
+
+  it("prioritizes new saves on fresh translations, reuses cached articles and forgets removals", async () => {
+    const { worker, run, requests } = priorityWorker();
+    const before = await run("before", "continuous integration");
+    await saveFromPage(worker, savedText, "save");
+    expect((await run("before", "continuous integration")).id).toBe(before.id);
+    const next = await run("after", "code review");
+    expect(success(await worker.send(card(next).state))).toEqual({
+      saved: true,
+    });
+    success(await worker.send(card(next).set(false)));
+    await run("removed", "continuous integration");
+    expect(requests).toEqual([sharedText, savedText, sharedText, sharedText]);
+    expect(worker.fetch).not.toHaveBeenCalled();
+  });
+
+  it("indexes imports once, respects the local switch and never copies saved context into jobs", async () => {
+    const { worker, run, requests } = priorityWorker();
+    await run("empty", "continuous integration");
+    success(await worker.send(merge([savedEntry]), notebook));
+    const local = worker.chrome.storage.local;
+    const reads = () =>
+      local.get.mock.calls.filter(
+        ([keys]) =>
+          Array.isArray(keys) &&
+          keys.some((key) => key.startsWith("wordweave.notebook.v1.")),
+      ).length;
+    local.get.mockClear();
+    await local.set({ "wordweave.priority.enabled": false });
+    await run("disabled", "continuous integration");
+    expect(reads()).toBe(0);
+    await local.set({ "wordweave.priority.enabled": true });
+    const job = await run("enabled", "code review");
+    await run("another", "code review");
+    expect(reads()).toBe(1);
+    expect(JSON.stringify([job, worker.store[cacheKey]])).not.toContain(
+      "Confidential",
+    );
+    expect(requests).toEqual(Array(4).fill(sharedText));
+    const restarted = priorityWorker(structuredClone(worker.store));
+    await restarted.run("restart", "code review");
+    const id = (await read(restarted.worker)).entries[0].id;
+    success(await restarted.worker.send(remove(id), notebook));
+    await restarted.run("removed", "continuous integration");
+  });
+
+  it("limits highlights to validated jobs on this page and never persists bookmark flags", async () => {
+    const { worker, requests, run } = priorityWorker();
+    const first = await run("before", "continuous integration");
+    const second = await run("second", "continuous integration");
+    const query = {
+      type: "ww:notebook:marks",
+      jobIds: [first.id, second.id, first.id, "evicted"],
+    };
+    const markKeys = [card(first).mark, card(second).mark];
+    expect(success(await worker.send(query))).toEqual([]);
+    const cachedBefore = structuredClone(worker.store[cacheKey]);
+    success(await worker.send(card(first).set(true)));
+    expect(
+      success(await worker.send({ ...query, entries: [savedEntry] })),
+    ).toEqual(markKeys);
+    const get = { type: "ww:job:get", id: first.id, includeHighlights: true };
+    const result = success<Job & { savedHighlights?: string[] }>(
+      await worker.send(get),
+    );
+    expect(result.savedHighlights).toEqual(markKeys.slice(0, 1));
+    expect(success(await worker.send(get, uiSender))).not.toHaveProperty(
+      "savedHighlights",
+    );
+    expect(
+      success(await worker.send({ ...get, afterRevision: result.revision })),
+    ).not.toHaveProperty("savedHighlights");
+    expect(worker.store[cacheKey]).toEqual(cachedBefore);
+    for (const from of [
+      otherPage(),
+      uiSender,
+      notebook,
+      { ...pageSender, frameId: 1 },
+    ])
+      expect(await worker.send(query, from)).toMatchObject({
+        ok: false,
+        status: 403,
+      });
+    for (const jobIds of [null, ["bad id"], Array(21).fill(first.id)])
+      expect(await worker.send({ ...query, jobIds })).toMatchObject({
+        ok: false,
+        status: 400,
+      });
+    success(
+      await worker.send(remove((await read(worker)).entries[0].id), notebook),
+    );
+    expect(success(await worker.send(query))).toEqual([]);
+    expect(requests).toEqual([sharedText, sharedText]);
+  });
+
+  it("keeps highlighting independent from priority, with the original sense only and no saved example", async () => {
+    const { worker, run, requests } = priorityWorker({
+      "wordweave.priority.enabled": false,
+    });
+    const job = await run("existing", "continuous integration");
+    const occurrence = job.article!.version!.occurrences[0];
+    const query = { type: "ww:notebook:marks", jobIds: [job.id] };
+    const row = {
+      ...savedEntry,
+      form: occurrence.form,
+      lemma: occurrence.word.lemma,
+      partOfSpeech: occurrence.word.partOfSpeech,
+    };
+    success(
+      await worker.send(
+        merge([
+          { ...row, meaning: "另一个意思" },
+          { ...row, language: "de", meaning: occurrence.meaning },
+        ]),
+        notebook,
+      ),
+    );
+    expect(success(await worker.send(query))).toEqual([]);
+    success(
+      await worker.send(
+        merge([{ ...row, meaning: occurrence.meaning }]),
+        notebook,
+      ),
+    );
+    expect(success(await worker.send(query))).toEqual([
+      highlightKey(occurrence),
+    ]);
+    await worker.chrome.storage.local.set({
+      "wordweave.highlight.enabled": false,
+    });
+    expect(success(await worker.send(query))).toEqual([]);
+    expect(success(await worker.send(card(job).state))).toEqual({
+      saved: true,
+    });
+    await worker.chrome.storage.local.set({
+      "wordweave.highlight.enabled": true,
+    });
+    const cold = priorityWorker(structuredClone(worker.store));
+    expect(success(await cold.worker.send(query))).toEqual([
+      highlightKey(occurrence),
+    ]);
+    expect(cold.requests).toEqual([]);
+    expect(requests).toEqual([sharedText]);
+  });
+
+  it("falls back on a notebook storage error and rebuilds on the next new article", async () => {
+    const { worker, run, requests } = priorityWorker();
+    success(await worker.send(merge([savedEntry]), notebook));
+    const get = worker.chrome.storage.local.get;
+    const readStorage = get.getMockImplementation()!;
+    let unavailable = true;
+    get.mockImplementation(async (keys) => {
+      if (
+        unavailable &&
+        Array.isArray(keys) &&
+        keys.some((key) => key.startsWith("wordweave.notebook.v1."))
+      )
+        throw new Error("Cannot read notebook buckets");
+      return readStorage(keys);
+    });
+    const job = await run("unavailable", "continuous integration");
+    const result = success(
+      await worker.send({
+        type: "ww:job:get",
+        id: job.id,
+        includeHighlights: true,
+      }),
+    );
+    expect(result).toMatchObject({
+      savedHighlights: [],
+      status: "succeeded",
+      article: job.article,
+    });
+    unavailable = false;
+    await run("available", "code review");
+    expect(requests).toEqual([sharedText, sharedText]);
+  });
 
   it("only lets the top-level notebook merge valid batches and rejects them as a whole", async () => {
     const worker = createWorker();
@@ -2163,6 +2455,14 @@ describe("private local notebook", () => {
     expect((await read(restarted)).entries).toHaveLength(0);
     success(await restarted.send({ ...ref.set(true), meaning: "fake" }));
     expect((await read(restarted)).entries[0].meaning).toBe("批量处理状态更新");
+    expect(
+      success(
+        await restarted.send({
+          type: "ww:notebook:marks",
+          jobIds: [ref.state.jobId],
+        }),
+      ),
+    ).toEqual([ref.mark]);
     success(await restarted.send({ type: "ww:cache:clear" }, uiSender));
     expect(restarted.sessionStore).toEqual({});
     expect(await restarted.send(ref.set(false))).toMatchObject({ status: 404 });
@@ -2191,7 +2491,13 @@ describe("private local notebook", () => {
       sessionStore: structuredClone(interrupted.sessionStore),
       translate: async (input, context) => {
         const article = fixtureArticle(input, context);
-        article.version!.occurrences[0].id = "other-occurrence";
+        const first = article.version!.occurrences[0];
+        article.version!.occurrences.push({
+          ...first,
+          vocabularyId: "replacement-sense",
+          meaning: "另一种含义",
+        });
+        first.id = "other-occurrence";
         context.onPartial?.(article);
         await pending;
         return article;
@@ -2207,6 +2513,19 @@ describe("private local notebook", () => {
       expect(success(await worker.send(ref.set(true)))).toEqual({
         saved: true,
       });
+      const marks = { type: "ww:notebook:marks", jobIds: [id] };
+      const expected = [card(partial).mark, ref.mark];
+      expect(success(await worker.send(marks))).toEqual(expected);
+      expect(
+        success(await worker.send({ ...get, includeHighlights: true })),
+      ).toMatchObject({
+        savedHighlights: expected,
+      });
+      const restarted = createWorker({
+        store: structuredClone(worker.store),
+        sessionStore: structuredClone(worker.sessionStore),
+      });
+      expect(success(await restarted.send(marks))).toEqual(expected);
     } finally {
       finish();
     }
@@ -3107,6 +3426,38 @@ describe("local worker translation cache", () => {
         .byteLength,
     ).toBeLessThan(3 * 1024 * 1024);
   });
+});
+
+it("persists display limits across restarts without changing translations, languages or provider settings", async () => {
+  const worker = createWorker({
+    store: { [configKey]: { ...freeConfig, repeatMode: "invalid" } },
+  });
+  const get = { type: "ww:preferences:get" };
+  expect(success(await worker.send(get))).toMatchObject({
+    repeatMode: "twice",
+  });
+  const job = await startAndComplete(worker);
+  for (const repeatMode of ["once", "all", "twice", "once"]) {
+    expect(
+      success(await worker.send({ type: "ww:preferences:set", repeatMode })),
+    ).toMatchObject({ repeatMode });
+    expect((await startAndComplete(worker)).id).toBe(job.id);
+  }
+  expect(
+    await worker.send({ type: "ww:preferences:set", repeatMode: "0" }),
+  ).toMatchObject({ ok: false, status: 400 });
+  success(
+    await worker.send({ type: "ww:config:set", config: freeConfig }, uiSender),
+  );
+  success(await worker.send({ type: "ww:preferences:set", glossMode: "all" }));
+  const restarted = createWorker({ store: structuredClone(worker.store) });
+  expect(success(await restarted.send(get))).toMatchObject({
+    repeatMode: "once",
+    glossMode: "all",
+  });
+  expect((await startAndComplete(restarted)).id).toBe(job.id);
+  expect(worker.translate).toHaveBeenCalledTimes(1);
+  expect(restarted.translate).not.toHaveBeenCalled();
 });
 
 it("persists language choices, separates all three language-pair caches, and preserves them through AI settings updates", async () => {

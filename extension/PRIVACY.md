@@ -1,6 +1,6 @@
 # 语境插件隐私说明 · Wordweave Extension Privacy Notice
 
-适用于 2.0.2，更新于 2026-12-25。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
+适用于 2.0.4，更新于 2026-12-25。本说明不适用于旧版安装包或独立网页版。第三方费用、功能与支持范围见[使用须知](USAGE.md)。
 
 ## 简体中文
 
@@ -43,6 +43,8 @@
 
 ### 本机生词本与备份文件
 
+「优先保留生词」和「高亮已收藏词」默认开启，可在生词本分别关闭。匹配和重复次数控制都在本机完成。后台只向当前阅读页的插件脚本返回对应词卡的高亮编号。高亮在页面上可见。生词本和收藏原句不会附加到翻译请求中，当前待译正文仍发给所选服务。
+
 点击「加入生词本」后，插件在当前浏览器的 `chrome.storage.local` 中保存词条编号、语言、原形、原文词形、词性、释义、加入时间和最多 200 个字符的原文语境。语境会去掉代码和链接目标。生词本不另存网页标题、来源网址、文章全文或 API Key。相同语言、标准化原形、词性和释义的词条只保存一份。
 
 生词本上限为 4 MiB，不自动删除旧词条。可以在生词本中移除词条，也可以在词卡上点击「已加入」移除。保存、搜索、移除和导出都在本机完成，无需新增权限，不向翻译服务或语境发送生词，不提供云端同步。
@@ -63,7 +65,7 @@
 
 ## English
 
-Applies to version 2.0.2, updated 2026-12-25. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
+Applies to version 2.0.4, updated 2026-12-25. This notice does not cover older packages or the separate web app. See the [usage notice](USAGE.md#english) for third-party fees, features, and support scope.
 
 ### Limited use
 
@@ -103,6 +105,8 @@ Saving AI settings first stages the submitted key, destination and save identifi
 Session storage is not an encrypted vault and cannot ensure key safety on a compromised device or extension. The extension does not automatically sync with the Wordweave website.
 
 ### Local vocabulary notebook and backup files
+
+Priority and highlighting are enabled by default and can be turned off separately in the notebook. Matching and repetition limits run on this device. The background worker returns only matching card IDs to the extension script on the current page. Highlights are visible on screen. The notebook and saved examples are never appended to translation requests. The current text still goes to your chosen translation provider.
 
 Clicking **加入生词本** saves the entry ID, language, lemma, word form, part of speech, meaning, time saved and up to 200 characters of original context to `chrome.storage.local` in the current browser profile. The excerpt excludes code and link destinations. Notebook entries omit the page title, source URL, full article and API key. The notebook keeps one entry per source language, normalized lemma, part of speech and meaning.
 

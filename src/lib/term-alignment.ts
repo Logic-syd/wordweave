@@ -1,3 +1,21 @@
+type Span = { start: number; end: number };
+
+// A word is part of an aligned phrase only when both spans are contained.
+export function containsAlignedWord(
+  source: Span,
+  target: Span,
+  word: Span,
+  gloss: Span,
+) {
+  return (
+    source.start <= word.start &&
+    source.end >= word.end &&
+    source.end - source.start > word.end - word.start &&
+    target.start <= gloss.start &&
+    target.end >= gloss.end
+  );
+}
+
 // Count exact, whole forms: "agentic" is not a second occurrence of "agent".
 // Keep Han anchors literal; only their Latin edges require word boundaries.
 export function uniqueStart(text: string, form: string, chinese = false) {

@@ -1,5 +1,6 @@
 import {
   DEFAULT_CONFIG,
+  DEFAULT_REPEAT,
   MAX_BLOCKS,
   MAX_CHARACTERS,
   MAX_PAGE_BATCHES,
@@ -10,6 +11,7 @@ import {
   type ExtensionConfigUpdate,
   type PublicExtensionConfig,
   type ExtensionMessage,
+  type ContentMessage,
   type ExtensionResponse,
   type JobRecord,
   type Retention,
@@ -20,9 +22,13 @@ import {
   mergeNotebook,
   notebookCard,
   notebookIdentities,
+  notebookPriorityFor,
+  savedHighlightKeys,
   notebookSource,
   type NotebookSource,
 } from "./notebook-store";
+import { NOTEBOOK_PREFIX, NOTEBOOK_HIGHLIGHT_KEY } from "./notebook-shared";
+import type { NotebookPriority } from "./notebook-priority";
 import { discoverModels } from "./translation";
 import { TranslationError } from "./translation-network";
 import { translateJobArticle } from "./retry-article";
@@ -136,6 +142,10 @@ function normalizedConfig(saved: unknown): ExtensionConfig {
     accessToken:
       typeof source.accessToken === "string" ? source.accessToken : "",
     retention: retention(source.retention) ? source.retention : "medium",
+    repeatMode:
+      source.repeatMode === "once" || source.repeatMode === "all"
+        ? source.repeatMode
+        : DEFAULT_REPEAT,
     glossMode:
       source.glossMode === "all" || source.glossMode === "click"
         ? source.glossMode
@@ -220,7 +230,11 @@ function resolveConfigUpdate(
     sourceLanguage: update.sourceLanguage ?? previous.sourceLanguage,
     targetLanguage: update.targetLanguage ?? previous.targetLanguage,
   });
-  const next = normalizedConfig({ ...update, ...pair });
+  const next = normalizedConfig({
+    ...update,
+    ...pair,
+    repeatMode: previous.repeatMode,
+  });
   next.aiModel = next.aiModel.trim();
   if (next.aiBaseUrl) next.aiBaseUrl = normalizeAIBaseUrl(next.aiBaseUrl);
   const sameDestination =
@@ -707,6 +721,7 @@ async function stopAiRequests(message = stoppedMessage) {
 async function execute(
   job: LocalJob,
   value: ExtensionConfig,
+  notebookPriority: NotebookPriority | undefined,
   controller?: AbortController,
 ) {
   const runToken = job.runToken;
@@ -721,6 +736,7 @@ async function execute(
         id: job.id,
         mode: job.translationMode,
         ...translationLanguages(job),
+        notebookPriority,
         retention: job.retention,
         continuation: !!job.readingGroupId,
         ...(ai ? { ai, signal } : {}),
@@ -805,12 +821,15 @@ async function execute(
     }
   }
 }
-function launch(job: LocalJob, value: ExtensionConfig) {
+async function launch(job: LocalJob, value: ExtensionConfig) {
+  const notebookPriority = await notebookPriorityFor(
+    translationLanguages(job).sourceLanguage,
+  );
   const controller =
     job.translationMode === "ai" ? new AbortController() : undefined;
   if (controller) aiRequests.add(controller);
   activeJobs.set(job.id, job);
-  const work = execute(job, value, controller);
+  const work = execute(job, value, notebookPriority, controller);
   running.set(job.id, work);
   void work.finally(() => {
     if (running.get(job.id) === work) running.delete(job.id);
@@ -892,7 +911,7 @@ async function startJob(
   };
   data.jobs.unshift(job);
   await persist(data); // Save the attempt before any billable network call.
-  launch(job, value);
+  await launch(job, value);
   return { id: job.id, status: job.status };
 }
 async function loadAppearance(): Promise<Appearance> {
@@ -905,16 +924,29 @@ async function updateAppearance(patch: Partial<Appearance>) {
   if (previous.theme === appearance.theme && previous.mode === appearance.mode)
     return previous;
   await chrome.storage.local.set({ [APPEARANCE_KEY]: appearance });
+  await notifyReaders({ type: "ww:appearance:changed", appearance });
+  return appearance;
+}
+async function notifyReaders(message: ContentMessage) {
   // Only notify already-injected scripts. No URL access, injection or reload.
   const tabs = await chrome.tabs.query({}).catch(() => []);
   for (const { id } of tabs) {
     if (id === undefined) continue;
-    void chrome.tabs
-      .sendMessage(id, { type: "ww:appearance:changed", appearance })
-      .catch(() => undefined);
+    void chrome.tabs.sendMessage(id, message).catch(() => undefined);
   }
-  return appearance;
 }
+// Trusted storage is not readable from a content script. Invalidate the
+// visible marks without broadcasting the changed word, bucket or action.
+chrome.storage.onChanged?.addListener((changes, area) => {
+  if (
+    area === "local" &&
+    Object.keys(changes).some(
+      (key) =>
+        key === NOTEBOOK_HIGHLIGHT_KEY || key.startsWith(NOTEBOOK_PREFIX),
+    )
+  )
+    void notifyReaders({ type: "ww:notebook:changed" });
+});
 function extensionSender(
   sender: chrome.runtime.MessageSender,
   files: readonly string[],
@@ -1001,6 +1033,34 @@ async function handle(
       if (!page) throw new RequestError("请从文章页打开生词本。", 403);
       await chrome.tabs.create({ url: chrome.runtime.getURL("notebook.html") });
       return null;
+    case "ww:notebook:marks": {
+      if (!page) throw new RequestError("仅在当前翻译页显示收藏标记。", 403);
+      if (!Array.isArray(msg.jobIds) || msg.jobIds.length > MAX_PAGE_BATCHES)
+        throw new RequestError("翻译批次无效。", 400);
+      for (const id of msg.jobIds) identifier(id);
+      return serial(async () => {
+        let data: TranslationCache | undefined;
+        const cards: NotebookSource[] = [];
+        for (const id of new Set(msg.jobIds)) {
+          const job =
+            activeJobs.get(id) ??
+            (data ??= await cache()).jobs.find((item) => item.id === id);
+          if (!job) continue; // An evicted batch must not invalidate the rest.
+          assertJobPage(job, sender, false);
+          const article = liveResults.get(id)?.article ?? job.article;
+          if (article?.version) cards.push(...article.version.occurrences);
+          // Another tab can still be reading the last checkpoint during a
+          // retry. Use the same lifetime as notebook:state and notebook:set.
+          const prior = retryCards.get(job);
+          if (prior) cards.push(...prior);
+          else if (!activeJobs.has(id) && job.status !== "succeeded") {
+            const { current, previous } = await interruptedCards(id);
+            cards.push(...current, ...previous);
+          }
+        }
+        return savedHighlightKeys(cards);
+      });
+    }
     case "ww:notebook:state":
     case "ww:notebook:set": {
       if (!page) throw new RequestError("请从文章页操作词卡。", 403);
@@ -1035,6 +1095,7 @@ async function handle(
           ids,
           msg.type === "ww:notebook:set" ? msg.saved : undefined,
           source,
+          notebookId,
         );
       });
     }
@@ -1097,6 +1158,7 @@ async function handle(
         ...translationLanguages(value),
         retention: value.retention,
         glossMode: value.glossMode,
+        repeatMode: value.repeatMode,
         translationMode: value.translationMode,
         localOnly: true,
       };
@@ -1104,6 +1166,8 @@ async function handle(
     case "ww:preferences:set": {
       if (
         (msg.retention !== undefined && !retention(msg.retention)) ||
+        (msg.repeatMode !== undefined &&
+          !["once", "twice", "all"].includes(msg.repeatMode)) ||
         (msg.glossMode !== undefined &&
           !["all", "first", "click"].includes(msg.glossMode)) ||
         (msg.sourceLanguage !== undefined &&
@@ -1127,11 +1191,13 @@ async function handle(
         Object.assign(value, pair);
         if (msg.retention !== undefined) value.retention = msg.retention;
         if (msg.glossMode !== undefined) value.glossMode = msg.glossMode;
+        if (msg.repeatMode !== undefined) value.repeatMode = msg.repeatMode;
         await saveConfig(value);
         return {
           ...translationLanguages(value),
           retention: value.retention,
           glossMode: value.glossMode,
+          repeatMode: value.repeatMode,
           translationMode: value.translationMode,
           localOnly: true,
         };
@@ -1229,6 +1295,15 @@ async function handle(
             await checkpointCards(job, cards.map(notebookSource));
         });
       }
+      // Annotate only this response. Reuse the verified cards rather than
+      // loading the full translation cache a second time for each partial.
+      if (page && msg.includeHighlights === true && cards?.length) {
+        const prior = retryCards.get(job);
+        const savedHighlights = await serial(() =>
+          savedHighlightKeys(prior ? [...cards, ...prior] : cards),
+        ).catch(() => []);
+        return { ...result, savedHighlights };
+      }
       return result;
     }
     case "ww:job:retry": {
@@ -1278,7 +1353,7 @@ async function handle(
         await persist(data);
         liveResults.delete(job.id);
         persistenceFailures.delete(job.id);
-        launch(job, value);
+        await launch(job, value);
         return { id: job.id, status: job.status };
       });
     }

@@ -26,6 +26,7 @@ function readingPort(element: HTMLElement) {
   // A reader may scroll inside a dialog rather than the top-level viewport.
   let top = 0,
     bottom = innerHeight;
+  let scroller: HTMLElement | undefined;
   for (
     let parent = element.parentElement;
     parent && parent !== document.body;
@@ -36,11 +37,38 @@ function readingPort(element: HTMLElement) {
       !/auto|scroll/.test(getComputedStyle(parent).overflowY)
     )
       continue;
+    scroller ??= parent;
     const rect = parent.getBoundingClientRect();
     top = Math.max(top, rect.top);
     bottom = Math.min(bottom, rect.bottom);
   }
-  return { top, height: Math.max(1, bottom - top) };
+  return { top, height: Math.max(1, bottom - top), scroller };
+}
+
+// A reader can translate the end of an article before the beginning. Keep the
+// top visible paragraph fixed, even when the first job is several screens away.
+export function preservePosition(blocks: ExtractedBlock[], action: () => void) {
+  let anchor:
+    { block: ExtractedBlock; top: number; scroller?: HTMLElement } | undefined;
+  for (const block of blocks) {
+    if (!block.element.isConnected) continue;
+    const { top, bottom } = bounds(block);
+    if (bottom <= 0 || top >= innerHeight || (anchor && top >= anchor.top))
+      continue;
+    const port = readingPort(block.element);
+    if (
+      bottom <= port.top + Math.min(60, port.height / 4) ||
+      top >= port.top + port.height
+    )
+      continue;
+    anchor = { block, top, scroller: port.scroller };
+  }
+  action();
+  if (!anchor?.block.element.isConnected) return;
+  const delta = bounds(anchor.block).top - anchor.top;
+  if (Math.abs(delta) >= 0.5)
+    (anchor.scroller ?? window).scrollBy({ top: delta, behavior: "instant" });
+  return anchor.scroller;
 }
 
 /**
@@ -152,7 +180,9 @@ export class ReadingPosition {
       this.lastY = scrollY;
     } else if (parent instanceof Element) {
       if (!this.targets.some((block) => parent.contains(block.element))) return;
-      this.lookingUp = parent.scrollTop < (this.lastScroll.get(parent) ?? 0);
+      const previous = this.lastScroll.get(parent);
+      if (previous === parent.scrollTop) return;
+      this.lookingUp = parent.scrollTop < (previous ?? 0);
       this.lastScroll.set(parent, parent.scrollTop);
     } else return;
     this.scrolled = true;
@@ -174,8 +204,9 @@ export class ReadingPosition {
     });
   }
   // The renderer anchors text with scrollBy. That movement isn't a new read.
-  anchored() {
+  anchored(scroller?: HTMLElement) {
     this.lastY = scrollY;
+    if (scroller) this.lastScroll.set(scroller, scroller.scrollTop);
   }
   idle() {
     if (this.scrolled) this.schedule();

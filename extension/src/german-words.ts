@@ -273,39 +273,57 @@ export function keepGermanExpression(form: string, sentence: string) {
     "iu",
   ).test(sentence);
 }
-export function germanExpressions(text: string, target: TargetLanguage) {
-  return entries.flatMap(([forms, zh, en, lemma]) => {
-    const partOfSpeech: Term["partOfSpeech"] = forms.includes(" ")
+
+// Single-form lookups must not scan the entire German lexicon per saved
+// word. Both paths use the same headword, category and noun-capitalization rule.
+type GermanForm = Pick<Term, "lemma" | "partOfSpeech" | "category">;
+const byForm = new Map<string, GermanForm>();
+const lexicon = entries.map(([forms, zh, en, lemma]) => {
+  const variants = forms.split("|");
+  const technical =
+    /(?:daten|schnitt|code|verschlüssel|authent|nebenläufig|fehler|neuron|intelligenz|lernen|skalier|algorithm|benutzer)/i.test(
+      forms,
+    );
+  const word: GermanForm = {
+    lemma: lemma ?? variants[0],
+    partOfSpeech: forms.includes(" ")
       ? "phrase"
       : /^[A-ZÄÖÜ]/.test(forms)
         ? "noun"
-        : "other";
-    const pattern = forms
-      .split("|")
-      .map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-      .join("|");
-    const technical =
-      /(?:daten|schnitt|code|verschlüssel|authent|nebenläufig|fehler|neuron|intelligenz|lernen|skalier|algorithm|benutzer)/i.test(
-        forms,
-      );
-    return [
-      ...text.matchAll(
-        new RegExp(
-          `(?<![\\p{L}\\p{M}\\p{N}_'’‐‑-])(?:${pattern})(?![\\p{L}\\p{M}\\p{N}_'’‐‑-])`,
-          "giu",
-        ),
-      ),
-    ]
-      .filter((match) => partOfSpeech !== "noun" || /^[A-ZÄÖÜ]/.test(match[0]))
+        : "other",
+    category: technical ? "technical" : "general",
+  };
+  for (const form of variants) byForm.set(form.toLowerCase(), word);
+  const pattern = variants
+    .map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|");
+  const matcher = new RegExp(
+    `(?<![\\p{L}\\p{M}\\p{N}_'’‐‑-])(?:${pattern})(?![\\p{L}\\p{M}\\p{N}_'’‐‑-])`,
+    "giu",
+  );
+  return { word, zh, en, matcher, score: technical ? 100 : 55 };
+});
+
+function capitalized(word: GermanForm, form: string) {
+  return word.partOfSpeech !== "noun" || /^[A-ZÄÖÜ]/.test(form);
+}
+
+export function germanForm(form: string) {
+  const word = byForm.get(form.toLowerCase());
+  return word && capitalized(word, form) ? word : undefined;
+}
+
+export function germanExpressions(text: string, target: TargetLanguage) {
+  return lexicon.flatMap(({ matcher, word, zh, en, score }) =>
+    [...text.matchAll(matcher)]
+      .filter((match) => capitalized(word, match[0]))
       .map((match) => ({
         match,
-        lemma: lemma ?? forms.split("|")[0],
+        ...word,
         meanings: (target === "en" ? en : zh).split("|"),
-        partOfSpeech,
-        category: (technical ? "technical" : "general") as Term["category"],
-        score: technical ? 100 : 55,
-      }));
-  });
+        score,
+      })),
+  );
 }
 
 /** Downsample excessive AI terms locally. Keep complete source forms spread
@@ -315,6 +333,7 @@ export function selectGermanTerms(
   source: string,
   terms: Term[],
   limit: number,
+  preferred: ReadonlySet<Segment> = new Set(),
 ): Set<Segment> {
   const words = [...source.matchAll(germanWordPattern)];
   const candidates = segments.flatMap((segment) => {
@@ -328,6 +347,7 @@ export function selectGermanTerms(
     return [
       {
         segment,
+        preferred: Number(preferred.has(segment)),
         start,
         wordIndex: words.filter((w) => w.index! < start).length,
         lemma: term?.lemma ?? segment.text,
@@ -349,16 +369,17 @@ export function selectGermanTerms(
     );
     choices.sort(
       (a, b) =>
+        b.preferred - a.preferred ||
         b.score -
-        Math.abs(b.wordIndex - center) -
-        (a.score - Math.abs(a.wordIndex - center)),
+          Math.abs(b.wordIndex - center) -
+          (a.score - Math.abs(a.wordIndex - center)),
     );
     if (choices[0]) chosen.push(choices[0]);
   }
   while (chosen.length < limit) {
     const next = candidates
       .filter(available)
-      .sort((a, b) => b.score - a.score)[0];
+      .sort((a, b) => b.preferred - a.preferred || b.score - a.score)[0];
     if (!next) break;
     chosen.push(next);
   }

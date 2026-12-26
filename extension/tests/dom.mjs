@@ -457,6 +457,110 @@ try {
       await page.close();
     },
   );
+  await check("repetition limits use the current sense, language and verified form and restore exact linked prose", async () => {
+    const page = await fixture("<article>" + Array.from({length: 8}, (_,i) =>
+      '<p id="w'+i+'">Some complete original prose in this test paragraph number '+i+'.</p>').join("")+"</article>");
+    const result = await page.evaluate(() => {
+      const blocks = WWDom.extractPage("article").blocks;
+      const examples = [
+        ["warning", "警告"], ["Warning", "警告"], ["warning", "警告"], ["warning", "警示"],
+        ["Datenbanken","数据库","de","Datenbank"], ["Datenbank","数据库","de"],
+        ["Datenbank","数据库","en"], ["Datenbank","database","de"],
+      ];
+      const article = (indices) => ({id:"batch", version:{
+        paragraphs:indices.map(i=>({sourceId:blocks[i].id, segments:[
+          {type:"text", text: i===2 ? "[**NSA**" : "前文"},
+          {type:"term",text:examples[i][0],occurrenceId:"o"+i},
+          {type:"text",text: i===2 ? "level](https://example.org/)。" : "。"}
+        ]})),
+        occurrences:indices.map(i=>({
+          id:"o"+i, sourceId:blocks[i].id, vocabularyId:"v"+i, form:examples[i][0],
+          verifiedLemma:examples[i][3], meaning:examples[i][1],word:{language:examples[i][2]||"en"}
+        }))
+      }});
+      const original=document.querySelector("article").innerHTML;
+      const view=new WWDom.ReadingReplacement(blocks,article([2,3,4,5,6,7]),"all",()=>{});
+      const root=i=>document.querySelector("#w"+i+" [data-wordweave-learning]").shadowRoot;
+      const reference=root(2).querySelector("button");
+      const shown=()=>examples.flatMap((_,i)=>root(i).querySelector("button")?[i]:[]);
+      view.append(article([0,1,2,3,4,5,6,7]));
+      const initial=shown();
+      const anchor=root(2).querySelector("a");
+      const plain=anchor.textContent, href=anchor.href;
+      WWDom.ReadingReplacement.orderTerms([view],"once");
+      const once=shown(), count=view.wordCount;
+      view.setGlossMode("click");
+      WWDom.ReadingReplacement.orderTerms([view],"all");
+      const restored=shown(),reused=reference===root(2).querySelector("button");
+      const text=anchor.textContent.replace("（警告）","");
+      const noGloss=!examples.some((_,i)=>root(i).querySelector(".gloss:not([hidden])"));
+      view.restore();
+      return {initial,plain,href,once,count,restored,reused,text,noGloss,original:document.querySelector("article").innerHTML===original};
+    });
+    assert.deepEqual(result,{
+      initial:[0,1,3,4,5,6,7], plain:"NSA警告level",href:"https://example.org/",
+      once:[0,3,4,6,7],count:5,restored:[0,1,2,3,4,5,6,7],reused:true,text:"NSA warning level",noGloss:true,original:true,
+    });
+    await page.close();
+  });
+  for (const nested of [false, true]) {
+    await check(
+      "repeat limits keep the visible paragraph anchored across out-of-order jobs in " +
+        (nested ? "a scrollable article" : "the window"),
+      async () => {
+        const page = await fixture(
+          "<style>*{overflow-anchor:none}body{margin:0}article{width:218px;font:18px/30px system-ui}" +
+            "p{min-height:100px;margin:0}</style><article" +
+            (nested ? ' style="height:440px;overflow:auto"' : "") + ">" +
+            Array.from({ length: 28 }, (_, i) =>
+              "<p>Example " + i + " about a complex decision and the choices it involves.</p>",
+            ).join("") + "</article>",
+        );
+        const shifts = await page.evaluate(async () => {
+          const blocks = WWDom.extractPage("article").blocks;
+          const phrase = "a complex decision involving several different options that need careful consideration";
+          const batch = (rows, id) => new WWDom.ReadingReplacement(
+            rows,
+            {
+              id,
+              version: {
+                paragraphs: rows.map(({ id }) => ({
+                  sourceId: id,
+                  segments: [{ type: "term", text: phrase, occurrenceId: id }],
+                })),
+                occurrences: rows.map(({ id }) => ({
+                  id,
+                  sourceId: id,
+                  vocabularyId: "choice",
+                  form: phrase,
+                  meaning: "取舍",
+                  word: { language: "en" },
+                })),
+              },
+            },
+            "first", () => {}, true,
+          );
+          // The first job was translated far below the current viewport.
+          const views = [batch(blocks.slice(16), "later"), batch(blocks.slice(0, 16), "earlier")];
+          const reorder = (mode) => WWDom.ReadingReplacement.orderTerms(views, mode);
+          reorder("twice");
+          const reading = blocks[8].element;
+          reading.scrollIntoView();
+          const top = () => reading.getBoundingClientRect().top;
+          const before = top();
+          const deltas = [];
+          for (const mode of ["all", "once", "twice"]) {
+            reorder(mode);
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            deltas.push(top() - before);
+          }
+          return deltas;
+        });
+        assert.ok(shifts.every((delta) => Math.abs(delta) <= 1), JSON.stringify(shifts));
+        await page.close();
+      },
+    );
+  }
   await check(
     "dynamic content changes are skipped and never overwritten during restore",
     async () => {

@@ -1,12 +1,16 @@
 # 语境插件发布指南
 
-## 2.0.2 修复版，尚未送审
+## 2.0.4 收藏高亮与重复次数，尚未送审
 
-本次统一了免费与 AI 的嵌词密度。局部失败可保留原文并继续阅读，支持定位和仅补译缺失段落。详见[回归清单 R07 和 R09](extension-core-regression.md)。
+新增收藏词高亮和同一词义每页保留次数。默认高亮，每页最多两次。只影响本机显示，无需更换缓存或重新翻译。见[回归清单 R17、R18](extension-core-regression.md)。
+
+2.0.3 默认在本机优先选择与收藏释义一致的表达。生词本内可关闭，不改变密度，不刷新已有译文。见[生词本设计](extension-notebook.md)和[回归清单 R16](extension-core-regression.md)。
+
+2.0.2 统一了免费与 AI 的嵌词密度。局部失败可保留原文并继续阅读，支持定位和仅补译缺失段落。详见[回归清单 R07 和 R09](extension-core-regression.md)。
 
 沿用 2.0.1 的改动，修复词卡标题与释义的对应关系，统一朗读与收藏使用的原文词形，并精简 AI 词卡返回字段。详见[精简前后的实测记录](extension-compact-draft.md)。记录中的 2.0.0 是调整版本号前的本地测试包。
 
-2.0 系列修复按补丁号递增。可在同一待提交版本中合并多项修复。已提交的版本保留原包和标签，下一批修复使用下一个编号，例如 2.0.2 送审后使用 2.0.3。
+2.0 系列修复按补丁号递增。可在同一待提交版本中合并多项修复。已提交的版本保留原包和标签，下一批修复使用下一个编号，例如 2.0.4 送审后使用 2.0.5。
 
 ## 2.0.0 已上架基线
 
@@ -52,7 +56,7 @@ echo '3d2cca7b4524b44b5a9c1321567c00f8ca252cb736f30fea8798096c467333a5  public/d
 1. **真机更新。** 用单独的 Chrome 配置备份测试生词。开发者模式覆盖原目录再重新加载，保留扩展 ID。核对设置、生词、恢复原文、授权及重启，按[主流程、专项与站点用例](extension-core-regression.md)记录实测范围。
 2. **待复核项。** 分别检查[论坛正文](extension-prelaunch-bugs.md)和[嵌词及词卡](extension-term-alignment.md)。无法登录或未运行的场景单独记录。真实模型费用需要另行授权。
 3. **公开说明。** 将当前版本隐私说明和使用须知发布在公开 HTTPS 页面。未登录时验证两个页面和互相跳转的链接，在后台填写有效网址并核对数据披露。
-4. **更新原商品。** 在[开发者后台](https://chrome.google.com/webstore/devconsole)选择 [现有商品](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll)，只上传 `wordweave-chrome-2.0.2.zip`。按[商店提交指南](../extension/store/chrome/submission.md)复核版本、权限、文案和分发范围后提交。
+4. **更新原商品。** 在[开发者后台](https://chrome.google.com/webstore/devconsole)选择 [现有商品](https://chromewebstore.google.com/detail/mmopomngnbeogjchjlbcegphejjpkfll)，只上传 `wordweave-chrome-2.0.4.zip`。按[商店提交指南](../extension/store/chrome/submission.md)复核版本、权限、文案和分发范围后提交。
 
 ## 历史记录
 

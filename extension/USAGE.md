@@ -1,6 +1,6 @@
 # 语境插件使用须知 · Wordweave Extension Usage Notice
 
-适用于插件 2.0.2，更新于 2026-12-25。本说明不适用于独立网页版或旧版安装包。
+适用于插件 2.0.4，更新于 2026-12-25。本说明不适用于独立网页版或旧版安装包。
 
 ## 简体中文
 
@@ -34,6 +34,10 @@ Key 仅保存在扩展的本次浏览器会话存储，保存后不回显，不�
 
 ### 本机生词本
 
+「优先保留生词」和「高亮已收藏词」默认开启，可在生词本分别关闭。新翻译在原有密度内优先选择释义匹配的收藏词。高亮会用主题色标出译文中已收藏的原文词，收藏和移除后即时更新。
+
+展开网页上的语境面板，在「同一词义保留次数」中选择每页仅 1 次、每页最多 2 次（默认）或不限制。超出次数后直接显示对应译文。改动立即生效，不重新翻译。「保留原文词的释义」只控制括号里的释义。
+
 点击译文中的英文或德语表达，在词卡上点「加入生词本」保存，点「已加入」移除。点词卡或插件弹窗里的「生词本」可筛选、搜索、查看语境和管理词条。
 
 点击「网页单词库」只会在新标签页打开网站，不会传送生词、原句或 API Key。网页和插件各自保存数据，本版未开放网页配对。
@@ -63,7 +67,7 @@ Key 仅保存在扩展的本次浏览器会话存储，保存后不回显，不�
 
 ## English
 
-Applies to extension version 2.0.2, updated 2026-12-25. This notice does not cover the separate web app or older packages.
+Applies to extension version 2.0.4, updated 2026-12-25. This notice does not cover the separate web app or older packages.
 
 Free translation needs no account or key. AI translation is optional. Before connecting your own API, review the following information about costs, data, and supported features.
 
@@ -94,6 +98,10 @@ Keys are kept only in the extension's current browser session storage. Saved key
 Machine translations, AI output, and dictionary meanings may contain errors, omissions, or meanings that do not fit the context. Check original text and reliable sources before making important decisions. Vocabulary selection is a learning aid, not an accurate assessment of your vocabulary level.
 
 ### Local vocabulary notebook
+
+**优先保留生词** (prioritize saved expressions) and **高亮已收藏词** (highlight saved expressions) are independently enabled by default in the notebook. Priority applies to new translations within the density limit. Highlights use your theme color and update when you save or remove an expression.
+
+In the reading panel, **同一词义保留次数** limits repeated expressions with the same meaning to once or twice per page (twice by default), or lets you turn the limit off. Later occurrences show the translated text. Changes apply immediately without retranslating. Gloss display controls only the explanation in parentheses.
 
 Click an English or German expression in a translation. On the card, select **加入生词本** to save it or **已加入** to remove it. Select **生词本** on the card or in the popup to filter entries, search and read context.
 

@@ -1,4 +1,5 @@
 import { hasSourceProse, parallelSource } from "./translation-prose";
+import type { NotebookPriority } from "./notebook-priority";
 import { retainLearningExpressions } from "./learning-retention";
 import {
   isLiteral,
@@ -69,6 +70,7 @@ export async function freeTranslation(
   onProgress?: (completed: number, total: number) => void,
   onParagraph?: (result: Generation, parallel: boolean) => Promise<void>,
   pair: Partial<LanguagePair> = {},
+  priority?: NotebookPriority,
 ): Promise<Generation> {
   const languages = translationLanguages(pair);
   const queue = requestQueue(2);
@@ -219,6 +221,7 @@ export async function freeTranslation(
           `f${index}`,
           "免费翻译",
           languages,
+          priority,
         );
     const candidate: Generation = {
       title: "免费翻译",

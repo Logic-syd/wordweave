@@ -1,5 +1,5 @@
 {
-  "version": "2.0.2",
+  "version": "2.0.4",
   "translation": "Original sample prose; recorded actual Google free translation, rendered by this release's extractor, reading renderer and word card. No AI request or invented translation result. This local demonstration is not a native-extension installation check.",
   "translationCapturedAt": "2026-12-01T16:00:31.655Z",
   "translationSha256": "4aa31116ef9c47a96073460328be989bf10f6599e14caa75e16ff0e4d192294a",
@@ -10,21 +10,21 @@
   "controls": "Shipped popup.html/popup.js/ui.css inside a local presentation frame. Initial chrome.* reads use default free-mode settings, default appearance and an empty notebook. No credentials or account data.",
   "promo": "Existing project sprite and factual product copy rendered locally.",
   "shippedFilesSha256": {
-    "manifest.json": "880bb0edccd21975954f28df0b337edb4db14ffa285a8cc53a3d4d82fe7c3475",
-    "background.js": "b65649266e699a1f9b136367f9e85a1e43beffddce0d5299c498c8d8e089b00d",
-    "content.js": "ce8a8e1411bcdc8c3652665acdd95b4b4a052e56f2357eb6a73e7dd6dfac748d",
-    "popup.js": "e7ae36d97c0c71d9787dbbb0b1c5c04e29dcff8d3dfec9513cf1f16e3930c0a2",
-    "options.js": "dbdde1ac147e4a0eac98bf803c347c2613bfc146caac44c8924f2e8d2088549c",
+    "manifest.json": "969cff8b9ed6a8513162151b5b78bee04a085d809d68e9b2ec8167a1c4519768",
+    "background.js": "5c6a4af6a33b6950b10b63ac3784b15dbfe7addf664e9293189879599e473079",
+    "content.js": "6f6649872c9b21d38f1e4026862cb51223deefb0b7b398e84470873a2f9c08e1",
+    "popup.js": "4747ab9cbd2ffad1716e982164dd76d51b529b83cb7156adc57cbbba837474d7",
+    "options.js": "aa26ec045473dd34265d9f927f00d8496c24dbd09387a3486309d60c6fb95f60",
     "appearance-info.js": "70c5913ef00632bb3a928cd02b62a197cf98ba1b954b72150216ad535ad5ff4c",
-    "notebook.js": "321fb2eae4fa3a9b46dd20484fc5d40f93d770d1ab284092f20e164265cc2b5a",
-    "notebook.html": "37764dcce4af6095d31d0cf3ac41dac49e11a7af0baeb3d0c91dada699408cf3",
-    "notebook.css": "fa0976bb3e91d5441b9490fcef27083f8e4b44bdd7b9bab01cd80deed83df5a6",
+    "notebook.js": "5a26c5f3129a2822beccd61861c50b05eb326d6ca7b3d93cc02fe8f20577fc79",
+    "notebook.html": "6946405b92317cb3790fa7f25249710c5a5425a68cc3f258969827cf60f6f184",
+    "notebook.css": "d60fbacdcd0ef48da004386ec73fb701297ee9dcfbb123e84764c6d49255c2b9",
     "notebook-file.css": "c962df6fd6e2de03af931f42b955f03255b0307343114b999bacc7b8291e9922",
     "ui.css": "4a1a59944d1474a44fa11c4fc9a378587a9a7d9c2a10f33d45f67ee8953e75ed",
     "popup.html": "42c9e1f9f55babbd4d91896196d1b6f3ebadd086254537362fef9bbe56a9e45e",
     "options.html": "68b5331a89c41028b6ac45d4fcfc424e96fa79f75105782bc2092847b6da0645",
-    "privacy.html": "43ad9b342bb2dab40d2fb56c136f496a35c44f83b316d28b5b6cff3aa2dbc17b",
-    "usage.html": "b0d65825601f3a18c94ee97595008e83d2d115420f73a6f4e72047304445130a"
+    "privacy.html": "719208d0982365b6420b60fb5cea22e84fe82cce41c0cdb318ec8c4476c5fb7d",
+    "usage.html": "45399ebf481d72f3ee2ea3eced99c4702da6d6bb090bc1f7277f298400af9a1f"
   },
   "sizes": {
     "reading-1280x800.png": [

@@ -22,10 +22,13 @@ import { WordCard } from "./word-card";
 import { button, ui, UI_STYLE, spriteIcon } from "./ui";
 import { FloatingButton, FLOATING_STYLE } from "./floating-button";
 import {
+  DEFAULT_REPEAT,
   sendMessage,
   type ContentMessage,
+  type RepeatMode,
   type ExtensionPreferences,
   type JobRecord,
+  type ReadingResult,
   type Retention,
   type GlossMode,
   type ArticleDetail,
@@ -87,6 +90,7 @@ class ContentController {
   // Identify the opening request so an old wait cannot clear a newer one.
   private opening = 0;
   private requestEpoch = 0;
+  private marksEpoch = 0;
   private jobRetention: Retention = "medium";
   private launcher: FloatingButton;
   private quiet = false;
@@ -422,7 +426,9 @@ class ContentController {
         // offer to submit an older snapshot of the same or a detached node.
         const fresh = new Set(extraction.blocks.map((block) => block.element));
         for (const [id, blocks] of this.gaps)
-          if (blocks.every((b) => !b.element.isConnected || fresh.has(b.element)))
+          if (
+            blocks.every((b) => !b.element.isConnected || fresh.has(b.element))
+          )
             this.gaps.delete(id);
       }
       this.rememberWindow();
@@ -517,6 +523,7 @@ class ContentController {
     }
   }
   restore() {
+    this.marksEpoch++;
     this.reading?.stop();
     this.requestEpoch++;
     this.opening = 0;
@@ -568,19 +575,45 @@ class ContentController {
         );
     if (this.article && this.extraction)
       this.replacement ??= this.makeReplacement(this.extraction, this.article);
-    this.orderGlosses();
+    this.orderTerms();
+    void this.refreshHighlights();
     this.busy = this.resumePolling;
     this.resumePolling = false;
     this.render();
     if (this.busy && this.jobId) void this.poll();
   }
-  private orderGlosses() {
-    if (!this.history.length) return;
+  private get views() {
     const views = this.history.flatMap((e) =>
       e.replacement ? [e.replacement] : [],
     );
     if (this.replacement) views.push(this.replacement);
-    ReadingReplacement.orderGlosses(views);
+    return views;
+  }
+  private orderTerms() {
+    const scroller = ReadingReplacement.orderTerms(
+      this.views,
+      this.prefs.repeatMode,
+    );
+    this.reading?.anchored(scroller);
+  }
+  notebookChanged() {
+    this.card.refreshSavedState();
+    void this.refreshHighlights();
+  }
+  private async refreshHighlights() {
+    const epoch = ++this.marksEpoch;
+    const views = this.views.filter((view) => view.hasTerms);
+    for (let i = 0; i < views.length; i += MAX_PAGE_BATCHES) {
+      const batch = views.slice(i, i + MAX_PAGE_BATCHES);
+      // Ask only about existing jobs. Never send page-supplied word strings.
+      const keys = await sendMessage<string[]>({
+        type: "ww:notebook:marks",
+        jobIds: batch.map((view) => view.jobId),
+      }).catch(() => []);
+      if (epoch !== this.marksEpoch || this.pageUrl !== location.href) return;
+      const saved = new Set(Array.isArray(keys) ? keys : []);
+      for (const view of batch) view.setHighlights(saved);
+    }
   }
   private makeReplacement(extraction: Extraction, article: ArticleDetail) {
     const replacement = new ReadingReplacement(
@@ -591,6 +624,7 @@ class ContentController {
         this.collapse(true);
         this.card.open(occurrence, trigger, article.id);
       },
+      true,
     );
     replacement.setTheme(this.appearance?.theme ?? DEFAULT_APPEARANCE.theme);
     return replacement;
@@ -612,6 +646,43 @@ class ContentController {
         0,
       )
     );
+  }
+  private repeatControl(updateCount: () => void) {
+    const label = ui("label", "同一词义保留次数");
+    const select = ui("select");
+    select.setAttribute("aria-label", "同一词义保留次数");
+    for (const [value, text] of [
+      ["once", "每页仅 1 次"],
+      ["twice", "每页最多 2 次"],
+      ["all", "不限制"],
+    ]) {
+      const option = ui("option", text);
+      option.value = value;
+      select.append(option);
+    }
+    select.value = this.prefs.repeatMode ?? DEFAULT_REPEAT;
+    select.addEventListener("change", async () => {
+      const previous = this.prefs.repeatMode ?? DEFAULT_REPEAT;
+      const repeatMode = select.value as RepeatMode;
+      select.disabled = true;
+      this.prefs.repeatMode = repeatMode;
+      this.orderTerms();
+      updateCount();
+      try {
+        await sendMessage({ type: "ww:preferences:set", repeatMode });
+      } catch {
+        if (select.isConnected) {
+          select.value = this.prefs.repeatMode = previous;
+          this.orderTerms();
+          updateCount();
+          this.message.textContent = "次数设置未保存，请重试。";
+        }
+      } finally {
+        select.disabled = false;
+      }
+    });
+    label.append(select);
+    return label;
   }
   private get wordCount() {
     return (
@@ -1030,16 +1101,16 @@ class ContentController {
         this.body.append(actions);
       }
       this.body.append(label);
-      if (this.wordCount || !retry)
-        this.body.append(
-          ui(
-            "p",
-            this.wordCount
-              ? `已标注 ${this.wordCount} 处生词，点击原文词查看词卡。`
-              : "暂未匹配到词典中的学习词语。",
-            "muted",
-          ),
-        );
+      const summary = ui("p", "", "muted");
+      const updateCount = () => {
+        const count = this.wordCount;
+        summary.textContent = count
+          ? `已标注 ${count} 处生词，点击原文词查看词卡。`
+          : "暂未匹配到词典中的学习词语。";
+        return count;
+      };
+      if (updateCount() || !retry)
+        this.body.append(this.repeatControl(updateCount), summary);
       if (!retry) this.body.append(progress, this.message);
       if (gapCount && !this.busy && !this.failed && !rescan) {
         this.message.textContent = gapCount + " 段未完成，已保留原文。";
@@ -1071,10 +1142,9 @@ class ContentController {
         this.message.textContent =
           "网页正文已更新，旧译文没有覆盖新内容。请点击「翻译新内容」。";
       if (rescan) {
-        this.message.textContent =
-          detached.length
-            ? "X 已重新加载正文。点击「重新识别正文」后，仅翻译尚未显示译文的段落。"
-            : "网页正文已变化，请重新识别正文。";
+        this.message.textContent = detached.length
+          ? "X 已重新加载正文。点击「重新识别正文」后，仅翻译尚未显示译文的段落。"
+          : "网页正文已变化，请重新识别正文。";
         this.quiet = false;
         this.panel.hidden = false;
         this.collapse(false);
@@ -1303,8 +1373,10 @@ class ContentController {
     if (!id || this.restored) return;
     const epoch = this.requestEpoch;
     try {
-      const job = await sendMessage<JobRecord>({
+      const marksEpoch = this.marksEpoch;
+      const job = await sendMessage<ReadingResult>({
         type: "ww:job:get",
+        includeHighlights: true,
         id,
         ...(this.revision >= 0 ? { afterRevision: this.revision } : {}),
       });
@@ -1336,8 +1408,10 @@ class ContentController {
           this.article = job.article;
           this.replacement = view;
         }
-        this.orderGlosses();
-        this.reading?.anchored();
+        this.orderTerms();
+        if (marksEpoch === this.marksEpoch)
+          view.setHighlights(new Set(job.savedHighlights));
+        else void this.refreshHighlights();
       }
       this.busy = job.status === "pending" || job.status === "running";
       const partial = job.status === "failed" && job.paragraphFailure;
@@ -1443,6 +1517,9 @@ if (!window.__wordweaveContentInstalled) {
         return false;
       if (message.type === "ww:page-state") {
         respond({ ok: true, data: controller.pageState() });
+      } else if (message.type === "ww:notebook:changed") {
+        controller.notebookChanged();
+        respond({ ok: true, data: null });
       } else if (message.type === "ww:appearance:changed") {
         controller.applyAppearance(message.appearance);
         respond({ ok: true, data: null });

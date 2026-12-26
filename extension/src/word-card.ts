@@ -34,6 +34,9 @@ export class WordCard {
       ?.querySelector<HTMLButtonElement>("button")
       ?.focus({ preventScroll: true });
   }
+  refreshSavedState() {
+    this.refreshNotebook?.();
+  }
   close() {
     this.node?.remove();
     this.node = null;
