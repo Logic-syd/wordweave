@@ -20,3 +20,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## 分支与文档收尾
 
 整理分支、合入或发布时先读[分支管理与版本收尾](docs/branch-workflow.md)。检查所有工作区、远端和开放 PR，区分未提交、未推送和未合入。保留有独立用途的分支、部署和下载引用。长期计划与操作流程放进 `docs/` 并更新[索引](docs/README.md)，区分已发布、原型和计划。
+
+归档代码用带说明的 Tag，核实远端标签指向原提交后再清理分支。插件安装包通过 [GitHub Releases](https://github.com/Logic-syd/wordweave/releases) 提供，长期保留 1.0.0、2.0.0，另按版本号保留最近一至两个可核验版本。遵循[安装包保留规则](docs/branch-workflow.md#安装包保留规则)，不再创建下载或备份分支。
