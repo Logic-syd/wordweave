@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "branches:check": "node scripts/check-branches.mjs",
     "dev": "npm run reading:build && next dev --hostname 0.0.0.0",
     "build": "npm run build:web",
     "build:web": "npm run reading:build && next build",

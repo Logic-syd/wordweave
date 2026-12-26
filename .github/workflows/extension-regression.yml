@@ -6,6 +6,7 @@ on:
       - "extension/**"
       - "src/**"
       - "tests/**"
+      - "scripts/check-branches.mjs"
       - "package*.json"
       - ".npmrc"
       - "tsconfig*.json"
@@ -44,7 +45,17 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      - name: Report branch count and trial reminders
+        continue-on-error: true
+        run: node scripts/check-branches.mjs
       - run: npm ci
+      - name: Check branch warning rules
+        run: npm test -- tests/check-branches.test.ts
+      - name: Generate local types and check the project
+        run: |
+          npm run db:generate
+          npm run typecheck
+          npm run lint
       - name: Install Chromium for the pinned Playwright version
         run: npx playwright install --with-deps chromium
       - name: Run offline extension checks
