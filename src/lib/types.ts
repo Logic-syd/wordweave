@@ -111,7 +111,8 @@ export type LibraryArticle = {
 };
 export type VocabularyView = Word & {
   appearances: {
-    skill?: "read" | "listen" | "speak";
+    skill?: "read" | "listen" | "speak" | "extension";
+    savedAt?: number;
     href?: string;
     articleId: string;
     title: string;

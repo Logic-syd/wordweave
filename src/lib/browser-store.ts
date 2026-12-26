@@ -7,6 +7,7 @@ import {
 } from "./schemas";
 import { parseSource } from "./markdown";
 import { normalizeLemma, reviewUpdate, selectReviewWords } from "./review";
+import { notebookSyncKey } from "./notebook-transfer";
 import type {
   ArticleDetail,
   Coverage,
@@ -110,15 +111,7 @@ export async function browserData<T>(
       );
   });
 }
-const wordKey = (
-  w: Pick<Word, "language" | "lemma" | "partOfSpeech" | "meaning">,
-) =>
-  JSON.stringify([
-    w.language,
-    normalizeLemma(w.lemma, w.language),
-    w.partOfSpeech,
-    w.meaning.normalize("NFKC").trim(),
-  ]);
+export const wordKey = notebookSyncKey;
 const initialUser = (): UserWord => ({
   status: "NEW",
   favorite: false,

@@ -3,6 +3,7 @@ import { useUI } from "@/components/interface-language";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { SpriteIcon } from "@/components/sprite-icon";
+import { ExtensionNotebookGuide } from "@/components/extension-notebook-guide";
 import styles from "./extension.module.css";
 
 export default function ExtensionPage() {
@@ -21,6 +22,7 @@ export default function ExtensionPage() {
           </p>
         </div>
       </header>
+      <ExtensionNotebookGuide />
       <div className={styles.steps}>
         <section className={styles.step}>
           <h2>

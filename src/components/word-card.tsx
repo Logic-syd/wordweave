@@ -175,10 +175,12 @@ export function WordCard({
             </div>
           )}
         </div>
-        <div className="word-section">
-          <span className="small-label">{ui("表达说明")}</span>
-          <p>{word.explanation}</p>
-        </div>
+        {word.explanation && (
+          <div className="word-section">
+            <span className="small-label">{ui("表达说明")}</span>
+            <p>{word.explanation}</p>
+          </div>
+        )}
         {g.note && (
           <details className="grammar-details">
             <summary>

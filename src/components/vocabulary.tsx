@@ -1,5 +1,6 @@
 "use client";
 import { useLanguage } from "@/components/interface-language";
+import { ExtensionNotebookGuide } from "./extension-notebook-guide";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -25,6 +26,7 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
   const [source, setSource] = useState("all");
   const [favorites, setFavorites] = useState(false);
   const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(50);
   const [selected, setSelected] = useState<VocabularyView | null>(null);
   useEffect(() => {
     let disposed = false;
@@ -54,22 +56,29 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
       window.removeEventListener("focus", refresh);
     };
   }, []);
-  const filtered = words
-    .map((word) => ({
-      ...word,
-      appearances: word.appearances.map(learningAppearance),
-    }))
-    .filter(
-      (w) =>
-        (language === "all" || w.language === language) &&
-        (status === "all" || w.user?.status === status) &&
-        (source === "all" ||
-          w.appearances.some((a) => (a.skill ?? "read") === source)) &&
-        (!favorites || w.user?.favorite) &&
-        `${w.lemma} ${w.meaning}`
-          .toLocaleLowerCase()
-          .includes(query.toLocaleLowerCase()),
-    );
+  const search = query.toLocaleLowerCase();
+  const filtered = words.filter(
+    (w) =>
+      (language === "all" || w.language === language) &&
+      (status === "all" || w.user?.status === status) &&
+      (source === "all" ||
+        w.appearances.some(
+          (a) => (learningAppearance(a).skill ?? "read") === source,
+        )) &&
+      (!favorites || w.user?.favorite) &&
+      (!search ||
+        `${w.lemma} ${w.meaning}`.toLocaleLowerCase().includes(search) ||
+        w.appearances.some((a) => a.form.toLocaleLowerCase().includes(search))),
+  );
+  if (source === "extension") {
+    const added = (word: VocabularyView) =>
+      word.appearances.find((a) => a.skill === "extension")?.savedAt ?? 0;
+    filtered.sort((a, b) => added(b) - added(a));
+  }
+  const visible = filtered.slice(0, limit).map((word) => ({
+    ...word,
+    appearances: word.appearances.map(learningAppearance),
+  }));
   const due = words.filter(
     (w) =>
       w.language === "de" &&
@@ -98,6 +107,16 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
           </small>
         </span>
       </div>
+      <ExtensionNotebookGuide
+        onImported={() => {
+          setSource("extension");
+          setLanguage("all");
+          setStatus("all");
+          setFavorites(false);
+          setQuery("");
+          setLimit(50);
+        }}
+      />
       {due.length > 0 && (
         <div className="review-invitation">
           <span>
@@ -154,6 +173,9 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
             <option value="listen">{ui("听力")}</option>
             <option value="speak">{ui("口语")}</option>
             <option value="read">{ui("阅读")}</option>
+            <option value="extension">
+              {ui("插件生词本", "Extension notebook")}
+            </option>
           </select>
         </label>
         <label>
@@ -182,7 +204,7 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
       </div>
       {filtered.length ? (
         <div className="vocabulary-list">
-          {filtered.map((w) => (
+          {visible.map((w) => (
             <div className="vocabulary-row" key={w.id}>
               <button
                 className="vocabulary-word"
@@ -229,11 +251,13 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
                       className="word-source-badge"
                       data-skill={skill}
                     >
-                      {skill === "listen"
-                        ? ui("听力")
-                        : skill === "speak"
-                          ? ui("口语")
-                          : ui("阅读")}
+                      {skill === "extension"
+                        ? ui("插件生词本", "Extension notebook")
+                        : skill === "listen"
+                          ? ui("听力")
+                          : skill === "speak"
+                            ? ui("口语")
+                            : ui("阅读")}
                     </span>
                   ))}
                   {w.user?.dueAt && (
@@ -253,23 +277,39 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
                 {w.appearances.length ? (
                   w.appearances.map((a, i) => (
                     <div className="appearance" key={`${a.articleId}-${i}`}>
-                      <a href={a.href ?? `/read/${a.articleId}#${a.sourceId}`}>
+                      {a.skill === "extension" ? (
                         <span
                           className="word-source-badge"
-                          data-skill={a.skill ?? "read"}
+                          data-skill="extension"
                         >
-                          {a.skill === "listen"
-                            ? ui("听力")
-                            : a.skill === "speak"
-                              ? ui("口语")
-                              : ui("阅读")}
+                          {ui("插件生词本", "Extension notebook")}
+                          {a.savedAt !== undefined &&
+                            " · " +
+                              new Date(a.savedAt).toLocaleDateString(
+                                interfaceLanguage,
+                              )}
                         </span>
-                        {a.skill === "listen" || a.skill === "speak"
-                          ? practiceTitle(ui, a.articleId, a.title)
-                          : a.title}
-                        <ArrowUpRight size={14} />
-                      </a>
-                      <p lang={w.language}>{a.sentence}</p>
+                      ) : (
+                        <a
+                          href={a.href ?? `/read/${a.articleId}#${a.sourceId}`}
+                        >
+                          <span
+                            className="word-source-badge"
+                            data-skill={a.skill ?? "read"}
+                          >
+                            {a.skill === "listen"
+                              ? ui("听力")
+                              : a.skill === "speak"
+                                ? ui("口语")
+                                : ui("阅读")}
+                          </span>
+                          {a.skill === "listen" || a.skill === "speak"
+                            ? practiceTitle(ui, a.articleId, a.title)
+                            : a.title}
+                          <ArrowUpRight size={14} />
+                        </a>
+                      )}
+                      <p lang={w.language}>{a.sentence || a.form}</p>
                     </div>
                   ))
                 ) : (
@@ -279,11 +319,15 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
                 )}
               </details>
               <div className="word-practice-actions">
-                <Link href={`/listen?word=${encodeURIComponent(w.id)}`}>
+                <Link
+                  prefetch={false}
+                  href={`/listen?word=${encodeURIComponent(w.id)}`}
+                >
                   <Headphones size={14} />
                   {ui("听这个词")}
                 </Link>
                 <Link
+                  prefetch={false}
                   href={`${practicePath("speak")}?word=${encodeURIComponent(w.id)}`}
                 >
                   <Mic2 size={14} />
@@ -292,6 +336,18 @@ export function Vocabulary({ initial }: { initial: VocabularyView[] }) {
               </div>
             </div>
           ))}
+          {filtered.length > limit && (
+            <button
+              type="button"
+              className="button full"
+              onClick={() => setLimit(limit + 50)}
+            >
+              {ui(
+                `加载更多（还剩 ${filtered.length - limit} 条）`,
+                `Show more (${filtered.length - limit} left)`,
+              )}
+            </button>
+          )}
         </div>
       ) : (
         <div className="empty-state">
