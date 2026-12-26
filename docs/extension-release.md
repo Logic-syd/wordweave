@@ -33,6 +33,7 @@ echo '3d2cca7b4524b44b5a9c1321567c00f8ca252cb736f30fea8798096c467333a5  public/d
 | 开发调试 | `npm run extension:dev` | `extension/dist/`，加载已解压扩展 |
 | 用现有素材打包 | `npm run extension:build` | `public/downloads/` 中的插件包和资料包。若截图来源与构建不符，会拒绝生成资料包 |
 | 生成送审候选 | `npm run extension:release` | `extension/release/v<版本>/` 下的两个 ZIP、`SHA256SUMS.txt` 和 `checks.json` |
+| 判定翻译质量 | `npm run extension:gate -- "private.json" "评分.json"` | 替换为本次盲评的实际路径，读取 `test-results/extension-check/gate.md` 和退出码 |
 
 有三份本地网页存档时可在发布命令后追加 `-- --require-snapshots`。失败后请检查当次日志，旧 ZIP 可能仍在磁盘上。命令不会上传商店。
 
@@ -43,6 +44,8 @@ echo '3d2cca7b4524b44b5a9c1321567c00f8ca252cb736f30fea8798096c467333a5  public/d
 - 发布前在版本目录执行 `shasum -a 256 -c SHA256SUMS.txt` 或 `sha256sum -c SHA256SUMS.txt`。保留提交号和包哈希以便复查。商店资料包只供发布者使用。
 
 ## 提交前核对
+
+先核对[版本放行条件](extension-translation-evaluation.md#版本放行条件)。只有对应 ZIP 的质量判定为「可放行」且下列手工检查完成后才提交。「待补证据」允许继续安装测试，「不放行」按报告排查。测试包生成成功只说明工程回归与打包检查完成。
 
 送审前，先合并最后的改动，再从远端 `main` 的干净检出构建。核对本地与远端提交号、待上传 ZIP 和重建 ZIP 的 SHA-256。任一项不一致时先追查差异。把版本标签固定在验证过的提交，记录包哈希。后续修复从包含该标签的 `main` 切分支，保留原标签。
 

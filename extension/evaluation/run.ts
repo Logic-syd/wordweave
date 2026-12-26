@@ -31,7 +31,7 @@ export function direction(pair: LanguagePair) {
 }
 
 // Never pair an older test set with a revised rubric. Software version may differ.
-const suite = createHash("sha256")
+export const suite = createHash("sha256")
   .update(JSON.stringify(cases))
   .digest("hex")
   .slice(0, 16);
@@ -54,6 +54,11 @@ type Row = z.infer<typeof rowSchema>;
 export const runSchema = z
   .strictObject({
     suite: z.literal(suite),
+    // Older captures remain usable for comparison but cannot certify a build.
+    engine: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
     runId: z.uuid(),
     version: z.string(),
     created: z.iso.datetime(),

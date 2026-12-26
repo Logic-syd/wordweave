@@ -51,6 +51,7 @@
     "test:auth:http": "node tests/auth-http-smoke.mjs",
     "extension:assets": "node extension/scripts/store-assets.mjs",
     "extension:release": "node extension/scripts/check.mjs --release",
+    "extension:gate": "tsx extension/evaluation/cli.ts gate",
     "test:reading": "vitest run tests/readalong.test.ts"
   },
   "dependencies": {

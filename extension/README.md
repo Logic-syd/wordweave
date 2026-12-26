@@ -108,6 +108,7 @@ Before the first browser check, run `npx playwright install chromium`. Set `CHRO
 | `npm run test:extension:forums -- --strict` | 严格复测论坛缺陷 | Strict forum regression |
 | `npm run eval:l1` / `npm run eval:l2` | 离线回放与盲评演练 | Offline evaluation and blind review practice |
 | `npm run extension:release` | 回归后生成安装包、商店素材和校验记录 | Run checks and generate the candidate, listing assets and checksums |
+| `npm run extension:gate -- "private.json" "scores.json"` | 传入盲号分配表和导出的评分，核对[版本放行条件](../docs/extension-translation-evaluation.md#版本放行条件) | Check the tested ZIP and score the original review files offline |
 
 [CI](../.github/workflows/extension-regression.yml) 使用本地模拟服务。完整回归报告在 `test-results/extension-check/summary.md`。本机备齐[三份存档](tests/fixtures/reading-pages.json)后，可为 `test:extension:check` 或 `extension:release` 加上 `-- --require-snapshots`。原生安装、权限弹窗、升级和真实服务要单独验证。
 
@@ -115,9 +116,9 @@ CI uses mocked services. See `test-results/extension-check/summary.md` for the l
 
 ### 发布 / Release
 
-运行发布命令后，检查 `extension/release/v2.0.2/`。核对公开的隐私说明和使用须知，再向原商店条目上传 `wordweave-chrome-2.0.2.zip`。构建不会自动提交审核。
+运行发布命令后，检查 `extension/release/v2.0.2/`。确认放行命令退出码为 0、报告对应同一份 ZIP，再核对真机更新、隐私说明和使用须知。向原商店条目上传 `wordweave-chrome-2.0.2.zip`。构建不会自动提交审核。
 
-Review `extension/release/v2.0.2/` after packaging. Verify both public notices and upload only `wordweave-chrome-2.0.2.zip` to the existing store item. The build never submits for review.
+Review `extension/release/v2.0.2/` after packaging. Check that the translation gate exits with code 0 for that ZIP, test the native upgrade and verify both public notices. Upload only `wordweave-chrome-2.0.2.zip` to the existing store item. The build never submits for review.
 
 - [发布说明 / Release guide](../docs/extension-release.md) · [商店提交 / Store submission](store/chrome/submission.md)
 - [回归流程 / Regression](../docs/extension-regression-workflow.md) · [翻译评测 / Evaluation](../docs/extension-translation-evaluation.md) · [论坛用例 / Forums](../docs/extension-prelaunch-bugs.md)

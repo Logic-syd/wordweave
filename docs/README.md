@@ -9,9 +9,9 @@
 | 第一次运行或排查设置 | [插件使用与开发](../extension/README.md) · [使用须知](../extension/USAGE.md) · [隐私说明](../extension/PRIVACY.md) |
 | 修改语言、嵌词和词卡 | [德语与共享译向](extension-german.md) · [词对校验与回放](extension-term-alignment.md) · [本地词典](../extension/data/README.md) |
 | 修改皮肤或收藏功能 | [外观及 Pro 备忘](extension-appearance.md) · [本机生词本与同步设计](extension-notebook.md) |
-| 选择回归范围 | [36 条主流程、专项和原站用例](extension-core-regression.md) · [运行顺序与 X 长文复盘](extension-regression-workflow.md) |
+| 选择回归范围 | [主流程、专项和原站用例](extension-core-regression.md) · [运行顺序与 X 长文复盘](extension-regression-workflow.md) |
 | 排查论坛漏译 | [Python 与 Hacker News](extension-prelaunch-bugs.md) · [站点样本清单](../extension/tests/fixtures/reading-pages.json) |
-| 比较翻译结果 | [L1 固定回放和 L2 盲评](extension-translation-evaluation.md) · [可选邮件通知](extension-n8n-gmail.md) |
+| 比较翻译结果 | [L1 固定回放和 L2 盲评](extension-translation-evaluation.md) · [版本放行条件](extension-translation-evaluation.md#版本放行条件) · [可选邮件通知](extension-n8n-gmail.md) |
 | 准备商店更新 | [版本、构建和验收](extension-release.md) · [商店表单及权限](../extension/store/chrome/submission.md) |
 
 ## 网页和每日阅读

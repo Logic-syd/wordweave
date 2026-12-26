@@ -3,6 +3,7 @@ import { chromium } from "@playwright/test";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import manifest from "../manifest.json" with { type: "json" };
 import pages from "../tests/fixtures/reading-pages.json" with { type: "json" };
 
 process.chdir(fileURLToPath(new URL("../../", import.meta.url)));
@@ -11,6 +12,7 @@ if (flags.some((arg) => !["--release", "--require-snapshots"].includes(arg)))
   throw new Error("可用参数为 --release 和 --require-snapshots");
 const release = flags.includes("--release");
 const report = "test-results/extension-check/summary.md";
+const receipt = "test-results/extension-check/candidate.json";
 const forumReport = "test-results/extension-check/forums.json";
 const snapshots = [
   ["Addy 公开全文", pages.x.archivedText],
@@ -94,6 +96,18 @@ function fail(message) {
   process.exitCode = 1;
 }
 
+// Invalidate the previous receipt before any step can fail or be interrupted.
+if (release) {
+  writeFileSync(receipt, JSON.stringify({ status: "running" }));
+  writeFileSync(
+    "test-results/extension-check/gate.json",
+    JSON.stringify({ status: "pending" }),
+  );
+  writeFileSync(
+    "test-results/extension-check/gate.md",
+    "本轮候选包尚未验证。\n",
+  );
+}
 save();
 if (flags.includes("--require-snapshots") && missing.length) {
   fail("要求完整存档，缺少 " + missing.map(([, item]) => item.file).join("、"));
@@ -127,6 +141,45 @@ if (flags.includes("--require-snapshots") && missing.length) {
       if (result.error) console.error(result.error.message);
       fail(`${label}失败，后续步骤未执行。请勿使用旧发布包。`);
       break;
+    }
+    if (release && known.length) {
+      fail("论坛上线前缺陷仍可复现，不能生成送审候选。");
+      break;
+    }
+  }
+}
+if (release) {
+  const read = (file) => JSON.parse(readFileSync(file, "utf8"));
+  const candidate = process.exitCode
+    ? { status: "failed" }
+    : {
+        status: "passed",
+        version: manifest.version,
+        sha256: read(`extension/release/v${manifest.version}/checks.json`)
+          .sha256,
+        engine: read("test-results/translation-eval/report.json").engine,
+        l1: read("test-results/translation-eval/summary.json"),
+      };
+  writeFileSync(receipt, JSON.stringify(candidate, null, 2) + "\n");
+  // Creating a candidate does not require credentials or a completed ballot.
+  // Only the standalone gate command can return a positive release decision.
+  const decision = spawnSync(
+    process.execPath,
+    ["--import", "tsx", "extension/evaluation/cli.ts", "gate"],
+    { stdio: "inherit", env },
+  );
+  if (!process.exitCode) {
+    if (
+      decision.status !== 2 ||
+      !read("test-results/extension-check/gate.json").l1Count
+    )
+      fail("未能核对本轮候选，请查看翻译质量报告。");
+    else {
+      lines.push(
+        "",
+        '已生成测试候选。提交前运行 `npm run extension:gate -- "private.json" "评分.json"`，核对本包放行结论。',
+      );
+      save();
     }
   }
 }
