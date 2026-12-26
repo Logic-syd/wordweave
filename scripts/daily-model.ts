@@ -16,32 +16,29 @@ import {
   providerRequestError,
 } from "../src/lib/model-errors";
 import { readModelResponse } from "../src/lib/generation-limits";
+import type { Replay } from "./daily-replay";
 
-type Call = {
-  stage: string;
-  id: string;
-  model: string;
-  completedAt: string;
-  inputTokens: number;
-  cachedInputTokens?: number;
-  cacheWriteTokens?: number;
-  reasoningTokens?: number;
-  incomplete?: boolean;
-  outputTokens: number;
-};
-type Journal = {
-  version: 1;
-  attempts: number;
-  inputCharacters: number;
-  calls: Call[];
-  checkpoints: Record<string, unknown>;
-};
+import {
+  asWorkingJournal,
+  dailyLimits,
+  readJournal,
+  receiptFor,
+  serializeJournal,
+  sha256,
+  type DailyCall as Call,
+  type Journal,
+} from "./daily-journal";
+
 export class DailyModel {
   private key: string;
   readonly model: string;
   readonly reviewModel: string;
   private path: string;
   private journal: Journal;
+  private readonly initialAttempts: number;
+  private readonly restored: Set<string>;
+  private readonly hits = new Set<string>();
+  private lastDigest?: string;
   private endpoint: string;
   private weekly: boolean;
   private requestLimit: number;
@@ -50,6 +47,7 @@ export class DailyModel {
     directory: string,
     options: {
       weeklySelection?: boolean;
+      publication?: { date: string; start?: boolean };
       recoveryAllowance?: boolean;
       recoveryRequests?: number;
       recoveryInputLimit?: number;
@@ -89,26 +87,45 @@ export class DailyModel {
     this.endpoint = base.href.replace(/\/$/, "") + "/chat/completions";
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     this.path = join(directory, "journal.json");
-    this.journal = existsSync(this.path)
-      ? JSON.parse(readFileSync(this.path, "utf8"))
-      : {
-          version: 1,
-          attempts: 0,
-          inputCharacters: 0,
-          calls: [],
-          checkpoints: {},
-        };
-    if (
-      this.journal.version !== 1 ||
-      !Number.isInteger(this.journal.attempts) ||
-      !Array.isArray(this.journal.calls)
-    )
-      throw new Error("Invalid daily publisher journal.");
+    if (existsSync(this.path)) {
+      const { journal, digest } = readJournal(this.path);
+      if (options.publication && journal.version !== 2)
+        throw new Error(
+          "Unbound journal. Verify and migrate a copy before resuming.",
+        );
+      this.journal = options.publication
+        ? asWorkingJournal(journal, options.publication.date)
+        : journal;
+      this.lastDigest = digest;
+    } else {
+      if (
+        options.recoveryAllowance ||
+        (options.publication && !options.publication.start)
+      )
+        throw new Error(
+          "Missing daily journal. Recovery cannot start a new budget.",
+        );
+      const empty = {
+        version: 1 as const,
+        attempts: 0,
+        inputCharacters: 0,
+        calls: [],
+        checkpoints: {},
+      };
+      this.journal = options.publication
+        ? asWorkingJournal(empty, options.publication.date)
+        : empty;
+      // Pin a dated zero ledger only on a verified first start, even if a
+      // source slot is empty and no request will be sent in this run.
+      if (options.publication) this.save();
+    }
+    this.initialAttempts = this.journal.attempts;
+    this.restored = new Set(Object.keys(this.journal.checkpoints));
     // Explicit, manual recovery only: preserve the recorded totals and the
     // absolute 50-request cap. Ordinary scheduled runs retain the original limit.
     this.requestLimit = options.recoveryAllowance
       ? Math.min(
-          50,
+          dailyLimits.requests,
           this.journal.attempts +
             z
               .number()
@@ -117,29 +134,40 @@ export class DailyModel {
               .max(3)
               .parse(options.recoveryRequests ?? 3),
         )
-      : 50;
+      : dailyLimits.requests;
     this.inputLimit = options.recoveryAllowance
       ? z
           .union([z.literal(1300000), z.literal(1400000), z.literal(1500000)])
           .parse(options.recoveryInputLimit ?? 1300000)
-      : 1200000;
+      : dailyLimits.input;
   }
   private save() {
-    const raw = JSON.stringify(this.journal, null, 2);
+    const raw = serializeJournal(this.journal);
+    if (
+      (existsSync(this.path)
+        ? sha256(readFileSync(this.path, "utf8"))
+        : undefined) !== this.lastDigest
+    )
+      throw new Error(
+        "Daily journal changed during this run. Stopping before another request.",
+      );
     if (raw.includes(this.key))
       throw new Error(
         "Credential found in a model result; publication stopped.",
       );
     writeFileSync(this.path + ".tmp", raw, { mode: 0o600 });
     renameSync(this.path + ".tmp", this.path);
+    this.lastDigest = sha256(raw);
   }
   async checkpoint<T>(
     name: string,
     schema: z.ZodType<T>,
     action: () => Promise<T>,
   ): Promise<T> {
-    if (name in this.journal.checkpoints)
+    if (Object.hasOwn(this.journal.checkpoints, name)) {
+      if (this.restored.has(name)) this.hits.add(name);
       return schema.parse(this.journal.checkpoints[name]);
+    }
     const value = schema.parse(await action());
     this.journal.checkpoints[name] = value;
     this.save();
@@ -152,17 +180,33 @@ export class DailyModel {
     const calls = this.journal.calls.filter(
       (call) => !call.incomplete && call.stage.startsWith(prefix),
     );
-    if (!calls.length)
-      throw new Error(
-        "A daily version cannot be published without a real API receipt.",
-      );
+    return receiptFor(calls);
+  }
+  snapshot() {
+    return structuredClone(this.journal);
+  }
+  recordProgress(slot: "1" | "2", progress: Replay["report"]) {
+    // Count each prior checkpoint once, including direct hash-chain reads.
+    for (const key of [
+      ...progress.reusable,
+      ...progress.reviews.map((r) => r.stage),
+    ])
+      if (this.restored.has(key)) this.hits.add(key);
+    if (this.journal.version !== 2)
+      throw new Error("Daily progress requires a dated working journal.");
+    if (
+      JSON.stringify(this.journal.progress[slot]) === JSON.stringify(progress)
+    )
+      return;
+    this.journal.progress[slot] = structuredClone(progress);
+    this.save();
+  }
+  runUsage() {
     return {
-      provider: "openai" as const,
-      model: [...new Set(calls.map((c) => c.model))].join(", "),
-      completedAt: calls.at(-1)!.completedAt,
-      completionIds: calls.map((c) => c.id),
-      inputTokens: calls.reduce((n, c) => n + c.inputTokens, 0),
-      outputTokens: calls.reduce((n, c) => n + c.outputTokens, 0),
+      addedAttempts: this.journal.attempts - this.initialAttempts,
+      cumulativeAttempts: this.journal.attempts,
+      inputCharacters: this.journal.inputCharacters,
+      checkpointHits: this.hits.size,
     };
   }
   statistics() {
@@ -284,6 +328,12 @@ export class DailyModel {
     data: unknown,
     signal?: AbortSignal,
   ): Promise<T> {
+    if (this.journal.version === 2 && this.journal.migratedFrom)
+      throw new ModelRequestError(
+        "An offline migration does not authorize new model requests.",
+        "configuration",
+        false,
+      );
     const messages = [
       {
         role: "system",
@@ -298,7 +348,7 @@ export class DailyModel {
     if (
       this.journal.attempts >= this.requestLimit ||
       this.journal.inputCharacters + chars > this.inputLimit ||
-      chars > 160000
+      chars > dailyLimits.single
     )
       throw new ModelRequestError(
         "Daily model budget exhausted. The last published edition stays available.",

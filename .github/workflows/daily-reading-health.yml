@@ -28,7 +28,11 @@ jobs:
   check:
     # A failed publisher already triggers its own failure notification. This
     # extra workflow verifies successful claims and missing scheduled editions.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       startsWith(github.event.workflow_run.display_title, 'Publish daily reading'))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

@@ -18,13 +18,15 @@ function hasReceipt(processing) {
   return (
     Array.isArray(ids) &&
     ids.length > 0 &&
-    ids.every((id) => typeof id === "string" && id.length > 0)
+    ids.every((id) => typeof id === "string" && id.trim().length > 0)
   );
 }
 
 function hasReviewedVersions(article) {
   const review = article.review?.result;
   return (
+    typeof article.sourceText === "string" &&
+    article.sourceText.trim().length > 0 &&
     review?.approved === true &&
     Array.isArray(review.issues) &&
     review.issues.length === 0 &&
@@ -38,36 +40,152 @@ function hasReviewedVersions(article) {
       return (
         Array.isArray(paragraphs) &&
         paragraphs.length > 0 &&
+        paragraphs.every(
+          (p) =>
+            typeof p?.id === "string" &&
+            p.id.length > 0 &&
+            p.translationStatus !== "refused" &&
+            Array.isArray(p.segments) &&
+            p.segments.length > 0 &&
+            p.segments.every((s) => typeof s?.text === "string"),
+        ) &&
+        paragraphs.some((p) =>
+          p.segments.some((s) => s.text.trim().length > 0),
+        ) &&
         hasReceipt(version.processing)
       );
     })
   );
 }
 
-/** A missing edition is pending while its own bounded publisher is active.
- * Key-only checks, another date, finished jobs and stale runs cannot suppress
- * a genuine missing-edition alert. */
+function matchesPublisher(run, date, now) {
+  const title = run.display_title ?? run.name ?? "";
+  if (
+    !title.startsWith("Publish daily reading") ||
+    (run.head_branch && run.head_branch !== "main") ||
+    (run.event && !["schedule", "workflow_dispatch"].includes(run.event)) ||
+    !Number.isSafeInteger(run.id) ||
+    run.id < 1 ||
+    !Number.isFinite(Date.parse(run.created_at)) ||
+    Date.parse(run.created_at) > now.getTime()
+  )
+    return false;
+  return (
+    publicationDateForRun({
+      runTitle: title,
+      createdAt: run.created_at,
+      now,
+    }) === date
+  );
+}
+
+/** Only an active publisher for the same edition can explain a pending day.
+ * Ignore key-only checks and keep stale runs visible as a failure. */
 export function activeDailyGeneration(runs, date, now) {
   return runs.find((run) => {
-    const title = run.display_title ?? run.name ?? "";
-    if (!title.startsWith("Publish daily reading")) return false;
     if (
+      !matchesPublisher(run, date, now) ||
       !["queued", "in_progress", "requested", "pending", "waiting"].includes(
         run.status,
       )
     )
       return false;
-    const created = new Date(run.created_at);
-    if (!Number.isFinite(created.getTime())) return false;
-    const target = publicationDateForRun({
-      runTitle: title,
-      createdAt: run.created_at,
-      now,
-    });
     const elapsed =
       now.getTime() - Date.parse(run.run_started_at || run.created_at);
-    return target === date && elapsed >= 0 && elapsed < 30 * 60_000;
+    return elapsed >= 0 && elapsed < 30 * 60_000;
   });
+}
+
+async function publicationHistory(request, date, now) {
+  const unknown = {
+    publisherStatus: "unknown",
+    description: "触发记录无法核实。",
+  };
+  if (![berlinPublicationDate(now), nightlyPublicationDate(now)].includes(date))
+    return unknown;
+  try {
+    // Query the relevant window instead of the full workflow history. Once the
+    // repository has >100 total runs, an unfiltered first page proves no gap.
+    const since = new Date(Date.parse(date + "T00:00:00Z") - 2 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    const { workflow_runs: runs, total_count } = await request(
+      "actions/workflows/daily-reading.yml/runs?branch=main&per_page=100&created=" +
+        encodeURIComponent(">=" + since),
+    );
+    if (!Array.isArray(runs)) return unknown;
+    const active = activeDailyGeneration(runs, date, now);
+    const recent =
+      active ??
+      runs
+        .filter((run) => matchesPublisher(run, date, now))
+        .sort(
+          (a, b) =>
+            Date.parse(b.run_started_at || b.created_at) -
+            Date.parse(a.run_started_at || a.created_at),
+        )[0];
+    if (!recent) {
+      if (
+        total_count !== runs.length ||
+        runs.some(
+          (run) =>
+            typeof run?.display_title !== "string" ||
+            !run.display_title.trim() ||
+            !Number.isSafeInteger(run.id) ||
+            run.id <= 0 ||
+            !Number.isFinite(Date.parse(run.created_at)) ||
+            Date.parse(run.created_at) > now.getTime(),
+        )
+      )
+        return unknown;
+      return {
+        publisherStatus: "untriggered",
+        description: "截至本次检查未发现目标日期的发布运行。",
+      };
+    }
+    const link = {
+      runUrl: `https://github.com/${repository}/actions/runs/${recent.id}`,
+    };
+    if (active)
+      return {
+        ...link,
+        publisherStatus: "active",
+        pending: true,
+        description: "发布任务仍在运行或排队。",
+      };
+    if (recent.status !== "completed")
+      return {
+        ...link,
+        publisherStatus: "stale",
+        description: "发布任务已超过正常等待时间。",
+      };
+    if (recent.conclusion === "success")
+      return {
+        ...link,
+        publisherStatus: "completed",
+        description: "发布任务已结束，公开成品尚未齐全。",
+      };
+    if (recent.conclusion === "cancelled" || recent.conclusion === "skipped")
+      return {
+        ...link,
+        publisherStatus: "cancelled",
+        description: "发布任务已取消或跳过。",
+      };
+    if (
+      !["failure", "timed_out", "startup_failure", "action_required"].includes(
+        recent.conclusion,
+      )
+    )
+      return unknown;
+    return {
+      ...link,
+      publisherStatus: "failed",
+      description: "已触发，最近一次发布运行失败。",
+    };
+  } catch {
+    // An unavailable Actions history cannot erase a verified 1/2 or prove a missed trigger.
+    return unknown;
+  }
 }
 
 /** Read the real public artifact, not the conclusion of a model/check-only job.
@@ -109,48 +227,45 @@ export async function checkDailyPublication({
       throw new Error(`Missing public file content: ${path}.`);
     return Buffer.from(file.content, "base64");
   };
-  const index = JSON.parse((await content("index.json")).toString("utf8"));
-  if (index.schemaVersion !== 1 || !Array.isArray(index.editions))
-    throw new Error("Invalid daily index.");
-  const entry = index.editions.find((entry) => entry.date === date);
-  const latest =
-    index.editions
-      .map((entry) => entry.date)
-      .filter((day) => day <= date)
-      .sort()
-      .at(-1) ?? "none";
+  const manifest = async () => {
+    const index = JSON.parse((await content("index.json")).toString("utf8"));
+    if (index.schemaVersion !== 1 || !Array.isArray(index.editions))
+      throw new Error("Invalid daily index.");
+    const entries = index.editions.filter((item) => item.date === date);
+    if (entries.length > 1)
+      throw new Error("Invalid duplicate daily index rows.");
+    const latest =
+      index.editions
+        .map((item) => item.date)
+        .filter((day) => day <= date)
+        .sort()
+        .at(-1) ?? "none";
+    return { entry: entries[0], latest };
+  };
+  const { entry, latest } = await manifest();
   if (!entry) {
-    if (
-      [berlinPublicationDate(now), nightlyPublicationDate(now)].includes(date)
-    ) {
-      const runs = await request(
-        "actions/workflows/daily-reading.yml/runs?per_page=20",
-      );
-      if (!Array.isArray(runs.workflow_runs))
-        throw new Error("Invalid daily publisher run list.");
-      const active = activeDailyGeneration(runs.workflow_runs, date, now);
-      if (active)
-        return {
-          published: false,
-          pending: true,
-          date,
-          latest,
-          runUrl: `https://github.com/${repository}/actions/runs/${active.id}`,
-          reason: `${date} is still being prepared by an active publication run; no edition is published yet.`,
-        };
-    }
+    const history = await publicationHistory(request, date, now);
     return {
       published: false,
       date,
       latest,
-      reason: `${date} has not been published. Latest available edition: ${latest}.`,
+      ...history,
+      reason: history.pending
+        ? `${date} is still being prepared by an active publication run; no edition is published yet.`
+        : `${date} has not been published. Latest available edition: ${latest}. ${history.description}`,
     };
   }
   const bytes = await content(`editions/${date}.json`);
-  if (createHash("sha256").update(bytes).digest("hex") !== entry.sha256)
-    throw new Error(
-      "Published daily content does not match the manifest checksum.",
-    );
+  const checksum = createHash("sha256").update(bytes).digest("hex");
+  if (checksum !== entry.sha256) {
+    // A one-to-two append may land between these two reads. Require the exact
+    // observed bytes in a fresh manifest; never accept an unchanged bad hash.
+    const refreshed = await manifest();
+    if (refreshed.entry?.sha256 !== checksum)
+      throw new Error(
+        "Published daily content does not match the manifest checksum.",
+      );
+  }
   const edition = JSON.parse(bytes.toString("utf8"));
   if (
     edition?.date !== date ||
@@ -175,15 +290,22 @@ export async function checkDailyPublication({
       );
   }
   // A single approved article stays readable, but the daily target is two.
-  if (edition.articles.length === 1)
+  if (edition.articles.length === 1) {
+    const history = await publicationHistory(request, date, now);
     return {
+      ...history,
       published: false,
       partial: true,
       articles: 1,
       date,
       latest,
-      reason: `${date} 部分发布 (1/2) / Partial publication (1/2). 已上线一篇，另一篇尚未发布。`,
+      reason: `${date} 部分发布 (1/2) / Partial publication (1/2). 已上线一篇，${history.pending ? "另一篇正在处理，尚未完成。" : "另一篇尚未发布。"} ${history.description}`,
     };
+  }
+  if (edition.articles[0].sourceText === edition.articles[1].sourceText)
+    throw new Error(
+      "The published edition is incomplete or has a different date. Duplicate source text.",
+    );
   return { published: true, date, articles: edition.articles.length, latest };
 }
 
@@ -201,23 +323,27 @@ async function main() {
       date,
       token: process.env.GITHUB_TOKEN,
     });
-    const text = result.published
-      ? `${date} 发布完成 (2/2) / Both articles are available in the public feed.`
-      : result.partial
-        ? result.reason
-        : result.pending
-          ? `等待生成 / Waiting for publication: ${result.reason}\nRun: ${result.runUrl}`
-          : `每日阅读未更新 / Daily reading not published: ${result.reason}\nInspect: https://github.com/${repository}/actions/workflows/daily-reading.yml`;
+    if (result.publisherStatus)
+      console.log(`[daily-health] publisher=${result.publisherStatus}`);
+    const text =
+      (result.published
+        ? `${date} 发布完成 (2/2) / Both articles are available in the public feed.`
+        : result.partial
+          ? result.reason
+          : result.pending
+            ? `等待生成 / Waiting for publication: ${result.reason}`
+            : `每日阅读未更新 / Daily reading not published: ${result.reason}\nInspect: https://github.com/${repository}/actions/workflows/daily-reading.yml`) +
+      (result.runUrl ? `\nRun: ${result.runUrl}` : "");
     console.log(text);
     if (process.env.GITHUB_STEP_SUMMARY)
       appendFileSync(
         process.env.GITHUB_STEP_SUMMARY,
         `## Daily publication check · ${date}\n\n${text}\n\nNo OpenAI calls or automatic spending recovery.\n`,
       );
-    if (!result.published && !result.pending) {
+    if (!result.published && (!result.pending || result.partial)) {
       if (workflow)
         console.error(
-          `::error title=${result.partial ? "每日阅读部分发布 (1/2)" : "每日阅读未发布"}::${result.reason}`,
+          `::${result.pending ? "notice" : "error"} title=${result.partial ? "每日阅读部分发布 (1/2)" : "每日阅读未发布"}::${result.reason}`,
         );
       process.exitCode = 1;
     }

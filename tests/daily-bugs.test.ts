@@ -56,7 +56,7 @@ it("groups failures by category and never posts raw logs", async () => {
     ),
   ).toBe("publication-missing");
 });
-it("reopens a closed regression once and ignores replayed notifications", async () => {
+it("Q07 reopens a closed regression once and ignores replayed notifications", async () => {
   const { client, issues } = fixture();
   const issue = {
     number: 1,
@@ -70,14 +70,12 @@ it("reopens a closed regression once and ignores replayed notifications", async 
     expect.objectContaining({ state: "open", issue_number: 1 }),
   );
   expect(issues.create).not.toHaveBeenCalled();
-  client.paginate
-    .mockResolvedValueOnce([issue])
-    .mockResolvedValueOnce([
-      {
-        user: { login: "github-actions[bot]" },
-        body: issues.createComment.mock.calls[0][0].body,
-      },
-    ]);
+  client.paginate.mockResolvedValueOnce([issue]).mockResolvedValueOnce([
+    {
+      user: { login: "github-actions[bot]" },
+      body: issues.createComment.mock.calls[0][0].body,
+    },
+  ]);
   await reportFailure(client, repo, "501", "");
   expect(issues.createComment).toHaveBeenCalledTimes(1);
   expect(issues.update).toHaveBeenCalledTimes(1);
@@ -106,4 +104,59 @@ it("distinguishes partial publication from missing or corrupt editions", () => {
       "Partial publication (1/2)",
     ),
   ).toBe("publication-partial");
+});
+
+const health = { ...run, path: ".github/workflows/daily-reading-health.yml" };
+it("Q07 keeps a failed publisher out of the missed-trigger category and never quotes log text", async () => {
+  const { client, issues, actions } = fixture();
+  actions.getWorkflowRun.mockResolvedValueOnce({ data: health });
+  const logs =
+    "2026-12-26T13:00:00Z [daily-health] publisher=failed\n2026-12-26 has not been published.\nPRIVATE_TEXT";
+  actions.downloadJobLogsForWorkflowRun.mockResolvedValueOnce({
+    data: Buffer.from(logs),
+  });
+  await reportFailure(client, repo, "501", "");
+  const post = issues.create.mock.calls[0][0];
+  expect(post.body).not.toContain("publication-missing");
+  expect(post.body).not.toContain("PRIVATE_TEXT");
+  expect(post.body).toContain("已触发");
+  expect(
+    classify(
+      health,
+      job,
+      "[daily-health] publisher=untriggered\nhas not been published",
+    ),
+  ).toBe("publication-missing");
+  expect(
+    classify(
+      health,
+      job,
+      "[daily-health] publisher=unknown\nhas not been published",
+    ),
+  ).toBe("health");
+  expect(classify(health, job, "Invalid duplicate daily index rows.")).toBe(
+    "integrity",
+  );
+  expect(
+    classify(
+      health,
+      job,
+      "[daily-health] publisher=completed\nhas not been published",
+    ),
+  ).toBe("delivery");
+  expect(
+    classify(run, job, "[daily] article 1: stalled reason=validation-limit"),
+  ).toBe("review");
+});
+it("treats a genuinely active append as provisional and leaves the partial result visible", async () => {
+  const { client, actions, issues } = fixture();
+  actions.getWorkflowRun.mockResolvedValueOnce({ data: health });
+  actions.downloadJobLogsForWorkflowRun.mockResolvedValueOnce({
+    data: Buffer.from(
+      "[daily-health] publisher=active\nPartial publication (1/2)",
+    ),
+  });
+  await reportFailure(client, repo, "502", "");
+  expect(issues.create.mock.calls[0][0].body).toContain("追加中");
+  expect(issues.create.mock.calls[0][0].body).toContain("publication-partial");
 });

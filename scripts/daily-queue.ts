@@ -85,3 +85,18 @@ export function scheduledSource(feed: string, date: string, section: Section) {
     throw new Error(`Weekly reading queue missing ${section} for ${date}.`);
   return validateSelection(source, section);
 }
+
+// The first date in the deployed licensed queue. Missing or truncated source
+// metadata must never turn a planned edition back into a paid original.
+export function publicationSource(
+  feed: string,
+  date: string,
+  section: Section,
+) {
+  const source = scheduledSource(feed, date, section);
+  if (!source && date >= "2026-12-25")
+    throw new Error(
+      `Weekly reading queue missing ${section} for ${date}. Original generation is disabled.`,
+    );
+  return source;
+}

@@ -7,6 +7,12 @@ export default async function dailyReadingClock() {
     const result = await dispatchDailyClock({
       token: process.env.DAILY_CLOCK_GITHUB_TOKEN || "",
     });
+    if (result.status === "unconfigured" && result.decision) {
+      console.error(
+        JSON.stringify({ event: "daily-reading-clock", ...result }),
+      );
+      return Response.json(result, { status: 503 });
+    }
     console.log(JSON.stringify({ event: "daily-reading-clock", ...result }));
     return Response.json(result, {
       status: result.status === "dispatched" ? 202 : 200,

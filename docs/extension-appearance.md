@@ -1,6 +1,6 @@
 # 语境插件外观与 Pro 皮肤备忘
 
-外观属于插件本机偏好。[内置主题与显示模式](../extension/src/appearance.ts)定义了可用选项。会员皮肤仅保留为设计备忘。
+外观属于插件本机偏好。[内置主题与显示模式](../extension/src/appearance.ts)定义了可用选项。会员皮肤的范围见[会员功能备忘](membership-roadmap.md)，尚未开放。
 
 ## 本版可用
 
