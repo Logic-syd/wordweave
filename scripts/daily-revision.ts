@@ -618,6 +618,8 @@ export async function reviseDailyVersion(
     const cardPlan =
       context && !revision.densityOnly ? planCardSense(context) : undefined;
     if (context && cardPlan) {
+      if (cardPlan.targets[0]?.split)
+        throw new Error("Shared viewport cards can only be split locally.");
       const patch = await model.request(
         stage,
         cardPatchSchema,

@@ -8,6 +8,12 @@
     "section": "tech",
     "date": "2026-12-26",
     "originalWords": 1192,
+    "sharedViewport": {
+      "inspectionRun": 52012768145,
+      "paragraph": "p0025",
+      "source": "Devices come in a range of sizes, and users may use your application at a range of sizes, even on the same device. Therefore, it's critical to ensure that your content fits within the viewport, and that all features and content for your site are usable at all viewport sizes.",
+      "priorIssue": "medium，p0025：词卡将“viewport”释为“视口尺寸”，但它指的是“视口”；视口尺寸是“viewport size”，两者含义不同。"
+    },
     "sourceFingerprint": "43950cfa00b559740b260f2dd15a33ba62006b7e6b9b97155baa996e1fa40f1b",
     "anchors": [
       {

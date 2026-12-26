@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { termSchema, type Generation } from "../src/lib/schemas";
+import { termSchema, type Generation, type Term } from "../src/lib/schemas";
 import { validateDailyLearningVersion } from "../src/lib/daily-publication";
 import { sha256 } from "./daily-journal";
 import type { Level } from "./daily-candidate";
@@ -44,6 +44,56 @@ export const cardPatchSchema = z.strictObject({
 });
 type CardPatch = z.infer<typeof cardPatchSchema>;
 
+const sizeDefinition = {
+  meaning: "视口尺寸",
+  explanation:
+    "浏览器中用于显示网页内容的可见区域的宽度和高度，通常用 CSS 像素表示。",
+  example: "The layout adapts to the viewport size.",
+  exampleTranslation: "页面布局会随视口尺寸调整。",
+};
+const areaDefinition = {
+  meaning: "视口",
+  explanation: "浏览器中当前可以看到网页内容的区域。",
+  example: "Keep the button inside the viewport.",
+  exampleTranslation: "让按钮保持在视口内。",
+};
+
+// #18: one glossary ID was assigned to two different expressions. Preserve
+// the original ID for its headword and allocate the other deterministically.
+// Neither the reviewer nor a model patch may choose the ID or either sense.
+function viewportPair(draft: Generation, term: Term, forms: Set<string>) {
+  if (forms.size < 2 || !(forms.has("viewport") || forms.has("viewport size")))
+    return;
+  const lemma = term.lemma.toLowerCase();
+  const extraId = "sense_" + sha256(term.id).slice(0, 20);
+  if (
+    forms.size !== 2 ||
+    !forms.has("viewport") ||
+    !forms.has("viewport size") ||
+    !forms.has(lemma) ||
+    !["noun", "phrase"].includes(term.partOfSpeech) ||
+    term.reviewVocabularyId !== undefined ||
+    draft.terms.length >= 100 ||
+    draft.terms.some(
+      (t) =>
+        t.id === extraId ||
+        (t.id !== term.id && forms.has(t.lemma.toLowerCase())),
+    )
+  )
+    throw new Error("Ambiguous word-card definitions for viewport.");
+  const isArea = lemma === "viewport";
+  const head = { ...term, ...(isArea ? areaDefinition : sizeDefinition) };
+  const extra = termSchema.parse({
+    id: extraId,
+    lemma: isArea ? "viewport size" : "viewport",
+    partOfSpeech: "noun",
+    grammar: {},
+    category: term.category,
+    ...(isArea ? sizeDefinition : areaDefinition),
+  });
+  return [head, extra];
+}
+
 function senseOnly(issue: string) {
   if (/\[card-sense\]/i.test(issue)) return true;
   return (
@@ -62,6 +112,7 @@ export function planCardSense(context: RepairContext) {
   const { issues, draft, level } = context;
   if (!issues.length || !issues.every(senseOnly)) return;
   const ids = new Set<string>();
+  const contrasts = new Set<string>();
   const locations = locateIssues(issues, { [level]: { content: draft } });
   for (const item of locations) {
     const matches = [...new Set(item.cards.map((c) => c.termId))];
@@ -80,18 +131,22 @@ export function planCardSense(context: RepairContext) {
           !item.cards.some(
             (c) => c.paragraphId === pid && c.termId === candidates[0],
           ),
-      ) ||
-      (/\bviewport size\b/i.test(item.issue) &&
-        !item.cards.some(
-          (c) =>
-            c.termId === candidates[0] &&
-            c.text.toLowerCase() === "viewport size",
-        ))
+      )
     )
       throw new Error(
         "Missing or ambiguous word-card target. Confirm the sense before editing.",
       );
-    ids.add(candidates[0]);
+    const id = candidates[0];
+    // A reviewer can mention “viewport size” only as a contrast to “viewport”.
+    // Accept that case only if this very ID really does need splitting.
+    if (
+      /\bviewport size\b/i.test(item.issue) &&
+      !item.cards.some(
+        (c) => c.termId === id && c.text.toLowerCase() === "viewport size",
+      )
+    )
+      contrasts.add(id);
+    ids.add(id);
   }
   const targets = [...ids].map((id) => {
     const term = draft.terms.find((t) => t.id === id);
@@ -103,14 +158,52 @@ export function planCardSense(context: RepairContext) {
           : [],
       ),
     );
-    if (
+    const split = viewportPair(
+      draft,
+      term,
+      new Set(occurrences.map((o) => o.before.text.toLowerCase())),
+    );
+    if (contrasts.has(id) && !split)
+      throw new Error(
+        "Missing or ambiguous word-card target for viewport size.",
+      );
+    if (split) {
+      const named = issues[0]
+        .match(/词卡(?:将|把)?[“"‘](viewport(?: size)?)[”"’]/i)?.[1]
+        ?.toLowerCase();
+      if (
+        issues.length !== 1 ||
+        ids.size !== 1 ||
+        !named ||
+        !locations[0].cards.some(
+          (c) => c.termId === id && c.text.toLowerCase() === named,
+        ) ||
+        !/释义|释为|词义/.test(issues[0]) ||
+        !issues[0].includes("视口尺寸") ||
+        /例句|正文|词性|语法/.test(issues[0]) ||
+        ![term.meaning, ...occurrences.map((o) => o.before.meaning)].every(
+          (m) => ["视口", "视口尺寸"].includes(m),
+        ) ||
+        !occurrences.every(({ before: s }) =>
+          s.text.toLowerCase() === "viewport"
+            ? /\bviewport\b(?![-\s]+sizes?\b)/i.test(s.sentence)
+            : /\bviewport size\b/i.test(s.sentence),
+        )
+      )
+        throw new Error("Ambiguous word-card references for viewport.");
+    } else if (
       !occurrences.length ||
       new Set(occurrences.map((o) => o.before.meaning)).size !== 1
     )
       throw new Error(
         "Ambiguous word-card references. Verify each occurrence before editing.",
       );
-    return { id, before: structuredClone(term), occurrences };
+    return {
+      id,
+      before: structuredClone(term),
+      occurrences,
+      ...(split ? { split } : {}),
+    };
   });
   return { ...bindParent(context), targets };
 }
@@ -138,11 +231,7 @@ export function viewportSizePatch(plan: CardPlan): CardPatch | undefined {
     paragraphs: [],
     terms: plan.targets.map(({ id }) => ({
       id,
-      meaning: "视口尺寸",
-      explanation:
-        "浏览器中用于显示网页内容的可见区域的宽度和高度，通常用 CSS 像素表示。",
-      example: "The layout adapts to the viewport size.",
-      exampleTranslation: "页面布局会随视口尺寸调整。",
+      ...sizeDefinition,
     })),
   };
 }
@@ -154,6 +243,20 @@ export function localCardSensePatch(
   context: RepairContext,
   plan: CardPlan,
 ): CardPatch | undefined {
+  const split = plan.targets[0]?.split;
+  if (split)
+    return {
+      paragraphs: [],
+      terms: split.map(
+        ({ id, meaning, explanation, example, exampleTranslation }) => ({
+          id,
+          meaning,
+          explanation,
+          example,
+          exampleTranslation,
+        }),
+      ),
+    };
   const viewport = viewportSizePatch(plan);
   if (viewport) return viewport;
   if (plan.targets.length !== 1 || context.issues.length !== 1) return;
@@ -209,6 +312,37 @@ export function applyCardSensePatch(
   if (!expected || JSON.stringify(expected) !== JSON.stringify(plan))
     throw new Error("Card patch source, parent or before value has changed.");
   const patch = cardPatchSchema.parse(value);
+  const pair = expected.targets[0]?.split;
+  if (pair) {
+    if (
+      JSON.stringify(patch) !==
+      JSON.stringify(localCardSensePatch(context, expected))
+    )
+      throw new Error(
+        "A shared viewport card requires both verified definitions.",
+      );
+    const result = structuredClone(context.draft);
+    const target = expected.targets[0];
+    result.terms.splice(
+      result.terms.findIndex((t) => t.id === target.id),
+      1,
+      ...pair,
+    );
+    for (const { paragraphId, segmentIndex } of target.occurrences) {
+      const seg = result.paragraphs.find((p) => p.id === paragraphId)!.segments[
+        segmentIndex
+      ];
+      if (seg.type !== "term" || seg.termId !== target.id)
+        throw new Error("Stale word-card occurrence.");
+      const definition = pair.find(
+        (t) => t.lemma.toLowerCase() === seg.text.toLowerCase(),
+      )!;
+      seg.termId = definition.id;
+      seg.meaning = definition.meaning;
+    }
+    validateDailyLearningVersion(result, context.sourceText);
+    return result;
+  }
   const ids = new Set(patch.terms.map((t) => t.id));
   if (
     ids.size !== plan.targets.length ||

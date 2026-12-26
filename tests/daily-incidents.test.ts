@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import excerpts from "./fixtures/daily-2026-12-25-excerpts.json";
 import logged from "./fixtures/daily-2026-12-26-logs.json";
 import { parseSource } from "../src/lib/markdown";
@@ -13,6 +13,7 @@ import { assertNoDailySourceCopy } from "../scripts/daily-overlap";
 import { sha256 } from "../scripts/daily-journal";
 import { syntheticFixture, reject, pass } from "./fixtures/daily-recovery";
 import { replayDaily } from "../scripts/daily-replay";
+import { proposeDailyRepair } from "../scripts/daily-proposal";
 import { sourceForReplay } from "../scripts/daily-checkpoints";
 import { generationSchema, type Generation } from "../src/lib/schemas";
 import {
@@ -27,6 +28,7 @@ import {
   applyBoundProsePatch,
   bindProsePatch,
   dailyRevisionStage,
+  reviseDailyVersion,
   reviewParagraphIds,
   verifyRevisionScope,
 } from "../scripts/daily-revision";
@@ -123,6 +125,297 @@ it.each(["tech", "general"] as const)(
     expect(record.review.approved).toBe(false);
   },
 );
+
+// Inspection 52012768145 located the same card ID at both positions. Keep
+// the cited public sentences and use synthetic translations and receipts.
+function sharedViewport() {
+  const f = syntheticFixture(root, [
+    { number: 23, text: logged.tech.anchors[0].source },
+    { number: 25, text: logged.tech.sharedViewport.source },
+  ]);
+  const a = f.article("1");
+  const draft = a.versions.medium.content;
+  const size = row(draft, "p0023"),
+    area = row(draft, "p0025");
+  const first = size.segments[0];
+  if (first.type !== "term") throw Error();
+  const card = draft.terms.find((t) => t.id === first.termId)!;
+  card.lemma = "viewport";
+  const other = {
+    ...first,
+    text: "viewport",
+    sentence: area.original!.split(". ")[1],
+  };
+  area.segments.unshift(other);
+  const ctx = {
+    draft,
+    level: "medium" as const,
+    sourceText: a.source.markdown,
+    parent: a.fingerprint(),
+    issues: [...logged.tech.review.issues],
+  };
+  validateDailyLearningVersion(draft, ctx.sourceText);
+  return { a, f, ctx, first, other, card };
+}
+
+it.each(["p0023", "p0025"] as const)(
+  "Q12 #18 splits a shared viewport ID when the reviewer flags %s",
+  (pid) => {
+    const { ctx, first, other, card } = sharedViewport();
+    if (pid === "p0025") {
+      card.lemma = "viewport size";
+      card.meaning = first.meaning = other.meaning = "视口尺寸";
+      ctx.issues = [logged.tech.sharedViewport.priorIssue];
+    }
+    const before = structuredClone(ctx.draft);
+    const plan = planCardSense(ctx)!;
+    const patch = localCardSensePatch(ctx, plan);
+    expect(patch).toBeDefined();
+    const fixed = applyCardSensePatch(ctx, plan, patch);
+    expect(ctx.draft).toEqual(before);
+    expect(fixed.terms).toHaveLength(before.terms.length + 1);
+    for (const [id, form, meaning] of [
+      ["p0023", "viewport size", "视口尺寸"],
+      ["p0025", "viewport", "视口"],
+    ]) {
+      const seg = row(fixed, id).segments[0];
+      if (seg.type !== "term") throw Error();
+      expect(seg.meaning).toBe(meaning);
+      const definition = fixed.terms.find((t) => t.id === seg.termId)!;
+      expect(definition).toMatchObject({ lemma: form, meaning });
+      expect(definition.example).toContain(form);
+      expect(definition.exampleTranslation).toContain(meaning);
+      if (form === card.lemma) expect(seg.termId).toBe(card.id);
+    }
+    expect(fixed.paragraphs.map((p) => p.segments.map((s) => s.text))).toEqual(
+      before.paragraphs.map((p) => p.segments.map((s) => s.text)),
+    );
+    expect(fixed.terms.filter((t) => !t.lemma.startsWith("viewport"))).toEqual(
+      before.terms.filter((t) => t.id !== card.id),
+    );
+    expect(learningEnglishWords(fixed, ctx.sourceText)).toBe(
+      learningEnglishWords(before, ctx.sourceText),
+    );
+    expect(applyCardSensePatch(ctx, plan, patch)).toEqual(fixed);
+  },
+);
+
+it("Q12 a shared ID cannot accept a one-card rewrite for both referents", () => {
+  const { ctx, card } = sharedViewport();
+  const plan = planCardSense(ctx)!;
+  const { id, meaning, explanation, example, exampleTranslation } = card;
+  expect(() =>
+    applyCardSensePatch(ctx, plan, {
+      paragraphs: [],
+      terms: [{ id, meaning, explanation, example, exampleTranslation }],
+    }),
+  ).toThrow();
+});
+
+it.each([
+  "unrelated usage",
+  "uncertain meaning",
+  "wrong quote",
+  "user card",
+  "another card",
+  "unrelated issue",
+  "conflicting locator",
+  "ambiguous forms",
+  "ID collision",
+  "full dictionary",
+] as const)("Q12 a shared viewport repair refuses %s", (reason) => {
+  const { ctx, other, card } = sharedViewport();
+  if (reason === "unrelated usage")
+    row(ctx.draft, "p0025").segments.push({ ...other, text: "content" });
+  if (reason === "uncertain meaning") card.meaning = "浏览器窗口";
+  if (reason === "wrong quote")
+    other.sentence = "All content is available at any viewport size.";
+  if (reason === "user card") card.reviewVocabularyId = "personal";
+  if (reason === "another card")
+    ctx.draft.terms.push({ ...card, id: "separate", lemma: "viewport size" });
+  if (reason === "unrelated issue")
+    ctx.issues = ["medium p0023 词卡“viewport size”的例句译文有误。"];
+  if (reason === "conflicting locator")
+    ctx.issues = [
+      logged.tech.sharedViewport.priorIssue.replace("p0025", "p0023"),
+    ];
+  if (reason === "ambiguous forms") other.text = "viewport sizes";
+  if (reason === "ID collision")
+    ctx.draft.terms.push({
+      ...card,
+      id: "sense_" + sha256(card.id).slice(0, 20),
+      lemma: "device",
+    });
+  if (reason === "full dictionary")
+    while (ctx.draft.terms.length < 100)
+      ctx.draft.terms.push({
+        ...card,
+        id: "fixture_" + ctx.draft.terms.length,
+        lemma: "device",
+      });
+  expect(() => planCardSense(ctx)).toThrow(/ambiguous/i);
+});
+
+it("Q12 a stalled v4 double reversal can only produce an offline proposal", () => {
+  const { a, f, ctx, card } = sharedViewport();
+  for (const level of ["low", "high"])
+    f.journal.checkpoints["1." + level] = structuredClone(ctx.draft);
+  const initial = "medium p0031 合成正文反馈，p0023 合成词卡反馈";
+  for (const [issue, meaning] of [
+    [initial, "视口尺寸"],
+    [logged.tech.sharedViewport.priorIssue, "视口"],
+  ]) {
+    a.review(reject(issue));
+    const updated = structuredClone(a.versions.medium.content);
+    if (issue === initial)
+      row(updated, "p0031").segments[0].text += "合成修正。";
+    updated.terms.find((t) => t.id === card.id)!.meaning = meaning;
+    for (const id of ["p0023", "p0025"]) {
+      const seg = row(updated, id).segments[0];
+      if (seg.type !== "term") throw Error();
+      seg.meaning = meaning;
+    }
+    a.revise(ctx.level, issue, updated);
+  }
+  a.review(logged.tech.review);
+  f.article("2").failedChain();
+  f.save(31);
+  const digest = () =>
+    sha256(readFileSync(join(f.work, "journal.json"), "utf8"));
+  const expected = digest();
+  const proposal = proposeDailyRepair({
+    ...f,
+    slot: "1",
+    level: ctx.level,
+    expected,
+  });
+  expect(proposal).toMatchObject({
+    parent: a.fingerprint(),
+    roundsUsed: 2,
+    status: "pending-review",
+    review: null,
+    budget: { attempts: 31, addedAttempts: 0 },
+    authorizedRequests: 0,
+    requiresIndependentReview: true,
+  });
+  expect(proposal.replacement?.terms.map((t) => t.meaning)).toEqual([
+    "视口",
+    "视口尺寸",
+  ]);
+  expect(proposal.changedPaths).toContain(
+    "medium.paragraphs.p0023.segments.0.termId",
+  );
+  expect(proposal.candidateFingerprint).not.toBe(a.fingerprint());
+  expect(digest()).toBe(expected);
+}, 60000);
+
+function replaySharedViewport() {
+  const { a, f, ctx, first } = sharedViewport();
+  first.meaning = "视口尺寸";
+  for (const level of ["low", "high"])
+    f.journal.checkpoints["1." + level] = structuredClone(ctx.draft);
+  a.review(logged.tech.review, 7);
+  const journal = f.save();
+  const source = sourceForReplay(journal, f.output, f.date, "1");
+  const run = () =>
+    replayDaily({
+      slot: "1",
+      date: f.date,
+      journal: structuredClone(journal),
+      source,
+    });
+  const counts = publicationLevels.map((l) =>
+    learningEnglishWords(a.versions[l].content, ctx.sourceText),
+  );
+  const revision = revisionForLevel(logged.tech.review, ctx.level, counts)!;
+  return { a, f, ctx, run, journal, revision };
+}
+
+it("Q12 the local split survives replay, spends zero edits and needs a fresh review for both positions", () => {
+  const { a, f, ctx, run, journal } = replaySharedViewport();
+  const before = structuredClone(journal.calls);
+  const { action } = run();
+  expect(action.kind).toEqual("local");
+  if (action.kind !== "local") throw Error("Expected local split");
+  journal.checkpoints[action.stage] = action.content;
+  const pending = run();
+  expect(pending.action.kind).toEqual("review");
+  expect(pending.report.recheck).toEqual([
+    {
+      level: ctx.level,
+      paragraphIds: ["p0023", "p0025"],
+      reason: "card-sense",
+    },
+  ]);
+  expect(pending.report.candidateFingerprint).not.toEqual(a.fingerprint());
+  expect(journal.calls).toEqual(before);
+  a.versions.medium = pending.versions.medium;
+  a.review(pass, 7);
+  f.save();
+  expect(run().action.kind).toEqual("approved");
+}, 60000);
+
+it.each([1, 2])(
+  "Q12 refuses to pay for a shared-ID rewrite after %i failed attempt(s)",
+  (attempts) => {
+    const { a, f, ctx, run, journal, revision } = replaySharedViewport();
+    const stage = dailyRevisionStage(
+      "1",
+      ctx.level,
+      ctx.sourceText,
+      ctx.draft,
+      revision,
+      a.fingerprint(),
+    );
+    for (let n = 0; n < attempts; n++)
+      journal.calls.push({
+        ...journal.calls.at(-1)!,
+        stage,
+        id: "synthetic-failed-" + n,
+        model: "synthetic-editor",
+        incomplete: true,
+      });
+    f.save();
+    const result = run();
+    expect(result.action).toEqual({
+      kind: "stalled",
+      reason: attempts === 1 ? "ambiguous-card" : "validation-limit",
+    });
+    expect(result.report.failedStage).toBe(stage);
+    expect(result.report.nextStage).toBeUndefined();
+    expect(result.report.revisions).toHaveLength(0);
+  },
+);
+
+it("Q12 the paid editor cannot select the new glossary ID", async () => {
+  const { a, ctx, revision } = replaySharedViewport();
+  let requests = 0;
+  const model = {
+    checkpoint: async (
+      _stage: string,
+      _schema: unknown,
+      run: () => Promise<Generation>,
+    ) => run(),
+    request: async () => {
+      requests++;
+      throw new Error("Unexpected request");
+    },
+  } as unknown as Parameters<typeof reviseDailyVersion>[0];
+  await expect(
+    reviseDailyVersion(
+      model,
+      "1",
+      ctx.level,
+      ctx.sourceText,
+      ctx.draft,
+      revision,
+      new AbortController().signal,
+      undefined,
+      a.fingerprint(),
+    ),
+  ).rejects.toThrow(/local/i);
+  expect(requests).toBe(0);
+});
 
 function sample(kind: "tech" | "general") {
   const versions = structuredClone(

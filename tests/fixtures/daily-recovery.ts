@@ -47,7 +47,8 @@ export function reject(issue: string): Review {
 }
 
 type SourceRow = { number: number; text: string };
-function fixtureSource(slot: Slot, row?: SourceRow) {
+function fixtureSource(slot: Slot, row?: SourceRow | SourceRow[]) {
+  const rows = Array.isArray(row) ? row : row ? [row] : [];
   const attribution = {
     url:
       slot === "1"
@@ -57,10 +58,11 @@ function fixtureSource(slot: Slot, row?: SourceRow) {
     author: "Synthetic test",
     license: "CC BY 4.0" as const,
   };
-  const markdown = Array.from({ length: 34 }, (_, i) =>
-    row?.number === i + 1
-      ? row.text
-      : `Synthetic ${slot === "1" ? "display" : "payment"} example ${i + 1} shows how viewport size changes with a new screen. Careful teams check the actual width and height in different situations before they choose a design that works for readers.`,
+  const markdown = Array.from(
+    { length: 34 },
+    (_, i) =>
+      rows.find((r) => r.number === i + 1)?.text ??
+      `Synthetic ${slot === "1" ? "display" : "payment"} example ${i + 1} shows how viewport size changes with a new screen. Careful teams check the actual width and height in different situations before they choose a design that works for readers.`,
   ).join("\n\n");
   return {
     attribution,
@@ -98,7 +100,7 @@ function translation(chunk: ReturnType<typeof parseSource>) {
         termId: id,
         text: marker,
         meaning,
-        sentence: block.original.split(". ")[0] + ".",
+        sentence: block.original.split(". ")[0].replace(/\.?$/, "."),
       });
     }
     segments.push({
@@ -137,7 +139,10 @@ export function change(draft: Generation, index: number, label: string) {
   return copy;
 }
 
-export function syntheticFixture(root: string, techRow?: SourceRow) {
+export function syntheticFixture(
+  root: string,
+  techRow?: SourceRow | SourceRow[],
+) {
   const work = join(root, "evidence"),
     output = join(root, "feed");
   mkdirSync(work);

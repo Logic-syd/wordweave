@@ -157,7 +157,7 @@ export function replayDaily(context: Context) {
         ? [{ level: r.level, paragraphIds: r.paragraphIds, reason: r.kind }]
         : [],
     );
-  const finish = (action: Action) => {
+  const finish = (action: Action, retryBlocked?: Stop) => {
     const pending = "stage" in action ? action.stage : undefined;
     let failedStage: string | undefined;
     // Both attempts belong to the same parent and stage across restarts.
@@ -166,10 +166,13 @@ export function replayDaily(context: Context) {
       const attempts = journal.calls.filter((c) => c.stage === pending);
       if (attempts.length && journal.calls.indexOf(attempts[0]) <= lastCall)
         throw new Error("Unfinished stage does not follow its parent.");
-      if (attempts.length >= 2) {
+      if (attempts.length >= 2 || (attempts.length && retryBlocked)) {
         visited.add(action.stage);
         failedStage = action.stage;
-        action = { kind: "stalled", reason: "validation-limit" };
+        action = {
+          kind: "stalled",
+          reason: attempts.length >= 2 ? "validation-limit" : retryBlocked!,
+        };
       }
     }
     // An unaccounted verdict, revision or later model call may mean a missing
@@ -413,13 +416,18 @@ export function replayDaily(context: Context) {
             level,
             content: local,
           });
-        return finish({
-          kind: "revise",
-          level,
-          stage: next,
-          revision: current,
-          parent,
-        });
+        // A paid, single-ID rewrite cannot represent a split. Keep any
+        // previous receipt in the ledger without requesting another edit.
+        return finish(
+          {
+            kind: "revise",
+            level,
+            stage: next,
+            revision: current,
+            parent,
+          },
+          cardPlan?.targets[0]?.split ? "ambiguous-card" : undefined,
+        );
       }
       const stage = keys[0];
       if (visited.has(stage))

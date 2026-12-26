@@ -32,7 +32,7 @@ npm run --silent daily:propose -- \
   --expect-sha256 "$JOURNAL_SHA256"
 ```
 
-- 第一篇的 `medium p0023` 要从原件定位真实词卡和全部同义引用。只有确认为 `viewport size` 且释义误写为“视口”时，才可预览“视口尺寸”的局部修正。独立的 `viewport` 词条、原句、英文展示和其他档位保持不变。歧义会阻断自动修订。
+- 第一篇的 `medium p0023` 要和 `p0025` 一起核对。若 `viewport size` 和 `viewport` 共用词卡，且引文、释义和审校定位明确，在本地拆成“视口尺寸”和“视口”两张卡。原词头沿用原 ID，另一个词头使用程序生成的 ID。保留正文和其他档位，两处都要重新送审。若词卡原本独立，只修正审校点名的词义。歧义、ID 冲突或同阶段已有未完成的付费改写都会阻断自动拆分。
 - 第二篇使用 `--slot 2 --level high`。对照 `binding.before` 中的原文、当前稿以及 `densityDiff` 中最近一次密度修订前后的片段。逐段核对条件、数字、否定、因果与推测程度。让英文在句中承担对应的含义，避免重复陈述。`check-clause` 只提示复核，不能判断语义等价。没有原件时只保留问题定位，不能从摘要复原正文。
 - `needs-edit` 等待具体补丁。用 `--edits 私有文件.json` 再次预览，文件只含 `binding` 和 `patch`。原样复制预览的 `binding`，其中包含账本摘要、父候选、源文、档位和修改前值。`patch` 只含 `paragraphs` 与 `terms`。正文补丁列出全部点名段落的 `id` 和完整 `segments`，未改词卡时使用 `terms=[]`。纯词卡补丁用 `paragraphs=[]`，为每个目标提供 `id`、`meaning`、`explanation`、`example` 和 `exampleTranslation`。错位、旧稿或无关编辑均阻断。
 - `needs-density` 表示仍需调整英文保留量。`pending-review` 表示待独立复审。`review=null`，没有新的通过结论。预览只输出差异路径、候选指纹、来源与父回执等信息，不写入原件、工作账本或公开成品，不增加轮次或授权请求。预览结果不能直接发布。

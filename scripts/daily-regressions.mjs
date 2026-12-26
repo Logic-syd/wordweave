@@ -30,7 +30,15 @@ export const dailyRegressions = {
   "daily-start": { R20: 1 },
   "daily-polish": { Q01: 1 },
   "daily-density-growth": { Q02: 16 },
-  "daily-incidents": { Q03: 4, Q04: 2, Q05: 2, Q06: 1, Q09: 2, Q11: 11 },
+  "daily-incidents": {
+    Q03: 4,
+    Q04: 2,
+    Q05: 2,
+    Q06: 1,
+    Q09: 2,
+    Q11: 11,
+    Q12: 18,
+  },
   "daily-repetition-formats": { Q06: 6 },
   "daily-regressions": { Q08: 1 },
 };
