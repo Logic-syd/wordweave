@@ -3,6 +3,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import {
+  learningEnglishWords,
   learningParagraphWords,
   publicationDate,
   publicationLevels,
@@ -30,8 +31,11 @@ import { planTargetedRepair, replayDaily } from "./daily-replay";
 import { savedReviews } from "./daily-resume";
 import { parseSource } from "../src/lib/markdown";
 import { dailyRepetitionChecks } from "./daily-overlap";
+import { dailyRepairWordLimits } from "../src/lib/daily-retention";
+import { selectDensityGrowth, growthCeiling } from "./daily-density";
 import {
   planCardSense,
+  UnsafeCardSplit,
   localCardSensePatch,
   applyCardSensePatch,
 } from "./daily-card-sense";
@@ -294,6 +298,51 @@ export function inspectSavedRepairs(options: Options) {
         });
       }
     }
+    // Re-test the previous expansion with the current selector and the other
+    // two levels held fixed. No mutation, new candidate, or inferred approval.
+    const expansion = () => {
+      const counts = replay.report.wordCounts;
+      if (!prior || prior.stage !== replay.report.stages[level] || !counts)
+        return;
+      const index = publicationLevels.indexOf(level);
+      const before = learningEnglishWords(prior.before, sourceText);
+      const after = counts[index];
+      const limits = {
+        ...dailyRepairWordLimits(index, counts.with(index, before), false),
+        issues: [],
+        densityOnly: true,
+      };
+      if (before >= limits.minimum || after <= before) return;
+      const summary = {
+        before,
+        after,
+        minimum: limits.minimum,
+        maximum: growthCeiling(before, limits),
+      };
+      try {
+        const selected = selectDensityGrowth(
+          sourceText,
+          prior.before,
+          prior.after,
+          limits,
+          before,
+        );
+        return {
+          ...summary,
+          status: "preview",
+          selected: learningEnglishWords(selected, sourceText),
+        };
+      } catch (error) {
+        return {
+          ...summary,
+          status:
+            error instanceof Error &&
+            error.message.startsWith("No valid inline expansion")
+              ? "no-valid-combination"
+              : "blocked",
+        };
+      }
+    };
     const probe = () => {
       try {
         const card = planCardSense(context);
@@ -320,12 +369,23 @@ export function inspectSavedRepairs(options: Options) {
             ),
           ],
         };
-      } catch {
+      } catch (error) {
         // An optional preview cannot change the verified rejection.
-        return { status: "blocked" as const };
+        return {
+          status: "blocked" as const,
+          reason:
+            error instanceof UnsafeCardSplit ? error.reason : "unverified",
+        };
       }
     };
-    return { slot, level, parent, density, card: probe() };
+    return {
+      slot,
+      level,
+      parent,
+      density,
+      expansion: expansion(),
+      card: probe(),
+    };
   });
   return { ...report, repairEvidence };
 }

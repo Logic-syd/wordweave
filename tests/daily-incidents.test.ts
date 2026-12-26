@@ -37,6 +37,7 @@ import {
   applyCardSensePatch,
   localCardSensePatch,
   planCardSense,
+  UnsafeCardSplit,
   viewportSizePatch,
 } from "../scripts/daily-card-sense";
 import {
@@ -254,6 +255,7 @@ it.each([
         id: "fixture_" + ctx.draft.terms.length,
         lemma: "device",
       });
+  expect(() => planCardSense(ctx)).toThrow(UnsafeCardSplit);
   expect(() => planCardSense(ctx)).toThrow(/ambiguous/i);
 });
 
@@ -298,6 +300,11 @@ it("Q12 a stalled v4 double reversal can only produce an offline proposal", () =
     },
   });
   expect(general.density).toHaveLength(8);
+  expect(general.expansion).toMatchObject({
+    status: "no-valid-combination",
+    before: 172,
+    minimum: 188,
+  });
   for (const diff of general.density) {
     expect(diff.beforeWords).toBeLessThan(diff.afterWords);
     expect(diff.beforeFlag).toBeNull();
@@ -333,6 +340,37 @@ it("Q12 a stalled v4 double reversal can only produce an offline proposal", () =
   expect(tech.card?.candidateFingerprint).toBe(proposal.candidateFingerprint);
   expect(digest()).toBe(expected);
 }, 60000);
+
+it("Q13 #18 blocks the eight detached additions even if a subset meets the actual numeric target", () => {
+  const { anchors, expansion } = logged.general;
+  const draft = structuredClone(
+    syntheticFixture(root).article("2").versions.high.content,
+  );
+  for (const [i, row] of draft.paragraphs.entries()) {
+    const anchor = anchors.find((a) => a.id === row.id);
+    if (anchor) row.original = anchor.source;
+    row.segments.at(-1)!.text = anchor
+      ? "合成示例，完整中文结论。"
+      : i < 5
+        ? "适用于 width and height。"
+        : "示例提到 actual width。";
+  }
+  const source = draft.paragraphs.map((p) => p.original).join("\n\n");
+  const current = validateDailyLearningVersion(draft, source);
+  expect(current).toBe(65);
+  const merged = structuredClone(draft);
+  for (const [i, anchor] of anchors.entries()) {
+    const words = anchor.source.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g)!;
+    const addition = words.slice(0, expansion.gains[i]).join(" ");
+    row(merged, anchor.id).segments[0].text += " " + addition + ".";
+  }
+  expect(validateDailyLearningVersion(merged, source)).toBe(216);
+  const limits = revisionForLevel(pass, "high", [57, 84, 65])!;
+  expect(limits.minimum).toBe(110);
+  expect(() =>
+    selectDensityGrowth(source, draft, merged, limits, current),
+  ).toThrow(/No valid inline expansion/);
+});
 
 function replaySharedViewport() {
   const { a, f, ctx, first } = sharedViewport();

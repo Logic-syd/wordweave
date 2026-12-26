@@ -43,6 +43,10 @@
   "general": {
     "section": "general",
     "date": "2026-12-26",
+    "expansion": {
+      "inspectionRun": 52015825943,
+      "gains": [20, 26, 24, 17, 26, 14, 13, 11]
+    },
     "originalWords": 1554,
     "sourceFingerprint": "e3ba0a67ed82cd558de9721a5b5a558865405323a4e6704e5d670307fcde7373",
     "anchors": [

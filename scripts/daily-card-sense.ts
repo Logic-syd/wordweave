@@ -58,6 +58,26 @@ const areaDefinition = {
   exampleTranslation: "让按钮保持在视口内。",
 };
 
+// Only report fixed guard names. A diagnostic must not export draft text.
+export class UnsafeCardSplit extends Error {
+  constructor(
+    readonly reason:
+      | "forms"
+      | "headword"
+      | "part-of-speech"
+      | "user-card"
+      | "capacity"
+      | "collision"
+      | "existing-card"
+      | "review"
+      | "definition"
+      | "inline"
+      | "citation",
+  ) {
+    super("Ambiguous word-card references for viewport.");
+  }
+}
+
 // #18: one glossary ID was assigned to two different expressions. Preserve
 // the original ID for its headword and allocate the other deterministically.
 // Neither the reviewer nor a model patch may choose the ID or either sense.
@@ -66,21 +86,22 @@ function viewportPair(draft: Generation, term: Term, forms: Set<string>) {
     return;
   const lemma = term.lemma.toLowerCase();
   const extraId = "sense_" + sha256(term.id).slice(0, 20);
+  if (forms.size !== 2 || !forms.has("viewport") || !forms.has("viewport size"))
+    throw new UnsafeCardSplit("forms");
+  if (!forms.has(lemma)) throw new UnsafeCardSplit("headword");
+  if (!["noun", "phrase"].includes(term.partOfSpeech))
+    throw new UnsafeCardSplit("part-of-speech");
+  if (term.reviewVocabularyId !== undefined)
+    throw new UnsafeCardSplit("user-card");
+  if (draft.terms.length >= 100) throw new UnsafeCardSplit("capacity");
+  if (draft.terms.some((t) => t.id === extraId))
+    throw new UnsafeCardSplit("collision");
   if (
-    forms.size !== 2 ||
-    !forms.has("viewport") ||
-    !forms.has("viewport size") ||
-    !forms.has(lemma) ||
-    !["noun", "phrase"].includes(term.partOfSpeech) ||
-    term.reviewVocabularyId !== undefined ||
-    draft.terms.length >= 100 ||
     draft.terms.some(
-      (t) =>
-        t.id === extraId ||
-        (t.id !== term.id && forms.has(t.lemma.toLowerCase())),
+      (t) => t.id !== term.id && forms.has(t.lemma.toLowerCase()),
     )
   )
-    throw new Error("Ambiguous word-card definitions for viewport.");
+    throw new UnsafeCardSplit("existing-card");
   const isArea = lemma === "viewport";
   const head = { ...term, ...(isArea ? areaDefinition : sizeDefinition) };
   const extra = termSchema.parse({
@@ -180,17 +201,21 @@ export function planCardSense(context: RepairContext) {
         ) ||
         !/释义|释为|词义/.test(issues[0]) ||
         !issues[0].includes("视口尺寸") ||
-        /例句|正文|词性|语法/.test(issues[0]) ||
-        ![term.meaning, ...occurrences.map((o) => o.before.meaning)].every(
-          (m) => ["视口", "视口尺寸"].includes(m),
-        ) ||
+        /例句|正文|词性|语法/.test(issues[0])
+      )
+        throw new UnsafeCardSplit("review");
+      const known = (m: string) => ["视口", "视口尺寸"].includes(m);
+      if (!known(term.meaning)) throw new UnsafeCardSplit("definition");
+      if (!occurrences.every((o) => known(o.before.meaning)))
+        throw new UnsafeCardSplit("inline");
+      if (
         !occurrences.every(({ before: s }) =>
           s.text.toLowerCase() === "viewport"
             ? /\bviewport\b(?![-\s]+sizes?\b)/i.test(s.sentence)
             : /\bviewport size\b/i.test(s.sentence),
         )
       )
-        throw new Error("Ambiguous word-card references for viewport.");
+        throw new UnsafeCardSplit("citation");
     } else if (
       !occurrences.length ||
       new Set(occurrences.map((o) => o.before.meaning)).size !== 1
