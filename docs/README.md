@@ -15,6 +15,7 @@
 | 排查论坛漏译 | [Python 与 Hacker News](extension-prelaunch-bugs.md) · [站点样本清单](../extension/tests/fixtures/reading-pages.json) |
 | 比较翻译结果 | [L1 固定回放和 L2 盲评](extension-translation-evaluation.md) · [版本放行条件](extension-translation-evaluation.md#版本放行条件) · [可选邮件通知](extension-n8n-gmail.md) |
 | 准备商店更新 | [版本、构建和验收](extension-release.md) · [商店表单及权限](../extension/store/chrome/submission.md) |
+| 查找历史安装包和归档代码 | [安装包保留规则](branch-workflow.md#安装包保留规则) · [版本下载](https://github.com/Logic-syd/wordweave/releases) · [归档标签](branch-workflow.md#代码归档) |
 
 ## 规划与原型
 
