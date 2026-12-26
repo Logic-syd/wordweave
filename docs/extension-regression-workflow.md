@@ -2,6 +2,14 @@
 
 开发时从出错环节开始，提交前运行 `npm run test:extension:check`。按实际使用顺序验收时，先跑[主流程回归用例](extension-core-regression.md)中的 M01–M12，再根据改动选择专项和原站。各次测试报告留在 `test-results/` 或 CI 任务摘要中。
 
+## 默认自测规范
+
+收到插件自测请求，先读当前分支的[版本放行条件](extension-translation-evaluation.md#版本放行条件)和[主流程用例](extension-core-regression.md)，核对版本与改动。用户指定范围时按该范围执行。
+
+1. 默认执行下方离线检查，按改动补测对应的专项和历史问题页。分别记录离线样本、原站和真机结果。
+2. 打包验收直接运行包含离线检查的 `npm run extension:release`。查阅已有报告时，核对候选 ZIP 的版本、提交和 SHA-256。复用评分前核对题库、引擎指纹、模型、保留量和批次。未获明确授权不调用付费 API。
+3. 按[执行放行检查](extension-translation-evaluation.md#执行放行检查)核对当前分支的工具。分别报告已测结果、未测或阻塞项以及版本结论，失败时附用例编号或阶段、报告路径和下一步。盲评页自测与模拟结果只证明工具能运行。
+
 ## 运行顺序
 
 在仓库根目录使用 Node.js 24。首次安装依赖和浏览器需要联网，已有环境可直接运行最后一条命令。Linux 新机器可将浏览器安装命令替换为 `npx playwright install --with-deps chromium`。
