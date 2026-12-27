@@ -39,7 +39,9 @@ it("Q08 refuses a green run with a missing file, reduced variants or skipped inc
     /skipped/,
   );
   const wrong = report();
-  wrong.testResults[0].assertionResults[0].fullName =
-    "#20 has a different identity";
+  const clock = wrong.testResults.find((s) =>
+    s.name.endsWith("/daily-clock.test.ts"),
+  )!;
+  clock.assertionResults[0].fullName = "#20 has a different identity";
   expect(() => verifyDailyRegressions(wrong, regressionFiles)).toThrow(/#2 /);
 });
