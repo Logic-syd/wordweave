@@ -281,7 +281,13 @@ for (const width of [1440, 390]) {
     await page.route(`${DAILY_FEED}/editions/${tomorrow}.json`, (route) =>
       route.fulfill({ contentType: "application/json", body }),
     );
-    await page.goto("/read");
+    // The first visit hydrates and fetches the edition. Reloads below must
+    // still restore directly from cache without another index request.
+    const [response] = await Promise.all([
+      page.waitForResponse(`${DAILY_FEED}/editions/${tomorrow}.json`),
+      page.goto("/read"),
+    ]);
+    expect(response.ok()).toBe(true);
     const title = page.locator(".article-heading h1");
     await expect(title).toHaveText(edition.articles[0].title);
     const links = page.locator(".daily-reading-switch a");
