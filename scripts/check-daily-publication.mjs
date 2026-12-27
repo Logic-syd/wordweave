@@ -319,6 +319,7 @@ async function main() {
       eventName: process.env.GITHUB_EVENT_NAME,
       schedule: process.env.SCHEDULE_CRON,
     });
+    console.log(`[daily-health] target=${date}`);
     const result = await checkDailyPublication({
       date,
       token: process.env.GITHUB_TOKEN,

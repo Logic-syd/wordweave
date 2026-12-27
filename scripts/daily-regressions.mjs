@@ -5,6 +5,7 @@ import { basename } from "node:path";
 export const dailyRegressions = {
   "daily-plan": { Q14: 9 },
   "daily-source-audit": { Q15: 13 },
+  "daily-alerts": { Q16: 5 },
   "daily-clock": { "#2": 1 },
   "daily-schedule": { "#2": 1 },
   "daily-health": { "#2": 2, "#11": 2, "#14": 2 },
