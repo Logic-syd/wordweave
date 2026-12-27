@@ -14,6 +14,25 @@
 
 Netlify 提供免费方案，适用于额度内试运行；免费额度、适用条款与超额处理以 [当前方案](https://www.netlify.com/pricing/) 和账户控制台为准。这里没有核实或承诺具体的最新额度。Vercel Hobby 限个人非商业用途，不能只根据“用户暂时不付钱”判断一个商业产品是否适用。
 
+## 哪些改动会构建网站
+
+在启用 Git 部署的分支上，[构建配置](../netlify.toml) 通过 [`build.ignore`](https://docs.netlify.com/build/configure-builds/ignore-builds/) 调用[判断脚本](../scripts/netlify-ignore.sh)。Netlify 在安装项目依赖前运行它，只需要 Bash 和 Git。代码进入 `main` 后，生产部署才使用这条规则。
+
+| 从上次缓存的提交到当前提交 | 网站构建 |
+| --- | --- |
+| 仅改 `extension/`、`tests/`、`docs/`、根目录 Markdown、GitHub 工作流或脚本列出的独立测试和选稿文件 | 跳过。插件、每日阅读等 [GitHub 检查](ci.md) 照常分流 |
+| 改动 `src/`、`reading/`、`workbench/`、`public/`、Prisma、共享依赖、构建设置或未列出的路径 | 构建。插件官网、插件 API 和共享翻译代码也在此列 |
+| 改动 `netlify/`、`scripts/daily-clock.mjs` 或 `scripts/daily-schedule.mjs` | 构建。每日阅读定时函数要随网站部署 |
+| 首次部署、清除缓存、提交号相同或缺失、检出版本不符、Git 历史不全或比较失败 | 构建 |
+
+脚本比较 [`CACHED_COMMIT_REF` 与 `COMMIT_REF`](https://docs.netlify.com/build/configure-builds/environment-variables/#git-metadata) 的完整文件树。连续推送时，早先未部署的网页改动仍会被计入。将网页文件移到插件目录也会触发构建。日常提交无需添加 `[skip netlify]`，混合改动尤其要避免手动跳过。
+
+**验证与恢复**
+
+1. 在仓库根目录运行 `npm run test:ci`。用当前检出的版本复查最近一次提交时，运行 `CACHED_COMMIT_REF=$(git rev-parse HEAD^) COMMIT_REF=$(git rev-parse HEAD) bash ./scripts/netlify-ignore.sh`。退出码 `0` 表示跳过，`1` 表示继续构建。
+2. 在 Netlify 的 Deploys 中核对提交号和是否跳过。若只有站点环境变量变更或需要强制重建，选择清除缓存后重试部署。通过 Build Hook 触发的构建也会继续执行。
+3. 今后若网站或定时函数开始引用跳过清单里的文件，先缩小清单并补[回归用例](../tests/ci-scope.test.mjs)。要恢复 Netlify 默认判断，删除 `netlify.toml` 中的 `ignore` 行并同步更新测试。
+
 ## 基础版、自带 API 和未来付费版
 
 | 模式 | 体验 | 谁支付模型费用 | 当前状态 |
@@ -37,7 +56,7 @@ Netlify 提供免费方案，适用于额度内试运行；免费额度、适用
 | Git 仓库与分支 | https://github.com/Logic-syd/wordweave · `main` |
 | Netlify 项目 / 域名 | `weavie` · https://weavie.netlify.app （用户确认改名，2026-11-20） |
 | 之前的 Netlify 域名 | `wordweave-m4zt.netlify.app`，用户已改名；不要继续作为当前入口分享 |
-| Git 发布设置 | 用户截图显示 `main` 每次推送自动发布，Pull Request 生成预览 |
+| Git 发布设置 | `main` 用于生产部署，Pull Request 可生成预览。是否执行构建取决于站点设置和对应提交的 `build.ignore` |
 | 路由修复 | 跟读曾误占首页与阅读入口。现已恢复 `/`、`/read` 的语境阅读，Read Along 改用 `/speak` 的 Netlify 原生静态路由 |
 | 验证范围 | 本地生产构建、浏览器学习流程与独立 Netlify CDN 路由测试；线上部署需另行核验，测试不代表真实模型或设备语音质量 |
 
@@ -62,6 +81,8 @@ Read Along 构建为 `public/read-along/index.html`。Netlify Next.js Runtime �
 ## English
 
 Import `Logic-syd/wordweave` from GitHub at https://app.netlify.com/start. Choose `main`, keep the repository root, leave environment variables empty, and deploy. The committed `netlify.toml` sets `npm run db:generate && npm run build:web`, publishes `.next`, uses Node 24 and disables owner-funded AI. Netlify automatically installs its Next.js Runtime. No database or owner API key is required.
+
+The [build filter](../scripts/netlify-ignore.sh) skips Git builds when only extension files, tests, documentation or listed automation files changed. Shared code, scheduled function dependencies, unknown paths and unavailable Git history trigger a build. Run `npm run test:ci` to check the rules. Clear the cache and retry to force a rebuild.
 
 The owner confirmed the renamed address as https://weavie.netlify.app on 2026-11-20. `/` and `/read` are contextual reading, `/listen` is listening, and `/speak` is the restored Read Along speaking workspace. Only `/speak` is rewritten to a static HTML file at the Netlify CDN; all other entries remain Next.js routes. Retelling and recording are retained at `/speak/practice`. Saved article IDs, vocabulary and progress are preserved, with compatibility for old source links. Moving to another domain does not migrate browser storage.
 

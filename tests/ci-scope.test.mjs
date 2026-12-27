@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -127,6 +127,135 @@ function fixture(t) {
   git("switch", "-qc", "pre");
   return { git, commit, base };
 }
+
+// Netlify runs this command before npm ci. Its exit codes are inverted:
+// only 0 cancels the build. Exercise the script against real Git trees.
+function netlify(base, head) {
+  const script = fileURLToPath(
+    new URL("../scripts/netlify-ignore.sh", import.meta.url),
+  );
+  const result = spawnSync("bash", [script], {
+    env: { PATH: process.env.PATH, CACHED_COMMIT_REF: base, COMMIT_REF: head },
+  });
+  if (result.error) throw result.error;
+  return result.status;
+}
+
+test("Netlify runs the tested script from the repository root", () => {
+  const config = readFileSync(
+    new URL("../netlify.toml", import.meta.url),
+    "utf8",
+  );
+  const build = config.split(/(?=^\[)/m).find((s) => s.startsWith("[build]"));
+  assert.match(
+    build,
+    /^\s*ignore\s*=\s*"bash \.\/scripts\/netlify-ignore\.sh"\s*$/m,
+  );
+});
+
+for (const [status, paths] of [
+  [
+    0,
+    [
+      "extension/src/popup.ts",
+      "extension/manifest.json",
+      "tests/e2e/reading.spec.ts",
+      ".github/workflows/daily-reading.yml",
+      "docs/上线\n说明.md",
+      "README.md",
+      "AGENTS.md",
+      "scripts/ci-scope.mjs",
+      "scripts/check-branches.mjs",
+      "scripts/daily-editorial.ts",
+      "scripts/prepare-daily.ts",
+      "scripts/inspect-daily.ts",
+      "scripts/test-daily-offline.mjs",
+      "scripts/check-daily-publication.mjs",
+      "scripts/daily-bugs.mjs",
+      "scripts/daily-regressions.mjs",
+      "scripts/astra-style.ts",
+      "scripts/weekly-reading.ts",
+      "scripts/weekly/collect.py",
+      "tsconfig.daily.json",
+      "tsconfig.web.json",
+      "vitest.config.mts",
+      "vitest.extension.config.mts",
+      "playwright.config.ts",
+      "playwright.ci.config.ts",
+    ],
+  ],
+  [
+    1,
+    [
+      "src/app/page.tsx",
+      "src/app/extension/page.tsx",
+      "src/app/api/extension/status/route.ts",
+      "src/lib/term-alignment.ts",
+      "src/content/daily-seed.json",
+      "reading/web/readalong.js",
+      "workbench/server/ai.mjs",
+      "workbench/web/content.js",
+      "scripts/build-readalong.mjs",
+      "public/README.md",
+      "prisma/schema.prisma",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "next.config.ts",
+      "netlify.toml",
+      "scripts/netlify-ignore.sh",
+      "netlify/functions/daily-reading-clock.mjs",
+      "scripts/daily-clock.mjs",
+      "scripts/daily-schedule.mjs",
+      "scripts/daily-unknown.mjs",
+      "scripts/daily-helpers/handler.ts",
+      "extension-new/unknown.ts",
+    ],
+  ],
+]) {
+  test(`Netlify ${status ? "builds" : "skips"} each path alone and together`, (t) => {
+    const { base, commit } = fixture(t);
+    let previous = base;
+    for (const path of paths) {
+      const head = commit(path);
+      assert.equal(netlify(previous, head), status, path);
+      previous = head;
+    }
+    assert.equal(netlify(base, previous), status);
+  });
+}
+
+test("Netlify sees earlier web changes, deletions and moves into ignored paths", (t) => {
+  const { base, commit, git } = fixture(t);
+  const page = "src/app/café\npage.tsx";
+  const web = commit(page);
+  const head = commit("extension/card.ts", "new");
+  assert.equal(netlify(web, head), 0);
+  assert.equal(netlify(base, head), 1);
+  git("mv", page, "extension/moved.tsx");
+  const moved = commit("docs/change.md");
+  assert.equal(netlify(head, moved), 1);
+  const asset = commit("public/art.svg");
+  git("rm", "-q", "public/art.svg");
+  assert.equal(netlify(asset, commit("tests/asset.ts")), 1);
+});
+
+test("Netlify builds on first deploy, cache clear, wrong checkout or missing history", (t) => {
+  const { base, commit, git } = fixture(t);
+  const head = commit("docs/update.md");
+  for (const [from, to] of [
+    [undefined, head],
+    [base, undefined],
+    [head, head],
+    ["HEAD~1", head],
+    [base, "HEAD"],
+    ["a".repeat(40), head],
+    [git("rev-parse", base + "^{tree}"), head],
+    [head, base],
+  ]) {
+    assert.equal(netlify(from, to), 1, `${from} → ${to}`);
+  }
+});
 
 function pr(base, sha, target = "pre", ref = "feat/feature") {
   return {

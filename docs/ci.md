@@ -2,6 +2,8 @@
 
 [GitHub Actions](https://github.com/Logic-syd/wordweave/actions/workflows/extension-regression.yml) 的 `scope` 摘要列出网页、插件和每日阅读各自的检查级别。[工作流](../.github/workflows/extension-regression.yml) 保留原文件名，手动运行默认检查插件，也可选 `web`、`daily` 或 `all`。这套 CI 不负责部署、送审或生成每日文章。
 
+[Netlify 单独判断是否构建网站](netlify.md#哪些改动会构建网站)。例如只改插件时，插件回归照跑，网站可以跳过。改动部署依赖时，即使 GitHub 复用了 `pre` 的测试结果，网站仍要构建。`npm run test:ci` 同时验证两套规则。
+
 ## 哪些改动会触发检查
 
 | 场景 | 自动检查 |
