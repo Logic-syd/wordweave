@@ -21,7 +21,7 @@ import {
   type Pool,
   type Brief,
 } from "../scripts/weekly-editor";
-import { scheduledSource, type Section } from "../scripts/daily-queue";
+import { digest, scheduledSource, type Section } from "../scripts/daily-queue";
 import { classify } from "../scripts/daily-bugs.mjs";
 import { validateDailyArticle } from "../src/lib/daily-publication";
 import seed from "../src/content/daily-seed.json";
@@ -164,6 +164,142 @@ function sourceFiles(feed: string) {
   );
 }
 const pick = (id: string) => ({ id, reason: "有适合精读的实际案例" });
+
+// #28, automatic run 52040115241. Short source excerpts from the 2026-12-27
+// queue, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+// Inserted into synthetic prose. No generated draft, log or model receipt.
+// Jeremy Wagner and Rachel Andrew, Google (web.dev), “How to choose your
+// Baseline target”, https://web.dev/articles/how-to-choose-your-baseline-target
+const unfinished =
+  "While Widely available is a good default target, special use cases that require strict SLAs.";
+// Max Roser, Our World in Data, “Millions of children learn only very little.
+// How can the world provide a better education to the next generation?”,
+// https://ourworldindata.org/better-learning (intervening prose omitted).
+const walk =
+  "But to see clearly what this data tells us, let’s go through it step by step – first for one country, then for several, until we arrive at the global picture.";
+const overlay =
+  "Finally, let’s also add the data for the other 58 countries for which data is available.";
+const slope =
+  "For most countries, the lines slope upwards: students from richer families do better in maths.";
+function withExcerpt(section: Section, excerpt: string) {
+  const c = candidate(section, 0);
+  const parts = c.markdown.split("\n\n");
+  parts.splice(6, 0, excerpt);
+  return { ...c, markdown: parts.join("\n\n") };
+}
+const fragment = "- A complete first point.\n- A valid choice. " + unfinished;
+const walkthrough = [walk, "An independent paragraph.", overlay, slope].join(
+  "\n\n",
+);
+
+it.each([
+  ["tech", fragment],
+  [
+    "tech",
+    "Although the default works, other scenarios that need stronger guarantees.",
+  ],
+  ["general", walkthrough],
+  ["general", walk + "\n\n" + slope],
+  [
+    "general",
+    overlay.replace("let’s", "let's") +
+      "\n\n" +
+      slope.replace("upwards", "downward"),
+  ],
+] as const)(
+  "#28 rejects missing context in a new %s excerpt before ranking (%#)",
+  (section, excerpt) => {
+    expect(() =>
+      selectCandidate(withExcerpt(section, excerpt), section),
+    ).toThrow(/incomplete clause|missing chart/i);
+  },
+);
+
+it.each([
+  "While the default is sound, special use cases that require strict SLAs need extra testing.",
+  "Although defaults work, cases that require strict SLAs are rare.",
+  "Let’s go through it step by step. Draw two roads. The lines slope upwards because the road climbs over two hills.",
+  "We can look at the data step by step. All four countries report at least 75% growth.",
+  "Although the default works, other scenarios that need stronger guarantees call for a different approach.",
+  "A reader can check the numbers step by step. The unemployment rate rose by 4%.",
+  "Here the lines slope upwards because the road climbs over two hills.",
+  "Let’s also add the data for the other 58 countries. The resulting average is 14 years.",
+  walk +
+    "\n\n## Geometry exercise\n\nThe lines slope upwards because of the angle of the roof.",
+])("#28 leaves independent prose intact (%#)", (text) => {
+  const c = withExcerpt("tech", text);
+  expect(selectCandidate(c, "tech").markdown).toEqual(c.markdown);
+});
+
+it("#28 checks the chosen excerpt, not a discarded section beyond the cutoff", () => {
+  const c = candidate("general", 0);
+  const markdown = [
+    c.markdown,
+    "## Next section",
+    walkthrough,
+    c.markdown,
+  ].join("\n\n");
+  expect(selectCandidate({ ...c, markdown }, "general").markdown).toBe(
+    c.markdown,
+  );
+});
+
+it("#28 keeps a locked source and its original checksum readable for replay", () => {
+  const feed = temporary();
+  mkdirSync(join(feed, "sources"));
+  const { markdown, ...attribution } = withExcerpt("general", walkthrough);
+  const general = {
+    markdown,
+    attribution,
+    sha256: digest(JSON.stringify([attribution, markdown])),
+  };
+  writeFileSync(
+    join(feed, "sources/index.json"),
+    JSON.stringify({ firstDate: thursday }),
+  );
+  writeFileSync(
+    join(feed, "sources", thursday + ".json"),
+    JSON.stringify({ date: thursday, general }),
+  );
+  const before = sourceFiles(feed);
+  expect(scheduledSource(feed, thursday, "general")).toEqual(general);
+  expect(sourceFiles(feed)).toEqual(before);
+});
+
+it("#28 keeps collecting after both rejected excerpts, filling eight dates and two reserves with one ranking", async () => {
+  const feed = temporary();
+  const editor = vi.fn(ordered);
+  const discover = async function* (section: Section) {
+    yield withExcerpt(section, section === "general" ? walkthrough : fragment);
+    // Same title and URL with complete text must still be eligible.
+    yield* articles(10)(section);
+  };
+  const result = await selectWeek(feed, wednesday, discover, editor);
+  expect(result).toMatchObject({ pairs: 8, reserves: 2, complete: true });
+  expect(editor).toHaveBeenCalledOnce();
+  const [pool] = editor.mock.calls[0];
+  for (const section of ["tech", "general"] as const) {
+    expect(pool[section]).toHaveLength(10);
+    expect(pool[section][0].markdown).toBe(candidate(section, 0).markdown);
+    expect(
+      scheduledSource(feed, "2027-01-07", section)?.attribution.title,
+    ).toBe(section + " reading 7");
+  }
+}, 20000);
+
+it("#28 does not pay to rank an impossible first week after rejecting bad excerpts", async () => {
+  const feed = temporary();
+  const editor = vi.fn(ordered);
+  const discover = async function* (section: Section) {
+    yield withExcerpt(section, section === "general" ? walkthrough : fragment);
+    for (let i = 1; i <= 7; i++) yield candidate(section, i);
+  };
+  await expect(selectWeek(feed, wednesday, discover, editor)).rejects.toThrow(
+    "eight pairs",
+  );
+  expect(editor).not.toHaveBeenCalled();
+  expect(readdirSync(feed)).toEqual([]);
+}, 20000);
 
 it("limits each pool to 20, saves ranked source IDs as eight pairs plus two reserves, and skips a completed rerun", async () => {
   const feed = temporary();
