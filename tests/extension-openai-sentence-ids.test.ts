@@ -21,12 +21,7 @@ describe("OpenAI English draft sentence references", () => {
     const fields = schema.properties;
     expect(schema.additionalProperties).toBe(false);
     expect(schema.required).toEqual(Object.keys(fields));
-    expect(schema.required.slice(0, 4)).toEqual([
-      "sentence",
-      "text",
-      "anchor",
-      "lemma",
-    ]);
+    expect(schema.required).toEqual(["sentence", "text", "anchor", "pos"]);
     expect(fields.sentence.enum).toEqual([
       "wws_p0001_0",
       "wws_p0001_1",
@@ -34,7 +29,10 @@ describe("OpenAI English draft sentence references", () => {
     ]);
     expect(fields.text.description).toMatch(/English/);
     expect(fields.anchor.description).toMatch(/Chinese/);
-    expect(fields.lemma.description).toMatch(/English/);
+    expect(fields.pos.enum).toContain("phrase");
+    expect(englishDraftFormat(inputs).json_schema.schema.required).toEqual([
+      "paragraphs",
+    ]);
     const pattern = new RegExp(fields.text.pattern);
     expect(pattern.test("non-blocking I/O")).toBe(false);
     expect(pattern.test("client’s code review")).toBe(true);

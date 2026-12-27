@@ -3,38 +3,35 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import type { SourceBlock } from "./markdown";
-import type { Settings } from "./schemas";
 
 const parser = unified().use(remarkParse).use(remarkGfm);
 export const readable = (text: string) => toString(parser.parse(text));
-export const retentionInterval = { low: 35, medium: 20, high: 12 } as const;
-
-export function shortExpressionLimit(
-  letters: number,
-  retention: Settings["retention"],
-) {
-  if (letters > 120) return;
-  return retention === "high" ? 3 : 2;
-}
-
-export function expressionBudget(
-  wordCount: number,
-  retention: Settings["retention"],
-) {
-  const interval = retentionInterval[retention];
-  return { wordCount, interval, target: Math.ceil(wordCount / interval) };
-}
+export {
+  retentionInterval,
+  shortExpressionLimit,
+  expressionBudget,
+} from "./learning-density";
 
 // Intl can end "Many (most?) outputs ..." at the closing parenthesis.
-// Merge a short aside only when the surrounding sentence continues in lowercase.
+// Also keep Chinese asides like "许多（也许是大多数？）输出" together.
 export function* sentenceParts(text: string, segmenter: Intl.Segmenter) {
   let index = 0;
   let joinedBreaks = 0;
+  const german = segmenter.resolvedOptions().locale.startsWith("de");
   for (const part of segmenter.segment(text)) {
     const end = part.index + part.segment.length;
     if (
-      /\p{L}\s+\([^()]{1,60}[?!]\)\s+$/u.test(part.segment) &&
-      /\p{Ll}/u.test(text[end] ?? "")
+      // The period in a German day-of-month ordinal is not sentence-final.
+      // Otherwise "ab dem 1. Mai" would introduce a spurious citation.
+      (german &&
+        /(?:^|\s)(?:0?[1-9]|[12]\d|3[01])\.\s+$/u.test(part.segment) &&
+        /^(?:Januar|Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b/u.test(
+          text.slice(end),
+        )) ||
+      (/\p{L}\s+\([^()]{1,60}[?!]\)\s+$/u.test(part.segment) &&
+        /\p{Ll}/u.test(text[end] ?? "")) ||
+      (/\p{Script=Han}（[^（）]{1,60}[？！]）$/u.test(part.segment) &&
+        /\p{Script=Han}/u.test(text[end] ?? ""))
     ) {
       joinedBreaks++;
       continue;

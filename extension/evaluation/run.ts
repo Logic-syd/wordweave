@@ -31,7 +31,7 @@ export function direction(pair: LanguagePair) {
 }
 
 // Never pair an older test set with a revised rubric. Software version may differ.
-const suite = createHash("sha256")
+export const suite = createHash("sha256")
   .update(JSON.stringify(cases))
   .digest("hex")
   .slice(0, 16);
@@ -54,6 +54,11 @@ type Row = z.infer<typeof rowSchema>;
 export const runSchema = z
   .strictObject({
     suite: z.literal(suite),
+    // Older captures remain usable for comparison but cannot certify a build.
+    engine: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
     runId: z.uuid(),
     version: z.string(),
     created: z.iso.datetime(),
@@ -124,7 +129,10 @@ function freeFixture(url: URL) {
   ]);
 }
 
-export function replayTransport(provider: Run["provider"]): Transport {
+export function replayTransport(
+  provider: Run["provider"],
+  format: "compact" | "full" = "compact",
+): Transport {
   let requests = 0;
   return {
     ai:
@@ -145,13 +153,25 @@ export function replayTransport(provider: Run["provider"]): Transport {
         throw new Error("Unmasked test fixture");
       const { blocks }: { blocks: Parameters<typeof fixtureReply>[0][] } =
         JSON.parse(JSON.parse(body).messages.at(-1).content);
-      const paragraphs = blocks.map((block) =>
-        fixtureReply(
+      const paragraphs = blocks.map((block) => {
+        const row = fixtureReply(
           block,
           cases.find((c) => c.id === block.id)!,
-        ),
-      );
-      const content = JSON.stringify({ title: "Fixture", paragraphs });
+        );
+        if (format === "full") return row;
+        return {
+          ...row,
+          candidates: row.candidates.map(
+            ({ sentence, text, anchor, partOfSpeech }) => ({
+              sentence,
+              text,
+              anchor,
+              pos: partOfSpeech,
+            }),
+          ),
+        };
+      });
+      const content = JSON.stringify({ paragraphs });
       return Response.json({
         choices: [{ finish_reason: "stop", message: { content } }],
       });
@@ -274,7 +294,12 @@ export async function collect(
       durationMs: 0,
       draft: null,
     };
-    const blocks = samples.map((c) => ({ id: c.id, markdown: c.source }));
+    // Independent one-paragraph documents share a transport call, not a budget.
+    const blocks = samples.map((c) => ({
+      id: c.id,
+      markdown: c.source,
+      wordOffset: 0,
+    }));
     let partial: ArticleDetail | undefined;
     try {
       const article = await translateArticle(

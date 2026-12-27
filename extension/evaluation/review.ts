@@ -4,11 +4,27 @@ import { cases } from "./cases";
 import { direction, directions, runSchema, type Run } from "./run";
 import type { ReviewItem } from "./review-page";
 
-const planSchema = z.strictObject({
-  runs: z.tuple([runSchema, runSchema]),
-  order: z.array(z.string()).length(cases.length),
-  first: z.array(z.string()),
-});
+const planSchema = z
+  .strictObject({
+    runs: z.tuple([runSchema, runSchema]),
+    order: z.array(z.string()).length(cases.length),
+    first: z.array(z.string()),
+  })
+  .refine(
+    ({ runs: [a, b], order, first }) =>
+      a.runId !== b.runId &&
+      a.kind === b.kind &&
+      a.kind !== "fixture" &&
+      cases.every((c) => order.includes(c.id)) &&
+      new Set(first).size === first.length &&
+      first.every((id) => order.includes(id)) &&
+      directions.every(
+        ({ samples }) =>
+          samples.filter((c) => first.includes(c.id)).length ===
+          Math.floor(samples.length / 2),
+      ),
+    "盲评批次的来源、题号或分配不完整。",
+  );
 type Plan = z.infer<typeof planSchema>;
 
 function shuffle<T>(source: T[]) {
@@ -103,6 +119,8 @@ function summarize(run: Run, scores: Map<string, Score>, ids: string[]) {
   const readable = pairs.filter((p) => !p.row.failed);
   const count = (level: Score["meaning"]) =>
     pairs.filter((p) => p.score.meaning === level).length;
+  const idsFor = (test: (p: (typeof pairs)[number]) => boolean) =>
+    pairs.filter(test).map((p) => p.c.id);
   return {
     paired: pairs.length,
     failed: pairs.length - readable.length,
@@ -123,16 +141,27 @@ function summarize(run: Run, scores: Map<string, Score>, ids: string[]) {
     hits,
     recall: ratio(hits, targets.length),
     zeroShown: targets.filter((p) => !p.row.cards.length).length,
-    investigate: pairs
-      .filter(
-        ({ row, score, c }) =>
-          row.failed ||
-          ["严重", "致命"].includes(score.meaning) ||
-          !score.structure ||
-          row.cards.length !== score.correct ||
-          (c.target && !score.hit),
-      )
-      .map((p) => p.c.id),
+    // Keep diagnostics tied to the scored cases, without exposing text or notes.
+    findings: {
+      meaning: idsFor(({ score }) => ["严重", "致命"].includes(score.meaning)),
+      minor: idsFor(({ score }) => score.meaning === "轻微"),
+      structure: idsFor(({ score }) => !score.structure),
+      unreadable: idsFor(({ score }) => score.fluency === 1),
+      awkward: idsFor(({ score }) => score.fluency === 2),
+      wrongCard: idsFor(({ row, score }) => row.cards.length !== score.correct),
+      missed: idsFor(({ c, score }) => !!c.target && !score.hit),
+      absent: idsFor(({ c, row }) => !!c.target && !row.cards.length),
+    },
+    investigate: idsFor(
+      ({ row, score, c }) =>
+        row.failed ||
+        row.issues.length > 0 ||
+        ["严重", "致命"].includes(score.meaning) ||
+        !score.structure ||
+        score.fluency === 1 ||
+        row.cards.length !== score.correct ||
+        (!!c.target && !score.hit),
+    ),
   };
 }
 
@@ -174,6 +203,10 @@ export function grade(key: unknown, submission: unknown) {
     missing: cases.filter((c) => !paired.includes(c.id)).map((c) => c.id),
     versions: plan.runs.map((r, i) => ({
       runId: r.runId,
+      engine: r.engine,
+      invalidRows: r.rows
+        .filter((row) => row.failed || row.issues.length > 0)
+        .map((row) => row.id),
       provider: r.provider,
       model: r.model,
       version: r.version,

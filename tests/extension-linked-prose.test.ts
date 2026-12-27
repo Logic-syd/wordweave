@@ -318,6 +318,33 @@ describe("sentence translation includes link wording", () => {
     expect(article.parallelSourceIds).toBeUndefined();
   });
 
+  it("keeps translating later paragraphs if a fallback would expose an automatic link", async () => {
+    const blocks = [
+      { id: "b0", markdown: "See www[.example](https://other.invalid).org for more useful details." },
+      { id: "b1", markdown: "The following paragraph should still be translated." },
+      { id: "b2", markdown: "The final paragraph should also be translated." },
+    ];
+    const queries: string[] = [];
+    const onPartial = vi.fn();
+    await expect(
+      translateArticle(
+        { ...input, blocks },
+        { ...context, onPartial },
+        async (request) => {
+          queries.push(new URL(String(request)).searchParams.get("q")!);
+          return google("此处为译文，链接边界已丢失。");
+        },
+      ),
+    ).rejects.toMatchObject({ scope: "paragraph" });
+    expect(queries).toHaveLength(3);
+    expect(queries.join(" ")).not.toContain("other.invalid");
+    expect(
+      onPartial.mock.lastCall?.[0].version.paragraphs.map(
+        (row: { sourceId: string }) => row.sourceId,
+      ),
+    ).toEqual(["b1", "b2"]);
+  });
+
   it("finishes 64 body paragraphs with three damaged links and only three extra requests", async () => {
     const linked = [0, 27, 63];
     const blocks = Array.from({ length: 64 }, (_, i) => ({

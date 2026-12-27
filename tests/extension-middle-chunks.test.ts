@@ -75,7 +75,10 @@ for (const provider of ["openai", "deepseek"] as const) {
           if (requested.includes("middle")) {
             await lastVisible;
             if (!recovers || !request.validationFeedback)
-              paragraphs = wrong[fault];
+              paragraphs =
+                fault === "empty" && request.validationFeedback
+                  ? [wrong.empty[1]]
+                  : wrong[fault];
           }
           return Response.json({
             choices: [
@@ -114,12 +117,19 @@ for (const provider of ["openai", "deepseek"] as const) {
         await expect(result).rejects.toThrow(
           fault === "refused" ? /未能翻译/ : /第 2\/3 批/,
         );
-        expect(partials).toEqual([[expected[0]], [expected[0], expected[4]]]);
+        const checkpoint = fault === "refused" || fault === "empty";
+        expect(partials).toEqual([
+          [expected[0]],
+          [expected[0], expected[4]],
+          ...(checkpoint ? [expected.filter((_, i) => i !== 2)] : []),
+        ]);
         expect(requests).toEqual([
           ["intro"],
           ids.slice(1, 4),
           ["end"],
-          ...(fault === "refused" ? [] : [ids.slice(1, 4)]),
+          ...(fault === "refused"
+            ? []
+            : [fault === "empty" ? ["middle"] : ids.slice(1, 4)]),
         ]);
       },
     );

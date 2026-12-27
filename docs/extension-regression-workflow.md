@@ -4,11 +4,12 @@
 
 ## 默认自测规范
 
-收到插件自测请求，先读当前分支的[版本放行条件](extension-translation-evaluation.md#版本放行条件)和[主流程用例](extension-core-regression.md)，核对版本与改动。用户指定范围时按该范围执行。
+收到插件自测请求，先读当前分支的[版本放行条件](extension-translation-evaluation.md#版本放行条件)和[主流程用例](extension-core-regression.md)，核对插件版本与本轮改动。用户指定了测试范围时，以该范围为准。
 
-1. 默认执行下方离线检查，按改动补测对应的专项和历史问题页。分别记录离线样本、原站和真机结果。
-2. 打包验收直接运行包含离线检查的 `npm run extension:release`。查阅已有报告时，核对候选 ZIP 的版本、提交和 SHA-256。复用评分前核对题库、引擎指纹、模型、保留量和批次。未获明确授权不调用付费 API。
-3. 按[执行放行检查](extension-translation-evaluation.md#执行放行检查)核对当前分支的工具。分别报告已测结果、未测或阻塞项以及版本结论，失败时附用例编号或阶段、报告路径和下一步。盲评页自测与模拟结果只证明工具能运行。
+1. **日常自测**默认执行下方离线检查，覆盖单元测试、L1 和 Chromium 回归。按改动补测对应的专项和历史问题页。分别记录离线样本、原站和真机结果，标出跳过项和首个失败环节。
+2. **检查已有证据**。核对候选包版本、SHA-256、对应代码和 L2 实采评分的题库、翻译模块指纹、模型、保留量。只查已有结论时读取 `test-results/extension-check/gate.md` 和 `gate.json`。无参数重跑放行命令会覆盖上次结论。未获明确授权不调用付费 API，不用演练分数补齐缺项。
+3. **发布前验收**直接运行包含离线检查的 `npm run extension:release`，避免重复执行。按[执行放行检查](extension-translation-evaluation.md#执行放行检查)传入可复用的原始评分文件对，核对本轮 ZIP。正式评分缺失时保留「待补证据」，已知硬性失败优先判「不放行」。
+4. **汇报**时先说本轮测了什么、通过多少、哪些未测或阻塞，再给出版本结论和依据。失败时附用例编号或失败阶段、报告路径及下一步。缺当前候选或有效评分时，即使离线全过，也不能报「可放行」。
 
 ## 运行顺序
 
@@ -27,6 +28,7 @@ npm run test:extension:check
 2. 在 Chromium 中检查页面、设置和弹窗，再构建 `extension/dist/`，加载产物中的脚本联调。模拟 Chrome 接口不能验证原生安装、权限提示、后台挂起或升级。
 3. 查看 `test-results/extension-check/summary.md`、本轮退出码和失败阶段日志。失败会停止后续步骤，跳过、阻塞或未执行的项目另记。浏览器联调的检查范围见 `test-results/extension/summary.json`。
 4. 需要发布包时运行 `npm run extension:release`。它重跑上述检查，生成素材、打包本轮构建并校验。以本次成功运行产生的 `extension/release/v<版本>/checks.json` 和 SHA-256 为准，避免误用遗留 ZIP。商店提审和真机验收见[发布说明](extension-release.md)。
+5. 提审前用 `npm run extension:gate` 传入盲号分配表和评分文件，按[版本放行条件](extension-translation-evaluation.md#版本放行条件)核对结论。只有这个命令的退出码 0 表示翻译质量放行。CI 中的盲评页自测只检查工具功能。
 
 [Wordweave CI](ci.md) 按改动范围分流。普通插件 PR 先检查类型、lint、单元测试和 L1，合入 `pre` 后完整回归。需要提前复核时可手动选择 `extension`。离线任务尝试将回归摘要和 L1 精简摘要作为构件保留 7 天。归档失败不改变测试结果，排查时先看运行页面。截图、原站存档和实测数据留在本机。选配的默认分支通知与检查结果分开查看。
 

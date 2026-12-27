@@ -420,8 +420,14 @@ describe("extension free translation", () => {
     expect(article.version!.paragraphs[0].original).toBe(source);
     expect(article.version!.occurrences.map((item) => item.form)).toEqual([
       "state updates",
-      "re-renders",
     ]);
+    expect(
+      article
+        .version!.paragraphs[0].segments.map((segment) =>
+          segment.type === "term" ? segment.meaning : segment.text,
+        )
+        .join(""),
+    ).toBe("React 批量处理状态更新，以避免不必要的重新渲染。");
     expect(
       article.version!.occurrences.every(
         (item) =>
@@ -452,6 +458,14 @@ describe("extension free translation", () => {
     expect(other.version!.occurrences[0].vocabularyId).toBe(
       article.version!.occurrences[0].vocabularyId,
     );
+    const hyphenated = await translateArticle(
+      input("Avoid unnecessary re-renders."),
+      free,
+      async () => google("避免不必要的重新渲染。"),
+    );
+    expect(hyphenated.version!.occurrences.map((item) => item.form)).toEqual([
+      "re-renders",
+    ]);
   });
 
   it("translates visible link wording, never sends code or URLs, and keeps code-only blocks fully local", async () => {
@@ -652,7 +666,7 @@ describe("extension direct BYOK AI", () => {
     const sentences = [
       "It is hard to self-correct when agentic workflows are pleasant.",
       "You can relax during a busy day.",
-      "We study metacognitive calibration.",
+      "We study metacognitive calibration to see how well people can tell if they have found the right answer on their own.",
     ];
     const words = [
       ["self", "自我", 0],
@@ -712,7 +726,10 @@ describe("extension direct BYOK AI", () => {
               term(5),
               { type: "text", text: "。我们研究" },
               term(6),
-              { type: "text", text: "。" },
+              {
+                type: "text",
+                text: "，以了解人们能否判断自己是否独立找到了正确答案。",
+              },
             ],
           },
         ],
@@ -747,7 +764,7 @@ describe("extension direct BYOK AI", () => {
           )
           .join(""),
       ).toBe(
-        "难以自我纠正，因为智能体工作流用起来很顺手。你可以放松，即使一天很忙碌。我们研究元认知校准。",
+        "难以自我纠正，因为智能体工作流用起来很顺手。你可以放松，即使一天很忙碌。我们研究元认知校准，以了解人们能否判断自己是否独立找到了正确答案。",
       );
       expect(fetcher).toHaveBeenCalledTimes(1);
     },
@@ -774,13 +791,14 @@ describe("extension direct BYOK AI", () => {
 
   it("accepts three complete expressions without mistaking them for isolated word fragments", async () => {
     const sentence =
-      "Use an updater function with immutable data to avoid race conditions.";
+      "Use an updater function with immutable data to avoid race conditions when two users edit the same record in the same browser at the same time.";
     const forms = ["updater function", "immutable data", "race conditions"];
+    const meanings = ["更新函数", "不可变数据", "竞态条件"];
     const terms = forms.map((form, index) => ({
       id: `t${index}`,
       lemma: form,
       partOfSpeech: "phrase",
-      meaning: "当前语境含义",
+      meaning: meanings[index],
       grammar: {
         article: "",
         plural: "",
@@ -790,7 +808,8 @@ describe("extension direct BYOK AI", () => {
       },
       explanation: "完整表达。",
       example: sentence,
-      exampleTranslation: "使用更新函数和不可变数据来避免竞态条件。",
+      exampleTranslation:
+        "两位用户在同一浏览器同时编辑同一条记录时，使用更新函数和不可变数据来避免竞态条件。",
       category: "general",
     }));
     const fetcher = vi.fn<typeof fetch>(async () =>
@@ -801,26 +820,34 @@ describe("extension direct BYOK AI", () => {
           {
             id: "b0",
             segments: [
-              { type: "text", text: "使用 " },
+              {
+                type: "text",
+                text: "两位用户在同一浏览器同时编辑同一条记录时，使用",
+              },
               ...forms.flatMap((form, index) => [
                 {
                   type: "term",
                   text: form,
                   termId: `t${index}`,
-                  meaning: "当前语境含义",
+                  meaning: meanings[index],
                   sentence,
                 },
-                { type: "text", text: "，" },
+                { type: "text", text: ["和", "来避免", "。"][index] },
               ]),
             ],
           },
         ],
       }),
     );
-    expect(
-      (await translateArticle(input(sentence), ai, fetcher)).version!
-        .occurrences,
-    ).toHaveLength(3);
+    const article = await translateArticle(
+      input(sentence),
+      { ...ai, retention: "high" },
+      fetcher,
+    );
+    expect(article.version!.occurrences.map((o) => o.form)).toEqual(forms);
+    expect(article.version!.occurrences.map((o) => o.meaning)).toEqual(
+      meanings,
+    );
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
   it("discovers a non-reasoning text model and keeps page instructions only in user data", async () => {
@@ -1035,6 +1062,9 @@ describe("extension direct BYOK AI", () => {
   });
 
   it("allows a shared term example from one appearance while keeping each occurrence's own source sentence", async () => {
+    // The second occurrence falls in the next 12-word window, excluding
+    // the React brand and the inline code.
+    const high = { ...ai, retention: "high" as const };
     const second = "Use `setCount(count + 1)` to request a state update.";
     const protectedSentence = "Use ⟦PROTECTED_1_0⟧ to request a state update.";
     const code = "```js\nsetCount(count + 1);\n```";
@@ -1098,7 +1128,7 @@ describe("extension direct BYOK AI", () => {
       ],
     };
     const fetcher = vi.fn<typeof fetch>(async () => envelope(output));
-    const article = await translateArticle(articleInput, ai, fetcher);
+    const article = await translateArticle(articleInput, high, fetcher);
     expect(fetcher).toHaveBeenCalledTimes(1);
     const shared = article.version!.occurrences.filter((item) =>
       item.form.startsWith("state update"),
@@ -1115,7 +1145,7 @@ describe("extension direct BYOK AI", () => {
     const secondExample = vi.fn<typeof fetch>(async () =>
       envelope({ ...output, terms: [{ ...term, example: protectedSentence }] }),
     );
-    const other = await translateArticle(articleInput, ai, secondExample);
+    const other = await translateArticle(articleInput, high, secondExample);
     expect(
       other
         .version!.occurrences.filter((item) =>
@@ -1145,7 +1175,7 @@ describe("extension direct BYOK AI", () => {
       }),
     );
     await expect(
-      translateArticle(articleInput, ai, wrongOccurrence),
+      translateArticle(articleInput, high, wrongOccurrence),
     ).rejects.toThrow("词卡原句");
   });
 
@@ -1331,7 +1361,7 @@ describe("progressive translation latency and validation", () => {
     ).toEqual(["b0"]);
     expect(
       snapshots[0].version!.occurrences.map((occurrence) => occurrence.form),
-    ).toEqual(["state updates", "re-renders"]);
+    ).toEqual(["state updates"]);
     release();
     const result = await translated;
     expect(result.version!.paragraphs).toHaveLength(2);

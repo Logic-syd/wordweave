@@ -29,6 +29,7 @@ async function fromDraft(
               sentence: "wws_p_" + sentenceIndex,
               partOfSpeech: "noun",
               category: "general",
+              grammar: { note: lemma },
               explanation:
                 pair.targetLanguage === "en" ? "In context." : "原文表达。",
               exampleTranslation: translation.split(/(?<=。)/u)[sentenceIndex],
@@ -109,6 +110,14 @@ it.each([
     "code review",
     "代码审查和自动化测试",
   ],
+  [
+    enZh,
+    "The price increase shocked consumers.",
+    "价格上涨让消费者震惊。",
+    "price increase",
+    "decrease",
+    "价格上涨",
+  ],
 ] as const)(
   "keeps the complete phrase with its gloss in %s %s",
   async (pair, source, translated, form, lemma, meaning) => {
@@ -120,8 +129,8 @@ it.each([
       lemma,
       meaning,
     );
-    if (form === "Ohne Freigabe")
-      expect(cards[0]?.word.explanation).toBe(meaning);
+    expect(cards[0]?.word.explanation).toBe(meaning);
+    expect(cards[0]?.word.grammar.note).toBeFalsy();
     expect(cards).toMatchObject([
       {
         form,
@@ -179,5 +188,79 @@ it.each([
     expect(
       await fromDraft(pair, source, translated, form, lemma, meaning),
     ).toMatchObject([{ form, meaning, word: { lemma } }]);
+  },
+);
+
+it.each([
+  [enZh, "She went to Berlin.", "她前往柏林。", "went", "go", "前往"],
+  [
+    deEn,
+    "Sie hilft dem Patienten.",
+    "She helps the patient.",
+    "Patienten",
+    "Patient",
+    "patient",
+  ],
+  [
+    enZh,
+    "Teams rely on agentic workflows.",
+    "团队依赖智能体工作流。",
+    "agentic workflows",
+    "agentic workflow",
+    "智能体工作流",
+  ],
+] as const)(
+  "identifies a locally verified dictionary form for %s %s",
+  async (pair, source, translated, form, lemma, meaning) => {
+    const [card] = await fromDraft(
+      pair,
+      source,
+      translated,
+      form,
+      lemma,
+      meaning,
+    );
+    expect(card).toMatchObject({ form, verifiedLemma: lemma, meaning });
+  },
+);
+
+it.each([
+  [
+    enZh,
+    "The price increase shocked consumers.",
+    "价格上涨让消费者震惊。",
+    "price increase",
+    "price decrease",
+    "价格上涨",
+  ],
+  [
+    enZh,
+    "The pilot checked the engine.",
+    "飞行员检查了发动机。",
+    "pilot",
+    "engine",
+    "飞行员",
+  ],
+  [
+    deZh,
+    "Der Trainer ändert die Aufstellung.",
+    "教练调整了阵容。",
+    "Trainer",
+    "Spieler",
+    "教练",
+  ],
+] as const)(
+  "keeps the occurrence but never endorses an unrelated lemma for %s %s",
+  async (pair, source, translated, form, lemma, meaning) => {
+    const [card] = await fromDraft(
+      pair,
+      source,
+      translated,
+      form,
+      lemma,
+      meaning,
+    );
+    expect(card).toMatchObject({ form, meaning });
+    expect(card.verifiedLemma).toBeUndefined();
   },
 );

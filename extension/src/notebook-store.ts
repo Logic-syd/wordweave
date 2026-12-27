@@ -11,7 +11,19 @@ import {
 } from "../../src/lib/notebook-transfer";
 import type { OccurrenceView } from "../../src/lib/types";
 import type { NotebookEntry, NotebookSnapshot } from "./protocol";
-import { NOTEBOOK_PREFIX, notebookFormIndex } from "./notebook-shared";
+import {
+  highlightKey,
+  NOTEBOOK_HIGHLIGHT_KEY,
+  NOTEBOOK_PREFIX,
+  NOTEBOOK_PRIORITY_KEY,
+  notebookFormIndex,
+} from "./notebook-shared";
+import type { SourceLanguage } from "./languages";
+import { indexNotebook } from "./notebook-priority";
+import {
+  expressionMeanings,
+  sameLearningExpression,
+} from "./expression-meanings";
 
 // The worker serializes all mutations. Each operation writes only its changed
 // buckets. No index or byte counter can go stale on service worker restart.
@@ -153,11 +165,31 @@ async function readBuckets(names: string[]): Promise<Buckets> {
   return buckets;
 }
 
+// Reads and mutations share the worker's serial queue. Only the small preference
+// setting is read per new job; the dictionary is built once between writes.
+let notebook: ReturnType<typeof indexNotebook> | undefined;
+async function localIndex() {
+  return (notebook ??= indexNotebook(
+    Object.values(await readBuckets(keys)).flat(),
+  ));
+}
+export async function notebookPriorityFor(language: SourceLanguage) {
+  try {
+    const settings = await chrome.storage.local.get(NOTEBOOK_PRIORITY_KEY);
+    if (settings[NOTEBOOK_PRIORITY_KEY] === false) return;
+    return (await localIndex())[language];
+  } catch {
+    // Notebook access is optional. Leave data untouched and try next time.
+    return undefined;
+  }
+}
+
 async function writeBuckets(changes: Buckets) {
   try {
     if (Object.values(changes).every((rows) => !rows.length))
       await chrome.storage.local.remove(Object.keys(changes));
     else await chrome.storage.local.set(changes);
+    notebook = undefined;
   } catch {
     throw new Error("无法更新本机生词本，请检查浏览器存储空间后重试。");
   }
@@ -248,24 +280,87 @@ async function legacyPhraseIds(identity: string) {
   return legacyPhrases.get(identity) ?? [];
 }
 
+// The local expression dictionary calls e.g. "trade-off" a phrase, while
+// another provider may label it a noun. Never equate two lexical POS tags.
+function expressionAliases({ form, word, meaning }: NotebookSource) {
+  if (
+    word.language !== "en" ||
+    !sameLearningExpression(form, word.lemma) ||
+    !expressionMeanings(form).includes(meaning)
+  )
+    return [];
+  const lexical = ["noun", "verb", "adjective", "adverb"];
+  const tags =
+    word.partOfSpeech === "phrase"
+      ? lexical
+      : lexical.includes(word.partOfSpeech)
+        ? ["phrase"]
+        : [];
+  return tags.map((partOfSpeech) =>
+    notebookSyncKey({ ...word, partOfSpeech, meaning }),
+  );
+}
+
+// Only return the IDs of cards already visible to this job. Never return
+// stored forms, saved contexts or any part of the index to the page.
+export async function savedHighlightKeys(cards: NotebookSource[]) {
+  if (!cards.length) return [];
+  const settings = await chrome.storage.local.get(NOTEBOOK_HIGHLIGHT_KEY);
+  if (settings[NOTEBOOK_HIGHLIGHT_KEY] === false) return [];
+  const { savedForms } = await localIndex();
+  if (!savedForms.size) return [];
+  const marks = new Set<string>();
+  for (const card of cards) {
+    const source = notebookSource(card);
+    const key = notebookSyncKey({ ...source.word, meaning: source.meaning });
+    if (!savedForms.has(key)) {
+      const aliases = expressionAliases(source).filter((alias) => {
+        const form = savedForms.get(alias);
+        return form && sameLearningExpression(form, source.form);
+      });
+      if (aliases.length !== 1) continue;
+    }
+    marks.add(highlightKey(card));
+  }
+  return [...marks];
+}
+
 // "Set saved" is idempotent. A repeated save keeps the first context and
 // timestamp, even after the same expression appears in another tab.
 export async function notebookCard(
   ids: string[],
   saved?: boolean,
   occurrence?: NotebookSource,
+  notebookId?: (identity: string) => Promise<string>,
 ) {
   const identity =
     occurrence &&
     notebookSyncKey({ ...occurrence.word, meaning: occurrence.meaning });
   if (identity && occurrence && /\s/u.test(occurrence.form))
     ids = ids.concat(await legacyPhraseIds(identity));
-  const buckets = await readBuckets([...new Set(ids.map(bucketKey))]);
+  const aliases = occurrence && notebookId ? expressionAliases(occurrence) : [];
+  const aliasIds = notebookId ? await Promise.all(aliases.map(notebookId)) : [];
+  const buckets = await readBuckets([
+    ...new Set([...ids, ...aliasIds].map(bucketKey)),
+  ]);
   // The same old hash could later be reused by an unrelated single word.
-  const matches = (row: NotebookEntry) =>
+  const exact = (row: NotebookEntry) =>
     ids.includes(row.id) &&
     (!identity || notebookSyncKey(notebookEntryForDisplay(row)) === identity);
-  const current = Object.values(buckets).some((rows) => rows.some(matches));
+  const rows = Object.values(buckets).flat();
+  const matches = rows.filter(exact);
+  if (!matches.length && occurrence && aliasIds.length) {
+    const candidates = rows.filter((row) => {
+      const i = aliasIds.indexOf(row.id);
+      return (
+        i >= 0 &&
+        notebookSyncKey(row) === aliases[i] &&
+        sameLearningExpression(row.form, occurrence.form)
+      );
+    });
+    if (candidates.length === 1) matches.push(candidates[0]);
+  }
+  const current = matches.length > 0;
   if (saved === undefined || saved === current) return { saved: current };
   if (saved) {
     if (!occurrence) throw new Error("请重新打开词卡。");
@@ -273,8 +368,8 @@ export async function notebookCard(
   } else {
     const changes: Buckets = {};
     for (const [key, rows] of Object.entries(buckets))
-      if (rows.some(matches))
-        changes[key] = rows.filter((row) => !matches(row));
+      if (rows.some((row) => matches.includes(row)))
+        changes[key] = rows.filter((row) => !matches.includes(row));
     await writeBuckets(changes);
   }
   return { saved };

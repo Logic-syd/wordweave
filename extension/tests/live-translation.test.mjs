@@ -86,7 +86,8 @@ for (const provider of ["openai", "deepseek", "google"]) {
       paragraphs: 3,
       parallel: 0,
       draft: free ? null : { candidates: 1, selected: 1, supplemented: 0 },
-      cards: free ? 3 : 1,
+      // 26 visible words, two medium-density slots across the three blocks.
+      cards: free ? 2 : 1,
     });
   });
 }

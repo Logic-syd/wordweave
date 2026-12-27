@@ -8,8 +8,7 @@ export async function translateJobArticle(
   context: TranslationContext,
   previous?: ArticleDetail,
 ): Promise<ArticleDetail> {
-  if (context.mode !== "ai" || !previous?.version)
-    return translateArticle(input, context);
+  if (!previous?.version) return translateArticle(input, context);
 
   const saved = previous.version;
   const { blocks } = input;

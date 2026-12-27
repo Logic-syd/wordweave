@@ -1,3 +1,21 @@
+type Span = { start: number; end: number };
+
+// A word is part of an aligned phrase only when both spans are contained.
+export function containsAlignedWord(
+  source: Span,
+  target: Span,
+  word: Span,
+  gloss: Span,
+) {
+  return (
+    source.start <= word.start &&
+    source.end >= word.end &&
+    source.end - source.start > word.end - word.start &&
+    target.start <= gloss.start &&
+    target.end >= gloss.end
+  );
+}
+
 // Count exact, whole forms: "agentic" is not a second occurrence of "agent".
 // Keep Han anchors literal; only their Latin edges require word boundaries.
 export function uniqueStart(text: string, form: string, chinese = false) {
@@ -38,13 +56,13 @@ export function scopedHeadword<
   )
     return word;
 
-  // If the lemma lost "ohne" or "without", its explanation may describe
-  // the opposite meaning. Use the aligned gloss, never guess a new one.
+  // Notes about a shortened or negated lemma can describe a different
+  // expression. A corrected draft retains only its aligned gloss.
   return {
     ...word,
     lemma: text,
     partOfSpeech: "phrase" as const,
-    ...(polarityChanged && gloss ? { explanation: gloss } : {}),
+    ...(gloss ? { explanation: gloss, grammar: undefined } : {}),
   };
 }
 
@@ -149,10 +167,19 @@ export function checkPair(
     ).test(before)
   )
     return "grammar-conflict";
+  const meanings = policy.knownMeanings?.(c.text) ?? [];
+  const anchor = c.anchor.toLowerCase();
+  const exactSense = meanings.some((m) => m.toLowerCase() === anchor);
   const sourceNeg = negative.test(c.text);
+  // A predicate may follow its object in Chinese. Replacing the whole
+  // predicate with an affirmative source phrase would erase the negation
+  // (e.g. "safe to ship" for "发布仍不安全"). A dictionary sense may
+  // contain such a character lexically ("uncertainty" → "不确定性").
   const targetNeg = zh
     ? /^(?:没有|并不|并未|无法|不得|不能|未能)/u.test(c.anchor) ||
-      (negative.test(sentence) && /^(?:不|没|未|无|非)/u.test(c.anchor))
+      (negative.test(sentence) &&
+        (!exactSense || sourceNeg) &&
+        /[不没未]|^(?:无|非)|无法/u.test(c.anchor))
     : negative.test(c.anchor);
   if (sourceNeg !== targetNeg) return "grammar-conflict";
   const condition = /^(?:if|unless|wenn|falls|sofern)\s/i;
@@ -193,10 +220,17 @@ export function checkPair(
   )
     return "span-mismatch";
 
-  const meanings = policy.knownMeanings?.(c.text) ?? [];
-  const anchor = c.anchor.toLowerCase();
-  if (meanings.some((m) => m.toLowerCase() === anchor)) return;
-  // A different, explicit technical sense already present in this sentence
+  if (exactSense) return;
+  // Suitability alone does not express a safety guarantee. Do not require
+  // a particular dictionary translation (e.g. shipping goods vs software).
+  if (
+    zh &&
+    /\b(?:safe|safely|sicher)\b/i.test(c.text) &&
+    /^(?:适宜|适合|宜|合适)/u.test(c.anchor) &&
+    !/(?:安全|放心|稳妥|平安|风险)/u.test(c.anchor)
+  )
+    return "meaning-conflict";
+  // A different, explicit dictionary sense already present in this sentence
   // is evidence against the proposed alignment. Never invent a replacement.
   if (
     meanings.some(

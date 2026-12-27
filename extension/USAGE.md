@@ -1,6 +1,6 @@
 # 语境插件使用须知 · Wordweave Extension Usage Notice
 
-适用于插件 2.0.0，更新于 2026-12-23。本说明不适用于独立网页版或旧版安装包。
+适用于插件 2.0.4，更新于 2026-12-25。本说明不适用于独立网页版或旧版安装包。
 
 ## 简体中文
 
@@ -11,6 +11,10 @@
 在普通网页或 X 长文中点「翻译本页」，免费和 AI 模式都会先翻译当前屏幕上的完整段落，并预译下方约两屏和上方少量内容。停在原处时，插件不会继续发送远处的正文。滚动后，附近待译段落会发给同一服务商。
 
 点「翻译剩余全文」，插件会按批次处理其余段落。「恢复原文」会暂停后续批次。「显示翻译」只显示已有译文，点「继续随读随译」才恢复按阅读位置翻译。
+
+免费和 AI 翻译按本次识别的原文顺序累计词数。少、中、多三档分别约每 35、20、12 词保留一个表达。没有合适的表达时，保留完整译文。
+
+个别段落校验失败时，插件保留该段原文并继续翻译后文。点「定位未译」查看位置，点「补译缺失 N 段」仅重试这些段落。遇到鉴权失败、限流或网络故障时，后续请求会暂停。
 
 ### 第三方服务与费用
 
@@ -29,6 +33,10 @@ Key 仅保存在扩展的本次浏览器会话存储，保存后不回显，不�
 机器翻译、AI 输出和词典释义可能出现误译、遗漏或语境不匹配。涉及重要决定时，请核对原文与可靠来源。生词筛选只是学习辅助，不代表能准确判断你的词汇水平。
 
 ### 本机生词本
+
+「优先保留生词」和「高亮已收藏词」默认开启，可在生词本分别关闭。新翻译在原有密度内优先选择释义匹配的收藏词。高亮会用主题色标出译文中已收藏的原文词，收藏和移除后即时更新。
+
+展开网页上的语境面板，在「同一词义保留次数」中选择每页仅 1 次、每页最多 2 次（默认）或不限制。超出次数后直接显示对应译文。改动立即生效，不重新翻译。「保留原文词的释义」只控制括号里的释义。
 
 点击译文中的英文或德语表达，在词卡上点「加入生词本」保存，点「已加入」移除。点词卡或插件弹窗里的「生词本」可筛选、搜索、查看语境和管理词条。
 
@@ -59,7 +67,7 @@ Key 仅保存在扩展的本次浏览器会话存储，保存后不回显，不�
 
 ## English
 
-Applies to extension version 2.0.0, updated 2026-12-23. This notice does not cover the separate web app or older packages.
+Applies to extension version 2.0.4, updated 2026-12-25. This notice does not cover the separate web app or older packages.
 
 Free translation needs no account or key. AI translation is optional. Before connecting your own API, review the following information about costs, data, and supported features.
 
@@ -68,6 +76,10 @@ Free translation needs no account or key. AI translation is optional. Before con
 On regular web pages and long X articles, **翻译本页** starts with whole paragraphs on screen, roughly two screens ahead and a little above. This applies to both free and AI translation. While you stay in place, distant passages wait. Scrolling sends nearby untranslated paragraphs to the same provider.
 
 Select **翻译剩余全文** to translate the rest in batches. **恢复原文** pauses future batches. **显示翻译** shows existing translations without resending text. Select **继续随读随译** to resume translation as you scroll.
+
+Free and AI translation count source words across paragraphs in reading order. Low, medium and high density aim for one expression per 35, 20 and 12 source words respectively. Where no expression fits, the translation can appear without a card.
+
+If a single paragraph fails validation, you can keep reading the rest. Use **定位未译** to find untranslated passages and **补译缺失 N 段** to retry only those passages. Authentication failures, rate limits and connection errors pause further requests.
 
 ### Third-party services and charges
 
@@ -86,6 +98,10 @@ Keys are kept only in the extension's current browser session storage. Saved key
 Machine translations, AI output, and dictionary meanings may contain errors, omissions, or meanings that do not fit the context. Check original text and reliable sources before making important decisions. Vocabulary selection is a learning aid, not an accurate assessment of your vocabulary level.
 
 ### Local vocabulary notebook
+
+**优先保留生词** (prioritize saved expressions) and **高亮已收藏词** (highlight saved expressions) are independently enabled by default in the notebook. Priority applies to new translations within the density limit. Highlights use your theme color and update when you save or remove an expression.
+
+In the reading panel, **同一词义保留次数** limits repeated expressions with the same meaning to once or twice per page (twice by default), or lets you turn the limit off. Later occurrences show the translated text. Changes apply immediately without retranslating. Gloss display controls only the explanation in parentheses.
 
 Click an English or German expression in a translation. On the card, select **加入生词本** to save it or **已加入** to remove it. Select **生词本** on the card or in the popup to filter entries, search and read context.
 

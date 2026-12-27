@@ -59,8 +59,9 @@ describe("professional terms in Chinese sentences", () => {
 
   it("prefers whole AI concepts over nested phrases and handles plural and hyphen variants", async () => {
     const source =
-      "Large language models use retrieval augmented generation and fine-tuning.";
-    const chinese = "大型语言模型使用检索增强生成和微调。";
+      "Large language models use retrieval augmented generation to answer questions about recent events and fine-tuning to adapt to a particular field of work or study.";
+    const chinese =
+      "大型语言模型使用检索增强生成来回答有关时事的问题，并通过微调适应特定的工作或学习领域。";
     const article = await translateArticle(
       input([source]),
       { ...context, retention: "high" },
@@ -92,8 +93,9 @@ describe("professional terms in Chinese sentences", () => {
 
   it("supports professional concepts outside software without keeping everyday surrounding words", async () => {
     const source =
-      "Opportunity costs and confidence intervals are important for people studying metabolism.";
-    const chinese = "机会成本和置信区间对于研究新陈代谢的人来说很重要。";
+      "Opportunity costs and confidence intervals are important for people studying metabolism because they need to decide how to spend a small amount of money on each study.";
+    const chinese =
+      "机会成本和置信区间对于研究新陈代谢的人来说很重要，因为每项研究都要考虑有限经费的用途。";
     const article = await translateArticle(
       input([source]),
       { ...context, retention: "high" },
@@ -139,15 +141,17 @@ describe("free contextual vocabulary", () => {
 
   it("retains aligned expressions inside prose and omits unaligned dictionary definitions", async () => {
     const fetcher = vi.fn<typeof fetch>(async () =>
-      google("批判性思维需要好奇心，也需要保持审慎。"),
+      google("即使答案似乎显而易见，批判性思维也需要好奇心和审慎。"),
     );
     const article = await translateArticle(
-      input(["Critical thinking requires curiosity and skepticism."]),
+      input([
+        "Critical thinking requires curiosity and skepticism even when the answer seems obvious at first.",
+      ]),
       { ...context, retention: "high" },
       fetcher,
     );
     expect(readable(article)).toEqual([
-      "批判性思维需要好奇心，也需要保持审慎。",
+      "即使答案似乎显而易见，批判性思维也需要好奇心和审慎。",
     ]);
     expect(
       article
@@ -164,17 +168,19 @@ describe("free contextual vocabulary", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
-  it("does not exhaust the vocabulary budget in the introduction; low/medium/high work per paragraph", async () => {
+  it("spreads the reading budget across thirteen short paragraphs without restarting each one", async () => {
     const blocks = Array.from(
       { length: 13 },
       (_, i) =>
         `Part ${i}: Critical thinking reduces cognitive load and confirmation bias.`,
     );
-    for (const [retention, count] of [
-      ["low", 1],
-      ["medium", 2],
-      ["high", 3],
-    ] as [Retention, number][]) {
+    // Nine source words each. The 117-word text has slots every 35/20/12
+    // words. The numbers after Part do not increase the word count.
+    for (const [retention, positions] of [
+      ["low", [0, 3, 7, 11]],
+      ["medium", [0, 2, 4, 6, 8, 11]],
+      ["high", [0, 1, 2, 4, 5, 6, 8, 9, 10, 12]],
+    ] as [Retention, number[]][]) {
       const fetcher = vi.fn<typeof fetch>(async () =>
         google("批判性思维减少认知负荷和确认偏误。"),
       );
@@ -184,10 +190,12 @@ describe("free contextual vocabulary", () => {
         fetcher,
       );
       expect(fetcher).toHaveBeenCalledTimes(13);
-      for (const block of input(blocks).blocks)
-        expect(
-          article.version!.occurrences.filter((o) => o.sourceId === block.id),
-        ).toHaveLength(count);
+      expect(article.version!.occurrences.map((o) => o.sourceId)).toEqual(
+        positions.map((i) => "b" + i),
+      );
+      expect(readable(article)).toEqual(
+        Array(13).fill("批判性思维减少认知负荷和确认偏误。"),
+      );
     }
   });
 
@@ -228,18 +236,24 @@ describe("free contextual vocabulary", () => {
       expect(article.version!.paragraphs[0]).not.toHaveProperty(
         "referenceSegments",
       );
-      expect(
-        article.version!.occurrences.some(
-          (o) => o.form === "Critical thinking",
-        ),
-      ).toBe(true);
-      const agent = article.version!.occurrences.find(
+      expect(article.version!.occurrences.map((o) => o.form)).toEqual([
+        "Critical thinking",
+      ]);
+      // Check the ambiguous noun separately. There is only one slot in
+      // the original short headline, already used by the full expression.
+      const standalone = await translateArticle(
+        input(["# When agents do the work"]),
+        { ...context, retention: "high" },
+        async () => google(translation.replace("的批判性思维", "")),
+      );
+      const agent = standalone.version!.occurrences.find(
         (o) => o.form === "agents",
       );
       if (translation.startsWith("智能体")) {
         expect(agent?.meaning).toBe("智能体");
         expect(agent?.word.meaning).toBe("智能体");
       } else expect(agent).toBeUndefined();
+      expect(JSON.stringify(standalone)).not.toContain("代理商");
       expect(JSON.stringify(article)).not.toContain("代理商");
       expect(fetcher).toHaveBeenCalledTimes(1);
     }

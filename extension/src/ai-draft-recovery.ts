@@ -6,7 +6,6 @@ import type { Generation } from "../../src/lib/schemas";
 import type { LearningDraft } from "../../src/lib/learning-draft";
 import {
   hasBrokenLinkBoundaries,
-  protectedTokenError,
   type SourceBlock,
 } from "../../src/lib/markdown";
 import { TranslationError } from "./translation-network";
@@ -52,22 +51,23 @@ export function restoreEscapedNumbering(
 export function planDraftRetry(
   value: LearningDraft,
   blocks: SourceBlock[],
-  failed?: ReadonlySet<string>,
+  failed: ReadonlySet<string>,
 ) {
   const rows = value.paragraphs;
   const retry = new Map<string, SourceBlock>();
   const parallelIds: string[] = [];
   const sources = blocks.map((block, i) => {
-    const text = rows[i].translation;
-    const brokenLinks = hasBrokenLinkBoundaries(block, text);
-    if (
-      !failed?.has(block.id) &&
-      !brokenLinks &&
-      !protectedTokenError(block, text)
-    )
-      return block;
-    if (brokenLinks) parallelIds.push(block.id);
-    const source = brokenLinks ? parallelSource(block) : block;
+    if (!failed.has(block.id)) return block;
+    let source = block;
+    if (hasBrokenLinkBoundaries(block, rows[i].translation)) {
+      try {
+        source = parallelSource(block);
+        parallelIds.push(block.id);
+      } catch {
+        // Removing the delimiters could expose a URL. Keep the masked row
+        // intact for its single retry, without resending healthy siblings.
+      }
+    }
     retry.set(block.id, source);
     return source;
   });

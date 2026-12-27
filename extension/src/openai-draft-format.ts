@@ -41,11 +41,7 @@ function candidateFormat(inputs: DraftInput[]) {
       description:
         "Equivalent Chinese phrase copied from this paragraph's chinese.",
     },
-    lemma: { ...text, description: "English dictionary form." },
-    partOfSpeech: { ...text, enum: termSchema.shape.partOfSpeech.options },
-    category: { ...text, enum: termSchema.shape.category.unwrap().options },
-    explanation: text,
-    exampleTranslation: text,
+    pos: { ...text, enum: termSchema.shape.partOfSpeech.options },
   });
 }
 
@@ -53,10 +49,9 @@ export function englishDraftFormat(inputs: DraftInput[]) {
   return {
     type: "json_schema",
     json_schema: {
-      name: "wordweave_english_draft",
+      name: "wordweave_english_compact",
       strict: true,
       schema: object({
-        title: text,
         paragraphs: {
           type: "array",
           minItems: inputs.length,

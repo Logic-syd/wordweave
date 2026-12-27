@@ -150,24 +150,46 @@ describe("GPT-4.1-mini linked paragraph recovery", () => {
       [fixed, row("b3", "今天请阅读⟦PROTECTED_3_0⟧另一篇文章。")],
     ],
   ] as const)(
-    "rejects an unsafe retry without emitting partial rows (%s)",
-    async (_, retry) => {
+    "only checkpoints verified rows after an unsafe retry (%s)",
+    async (fault, retry) => {
       const { fetcher, onPartial, result } = simulate(draft(true), [...retry]);
       await expect(result).rejects.toThrow();
       expect(fetcher).toHaveBeenCalledTimes(2);
       expect(firstId(fetcher.mock.calls[1][1])).toBe("b1");
-      expect(onPartial).not.toHaveBeenCalled();
+      expect(onPartial).toHaveBeenCalledOnce();
+      const saved = onPartial.mock.calls[0][0];
+      // Ambiguous IDs reject the entire repair, never the trusted originals.
+      const fixedIds =
+        fault === "invented marker"
+          ? ["b1"]
+          : fault === "missing code" || fault === "new link"
+            ? ["b3"]
+            : [];
+      const safeIds = ["b0", "b2", ...fixedIds].sort();
+      expect(saved.version.paragraphs).toMatchObject(
+        safeIds.map((sourceId) => ({ sourceId })),
+      );
+      expect(saved.parallelSourceIds ?? []).toEqual(fixedIds);
     },
   );
 
-  it("revalidates retained rows after a successful link repair", async () => {
+  it("also requests the sibling whose draft introduced an unsafe link", async () => {
     const first = draft(false);
     first[2] = row("b2", "点击[这里](https://extra.invalid)。");
-    const { fetcher, onPartial, result } = simulate(first, [fixed]);
+    const { fetcher, onPartial, result } = simulate(first, [fixed, first[2]]);
     await expect(result).rejects.toThrow();
     expect(fetcher).toHaveBeenCalledTimes(2);
-    expect(firstId(fetcher.mock.calls[1][1])).toBe("b1");
-    expect(onPartial).not.toHaveBeenCalled();
+    const request = JSON.parse(String(fetcher.mock.calls[1][1]?.body));
+    expect(JSON.parse(request.messages[1].content).blocks).toMatchObject([
+      { id: "b1" },
+      { id: "b2" },
+    ]);
+    expect(onPartial).toHaveBeenCalledOnce();
+    expect(onPartial.mock.calls[0][0].version.paragraphs).toMatchObject([
+      { sourceId: "b0" },
+      { sourceId: "b1" },
+      { sourceId: "b3" },
+    ]);
   });
 });
 
@@ -292,22 +314,31 @@ describe("long article AI responses", () => {
       "new link",
       { b1: row("b1", "点击[这里](https://extra.invalid)"), b2: row("b2") },
     ],
-  ] as const)("rejects an unsafe or ambiguous draft (%s)", async (_, extra) => {
-    const fetcher = vi.fn<typeof fetch>(async () =>
-      reply({ title: "练习", paragraphs: [row("b0")], ...extra }),
-    );
-    const onPartial = vi.fn();
-    const article = input(
-      "First example.",
-      "Second example.",
-      "Third example.",
-    );
-    await expect(
-      translateArticle(article, { ...context, onPartial }, fetcher),
-    ).rejects.toThrow();
-    expect(onPartial).not.toHaveBeenCalled();
-    expect(fetcher).toHaveBeenCalledTimes(2);
-  });
+  ] as const)(
+    "rejects an unsafe or ambiguous draft (%s)",
+    async (fault, extra) => {
+      const fetcher = vi.fn<typeof fetch>(async () =>
+        reply({ title: "练习", paragraphs: [row("b0")], ...extra }),
+      );
+      const onPartial = vi.fn();
+      const article = input(
+        "First example.",
+        "Second example.",
+        "Third example.",
+      );
+      await expect(
+        translateArticle(article, { ...context, onPartial }, fetcher),
+      ).rejects.toThrow();
+      if (fault === "new link") {
+        expect(onPartial).toHaveBeenCalledOnce();
+        expect(onPartial.mock.calls[0][0].version.paragraphs).toMatchObject([
+          { sourceId: "b0" },
+          { sourceId: "b2" },
+        ]);
+      } else expect(onPartial).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("allows one retry per failed concurrent chunk and never resends the healthy chunk", async () => {
     const counts = new Map<string, number>();
