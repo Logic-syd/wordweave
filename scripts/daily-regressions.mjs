@@ -3,6 +3,7 @@ import { basename } from "node:path";
 // Require *executed* test results, including parameterized variants. R19 is
 // the private Dec 26 journal replay and cannot be certified by a mock run.
 export const dailyRegressions = {
+  "daily-plan": { Q14: 9 },
   "daily-clock": { "#2": 1 },
   "daily-schedule": { "#2": 1 },
   "daily-health": { "#2": 2, "#11": 2, "#14": 2 },

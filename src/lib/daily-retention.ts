@@ -2,6 +2,7 @@
  * guide editing; the shared 30% separation is the publication requirement. */
 export const dailyRetentionPolicy = {
   minimumWords: 20,
+  minimumCards: 6,
   separation: 1.3,
   editingTolerance: 0.1,
   levels: {

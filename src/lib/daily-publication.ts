@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { hasDistinctDailyRetention } from "./daily-retention";
+import {
+  dailyRetentionPolicy,
+  hasDistinctDailyRetention,
+} from "./daily-retention";
 import { generationSchema, type Generation, type Settings } from "./schemas";
 import {
   assertNoGeneratedMarkup,
@@ -198,7 +201,7 @@ export function validateDailyLearningVersion(
         used.add(s.termId);
       }
   });
-  if (used.size < 6 || used.size !== terms.size)
+  if (used.size < dailyRetentionPolicy.minimumCards || used.size !== terms.size)
     throw new Error(
       "Daily expressions must appear in the article; at least six are required.",
     );
