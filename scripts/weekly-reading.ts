@@ -37,6 +37,36 @@ const candidateSchema = attributionSchema.extend({
   markdown: z.string().min(4000).max(200000),
 });
 
+// #28. Apply this only to new, sized excerpts. A locked source must remain
+// readable for its original journal, attribution and publication checksum.
+function checkExcerptContext(markdown: string) {
+  // A list item can end with a period and still have no main predicate.
+  // Deliberately narrow: a further verb after the requirement is valid.
+  const concession =
+    /\b(?:while|although|even though|whereas) [^.,;!?]{1,180}, $/i;
+  const requirement =
+    /\b(?:(?:other|special|some|certain|specific|particular) )?(?:use cases|scenarios|situations) (?:that|which) (?:require|need|demand) (?:(?:strict|stricter|strong|stronger|additional|extra) )?(?:slas?|guarantees|support|security|coverage)[.!?](?= |$)/gi;
+  const walkthrough =
+    /\b(?:let['’]s|let us|we (?:can|will)) (?:also )?(?:add (?:the )?data for (?:the )?(?:other|remaining|another)|(?:go through|examine|look at) (?:it|the data|these results) step by step)\b/i;
+  const trend =
+    /\b(?:the|these|those) (?:lines?|curves?) (?:all )?(?:slope|slant|trend)s? (?:up|down)(?:wards?)?\b/i;
+  let readingData = false;
+  for (const block of markdown.split("\n\n")) {
+    const text = block.replace(/\s+/g, " ");
+    for (const item of text.matchAll(requirement))
+      if (concession.test(text.slice(0, item.index)))
+        throw new Error("Incomplete clause in weekly source excerpt.");
+
+    // Figures and captions are omitted. Look for an instruction to work
+    // through data followed by unnamed trend lines in the same section.
+    if (/^#{1,6} /.test(text)) readingData = false;
+    if (/\b(?:data|figures|results)\b/i.test(text) && walkthrough.test(text))
+      readingData = true;
+    if (readingData && trend.test(text))
+      throw new Error("Missing chart for a weekly source walkthrough.");
+  }
+}
+
 // Keep complete blocks. Prefer a section boundary for a long excerpt.
 export function selectCandidate(
   value: unknown,
@@ -61,6 +91,7 @@ export function selectCandidate(
       .map((b) => b.original)
       .join("\n\n"),
   );
+  checkExcerptContext(markdown);
   return validateSelection(
     {
       attribution,
