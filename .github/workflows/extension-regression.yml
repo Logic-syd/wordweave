@@ -1,25 +1,19 @@
-name: Extension regression
+name: Wordweave CI
 
 on:
   pull_request:
-    paths: &extension_paths
-      - "extension/**"
-      - "src/**"
-      - "tests/**"
-      - "scripts/check-branches.mjs"
-      - "package*.json"
-      - ".npmrc"
-      - "tsconfig*.json"
-      - "vitest*.mts"
-      - ".github/workflows/extension-regression.yml"
-      - "docs/wordweave-gmail.n8n.json"
+    branches: [pre, main]
   push:
-    branches-ignore: [daily-content]
-    paths: *extension_paths
+    branches: [pre, main]
   workflow_dispatch:
     inputs:
+      suite:
+        description: Offline checks to run
+        type: choice
+        options: [extension, web, daily, all]
+        default: extension
       test_email:
-        description: "Send one test email on the default branch even if all checks pass"
+        description: "Send one test email on the default branch (extension or all)"
         required: false
         type: boolean
         default: false
@@ -28,37 +22,152 @@ permissions:
   contents: read
 
 concurrency:
-  group: extension-regression-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: wordweave-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      root: ${{ steps.plan.outputs.root }}
+      web: ${{ steps.plan.outputs.web }}
+      extension: ${{ steps.plan.outputs.extension }}
+      daily: ${{ steps.plan.outputs.daily }}
+    steps:
+      - uses: &checkout-action actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: &node-action actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Report branch count and trial reminders
+        continue-on-error: true
+        run: node scripts/check-branches.mjs
+      - name: Test routing and release verification
+        run: node --test tests/ci-scope.test.mjs
+      - name: Select affected checks
+        id: plan
+        env:
+          GH_TOKEN: >-
+            ${{ (github.ref == 'refs/heads/main' ||
+                (github.base_ref == 'main' && github.head_ref == 'pre' &&
+                 github.event.pull_request.head.repo.full_name == github.repository))
+                && github.token || '' }}
+        run: node scripts/ci-scope.mjs
+
+  web:
+    name: web / ${{ needs.scope.outputs.web }}
+    needs: scope
+    if: contains(fromJSON('["quick","full"]'), needs.scope.outputs.web)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      SERVER_AI_ENABLED: "false"
+    steps:
+      - &checkout
+        uses: *checkout-action
+        with:
+          persist-credentials: false
+      - &node
+        uses: *node-action
+        with:
+          node-version: "24"
+          cache: npm
+      - &dependencies
+        run: npm ci --no-audit --no-fund
+      - &types
+        run: npm run db:generate
+      - name: Check web or shared code
+        env:
+          SHARED: ${{ needs.scope.outputs.root }}
+        run: |
+          if [[ "$SHARED" == true ]]; then
+            npx tsc --noEmit
+            npm run lint
+          else
+            npx tsc --noEmit -p tsconfig.web.json
+            npx eslint src reading netlify prisma tests/e2e scripts/build-readalong.mjs \
+              *.config.ts vitest.web.config.mts \
+              tests/{interface-language,reading-source,readalong,practice}.test.ts
+          fi
+          npm test -- tests/check-branches.test.ts
+      - run: npm run test:web:unit
+      - if: needs.scope.outputs.web == 'full'
+        run: npm run build:web
+      - if: needs.scope.outputs.web == 'full'
+        run: &install-chromium npx playwright install --with-deps chromium
+      - name: Test production build on localhost
+        if: needs.scope.outputs.web == 'full'
+        run: |
+          export CHROMIUM_PATH="$(node -p "require('@playwright/test').chromium.executablePath()")"
+          npm run test:web:e2e
+
+  daily:
+    name: daily / ${{ needs.scope.outputs.daily }}
+    needs: scope
+    if: contains(fromJSON('["quick","full"]'), needs.scope.outputs.daily)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - *dependencies
+      # The offline suites import shared repository types. Generate locally only.
+      - *types
+      - name: Check daily scripts in isolation
+        if: needs.scope.outputs.root != 'true'
+        run: |
+          npx tsc --noEmit -p tsconfig.daily.json
+          npx eslint scripts/{daily-*,astra-*,weekly-*,*daily.*} \
+            scripts/{test-daily-offline,check-daily-publication}.mjs \
+            tests/{daily*,astra-*} tests/fixtures/daily-*.{ts,mjs}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check weekly extraction without contacting publishers
+        run: |
+          python3 -m pip install --only-binary=:all: lxml==6.1.1
+          python3 -m unittest discover -s scripts/weekly
+      - if: needs.scope.outputs.daily == 'quick'
+        run: npm run test:daily:incidents
+      - if: needs.scope.outputs.daily == 'full'
+        run: npm run test:daily:offline
+
   offline:
+    name: extension / ${{ needs.scope.outputs.extension }}
+    needs: scope
+    if: >-
+      contains(fromJSON('["quick","full"]'), needs.scope.outputs.extension) ||
+      (needs.scope.outputs.extension == 'reuse' && github.event_name == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
       metrics: ${{ steps.metrics.outputs.data }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: npm
-      - name: Report branch count and trial reminders
-        continue-on-error: true
-        run: node scripts/check-branches.mjs
-      - run: npm ci
-      - name: Check branch warning rules
-        run: npm test -- tests/check-branches.test.ts
-      - name: Generate local types and check the project
+      - *checkout
+      - *node
+      - *dependencies
+      - name: Lint extension in isolation
+        if: needs.scope.outputs.extension != 'reuse' && needs.scope.outputs.root != 'true'
+        run: npx eslint extension tests/extension*.{mjs,ts} vitest.extension.config.mts
+      - name: Check extension types and unit tests
+        if: needs.scope.outputs.extension == 'quick'
         run: |
-          npm run db:generate
-          npm run typecheck
-          npm run lint
-      - name: Install Chromium for the pinned Playwright version
-        run: npx playwright install --with-deps chromium
+          npx tsc --noEmit -p extension/tsconfig.json
+          npm run test:extension:unit
+      # Main still produces its own L1 metrics for the existing n8n integration.
+      - if: needs.scope.outputs.extension != 'full'
+        run: npm run eval:l1
+      - if: needs.scope.outputs.extension == 'full'
+        run: *install-chromium
       - name: Run offline extension checks
+        if: needs.scope.outputs.extension == 'full'
         run: |
           export CHROMIUM_PATH="$(node -p "require('@playwright/test').chromium.executablePath()")"
           npm run test:extension:check
@@ -67,8 +176,6 @@ jobs:
         run: |
           if [ -f test-results/extension-check/summary.md ]; then
             cat test-results/extension-check/summary.md >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Extension checks did not start. Check the setup logs." >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ -f test-results/translation-eval/report.md ]; then
             cat test-results/translation-eval/report.md >> "$GITHUB_STEP_SUMMARY"
@@ -78,7 +185,7 @@ jobs:
       - name: Keep the offline regression summaries
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: extension-offline-${{ github.run_attempt }}
           path: |

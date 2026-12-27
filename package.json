@@ -57,7 +57,10 @@
     "test:auth:http": "node tests/auth-http-smoke.mjs",
     "extension:assets": "node extension/scripts/store-assets.mjs",
     "extension:release": "node extension/scripts/check.mjs --release",
-    "test:reading": "vitest run tests/readalong.test.ts"
+    "test:reading": "vitest run tests/readalong.test.ts",
+    "test:ci": "node --test tests/ci-scope.test.mjs",
+    "test:web:unit": "vitest run --config vitest.web.config.mts",
+    "test:web:e2e": "playwright test --config playwright.ci.config.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

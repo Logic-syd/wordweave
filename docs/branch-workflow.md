@@ -26,7 +26,7 @@ npm run branches:check -- --trial --plan feat/try-reader
 
 [检查脚本](../scripts/check-branches.mjs)只读取分支。它按名称合并本地和 `origin` 的真实分支，包含三个长期分支。远端跟踪缓存、Tag、PR 临时引用和工作区不单独计数。10 个时正常，计划新增第 11 个或已有超过 10 个时预警。若远端不可用，明确提示无法核对。
 
-开工、建分支和收尾时在对话中报告预警，列出可复用或已合入的候选项。现有 [GitHub Actions 回归](../.github/workflows/extension-regression.yml)运行时只统计远端分支，在检查注释和摘要中提示。预警不阻塞测试，不发邮件，不自动删分支。只创建分支或只改文档可能不会触发这套回归，因此建分支前也要运行检查命令。
+开工、建分支和收尾时在对话中报告预警，列出可复用或已合入的候选项。现有 [GitHub Actions 回归](../.github/workflows/extension-regression.yml)运行时只统计远端分支，在检查注释和摘要中提示。预警不阻塞测试，不发邮件，不自动删分支。[CI](ci.md) 在 PR 和集成、主线推送时检查分支数。仅推送功能分支不会启动工作流，建分支前也要运行检查命令。
 
 ## 先找到正确的代码
 

@@ -110,7 +110,7 @@
         "width": 690,
         "height": 230,
         "color": 5,
-        "content": "## Wordweave · 首次设置\n1. Webhook 选择 Header Auth，凭据名对应的请求头填 X-Wordweave-Token，值用随机密钥。\n2. Gmail 授权发件账号，To 填自己的收件地址，再发布。\n3. GitHub Actions Secrets 配置 WORDWEAVE_N8N_URL（Production URL）及 WORDWEAVE_N8N_TOKEN（同一密钥）。\n4. 在默认分支手动运行 Extension regression，勾选 test_email 会发真实邮件。"
+        "content": "## Wordweave · 首次设置\n1. Webhook 选择 Header Auth，凭据名对应的请求头填 X-Wordweave-Token，值用随机密钥。\n2. Gmail 授权发件账号，To 填自己的收件地址，再发布。\n3. GitHub Actions Secrets 配置 WORDWEAVE_N8N_URL（Production URL）及 WORDWEAVE_N8N_TOKEN（同一密钥）。\n4. 在默认分支手动运行 Wordweave CI，范围选 extension，勾选 test_email 会发真实邮件。"
       },
       "id": "a77262f3-0ea3-4e45-aa07-5f99c44616e2",
       "name": "首次设置",

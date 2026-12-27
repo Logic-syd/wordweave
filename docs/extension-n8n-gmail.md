@@ -1,11 +1,11 @@
 # Wordweave 插件回归邮件提醒
 
-配置通知并启用工作流后，默认分支的插件检查可由 GitHub Actions 向 n8n 发送整轮结论和 L1 精简摘要。n8n 按题号对照固定基线，必要时让 Gmail 向一个固定地址发纯文本邮件。仅涉及插件离线回归。网页每日文章、L2 实采、付费模型和商店发布流程均不受影响。
+配置通知并启用工作流后，默认分支的插件检查可由 GitHub Actions 向 n8n 发送插件作业结论和 L1 精简摘要。复用已通过的 pre 完整检查时，主线重新执行 L1。n8n 按题号对照固定基线，必要时让 Gmail 向一个固定地址发纯文本邮件。仅涉及插件离线回归。网页每日文章、L2 实采、付费模型和商店发布流程均不受影响。
 
 ## 准备文件
 
 - [自动邮件模板](wordweave-gmail.n8n.json)用于 n8n。之前的 [手动演练模板](wordweave-l1.n8n.json)可以保留。
-- [Extension regression](../.github/workflows/extension-regression.yml) 和本分支的插件评测代码需要一起进入 GitHub 默认分支。运行 `npm run test:extension:check` 应能执行插件回归并写出 `test-results/translation-eval/summary.json`。如果默认分支还没有这个命令，单独复制 YAML 会失败。新工作流合并到默认分支后才会出现手动运行入口。
+- [Wordweave CI](../.github/workflows/extension-regression.yml) 和本分支的插件评测代码需要一起进入 GitHub 默认分支。运行 `npm run test:extension:check` 应能执行插件回归并写出 `test-results/translation-eval/summary.json`。如果默认分支还没有这个命令，单独复制 YAML 会失败。新工作流合并到默认分支后才会出现手动运行入口。
 - 下文按 n8n Cloud 和仓库 `Logic-syd/wordweave` 说明。如果使用自托管，请提供 GitHub 托管运行器能访问的 HTTPS 生产地址，并按 [Google OAuth 文档](https://docs.n8n.io/integrations/builtin/credentials/google/oauth-single-service/) 配置 Gmail API、OAuth 客户端和回调地址。模板使用 Webhook 2.3 和 Gmail 2.2，在 n8n 3.6.5 上验证了工作流逻辑。
 
 ## 一次性配置
@@ -25,13 +25,13 @@
 
 ## 首次验收
 
-在 [Actions → Extension regression](https://github.com/Logic-syd/wordweave/actions/workflows/extension-regression.yml) 点 **Run workflow**，选择默认分支，勾选 **Send one test email…**，再运行。该选项会执行整套离线检查，结束后通过已配置的 Gmail 真实发一封带 `[测试]` 前缀的邮件。检查本身有问题时，同一封测试邮件告知具体问题。日常无需勾选。
+在 [Actions → Wordweave CI](https://github.com/Logic-syd/wordweave/actions/workflows/extension-regression.yml) 点 **Run workflow**，选择默认分支，检查范围选 `extension`，勾选 **Send one test email…**，再运行。该选项会执行整套离线检查，结束后通过已配置的 Gmail 真实发一封带 `[测试]` 前缀的邮件。检查本身有问题时，同一封测试邮件告知具体问题。日常无需勾选。
 
 在运行摘要里查 **Optional n8n notification**。正常情况下会显示 Gmail 已接受发送请求。确认收件箱中有 GitHub 运行链接。再手动运行一次且不勾选测试选项，检查通过、没有新漏选时应保持静默。
 
 | 情形 | 行为 |
 | --- | --- |
-| 默认分支 push 命中工作流路径过滤，或在默认分支手动运行 | 测试完成后检查通知条件 |
+| 默认分支推送涉及插件，或手动选择默认分支的插件或全部检查 | 测试完成后检查通知条件 |
 | PR、其他分支、取消的运行、缺少两个 secrets 之一 | 不向 n8n 发送数据 |
 | 安装依赖失败、L1 硬性失败、缺少有效摘要、L1 后续测试失败 | 发包含运行链接的排查邮件 |
 | 相对固定基线新增漏选 | 邮件列出接口格式、翻译方向和题号。漏选本身不改变回归结论 |
