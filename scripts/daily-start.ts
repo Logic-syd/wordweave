@@ -1,4 +1,5 @@
 import { appendFileSync, existsSync } from "node:fs";
+import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { publicationDate } from "../src/lib/daily-publication";
@@ -25,6 +26,116 @@ const runsSchema = z.object({
 });
 const workflow = "https://api.github.com/repos/Logic-syd/wordweave/actions/";
 
+type HistoryOptions = {
+  token?: string;
+  fetcher?: typeof fetch;
+  pause?: (ms: number) => Promise<void>;
+};
+
+const jobsSchema = z.object({
+  total_count: z.number().int().nonnegative(),
+  jobs: z.array(
+    z.object({
+      steps: z.array(
+        z.object({ name: z.string(), conclusion: z.string().nullable() }),
+      ),
+    }),
+  ),
+});
+
+// Only fixed GitHub GET endpoints receive the step's ephemeral token. Never
+// follow redirects or print headers, response bodies, or transport errors.
+function publisherHistory({
+  token,
+  fetcher = fetch,
+  pause = wait,
+}: HistoryOptions) {
+  async function get(kind: "runs" | "jobs", path: string) {
+    for (const delay of [1000, 3000, 0]) {
+      let response: Response | undefined;
+      try {
+        response = await fetcher(workflow + path, {
+          redirect: "error",
+          credentials: "omit",
+          signal: AbortSignal.timeout(15000),
+          headers: {
+            Accept: "application/vnd.github+json",
+            "User-Agent": "Wordweave daily ledger check",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        });
+      } catch {
+        // A transport failure can be retried, but is never evidence that
+        // no previous preparation exists.
+      }
+      if (response?.ok) {
+        try {
+          return await response.json();
+        } catch {
+          throw new Error(
+            `Invalid publisher history (${kind}). No new budget.`,
+          );
+        }
+      }
+      const retry =
+        !response ||
+        ([408, 500, 502, 503, 504].includes(response.status) &&
+          !response.headers.has("retry-after") &&
+          response.headers.get("x-ratelimit-remaining") !== "0");
+      if (!delay || !retry) {
+        const reason = response ? `HTTP ${response.status}` : "network failure";
+        throw new Error(
+          `Cannot verify prior publisher history (${kind}, ${reason}). No new budget.`,
+        );
+      }
+      await pause(delay);
+    }
+  }
+  return {
+    async runs() {
+      return runsSchema.parse(
+        await get(
+          "runs",
+          "workflows/daily-reading.yml/runs?branch=main&per_page=100",
+        ),
+      );
+    },
+    async preparation(id: number, attempt: number) {
+      const data = jobsSchema.parse(
+        await get("jobs", `runs/${id}/attempts/${attempt}/jobs`),
+      );
+      if (data.jobs.length !== data.total_count)
+        throw new Error("Incomplete publisher jobs. No new budget.");
+      const steps = data.jobs
+        .flatMap((j) => j.steps)
+        .filter((s) => s.name === "Prepare and validate both articles");
+      return steps.length === 1 ? steps[0].conclusion : null;
+    },
+  };
+}
+
+// This probe runs in the separate inspection workflow. It never restores
+// a cache, reads a journal, sets a start mode or dispatches the publisher.
+export async function inspectPublisherHistory(
+  options: HistoryOptions & { date: string },
+) {
+  const date = publicationDate.parse(options.date);
+  const history = publisherHistory(options);
+  const { workflow_runs: runs } = await history.runs();
+  const latest = runs.find(
+    (r) =>
+      r.display_title.startsWith("Publish daily reading") &&
+      publicationDateForRun({
+        runTitle: r.display_title,
+        createdAt: r.created_at,
+      }) === date,
+  );
+  if (!latest)
+    throw new Error("Cannot locate the requested publisher in recent history.");
+  const preparation = await history.preparation(latest.id, latest.run_attempt);
+  return { date, runId: latest.id, attempt: latest.run_attempt, preparation };
+}
+
 // A cache miss is not evidence that no money has been spent. GitHub serializes
 // this workflow, so require the cache of the last attempt to reach preparation.
 // No repository writes, model credentials or extra token permissions.
@@ -36,8 +147,8 @@ export async function dailyStartMode({
   hasJournal,
   articleCount,
   now = new Date(),
-  fetcher = fetch,
-}: {
+  ...options
+}: HistoryOptions & {
   date: string;
   runId: number;
   attempt: number;
@@ -45,7 +156,6 @@ export async function dailyStartMode({
   hasJournal: boolean;
   articleCount: number;
   now?: Date;
-  fetcher?: typeof fetch;
 }) {
   publicationDate.parse(date);
   if (articleCount === 2) return "complete";
@@ -71,23 +181,8 @@ export async function dailyStartMode({
       "Missing daily journal for an existing, retried or historical publication.",
     );
 
-  const get = async (path: string) => {
-    const response = await fetcher(workflow + path, {
-      redirect: "error",
-      credentials: "omit",
-      signal: AbortSignal.timeout(15000),
-      headers: {
-        Accept: "application/vnd.github+json",
-        "User-Agent": "Wordweave daily ledger check",
-      },
-    });
-    if (!response.ok)
-      throw new Error("Cannot verify prior publisher history. No new budget.");
-    return response.json();
-  };
-  const list = runsSchema.parse(
-    await get("workflows/daily-reading.yml/runs?branch=main&per_page=100"),
-  );
+  const history = publisherHistory(options);
+  const list = await history.runs();
   const runs = list.workflow_runs;
   if (
     !runs.some((r) => r.id === runId && r.run_attempt === attempt) ||
@@ -133,21 +228,10 @@ export async function dailyStartMode({
   for (const run of prior.sort((a, b) => b.updated.localeCompare(a.updated))) {
     const expected = `daily-editor-openai-v1-${date}-${run.id}-${run.attempt}`;
     if (cacheKey === expected) return "resume";
-    const data = z
-      .object({
-        jobs: z.array(
-          z.object({
-            steps: z.array(
-              z.object({ name: z.string(), conclusion: z.string().nullable() }),
-            ),
-          }),
-        ),
-      })
-      .parse(await get(`runs/${run.id}/attempts/${run.attempt}/jobs`));
-    const step = data.jobs
-      .flatMap((j) => j.steps)
-      .find((s) => s.name === "Prepare and validate both articles");
-    if (step?.conclusion !== "skipped" || run.attempt > 1)
+    if (
+      (await history.preparation(run.id, run.attempt)) !== "skipped" ||
+      run.attempt > 1
+    )
       throw new Error(
         "Missing or stale daily journal after prior preparation. No new budget.",
       );
@@ -157,34 +241,45 @@ export async function dailyStartMode({
   return "start";
 }
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
+async function main() {
   const date = publicationDate.parse(process.env.PUBLICATION_DATE);
+  const token = process.env.GITHUB_TOKEN;
+  if (process.argv[2] === "--history-only") {
+    console.log(JSON.stringify(await inspectPublisherHistory({ date, token })));
+    return;
+  }
+  if (process.argv.length !== 2)
+    throw new Error("Unexpected ledger arguments.");
   const path = `.local/daily-publisher-openai/${date}/journal.json`;
   const hasJournal = existsSync(path);
   const articleCount =
     readPublishedDay(".local/daily-feed", date)?.edition.articles.length ?? 0;
-  dailyStartMode({
+  const mode = await dailyStartMode({
     date,
+    token,
     runId: Number(process.env.GITHUB_RUN_ID),
     attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
     cacheKey: process.env.CACHE_KEY ?? "",
     hasJournal,
     articleCount,
-  })
-    .then((mode) => {
-      const before = hasJournal ? readJournal(path).journal.attempts : 0;
-      appendFileSync(
-        process.env.GITHUB_OUTPUT!,
-        `mode=${mode}\nbefore=${before}\n`,
-      );
-    })
-    .catch((error) => {
-      console.error(
-        error instanceof Error ? error.message : "Ledger verification failed.",
-      );
-      process.exitCode = 1;
-    });
+  });
+  const before = hasJournal ? readJournal(path).journal.attempts : 0;
+  appendFileSync(
+    process.env.GITHUB_OUTPUT!,
+    `mode=${mode}\nbefore=${before}\n`,
+  );
+}
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  main().catch((error) => {
+    console.error(
+      error instanceof Error && error.name === "Error"
+        ? error.message
+        : "Ledger verification failed.",
+    );
+    process.exitCode = 1;
+  });
 }

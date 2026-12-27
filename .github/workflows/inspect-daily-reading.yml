@@ -3,13 +3,17 @@ on:
   workflow_dispatch:
     inputs:
       date:
-        description: "Existing publication date (YYYY-MM-DD); no model calls"
+        description: "Publication date (YYYY-MM-DD), no model calls"
         required: true
         type: string
+      history_only:
+        description: "Check GitHub run history and the preparation step without reading the cache"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: daily-reading-publisher
+  group: ${{ inputs.history_only && 'daily-reading-history' || 'daily-reading-publisher' }}
   cancel-in-progress: false
 jobs:
   inspect:
@@ -32,6 +36,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/checkout@v4
+        if: ${{ !inputs.history_only }}
         with:
           ref: daily-content
           path: .local/daily-feed
@@ -40,17 +45,27 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci --ignore-scripts
+      - name: Read publisher history without restoring a ledger
+        if: ${{ inputs.history_only }}
+        env:
+          NODE_USE_ENV_PROXY: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+          PUBLICATION_DATE: ${{ steps.day.outputs.value }}
+        run: node --import tsx scripts/daily-start.ts --history-only
       - uses: actions/cache/restore@v4
+        if: ${{ !inputs.history_only }}
         with:
           path: .local/daily-publisher-openai/${{ steps.day.outputs.value }}/journal.json
           key: inspect-daily-${{ github.run_id }}
           restore-keys: daily-editor-openai-v1-${{ steps.day.outputs.value }}-
           fail-on-cache-miss: true
       - name: Verify saved drafts and export the recovery plan only
+        if: ${{ !inputs.history_only }}
         env:
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
         run: node --import tsx scripts/inspect-daily.ts --date "$PUBLICATION_DATE" > daily-reading-inspection.json
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.history_only }}
         with:
           name: daily-reading-inspection-${{ steps.day.outputs.value }}
           path: daily-reading-inspection.json
