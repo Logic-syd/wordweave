@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import seed from "../src/content/daily-seed.json";
 import {
   dailyEditionSchema,
@@ -15,7 +15,8 @@ import {
   checkStagedDailyEdition,
 } from "../scripts/daily-delivery";
 
-it("publishes a first approved article independently, appends the other, and refuses edits to the first", () => {
+it("Q17 publishes a first approved article independently, appends the other, and refuses edits to the first", () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const directory = mkdtempSync(join(tmpdir(), "wordweave-delivery-"));
   const remote = join(directory, "remote.git"),
     working = join(directory, "feed");
@@ -66,6 +67,7 @@ it("publishes a first approved article independently, appends the other, and ref
     // A failed push leaves a local commit. The next attempt must push it even
     // when there is no staged diff, rather than report a false publication.
     expect(() => publishReadyDailyEdition(working, full.date)).toThrow();
+    expect(log).not.toHaveBeenCalled();
     git("-C", working, "remote", "set-url", "origin", remote);
     publishReadyDailyEdition(working, full.date);
     const publishedFirst = JSON.parse(
@@ -77,6 +79,12 @@ it("publishes a first approved article independently, appends the other, and ref
       ),
     );
     expect(publishedFirst.articles).toHaveLength(1);
+    const firstCommit = git(
+      "--git-dir",
+      remote,
+      "rev-parse",
+      "daily-content",
+    ).trim();
     // Nothing about the second article's later failure can remove this commit.
     expect(validateDailyEdition(publishedFirst).articles[0]).toEqual(
       full.articles[0],
@@ -94,6 +102,20 @@ it("publishes a first approved article independently, appends the other, and ref
     expect(publishedBoth.articles).toHaveLength(2);
     expect(publishedBoth.articles[0]).toEqual(publishedFirst.articles[0]);
     const previousHead = git("--git-dir", remote, "rev-parse", "daily-content");
+    const pushes = log.mock.calls
+      .filter(([key]) => key === "[daily-delivery]")
+      .map(([, value]) => JSON.parse(value));
+    expect(pushes).toMatchObject(
+      [first, full].map((edition, i) => ({
+        date: full.date,
+        articles: i + 1,
+        commit: i === 0 ? firstCommit : previousHead.trim(),
+        sha256: createHash("sha256")
+          .update(JSON.stringify(edition))
+          .digest("hex"),
+        pushedAt: expect.any(String),
+      })),
+    );
     const changed = structuredClone(full);
     changed.articles[0].title += " changed";
     write(changed);
@@ -107,6 +129,7 @@ it("publishes a first approved article independently, appends the other, and ref
     writeFileSync(join(working, "editions", `${full.date}.json`), "{}");
     expect(() => checkStagedDailyEdition(working, full.date)).toThrow();
   } finally {
+    log.mockRestore();
     rmSync(directory, { recursive: true, force: true });
   }
 });

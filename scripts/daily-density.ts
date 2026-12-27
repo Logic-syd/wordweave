@@ -1,3 +1,4 @@
+import { dailyRetentionPolicy } from "../src/lib/daily-retention";
 import type { Generation } from "../src/lib/schemas";
 import { parseSource } from "../src/lib/markdown";
 import {
@@ -182,7 +183,7 @@ export function localDensityCut(
     if (left <= limits.maximum) break;
     if (left - c.words < limits.minimum) continue;
     const n = uses.get(c.id)!;
-    if (n === 1 && uses.size <= 6) continue;
+    if (n === 1 && uses.size <= dailyRetentionPolicy.minimumCards) continue;
     if (n === 1) uses.delete(c.id);
     else uses.set(c.id, n - 1);
     result.paragraphs[c.i].segments[c.j] = { type: "text", text: c.gloss };

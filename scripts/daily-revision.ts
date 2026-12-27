@@ -1,3 +1,4 @@
+import { dailyRetentionPolicy } from "../src/lib/daily-retention";
 import { assertNoDailySourceCopy } from "./daily-overlap";
 import {
   localDensityCut,
@@ -330,7 +331,11 @@ export function applyDailyRevision(
   // original paragraphs with the most missing cards until six remain.
   // Never roll back semantic fixes. The full word limits, validation and
   // independent review still apply to this newly composed version.
-  if (limits.densityOnly && !patch.terms.length && used.size < 6) {
+  if (
+    limits.densityOnly &&
+    !patch.terms.length &&
+    used.size < dailyRetentionPolicy.minimumCards
+  ) {
     const candidates = draft.paragraphs
       .map((p, i) => ({
         i,
@@ -344,7 +349,7 @@ export function applyDailyRevision(
       if (retained.size <= used.size) continue;
       paragraphs[i] = draft.paragraphs[i];
       used = retained;
-      if (used.size >= 6) break;
+      if (used.size >= dailyRetentionPolicy.minimumCards) break;
     }
   }
   const content = {

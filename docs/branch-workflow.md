@@ -53,10 +53,12 @@ npm run branches:check -- --trial --plan feat/try-reader
 
 ## 代码归档
 
-有独立历史、已停止开发的分支用带说明的 `archive/<主题>-<日期或版本>` 标签保存。已完整合入且没有独立归档价值的临时分支按下方清单收尾。以下四个归档标签都指向原分支的最后一次提交。
+有独立历史、已停止开发的分支用带说明的 `archive/<主题>-<日期或版本>` 标签保存。已完整合入且没有独立归档价值的临时分支按下方清单收尾。以下归档标签都指向原分支的最后一次提交。
 
 | 原分支 | 归档 Tag | 内容 |
 | --- | --- | --- |
+| `feat/daily-embedding-v2-core` | [archive/daily-embedding-v2-20261227](https://github.com/Logic-syd/wordweave/tree/archive/daily-embedding-v2-20261227) | `e7ea78f7c7c3deaaec11eb99c45d67274fb0faf0`，见[旧 V2 资产去向](daily-refactor.md#阶段-0-的取舍) |
+| `fix/daily-18-shared-viewport` | [archive/daily-18-shared-viewport-20261227](https://github.com/Logic-syd/wordweave/tree/archive/daily-18-shared-viewport-20261227) | `e8fc3ff471b987bb67130a821b291745f345174b`，#20 已关闭，保留 Q12、Q13 历史样本供查证 |
 | `archive/invite-only` | `archive/invite-only-20261017` | 邀请制网站 |
 | `backup/extension-1.4.16` | `archive/extension-1.4.16` | 插件 1.4.16 整合前快照 |
 | `eval/openai-materials` | `archive/openai-materials-20261106` | 网页学习材料评测 |
