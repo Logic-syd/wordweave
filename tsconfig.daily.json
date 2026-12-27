@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "scripts/daily-*.ts",
+    "scripts/weekly-*.ts",
+    "scripts/astra-*.ts",
+    "scripts/prepare-daily.ts",
+    "scripts/inspect-daily.ts",
+    "tests/daily*.test.ts",
+    "tests/astra-*.test.ts",
+    "tests/fixtures/daily-*.ts"
+  ]
+}

@@ -2,7 +2,7 @@
 
 [项目与本地启动](../README.md) · [浏览器插件](../extension/README.md) · [跟读工具](../reading/README.md) · [独立听说工作台](../workbench/README.md)
 
-[分支管理与版本收尾](branch-workflow.md) · [试验与分支预警](branch-workflow.md#试验与分支预警) · [集成测试分支](https://github.com/Logic-syd/wordweave/tree/pre) · [最新主线](https://github.com/Logic-syd/wordweave/tree/main) · [进行中的 PR](https://github.com/Logic-syd/wordweave/pulls)
+[CI 分流与本地复核](ci.md) · [分支管理与版本收尾](branch-workflow.md) · [试验与分支预警](branch-workflow.md#试验与分支预警) · [集成测试分支](https://github.com/Logic-syd/wordweave/tree/pre) · [最新主线](https://github.com/Logic-syd/wordweave/tree/main) · [进行中的 PR](https://github.com/Logic-syd/wordweave/pulls)
 
 ## 插件开发与发布
 
