@@ -156,11 +156,16 @@ it("does not hide missing editions behind failed, stale, historical or key-only 
     ),
   ).toEqual(expect.objectContaining({ id: 123 }));
 });
-it("accepts reviewed historical articles in either order and checks hash and date", async () => {
+it("Q17 accepts reviewed historical articles in either order and records the verified hash and date", async () => {
   const fetcher = feed([second, first]);
   expect(
     await checkDailyPublication({ date, token: "fixture-key", fetcher }),
-  ).toMatchObject({ published: true, date, articles: 2 });
+  ).toMatchObject({
+    published: true,
+    date,
+    articles: 2,
+    sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+  });
   const index = await fetcher("index.json");
   fetcher.mockResolvedValueOnce(index).mockResolvedValueOnce(file("{}"));
   await expect(
@@ -246,7 +251,7 @@ it("uses the Berlin day across midnight and rejects impossible requested dates",
   expect(fetcher).not.toHaveBeenCalled();
 });
 
-it("reports a checksum-valid single article as partial until the second arrives", async () => {
+it("Q17 reports a checksum-valid single article as partial until the second arrives", async () => {
   const fetcher = activeFeed([second], []);
   expect(
     await checkDailyPublication({ date, token: "fixture-key", fetcher, now }),
@@ -254,6 +259,7 @@ it("reports a checksum-valid single article as partial until the second arrives"
     published: false,
     partial: true,
     articles: 1,
+    sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
     date,
     reason: expect.stringContaining("1/2"),
   });
@@ -402,10 +408,81 @@ it("#2 checks a limited Berlin window and never claims a missed trigger on an un
       .mockResolvedValueOnce(
         file(JSON.stringify({ schemaVersion: 1, editions: [] })),
       )
-      .mockResolvedValueOnce(bad);
+      .mockImplementation(async () => bad.clone());
     expect(
-      await checkDailyPublication({ date, token: "", now, fetcher: broken }),
+      await checkDailyPublication({
+        date,
+        token: "",
+        now,
+        fetcher: broken,
+        pause: vi.fn(),
+      }),
     ).toMatchObject({ publisherStatus: "unknown" });
+  }
+});
+
+it.each([
+  [408, undefined, 1000],
+  [503, undefined, 1000],
+  [429, "2", 2000],
+  [429, "120", 0],
+  [429, undefined, 0],
+  [401, undefined, 0],
+  [403, "2", 0],
+  [500, "invalid", 0],
+] as const)(
+  "Q17 bounds public GET retries (%#)",
+  async (status, wait, delay) => {
+    const pause = vi.fn();
+    const fetcher = feed([first, second]);
+    fetcher.mockResolvedValueOnce(
+      new Response("PRIVATE_TEXT", {
+        status,
+        headers: wait ? { "retry-after": wait } : {},
+      }),
+    );
+    const result = checkDailyPublication({
+      date,
+      token: "",
+      now,
+      fetcher,
+      pause,
+    });
+    if (delay) {
+      await expect(result).resolves.toMatchObject({ published: true });
+      expect(pause).toHaveBeenCalledExactlyOnceWith(delay);
+      expect(fetcher).toHaveBeenCalledTimes(3);
+    } else {
+      await expect(result).rejects.toThrow("HTTP " + status);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(pause).not.toHaveBeenCalled();
+    }
+  },
+);
+
+it("Q17 retries transport failures once, avoids rate-limit exhaustion and never prints credentials", async () => {
+  for (const limited of [false, true]) {
+    const fetcher = vi.fn<typeof fetch>();
+    if (limited)
+      fetcher.mockResolvedValue(
+        new Response("", {
+          status: 503,
+          headers: { "x-ratelimit-remaining": "0" },
+        }),
+      );
+    else fetcher.mockRejectedValue(new Error("PRIVATE_TEXT"));
+    await expect(
+      checkDailyPublication({
+        date,
+        token: "PRIVATE_TEXT",
+        now,
+        fetcher,
+        pause: vi.fn(),
+      }),
+    ).rejects.toThrow(
+      /^Could not check daily publication: (network failure|HTTP 503)\.$/,
+    );
+    expect(fetcher).toHaveBeenCalledTimes(limited ? 1 : 2);
   }
 });
 it("#11 rejects blank reviews, empty paragraph objects and missing article sources even with matching checksums", async () => {

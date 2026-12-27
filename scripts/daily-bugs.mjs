@@ -76,9 +76,16 @@ function failureStep(job) {
   );
 }
 
-// Setup has several independent failure modes under the same historic issue.
-function setupPhase(job) {
+// Fixed phase names are safe to share with the read-only timeline.
+export function publisherFailurePhase(job) {
   const step = failureStep(job);
+  if (!step) return "unknown";
+  if (step === "Report the actual publication date and usage") return "report";
+  if (/Check private configuration|Check OpenAI access/.test(step))
+    return "credentials";
+  if (/Publish any approved|Open the public content/.test(step))
+    return "delivery";
+  if (step.includes("Prepare and validate")) return "prepare";
   if (step.startsWith("Verify the previous daily ledger")) return "ledger";
   if (/npm ci|setup-node/.test(step)) return "dependencies";
   if (step.includes("checkout")) return "checkout";
@@ -112,16 +119,13 @@ export function classify(run, job, logs) {
       return "integrity";
     return "health";
   }
-  const step = failureStep(job);
-  if (step === "Report the actual publication date and usage")
+  const phase = publisherFailurePhase(job);
+  if (phase === "report")
     return logs.includes("Partial publication (1/2)")
       ? "publication-partial"
       : "delivery";
-  if (/Check private configuration|Check OpenAI access/.test(step))
-    return "credentials";
-  if (/Publish any approved|Open the public content/.test(step))
-    return "delivery";
-  if (!step.includes("Prepare and validate")) return "setup";
+  if (phase === "credentials" || phase === "delivery") return phase;
+  if (phase !== "prepare") return "setup";
   if (
     /词条 ID 重复|出现未声明的词条|"terms",[^\n]*\n[^\n]*\n[^\n]*"id"/.test(
       logs,
@@ -191,7 +195,7 @@ export async function reportFailure(client, repo, id, attempt) {
     ? publisherStatus(logs)
     : undefined;
   const date = issueDate(run, logs);
-  const cause = key === "setup" ? setupPhase(job) : key;
+  const cause = key === "setup" ? publisherFailurePhase(job) : key;
   const state =
     status ?? (key === "publication-partial" ? "failed" : run.conclusion);
   const prefix = date && `<!-- daily-incident:${date}:${cause}:`;

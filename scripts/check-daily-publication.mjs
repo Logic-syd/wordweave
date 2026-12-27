@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { appendFileSync } from "node:fs";
+import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import {
   berlinPublicationDate,
@@ -188,41 +189,82 @@ async function publicationHistory(request, date, now) {
   }
 }
 
+// A single bounded retry for read-only observation. Only retry a 429 when
+// GitHub explicitly permits a short wait. Never shorten a longer cool-down.
+function retryDelay(response) {
+  if (!response) return 1000;
+  if (
+    ![408, 429, 500, 502, 503, 504].includes(response.status) ||
+    response.headers.get("x-ratelimit-remaining") === "0"
+  )
+    return 0;
+  const seconds = response.headers.get("retry-after");
+  if (seconds !== null)
+    return /^[1-5]$/.test(seconds) ? Number(seconds) * 1000 : 0;
+  return response.status === 429 ? 0 : 1000;
+}
+
+export function publicationReader({ token, fetcher = fetch, pause = wait }) {
+  return async (path) => {
+    for (let attempt = 0; ; attempt++) {
+      let response;
+      try {
+        response = await fetcher(
+          `https://api.github.com/repos/${repository}/${path}`,
+          {
+            headers: {
+              Accept: "application/vnd.github+json",
+              "User-Agent": "Wordweave publication monitor",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            redirect: "error",
+            credentials: "omit",
+            signal: AbortSignal.timeout(15000),
+          },
+        );
+      } catch {
+        // Avoid exposing response bodies, headers or transport errors.
+      }
+      if (response?.ok) return response.json();
+      const delay = attempt === 0 && retryDelay(response);
+      if (!delay) {
+        const reason = response ? `HTTP ${response.status}` : "network failure";
+        throw new Error(`Could not check daily publication: ${reason}.`);
+      }
+      await pause(delay);
+    }
+  };
+}
+
 /** Read the real public artifact, not the conclusion of a model/check-only job.
  * This checker makes no model requests and never dispatches generation. */
 export async function checkDailyPublication({
   date,
   token,
   fetcher = fetch,
+  pause = wait,
   now = new Date(),
+  ref = "daily-content",
 }) {
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
     new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date
   )
     throw new Error("Invalid publication date.");
-  const request = async (path) => {
-    const response = await fetcher(
-      `https://api.github.com/repos/${repository}/${path}`,
-      {
-        headers: {
-          Accept: "application/vnd.github+json",
-          "User-Agent": "Wordweave publication monitor",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        redirect: "error",
-        credentials: "omit",
-        signal: AbortSignal.timeout(15000),
-      },
-    );
-    if (!response.ok)
-      throw new Error(
-        `Could not check daily publication: HTTP ${response.status}.`,
-      );
-    return response.json();
-  };
+  if (ref !== "daily-content" && !/^[a-f0-9]{40}$/.test(ref))
+    throw new Error("Invalid content revision.");
+  const request = publicationReader({ token, fetcher, pause });
+  // Historical commit snapshots cannot be explained by currently active jobs.
+  const historyForDate = () =>
+    ref === "daily-content"
+      ? publicationHistory(request, date, now)
+      : {
+          publisherStatus: "unknown",
+          description: "固定提交快照。",
+          pending: false,
+        };
   const content = async (path) => {
-    const file = await request(`contents/${path}?ref=daily-content`);
+    const file = await request(`contents/${path}?ref=${ref}`);
     if (file.encoding !== "base64" || typeof file.content !== "string")
       throw new Error(`Missing public file content: ${path}.`);
     return Buffer.from(file.content, "base64");
@@ -244,9 +286,10 @@ export async function checkDailyPublication({
   };
   const { entry, latest } = await manifest();
   if (!entry) {
-    const history = await publicationHistory(request, date, now);
+    const history = await historyForDate();
     return {
       published: false,
+      articles: 0,
       date,
       latest,
       ...history,
@@ -289,14 +332,21 @@ export async function checkDailyPublication({
         "The published edition is incomplete or has a different date. Expected three levels and a passing editorial review.",
       );
   }
+  // The verifier can compare the first article across two pinned revisions
+  // without returning the article text. Either slot can arrive first.
+  const firstArticleHash = createHash("sha256")
+    .update(JSON.stringify(edition.articles[0]))
+    .digest("hex");
   // A single approved article stays readable, but the daily target is two.
   if (edition.articles.length === 1) {
-    const history = await publicationHistory(request, date, now);
+    const history = await historyForDate();
     return {
       ...history,
       published: false,
       partial: true,
       articles: 1,
+      firstArticleHash,
+      sha256: checksum,
       date,
       latest,
       reason: `${date} 部分发布 (1/2) / Partial publication (1/2). 已上线一篇，${history.pending ? "另一篇正在处理，尚未完成。" : "另一篇尚未发布。"} ${history.description}`,
@@ -306,7 +356,14 @@ export async function checkDailyPublication({
     throw new Error(
       "The published edition is incomplete or has a different date. Duplicate source text.",
     );
-  return { published: true, date, articles: edition.articles.length, latest };
+  return {
+    published: true,
+    date,
+    articles: edition.articles.length,
+    firstArticleHash,
+    latest,
+    sha256: checksum,
+  };
 }
 
 async function main() {
@@ -326,6 +383,15 @@ async function main() {
     });
     if (result.publisherStatus)
       console.log(`[daily-health] publisher=${result.publisherStatus}`);
+    console.log(
+      "[daily-health] readback",
+      JSON.stringify({
+        date,
+        articles: result.articles,
+        sha256: result.sha256,
+        checkedAt: new Date().toISOString(),
+      }),
+    );
     const text =
       (result.published
         ? `${date} 发布完成 (2/2) / Both articles are available in the public feed.`
