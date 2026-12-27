@@ -13,10 +13,7 @@ import {
 
 /** Validate against the committed feed before any git write. This same guard
  * protects per-article delivery and the workflow's failure recovery step. */
-export function checkStagedDailyEdition(
-  directory: string,
-  requestedDate: string,
-) {
+function verifyStaged(directory: string, requestedDate: string) {
   const date = publicationDate.parse(requestedDate);
   const relative = `editions/${date}.json`;
   const bytes = readFileSync(join(directory, relative));
@@ -41,10 +38,8 @@ export function checkStagedDailyEdition(
   const index = dailyIndexSchema.parse(
     JSON.parse(readFileSync(join(directory, "index.json"), "utf8")),
   );
-  if (
-    index.editions.find((e) => e.date === date)?.sha256 !==
-    createHash("sha256").update(bytes).digest("hex")
-  )
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  if (index.editions.find((e) => e.date === date)?.sha256 !== sha256)
     throw new Error("Staged daily edition checksum mismatch.");
   const existing = execFileSync(
     "git",
@@ -61,11 +56,18 @@ export function checkStagedDailyEdition(
     );
     validateDailyAppend(previous, edition);
   }
-  return edition;
+  return { edition, sha256 };
+}
+
+export function checkStagedDailyEdition(
+  directory: string,
+  requestedDate: string,
+) {
+  return verifyStaged(directory, requestedDate).edition;
 }
 
 export function publishReadyDailyEdition(directory: string, date: string) {
-  const edition = checkStagedDailyEdition(directory, date);
+  const { edition, sha256 } = verifyStaged(directory, date);
   execFileSync("git", [
     "-C",
     directory,
@@ -97,10 +99,24 @@ export function publishReadyDailyEdition(directory: string, date: string) {
     );
   // A previous attempt may have committed successfully but failed to push.
   // A clean staging area alone does not establish that readers can fetch it.
+  const commit = execFileSync("git", ["-C", directory, "rev-parse", "HEAD"], {
+    encoding: "utf8",
+  }).trim();
   execFileSync(
     "git",
     ["-C", directory, "push", "origin", "HEAD:daily-content"],
     { stdio: "inherit" },
+  );
+  // Retries can acknowledge the same commit. A push is not a public readback.
+  console.log(
+    "[daily-delivery]",
+    JSON.stringify({
+      date: edition.date,
+      articles: edition.articles.length,
+      commit,
+      sha256,
+      pushedAt: new Date().toISOString(),
+    }),
   );
   return edition;
 }

@@ -1,23 +1,52 @@
 import { test, expect } from "./fixtures";
+import type { Page } from "@playwright/test";
 
-test("daily picks rotate, save only by choice and reopen independently", async ({
-  page,
-}) => {
+function modelRequests(page: Page) {
   const requests: string[] = [];
   page.on("request", (r) => {
     if (r.url().includes("chat/completions")) requests.push(r.url());
   });
-  const first: Record<string, string> = {};
-  for (const skill of ["read", "listen", "speak"]) {
-    await page.goto(`/${skill}`);
+  return requests;
+}
+
+// Keep each skill's full date transition within the default test deadline.
+for (const skill of ["read", "listen", "speak"]) {
+  test(`daily ${skill} picks rotate after saving and never save without a choice`, async ({
+    page,
+  }) => {
+    const requests = modelRequests(page);
     const banner = page.getByRole("region", { name: "每日精选" });
+    await page.goto(`/${skill}`);
     await expect(banner).toHaveAttribute("data-day", "2026-11-20");
-    first[skill] = (await banner.getAttribute("data-content-id"))!;
+    await expect(banner).toHaveAttribute("data-content-id", /.+/);
+    const first = (await banner.getAttribute("data-content-id"))!;
     await page.reload();
-    await expect(banner).toHaveAttribute("data-content-id", first[skill]);
-  }
-  await page.goto("/library");
-  await expect(page.locator(".saved-lesson-card")).toHaveCount(0);
+    await expect(banner).toHaveAttribute("data-content-id", first);
+    await page.goto("/library");
+    await expect(page.locator(".saved-lesson-card")).toHaveCount(0);
+    await page.goto(`/${skill}`);
+    const save = banner.getByRole("button", { name: /保存到我的库/ });
+    await save.click();
+    await expect(save).toBeDisabled();
+    await page.reload();
+    await expect(
+      banner.getByRole("button", { name: /已保存到我的库/ }),
+    ).toBeDisabled();
+    await page.clock.setFixedTime(new Date("2026-11-21T12:00:00Z"));
+    await page.goto(`/${skill}`);
+    await expect(banner).toHaveAttribute("data-day", "2026-11-21");
+    await expect(banner).toHaveAttribute("data-content-id", /.+/);
+    await expect(banner).not.toHaveAttribute("data-content-id", first);
+    await page.goto("/library");
+    await expect(page.locator(".saved-lesson-card")).toHaveCount(1);
+    expect(requests).toEqual([]);
+  });
+}
+
+test("saved daily picks reopen independently after the date changes", async ({
+  page,
+}) => {
+  const requests = modelRequests(page);
   for (const skill of ["read", "listen", "speak"]) {
     await page.goto(`/${skill}`);
     const save = page
@@ -25,22 +54,10 @@ test("daily picks rotate, save only by choice and reopen independently", async (
       .getByRole("button", { name: /保存到我的库/ });
     await save.click();
     await expect(save).toBeDisabled();
-    await page.reload();
-    await expect(
-      page
-        .getByRole("region", { name: "每日精选" })
-        .getByRole("button", { name: /已保存到我的库/ }),
-    ).toBeDisabled();
   }
   await page.goto("/library");
   await expect(page.locator(".saved-lesson-card")).toHaveCount(3);
   await page.clock.setFixedTime(new Date("2026-11-21T12:00:00Z"));
-  for (const skill of ["read", "listen", "speak"]) {
-    await page.goto(`/${skill}`);
-    const banner = page.getByRole("region", { name: "每日精选" });
-    await expect(banner).toHaveAttribute("data-day", "2026-11-21");
-    await expect(banner).not.toHaveAttribute("data-content-id", first[skill]);
-  }
   await page.goto("/library");
   await expect(page.locator(".saved-lesson-card")).toHaveCount(3);
   const oldSpeaking = page

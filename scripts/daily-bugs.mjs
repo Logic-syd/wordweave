@@ -1,4 +1,6 @@
-// Treat run logs as untrusted. Only fixed categories and GitHub numeric IDs
+import { publicationDateForRun } from "./daily-schedule.mjs";
+
+// Treat run logs as untrusted. Only validated dates, fixed categories and GitHub numeric IDs
 // are written to the public tracker. Never quote a job's output or title.
 const titles = {
   "weekly-selection": "周三选稿失败或未备齐 8 组新稿（16 篇）",
@@ -41,6 +43,56 @@ function publisherStatus(logs) {
     ? status
     : "unknown";
 }
+// A health check may run on behalf of an earlier publisher. Only a single,
+// validated target line identifies the edition. Never use the issue date.
+function issueDate(run, logs) {
+  try {
+    if (run.path.endsWith("daily-reading-health.yml")) {
+      const matches = [
+        ...logs.matchAll(
+          /^(?:\d{4}-\d\d-\d\dT[\d:.]+Z +)?\[daily-health\] target=([^\r\n]*)\r?$/gm,
+        ),
+      ];
+      if (matches.length !== 1 || !matches[0][1]) return;
+      return publicationDateForRun({ requestedDate: matches[0][1] });
+    }
+    if (!run.created_at) return;
+    if (run.path.endsWith("weekly-reading.yml"))
+      return publicationDateForRun({ createdAt: run.created_at });
+    if (!run.display_title?.startsWith("Publish daily reading · ")) return;
+    return publicationDateForRun({
+      runTitle: run.display_title,
+      createdAt: run.created_at,
+    });
+  } catch {
+    // Keep an unassigned run visible. Never merge failures on a guessed date.
+  }
+}
+
+function failureStep(job) {
+  return (
+    job?.steps?.find((s) => ["failure", "timed_out"].includes(s.conclusion))
+      ?.name ?? ""
+  );
+}
+
+// Fixed phase names are safe to share with the read-only timeline.
+export function publisherFailurePhase(job) {
+  const step = failureStep(job);
+  if (!step) return "unknown";
+  if (step === "Report the actual publication date and usage") return "report";
+  if (/Check private configuration|Check OpenAI access/.test(step))
+    return "credentials";
+  if (/Publish any approved|Open the public content/.test(step))
+    return "delivery";
+  if (step.includes("Prepare and validate")) return "prepare";
+  if (step.startsWith("Verify the previous daily ledger")) return "ledger";
+  if (/npm ci|setup-node/.test(step)) return "dependencies";
+  if (step.includes("checkout")) return "checkout";
+  if (step.includes("cache")) return "cache";
+  return "setup";
+}
+
 export function classify(run, job, logs) {
   if (
     run.path.endsWith("weekly-reading.yml") ||
@@ -67,16 +119,21 @@ export function classify(run, job, logs) {
       return "integrity";
     return "health";
   }
-  const step = job?.steps?.find((s) => s.conclusion === "failure")?.name ?? "";
-  if (step === "Report the actual publication date and usage")
-    return logs.includes("Partial publication (1/2)")
+  const phase = publisherFailurePhase(job);
+  if (phase === "report") {
+    // Actions echoes every branch of the inline report script. Only accept
+    // one actual output line, never a quoted alternative or conflicting lines.
+    const results = [
+      ...logs.matchAll(
+        /^(?:\d{4}-\d\d-\d\dT[\d:.]+Z +)?(部分发布 \(1\/2\)|发布完成 \(2\/2\)|本次未确认发布。)/gm,
+      ),
+    ];
+    return results.length === 1 && results[0][1] === "部分发布 (1/2)"
       ? "publication-partial"
       : "delivery";
-  if (/Check private configuration|Check OpenAI access/.test(step))
-    return "credentials";
-  if (/Publish any approved|Open the public content/.test(step))
-    return "delivery";
-  if (!step.includes("Prepare and validate")) return "setup";
+  }
+  if (phase === "credentials" || phase === "delivery") return phase;
+  if (phase !== "prepare") return "setup";
   if (
     /词条 ID 重复|出现未声明的词条|"terms",[^\n]*\n[^\n]*\n[^\n]*"id"/.test(
       logs,
@@ -145,7 +202,14 @@ export async function reportFailure(client, repo, id, attempt) {
   const status = run.path.endsWith("daily-reading-health.yml")
     ? publisherStatus(logs)
     : undefined;
+  const date = issueDate(run, logs);
+  const cause = key === "setup" ? publisherFailurePhase(job) : key;
+  const state =
+    status ?? (key === "publication-partial" ? "failed" : run.conclusion);
+  const prefix = date && `<!-- daily-incident:${date}:${cause}:`;
+  const incident = prefix && `${prefix}${state} -->`;
   const record =
+    (incident ? `${incident}\n${date} · ` : "") +
     `[失败记录 ${id} · 第 ${run.run_attempt} 次](${link})` +
     (status ? "\n\n" + observations[status] : "");
   const all = await client.paginate(issues.listForRepo, {
@@ -187,8 +251,16 @@ export async function reportFailure(client, repo, id, attempt) {
     per_page: 100,
   });
   console.log("Matched issue", found.number);
-  if ([found, ...comments].some((i) => trusted(i) && i.body?.includes(link)))
-    return;
+  const history = [found, ...comments].filter(trusted);
+  if (history.some((i) => i.body?.includes(`(${link})`))) return;
+  // GitHub returns comments oldest first. Compare only the latest observation
+  // for this date and cause, so active → failed → active remains visible.
+  if (found.state !== "closed" && incident) {
+    const last = history
+      .flatMap((i) => i.body?.split("\n") ?? [])
+      .findLast((line) => line.startsWith(prefix));
+    if (last === incident) return;
+  }
   if (found.state === "closed")
     await issues.update({ ...target, state: "open", state_reason: "reopened" });
   await issues.createComment({

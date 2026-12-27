@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -26,9 +27,14 @@ import {
   type Section,
 } from "./daily-queue";
 import { editWeekly, type Pool } from "./weekly-editor";
+import {
+  bindRanking,
+  excerptReview,
+  selectionHistory,
+} from "./weekly-preflight";
 
-const pairsPerWeek = 8;
-const sparePairs = 2;
+export const pairsPerWeek = 8;
+export const sparePairs = 2;
 const reserveSchema = z.object({
   tech: z.array(sourceSchema).length(sparePairs),
   general: z.array(sourceSchema).length(sparePairs),
@@ -36,6 +42,36 @@ const reserveSchema = z.object({
 const candidateSchema = attributionSchema.extend({
   markdown: z.string().min(4000).max(200000),
 });
+
+// #28. Apply this only to new, sized excerpts. A locked source must remain
+// readable for its original journal, attribution and publication checksum.
+function checkExcerptContext(markdown: string) {
+  // A list item can end with a period and still have no main predicate.
+  // Deliberately narrow: a further verb after the requirement is valid.
+  const concession =
+    /\b(?:while|although|even though|whereas) [^.,;!?]{1,180}, $/i;
+  const requirement =
+    /\b(?:(?:other|special|some|certain|specific|particular) )?(?:use cases|scenarios|situations) (?:that|which) (?:require|need|demand) (?:(?:strict|stricter|strong|stronger|additional|extra) )?(?:slas?|guarantees|support|security|coverage)[.!?](?= |$)/gi;
+  const walkthrough =
+    /\b(?:let['’]s|let us|we (?:can|will)) (?:also )?(?:add (?:the )?data for (?:the )?(?:other|remaining|another)|(?:go through|examine|look at) (?:it|the data|these results) step by step)\b/i;
+  const trend =
+    /\b(?:the|these|those) (?:lines?|curves?) (?:all )?(?:slope|slant|trend)s? (?:up|down)(?:wards?)?\b/i;
+  let readingData = false;
+  for (const block of markdown.split("\n\n")) {
+    const text = block.replace(/\s+/g, " ");
+    for (const item of text.matchAll(requirement))
+      if (concession.test(text.slice(0, item.index)))
+        throw new Error("Incomplete clause in weekly source excerpt.");
+
+    // Figures and captions are omitted. Look for an instruction to work
+    // through data followed by unnamed trend lines in the same section.
+    if (/^#{1,6} /.test(text)) readingData = false;
+    if (/\b(?:data|figures|results)\b/i.test(text) && walkthrough.test(text))
+      readingData = true;
+    if (readingData && trend.test(text))
+      throw new Error("Missing chart for a weekly source walkthrough.");
+  }
+}
 
 // Keep complete blocks. Prefer a section boundary for a long excerpt.
 export function selectCandidate(
@@ -61,6 +97,7 @@ export function selectCandidate(
       .map((b) => b.original)
       .join("\n\n"),
   );
+  checkExcerptContext(markdown);
   return validateSelection(
     {
       attribution,
@@ -118,26 +155,11 @@ export async function refill(
   now: Date,
   discover = collect,
   editor = editWeekly,
+  reviewSummary?: string,
 ) {
   const directory = join(feed, "sources");
   const start = queueStart(feed);
-  const urls = new Set<string>(),
-    texts = new Set<string>(),
-    titles = new Set<string>();
-  function remember(source: QueuedSource) {
-    const { url, title } = source.attribution;
-    const key = title
-      .toLowerCase()
-      .normalize("NFKC")
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim();
-    const hash = digest(source.markdown.replace(/\s+/g, " ").toLowerCase());
-    if (urls.has(url) || texts.has(hash) || titles.has(key)) return false;
-    urls.add(url);
-    texts.add(hash);
-    titles.add(key);
-    return true;
-  }
+  const { urls, remember } = selectionHistory();
   // Bind a batch to its Wednesday, so retries finish the same 8 pairs.
   // Existing reserves count towards coverage but never towards new selections.
   const berlinDay = publicationDay(now);
@@ -202,6 +224,20 @@ export async function refill(
         } catch {
           continue;
         }
+        const cue = excerptReview(source.markdown);
+        if (cue) {
+          // All fields are fixed values or validated by the source schema.
+          const item = [
+            section,
+            cue,
+            source.attribution.url,
+            source.sha256,
+          ].join(" ");
+          console.warn("[weekly] review", item);
+          if (reviewSummary)
+            appendFileSync(reviewSummary, `- 待人工复核，未入选 · ${item}\n`);
+          continue;
+        }
         if (!remember(source)) continue;
         selected.push(source);
         if (selected.length >= 2 * target) break;
@@ -219,7 +255,9 @@ export async function refill(
     console.log(
       `[weekly] ${techPool.length} tech, ${generalPool.length} general candidates.`,
     );
-  const { tech, general } =
+  const bindTech = bindRanking(techPool),
+    bindGeneral = bindRanking(generalPool);
+  const ranked =
     available >= minimum
       ? await editor(pool, {
           week,
@@ -228,6 +266,8 @@ export async function refill(
           recentTitles: recentTitles.slice(-28),
         })
       : { tech: [], general: [] };
+  const tech = bindTech(ranked.tech, needed),
+    general = bindGeneral(ranked.general, needed);
   const changed = Math.min(needed, tech.length, general.length, free.length);
   const pairs = already + changed;
   const additions = free.slice(0, changed).map((date, i) => ({
@@ -291,7 +331,13 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  refill(process.argv[2] || ".local/daily-feed", new Date())
+  refill(
+    process.argv[2] || ".local/daily-feed",
+    new Date(),
+    collect,
+    editWeekly,
+    process.env.GITHUB_STEP_SUMMARY,
+  )
     .then(({ first, coverage, pairs, reserves, complete }) => {
       console.log(
         `[weekly] ${pairs}/${pairsPerWeek} new pairs this week, ${reserves}/2 extra pairs. ${coverage} complete days from ${first}.`,
