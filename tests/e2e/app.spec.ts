@@ -12,7 +12,10 @@ test("desktop: correspondence, code, favorite, wordbook and preferences survive 
   await expect(
     page.getByRole("heading", { name: uiName("状态更新，并不会立刻发生") }),
   ).toBeVisible();
-  await page.screenshot({ path: "/tmp/wordweave-home.png", fullPage: true });
+  await page.screenshot({
+    path: test.info().outputPath("wordweave-home.png"),
+    fullPage: true,
+  });
   await page.goto(`/read/${techId}`);
   await expect(
     page.getByRole("heading", { name: uiName("状态更新，并不会立刻发生") }),
@@ -118,7 +121,7 @@ test("mobile: bottom wordcard keeps position, review selection and German view w
     card.getByRole("button", { name: uiName("想学"), exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({
-    path: "/tmp/wordweave-mobile-wordcard.png",
+    path: test.info().outputPath("wordweave-mobile-wordcard.png"),
     fullPage: false,
   });
   await page.getByRole("button", { name: uiName("关闭词卡") }).click();
@@ -142,7 +145,7 @@ test("mobile: bottom wordcard keeps position, review selection and German view w
     .getByRole("button", { name: uiName("中文嵌词版"), exact: true })
     .click();
   await page.screenshot({
-    path: "/tmp/wordweave-mobile-reader.png",
+    path: test.info().outputPath("wordweave-mobile-reader.png"),
     fullPage: true,
   });
   expect(
