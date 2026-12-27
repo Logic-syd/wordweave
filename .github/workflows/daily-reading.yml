@@ -99,6 +99,7 @@ jobs:
         id: ledger
         if: ${{ !inputs.check_only }}
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
           CACHE_KEY: ${{ steps.journal.outputs.cache-matched-key }}
         run: node --import tsx scripts/daily-start.ts
