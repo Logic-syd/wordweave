@@ -7,6 +7,7 @@ export const dailyRegressions = {
   "daily-schedule": { "#2": 1 },
   "daily-health": { "#2": 2, "#11": 2, "#14": 2 },
   "daily-bugs": { Q07: 2 },
+  "daily-queue": { "#28": 18 },
   "daily-issues": {
     "#6": 2,
     "#13": 3,
