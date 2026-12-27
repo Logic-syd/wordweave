@@ -30,7 +30,7 @@ npm run test:extension:check
 4. 需要发布包时运行 `npm run extension:release`。它重跑上述检查，生成素材、打包本轮构建并校验。以本次成功运行产生的 `extension/release/v<版本>/checks.json` 和 SHA-256 为准，避免误用遗留 ZIP。商店提审和真机验收见[发布说明](extension-release.md)。
 5. 提审前用 `npm run extension:gate` 传入盲号分配表和评分文件，按[版本放行条件](extension-translation-evaluation.md#版本放行条件)核对结论。只有这个命令的退出码 0 表示翻译质量放行。CI 中的盲评页自测只检查工具功能。
 
-[GitHub Actions](../.github/workflows/extension-regression.yml) 按文件路径触发同一套离线检查，也可手动触发。仅改文档的 PR 可能没有该检查，推送到 `daily-content` 不触发。离线任务尝试将回归摘要和 L1 精简摘要作为构件保留 7 天。归档失败不改变测试结果，排查时先看运行页面。截图、原站存档和实测数据留在本机。选配的默认分支通知与检查结果分开查看。
+[Wordweave CI](ci.md) 按改动范围分流。普通插件 PR 先检查类型、lint、单元测试和 L1，合入 `pre` 后完整回归。需要提前复核时可手动选择 `extension`。离线任务尝试将回归摘要和 L1 精简摘要作为构件保留 7 天。归档失败不改变测试结果，排查时先看运行页面。截图、原站存档和实测数据留在本机。选配的默认分支通知与检查结果分开查看。
 
 ## 专项检查
 

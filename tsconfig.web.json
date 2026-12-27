@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "next-env.d.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "tests/**/*.ts",
+    "netlify/**/*.ts",
+    "prisma/**/*.ts",
+    "*.config.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "tests/extension*.ts",
+    "tests/english-citation-format.test.ts",
+    "tests/english-draft-recovery.test.ts",
+    "tests/english-legacy.test.ts",
+    "tests/english-translation.test.ts",
+    "tests/daily*.ts",
+    "tests/fixtures/daily-*.ts",
+    "tests/astra-*.ts"
+  ]
+}

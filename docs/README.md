@@ -2,7 +2,7 @@
 
 [项目与本地启动](../README.md) · [浏览器插件](../extension/README.md) · [跟读工具](../reading/README.md) · [独立听说工作台](../workbench/README.md)
 
-[分支管理与版本收尾](branch-workflow.md) · [最新主线](https://github.com/Logic-syd/wordweave/tree/main) · [进行中的 PR](https://github.com/Logic-syd/wordweave/pulls)
+[CI 分流与本地复核](ci.md) · [分支管理与版本收尾](branch-workflow.md) · [试验与分支预警](branch-workflow.md#试验与分支预警) · [集成测试分支](https://github.com/Logic-syd/wordweave/tree/pre) · [最新主线](https://github.com/Logic-syd/wordweave/tree/main) · [进行中的 PR](https://github.com/Logic-syd/wordweave/pulls)
 
 ## 插件开发与发布
 
@@ -15,6 +15,7 @@
 | 排查论坛漏译 | [Python 与 Hacker News](extension-prelaunch-bugs.md) · [站点样本清单](../extension/tests/fixtures/reading-pages.json) |
 | 比较翻译结果 | [L1 固定回放和 L2 盲评](extension-translation-evaluation.md) · [版本放行条件](extension-translation-evaluation.md#版本放行条件) · [可选邮件通知](extension-n8n-gmail.md) |
 | 准备商店更新 | [版本、构建和验收](extension-release.md) · [商店表单及权限](../extension/store/chrome/submission.md) |
+| 查找历史安装包和归档代码 | [安装包保留规则](branch-workflow.md#安装包保留规则) · [版本下载](https://github.com/Logic-syd/wordweave/releases) · [归档标签](branch-workflow.md#代码归档) |
 
 ## 规划与原型
 

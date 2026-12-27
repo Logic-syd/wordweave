@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "branches:check": "node scripts/check-branches.mjs",
     "dev": "npm run reading:build && next dev --hostname 0.0.0.0",
     "build": "npm run build:web",
     "build:web": "npm run reading:build && next build",
@@ -57,7 +58,10 @@
     "extension:assets": "node extension/scripts/store-assets.mjs",
     "extension:release": "node extension/scripts/check.mjs --release",
     "extension:gate": "tsx extension/evaluation/cli.ts gate",
-    "test:reading": "vitest run tests/readalong.test.ts"
+    "test:reading": "vitest run tests/readalong.test.ts",
+    "test:ci": "node --test tests/ci-scope.test.mjs",
+    "test:web:unit": "vitest run --config vitest.web.config.mts",
+    "test:web:e2e": "playwright test --config playwright.ci.config.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
