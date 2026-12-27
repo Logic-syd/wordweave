@@ -120,10 +120,18 @@ export function classify(run, job, logs) {
     return "health";
   }
   const phase = publisherFailurePhase(job);
-  if (phase === "report")
-    return logs.includes("Partial publication (1/2)")
+  if (phase === "report") {
+    // Actions echoes every branch of the inline report script. Only accept
+    // one actual output line, never a quoted alternative or conflicting lines.
+    const results = [
+      ...logs.matchAll(
+        /^(?:\d{4}-\d\d-\d\dT[\d:.]+Z +)?(部分发布 \(1\/2\)|发布完成 \(2\/2\)|本次未确认发布。)/gm,
+      ),
+    ];
+    return results.length === 1 && results[0][1] === "部分发布 (1/2)"
       ? "publication-partial"
       : "delivery";
+  }
   if (phase === "credentials" || phase === "delivery") return phase;
   if (phase !== "prepare") return "setup";
   if (

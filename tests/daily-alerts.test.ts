@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { reportFailure } from "../scripts/daily-bugs.mjs";
 
@@ -90,6 +91,28 @@ const partial = (status: string) =>
   "2026-12-27T02:01:36.1234567Z [daily-health] target=2026-12-27\n[daily-health] publisher=" +
   status +
   "\nPartial publication (1/2)\nPRIVATE_TEXT";
+
+it("Q16 uses only the emitted publication result when Actions echoes the entire report script", async () => {
+  const { tickets, report } = tracker();
+  const step = "Report the actual publication date and usage";
+  const workflow = readFileSync(".github/workflows/daily-reading.yml", "utf8");
+  const echo = workflow.slice(workflow.indexOf(step));
+  // The runner prints every alternative, even when nothing was confirmed.
+  const status = (prefix: string) => {
+    const line = echo.split("\n").find((s) => s.includes("'" + prefix))!;
+    return "2026-12-27T02:01:36.1234567Z " + line.split("'")[1];
+  };
+  const missing = status("本次未确认发布");
+  const one = status("部分发布 (1/2)");
+  await report(50, morning, echo + "\n" + missing, step);
+  expect(tickets[0].body).toContain("daily-bug:delivery");
+  await report(51, morning, echo + "\n" + one, step);
+  expect(tickets[1].body).toContain("daily-bug:publication-partial");
+  const ambiguous = tracker();
+  await ambiguous.report(52, morning, echo + "\n" + one + "\n" + missing, step);
+  expect(ambiguous.tickets[0].body).toContain("daily-bug:delivery");
+  expect(JSON.stringify(tickets)).not.toContain("ARTICLES_AVAILABLE");
+});
 
 it("Q16 groups three different publisher IDs by Berlin edition across midnight and records the next day", async () => {
   const { tickets, notes, report } = tracker();
