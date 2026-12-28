@@ -25,7 +25,11 @@ import {
   dailyVersionsFingerprint,
 } from "./daily-editorial";
 import { receiptFor, sha256 } from "./daily-journal";
-import { restoreSharedAnchors } from "./daily-review-recovery";
+import { localDensityRefill } from "./daily-refill";
+import {
+  restoreSharedAnchors,
+  sharedSenseEdits,
+} from "./daily-review-recovery";
 import { savedReviews } from "./daily-resume";
 import {
   dailyRevisionStage,
@@ -110,6 +114,7 @@ export function replayDaily(context: Context) {
   const saved = journal.checkpoints;
   const blocks = parseSource(sourceText);
   const base = replayDrafts(context);
+  const shared = "plan" in base ? base.plan : undefined;
   let versions = base.versions;
   const stages = { ...base.stages };
   let lastCall = base.lastCall;
@@ -260,6 +265,54 @@ export function replayDaily(context: Context) {
     };
     return { action, versions, report, lastDensity };
   };
+  // Keep the paid route for a parent that already has downstream work.
+  // Local steps are replayable only from exactly the same parent and verdict.
+  const hasLaterWork = () =>
+    journal.calls
+      .slice(lastCall + 1)
+      .some((c) => c.stage.startsWith(slot + ".")) ||
+    Object.keys(saved).some(
+      (k) =>
+        k.startsWith(slot + ".") && k.includes(".local-") && !visited.has(k),
+    );
+  function applySharedEdit(
+    verdict: Verdict,
+    level: Level,
+    kind: "density" | "card-sense",
+    content: Generation,
+    paragraphIds: string[],
+  ) {
+    const parent = fingerprint();
+    const key = sha256(
+      JSON.stringify([kind, parent, verdict.stage, verdict.result, content]),
+    ).slice(0, 20);
+    const stage = `${slot}.${level}.local-v2-${key}`;
+    if (!Object.hasOwn(saved, stage)) {
+      if (hasLaterWork()) return false;
+      return finish({ kind: "local", stage, level, content });
+    }
+    if (JSON.stringify(saved[stage]) !== JSON.stringify(content))
+      throw new Error("Local repair does not match the verified shared draft.");
+    visited.add(stage);
+    const { content: old, processing } = versions[level];
+    versions[level] = { content, processing };
+    stages[level] = stage;
+    revisions.push({
+      round: round + 1,
+      stage,
+      level,
+      contract: "local-v2",
+      kind,
+      origin: "local",
+      parent,
+      fingerprint: fingerprint(),
+      changedPaths: contentChanges(old, content, level),
+      paragraphIds,
+      reviewStage: verdict.stage,
+      receiptIds: processing.completionIds,
+    });
+    return true;
+  }
   if (base.missing === slot + ".needs-candidates")
     return finish({ kind: "stalled", reason: "needs-candidates" });
   if (base.missing) return finish({ kind: "draft", stage: base.missing });
@@ -365,7 +418,7 @@ export function replayDaily(context: Context) {
             (k) => k.startsWith(slot + ".") && /\.(?:revision-|local-)/.test(k),
           );
         if (
-          !started ||
+          (!started && !restoration.disputedAnchor) ||
           [...restoration.edits.keys()].some((level) =>
             Object.hasOwn(saved, stageFor(level)),
           )
@@ -403,8 +456,19 @@ export function replayDaily(context: Context) {
         }
       }
     }
+    const synchronized = new Set<string>();
     for (const level of publicationLevels) {
-      const revision = revisionForLevel(pendingReview, level, counts());
+      // Do not pay for the same explicitly named card twice. A different
+      // issue in the target version must still reach the editor.
+      const remaining = pendingReview.issues.filter(
+        (issue) => !synchronized.has(issue),
+      );
+      if (!remaining.length && pendingReview.issues.length) break;
+      const revision = revisionForLevel(
+        { ...pendingReview, issues: remaining },
+        level,
+        counts(),
+      );
       if (!revision) continue;
       const parent = fingerprint();
       const old = versions[level].content;
@@ -477,6 +541,15 @@ export function replayDaily(context: Context) {
       if (keys.length > 1)
         throw new Error("Ambiguous revision contracts for the same parent.");
       if (!keys.length) {
+        // Recompute any English deficit after *all* semantic changes. An
+        // earlier paid attempt stays bound to its original budget and key.
+        if (
+          shared &&
+          revision.densityOnly &&
+          counts()[publicationLevels.indexOf(level)] < current.minimum &&
+          !journal.calls.some((c) => c.stage === next)
+        )
+          continue;
         if (stopped) return finish({ kind: "stalled", reason: stopped });
         // A newly available local fix must not orphan a request that
         // already used this parent's retry allowance. Resume that stage
@@ -580,6 +653,78 @@ export function replayDaily(context: Context) {
         reviewStage: verdict.stage,
         receiptIds: processing.completionIds,
       });
+      if (
+        shared &&
+        cardPlan &&
+        !legacyKeys.length &&
+        !stopped &&
+        changedPaths.length
+      ) {
+        for (const edit of sharedSenseEdits(
+          sourceText,
+          shared,
+          versions,
+          level,
+          old,
+          cardPlan.targets,
+        )) {
+          const applied = applySharedEdit(
+            verdict,
+            edit.level,
+            "card-sense",
+            edit.content,
+            edit.paragraphIds,
+          );
+          if (!applied) continue;
+          if (applied !== true) return applied;
+          for (const item of verdict.locations) {
+            if (
+              /^\[card-sense\]/i.test(item.issue) &&
+              item.levels.length === 1 &&
+              item.levels[0] === edit.level &&
+              item.paragraphIds.length === 1 &&
+              item.cards.length === 1 &&
+              edit.ids.has(item.cards[0].termId) &&
+              item.issue.split(/\s+/)[3] === item.cards[0].termId
+            )
+              synchronized.add(item.issue);
+          }
+        }
+      }
+    }
+    if (shared && !stopped && !hasDistinctDailyRetention(counts())) {
+      const excluded = [
+        ...reviews.flatMap((r) => r.locations.flatMap((i) => i.paragraphIds)),
+        ...revisions.flatMap((r) => r.paragraphIds ?? []),
+      ];
+      for (const level of ["medium", "high"] as const) {
+        const content = localDensityRefill(
+          sourceText,
+          shared,
+          versions,
+          level,
+          excluded,
+        );
+        if (!content) continue;
+        const ids = content.paragraphs
+          .filter(
+            (p, i) =>
+              JSON.stringify(p) !==
+              JSON.stringify(versions[level].content.paragraphs[i]),
+          )
+          .map((p) => p.id);
+        const applied = applySharedEdit(
+          verdict,
+          level,
+          "density",
+          content,
+          ids,
+        );
+        if (applied && applied !== true) return applied;
+        break;
+      }
+      if (!hasDistinctDailyRetention(counts()) && !hasLaterWork())
+        return finish({ kind: "stalled", reason: "needs-candidates" });
     }
   }
   throw new Error("Invalid daily revision state.");

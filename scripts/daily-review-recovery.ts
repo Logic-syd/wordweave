@@ -8,6 +8,8 @@ import {
 } from "../src/lib/daily-retention";
 import { generationSchema } from "../src/lib/schemas";
 import type { Level, Versions } from "./daily-candidate";
+import type { CardPlan } from "./daily-card-sense";
+import type { planDailyDraft } from "./daily-plan";
 import type { locateIssues } from "./daily-targets";
 
 // Only the untouched shared draft guarantees that segment.meaning is the
@@ -42,6 +44,7 @@ export function restoreSharedAnchors(
     groups.set(id, group);
   }
 
+  let disputedAnchor = false;
   const rejected = new Set<string>();
   const addressed = new Set<string>();
   for (const [id, group] of groups) {
@@ -77,6 +80,11 @@ export function restoreSharedAnchors(
         )
       )
         return;
+      // An explicitly disputed gloss is unsafe as replacement prose.
+      // Keep old local-v1 edits replayable, but do not choose this fallback
+      // for a new repair. Never copy a suggested correction from the review.
+      if (group.some(({ issue }) => issue.includes(s.meaning)))
+        disputedAnchor = true;
       evidence = value;
     }
     rejected.add(id);
@@ -116,8 +124,79 @@ export function restoreSharedAnchors(
   if (!hasDistinctDailyRetention(counts)) return;
   return {
     edits,
+    disputedAnchor,
     remaining: locations
       .map((item) => item.issue)
       .filter((issue) => !addressed.has(issue)),
   };
+}
+
+// A shared ID hashes the source, paragraph, offset, form and original anchor.
+// Never use a matching phrase, a quoted suggestion or a model-selected ID
+// alone to authorize a cross-level edit. Only propagate a validated change
+// of teaching fields to the *same* single, still-identical occurrence.
+export function sharedSenseEdits(
+  sourceText: string,
+  plan: Extract<ReturnType<typeof planDailyDraft>, { status: "planned" }>,
+  versions: Versions,
+  from: Level,
+  before: Versions[Level]["content"],
+  targets: CardPlan["targets"],
+) {
+  const changes = [];
+  const updated = versions[from].content;
+  for (const level of publicationLevels) {
+    if (level === from) continue;
+    const content = structuredClone(versions[level].content);
+    const ids = new Set<string>();
+    const paragraphIds = new Set<string>();
+    for (const { id, occurrences } of targets) {
+      const term = content.terms.find((t) => t.id === id);
+      const old = before.terms.find((t) => t.id === id);
+      const fixed = updated.terms.find((t) => t.id === id);
+      const candidate = plan.candidates.find((c) => c.term.id === id);
+      if (
+        !term ||
+        !old ||
+        !fixed ||
+        !candidate ||
+        !plan.levels[from].cardIds.includes(id) ||
+        !plan.levels[level].cardIds.includes(id) ||
+        occurrences.length !== 1 ||
+        occurrences[0].paragraphId !== candidate.paragraphId ||
+        JSON.stringify(old) !== JSON.stringify(term) ||
+        JSON.stringify(old) === JSON.stringify(fixed)
+      )
+        continue;
+      const inline = content.paragraphs.flatMap((p) =>
+        p.segments.flatMap((s) =>
+          s.type === "term" && s.termId === id ? [{ p, s }] : [],
+        ),
+      );
+      if (inline.length !== 1) continue;
+      const [{ p, s }] = inline;
+      if (
+        p.id !== candidate.paragraphId ||
+        s.text !== candidate.term.grammar.currentForm ||
+        s.sentence !== candidate.term.example ||
+        s.meaning !== old.meaning ||
+        JSON.stringify(s) !== JSON.stringify(occurrences[0].before)
+      )
+        continue;
+      const { meaning, explanation, example, exampleTranslation } = fixed;
+      Object.assign(term, {
+        meaning,
+        explanation,
+        example,
+        exampleTranslation,
+      });
+      s.meaning = meaning;
+      ids.add(id);
+      paragraphIds.add(p.id);
+    }
+    if (!ids.size) continue;
+    validateDailyLearningVersion(content, sourceText);
+    changes.push({ level, content, ids, paragraphIds: [...paragraphIds] });
+  }
+  return changes;
 }

@@ -207,7 +207,7 @@ function rank(pool: Occurrence[]) {
 // the single unmarked sentence of a plain paragraph when every other pair
 // is pinned in order by a verified card and its verbatim translated example.
 // Never append a translation, invent a card or copy the whole paragraph.
-function alignedSentences(
+export function alignedSentences(
   source: string,
   base: Generation,
   pool: Occurrence[],
@@ -228,7 +228,11 @@ function alignedSentences(
       const text = base.paragraphs[i].segments[0].text;
       const parts = Array.from(sentenceParts(text, segmenter));
       if (parts.length !== sentences.length) return [];
-      const terms = pool.filter((c) => c.paragraphId === id);
+      // The initial pool follows source order, whereas a repair receives the
+      // ranked pool. Reconstruct the verified order within this paragraph.
+      const terms = pool
+        .filter((c) => c.paragraphId === id)
+        .sort((a, b) => a.start - b.start);
       const gaps = [];
       let chinese = "";
       for (const [j, { index, segment }] of parts.entries()) {

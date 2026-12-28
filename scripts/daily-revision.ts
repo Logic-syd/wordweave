@@ -33,6 +33,8 @@ import {
   validateDailyLearningVersion,
 } from "../src/lib/daily-publication";
 import type { DailyModel } from "./daily-model";
+import { isListInput } from "./daily-input-list";
+import { listRevisionRows } from "./daily-list-revision";
 import { maskDailyProtectedText } from "./daily-protected";
 import {
   dailyCitationSources,
@@ -759,6 +761,11 @@ export async function reviseDailyVersion(
     const maximum = growing
       ? growthCeiling(currentWords, revision)
       : revision.maximum;
+    // No whole-list density rewrites. Preserve the historical top-12
+    // ranking for an expanded retry by excluding lists after selection.
+    const lists = new Set(
+      blocks.filter((b) => isListInput(b.kind, b.masked)).map((b) => b.id),
+    );
     const retentionPlan = {
       currentWords,
       minimum: revision.minimum,
@@ -772,8 +779,10 @@ export async function reviseDailyVersion(
         true,
         Math.max(0, currentWords - revision.minimum),
         revision.densityOnly ? validationFeedback : undefined,
-        revision.preserve,
-      ),
+        revision.densityOnly && validationFeedback && removedWordsNeeded
+          ? revision.preserve
+          : [...(revision.preserve ?? []), ...lists],
+      ).filter((p) => !lists.has(p.id)),
     };
     const named = revision.densityOnly
       ? undefined
@@ -792,17 +801,25 @@ export async function reviseDailyVersion(
       throw new Error(
         "No unprotected prose is available for this density revision.",
       );
-    const sources = dailyCitationSources(editableBlocks);
+    const rows = listRevisionRows(
+      editableBlocks,
+      maskDailyProtectedText(
+        draft.paragraphs.filter((p) =>
+          editableBlocks.some((b) => b.id === p.id),
+        ),
+        editableBlocks,
+      ),
+      revision.densityOnly ? [] : revision.issues,
+    );
+    const sources = dailyCitationSources(rows.sources);
     const bound =
       context && editableParagraphIds
         ? bindProsePatch(context, editableParagraphIds)
         : undefined;
     const relatedTerms = new Set(
-      draft.paragraphs
-        .filter((p) => editableBlocks.some((b) => b.id === p.id))
-        .flatMap((p) =>
-          p.segments.flatMap((s) => (s.type === "term" ? [s.termId] : [])),
-        ),
+      rows.current.flatMap((p) =>
+        p.segments.flatMap((s) => (s.type === "term" ? [s.termId] : [])),
+      ),
     );
     const instruction = [
       `你是中英学习稿的修订编辑，只修正审校指出的问题及英文保留量，不重新生成原稿。当前档位 ${retention}。返回 paragraphs（仅修改过的完整段落）和 terms（仅需同步修正的现有词卡完整定义，其他词卡不返回）。不新增词卡 ID，不改变段落 ID、段落结构、原文含义、否定、条件和限制。合并后的整篇保留至少六个有用词条，此要求不针对本次局部补丁。若正文含更正定义的译注，一并核对点名词卡的解释和适用范围。词卡的英文 text 必须逐字引用同段原文 sentence，其 meaning 必须包含该表达完整含义（包括 not、timeout 等）。同步修正该词条的释义和例句翻译，不能保留相反的旧释义。`,
@@ -828,6 +845,9 @@ export async function reviseDailyVersion(
       growing
         ? "每段只以原文短语替换对应中文。保留现有词卡片段、数字及单位，不新增括号英文或句末英文复述。按每段目标就近取完整短语，避免超量。"
         : "",
+      rows.hasLists
+        ? "含 .item 的编号仅对应一个指定列表项。只返回确需修改的该项内容，保留其完整编号、保护标记和对应词卡。不要输出列表标号、换行或其他项，禁止删除或合并原文重复项。未提供的段落与列表项不可编辑。"
+        : "",
       dailyCitationInstruction,
     ].join("\n");
     const patch = await model.request(
@@ -839,8 +859,8 @@ export async function reviseDailyVersion(
         retentionPlan,
         issues: revision.issues,
         validationFeedback,
-        editableParagraphIds: editableBlocks.map((b) => b.id),
-        source: editableBlocks.map((b) => ({
+        editableParagraphIds: rows.sources.map((b) => b.id),
+        source: rows.sources.map((b) => ({
           id: b.id,
           kind: b.kind,
           text: b.masked,
@@ -860,12 +880,10 @@ export async function reviseDailyVersion(
           ).length,
           removableEnglishWords: Math.max(0, currentWords - revision.minimum),
           terms: draft.terms.filter((t) => relatedTerms.has(t.id)),
-          paragraphs: maskDailyProtectedText(
-            draft.paragraphs.filter((p) =>
-              editableBlocks.some((b) => b.id === p.id),
-            ),
-            editableBlocks,
-          ).map((p) => ({ id: p.id, segments: p.segments })),
+          paragraphs: rows.current.map((p) => ({
+            id: p.id,
+            segments: p.segments,
+          })),
         },
       },
       signal,
@@ -883,13 +901,15 @@ export async function reviseDailyVersion(
       )
     )
       return structuredClone(draft);
-    const resolved = resolveDailyCitations(
-      {
-        title: draft.title,
-        ...patch,
-        ...(revision.densityOnly && !bound ? { terms: [] } : {}),
-      },
-      sources,
+    const resolved = rows.restore(
+      resolveDailyCitations(
+        {
+          title: draft.title,
+          ...patch,
+          ...(revision.densityOnly && !bound ? { terms: [] } : {}),
+        },
+        sources,
+      ),
     );
     // Validate the entire reply before selecting a subset. Don't cut cards
     // from an oversized expansion. Existing saved revisions retain their

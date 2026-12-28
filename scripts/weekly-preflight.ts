@@ -45,15 +45,35 @@ export function excerptReview(markdown: string) {
     )
   )
     return "visual-reference";
-  if (/^ {0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+/m.test(markdown))
-    return listReview(markdown);
+  return repetitionReview(markdown);
 }
 
-function listReview(markdown: string) {
+// Exact duplicates need no product name or adjacency. Compare entire
+// substantial passages, not recurring fragments, and keep numbers and
+// punctuation significant. A prose introduction may recur in a list.
+function repeated(seen: Set<string>, passage: string) {
+  const key = passage.replace(/\s+/g, " ").trim();
+  const words = key.toLowerCase().match(/[a-z]+/g) ?? [];
+  if (words.length < 12 || new Set(words).size < 8) return false;
+  if (seen.has(key)) return true;
+  seen.add(key);
+  return false;
+}
+
+function repetitionReview(markdown: string) {
+  const paragraphs = new Set<string>();
+  const items = new Set<string>();
   for (const block of parseSource(markdown)) {
+    const prose = !Object.keys(block.protected).length;
+    if (
+      block.kind === "paragraph" &&
+      prose &&
+      repeated(paragraphs, block.original)
+    )
+      return "repeated-paragraph";
     if (block.kind !== "list") continue;
     let previous: { name: string; words: Set<string> } | undefined;
-    for (const { start, text } of markdownPassages(block.original)) {
+    for (const { start, end, text } of markdownPassages(block.original)) {
       // Only the opening paragraph of a list item can carry its label.
       const line = block.original.lastIndexOf("\n", start - 1) + 1;
       if (
@@ -66,6 +86,13 @@ function listReview(markdown: string) {
       }
       if (/^([A-Z][A-Za-z0-9]{2,})[ \t]+\1\b/.test(text))
         return "repeated-list-name";
+
+      if (
+        prose &&
+        !/^(?:~~~|```)/.test(block.original.slice(start, end)) &&
+        repeated(items, text)
+      )
+        return "repeated-list-item";
 
       // Repeated sentence frames alone are common. Require a distinctive
       // shared label (two capitals) and substantial vocabulary overlap.

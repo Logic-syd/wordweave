@@ -69,7 +69,7 @@ const ordered = async (pool: Pool, { count }: Brief) => ({
   general: pool.general.slice(0, count),
 });
 
-it("Q15 excludes uncertain references before ranking, continues in section and never logs article text", async () => {
+it("Q15 Q35 excludes repeated passages and uncertain references before ranking, continues in section and never logs article text", async () => {
   const log = vi.spyOn(console, "warn").mockImplementation(() => {});
   const discover = async function* (section: Section) {
     yield candidate(
@@ -77,6 +77,8 @@ it("Q15 excludes uncertain references before ranking, continues in section and n
       33,
       "\n\nAs the next timeline shows, demand rose. PRIVATE_SAMPLE",
     );
+    yield candidate(section, 34, `\n\n${plain}\n\n${plain}`);
+    yield candidate(section, 35, `\n\n- ${plain}\n- ${plain}`);
     yield* articles(section);
   };
   const editor = vi.fn(ordered);
@@ -97,6 +99,13 @@ it("Q15 excludes uncertain references before ranking, continues in section and n
   expect(report).toContain(
     "general visual-reference https://ourworldindata.org/article-33",
   );
+  expect(report).toContain(
+    "tech repeated-paragraph https://web.dev/articles/article-34",
+  );
+  expect(report).toContain(
+    "tech repeated-list-item https://web.dev/articles/article-35",
+  );
+  expect(report).not.toContain(plain);
   expect(report).not.toContain("PRIVATE_SAMPLE");
 }, 30000);
 
@@ -145,9 +154,32 @@ it.each([
   [`- ${listEntry}\n- Other details.\n- ${similarEntry}`, undefined],
   [`${listEntry}\n\n${similarEntry}`, undefined],
   ["- This is very very useful.", undefined],
-  [`- It ${reports}\n- It ${reports}`, undefined],
+  [`- It ${reports}\n- It ${reports.replace("detailed", "weekly")}`, undefined],
 ])(
   "Q30 limits repeated-name and duplicate-item review to list evidence (%#)",
+  (value, reason) => {
+    expect(excerptReview(value)).toBe(reason);
+  },
+);
+
+const plain = "It " + reports;
+it.each([
+  [`${plain}\n\n${plain}`, "repeated-paragraph"],
+  [
+    `${plain}\n\n## Examples\n\nA separate thought.\n\n${plain.replace("every website", "every\nwebsite")}`,
+    "repeated-paragraph",
+  ],
+  [`- ${plain}\n- ${plain}`, "repeated-list-item"],
+  [`1. ${reports}\n2. A short note.\n3. ${reports}`, "repeated-list-item"],
+  [`${plain}\n\n- ${plain}`, undefined],
+  [`In 2011 ${reports}\n\nIn 2012 ${reports}`, undefined],
+  ["Check your settings.\n\nCheck your settings.", undefined],
+  ["- Repeat the test.\n- Repeat the test.", undefined],
+  [`## ${plain}\n\n## ${plain}`, undefined],
+  [`~~~example\n${plain}\n\n${plain}\n~~~`, undefined],
+  [`- \`${plain}\`\n- \`${plain}\``, undefined],
+])(
+  "Q35 screens repeated full passages before ranking without recasting examples as prose (%#)",
   (value, reason) => {
     expect(excerptReview(value)).toBe(reason);
   },
