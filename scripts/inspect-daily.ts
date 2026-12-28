@@ -26,6 +26,7 @@ import {
   type Journal,
 } from "./daily-journal";
 import { planTargetedRepair, replayDaily } from "./daily-replay";
+import { sharedMode } from "./daily-shared";
 import { savedReviews } from "./daily-resume";
 
 type Options = { date: string; work: string; output: string };
@@ -47,9 +48,19 @@ export function verifyJournal(journal: Journal, date: string) {
   )
     throw new Error("Inconsistent daily budget or duplicate receipts.");
   const keys = Object.keys(journal.checkpoints);
+  const shared =
+    journal.version === 2 && journal.checkpoints[sharedMode] === true;
+  const sharedKey = (k: string) =>
+    shared && /^[12]\.base-v1-[a-f0-9]{20}$/.test(k);
   if (
-    keys.some((k) => k !== "style-examples-v1" && !checkpoint.test(k)) ||
-    journal.calls.some((c) => !call.test(c.stage))
+    keys.some(
+      (k) =>
+        k !== "style-examples-v1" &&
+        !(shared && k === sharedMode) &&
+        !sharedKey(k) &&
+        !checkpoint.test(k),
+    ) ||
+    journal.calls.some((c) => !sharedKey(c.stage) && !call.test(c.stage))
   )
     throw new Error("Unsupported daily checkpoint or receipt contract.");
   if (journal.version === 1 && !keys.some((k) => k.endsWith(".source")))
@@ -102,7 +113,8 @@ function verifyApproval(
         ids.includes(c.id) &&
         (level === "review"
           ? c.stage === reviewStage
-          : c.stage === slot + ".medium" ||
+          : c.stage.startsWith(slot + ".base-v1-") ||
+            c.stage === slot + ".medium" ||
             c.stage.startsWith(slot + "." + level + ".") ||
             c.stage.startsWith(slot + ".medium.polish")),
     );

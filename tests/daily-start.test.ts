@@ -290,13 +290,20 @@ it("#25 read-only inspection uses the same GETs and never decides a budget", asy
     ),
   ).toBe(true);
 });
-it("#25 binds a step-scoped token without changing the existing workflow permissions", () => {
+it("#25 binds a step-scoped token and restricts writes to release", () => {
   const workflow = readFileSync(".github/workflows/daily-reading.yml", "utf8");
   const block = workflow.split("id: ledger")[1].split("- name:")[0];
   expect(block).toContain("GITHUB_TOKEN: ${{ github.token }}");
   expect(workflow.match(/GITHUB_TOKEN:/g)).toHaveLength(1);
   expect(block).not.toContain("OPENAI_API_KEY");
-  expect(workflow).toMatch(/permissions:\n  contents: write\nconcurrency:/);
+  expect(workflow).toMatch(/permissions:\n  contents: read\nconcurrency:/);
+  const [prepare, release] = workflow.split("\n  release:");
+  expect(prepare).not.toContain("contents: write");
+  expect(release).toContain("contents: write");
+  expect(release).toContain("- *ledger");
+  expect(release).not.toMatch(
+    /OPENAI_API_KEY|daily:generate|actions\/cache\/save/,
+  );
 });
 it("#25 isolates the history probe from the publisher queue, cache, secrets and artifacts", () => {
   const workflow = readFileSync(
@@ -324,4 +331,51 @@ it("#25 isolates the history probe from the publisher queue, cache, secrets and 
   expect(writes).toHaveLength(4);
   for (const step of writes)
     expect(step).toContain("if: ${{ !inputs.history_only }}");
+});
+
+it("Q21 links release and retries only to the last preparing run, never opens a fresh release budget", async () => {
+  const noon = {
+    ...run(4, "Prepare daily reading · noon (Europe/Berlin) 12:00"),
+    created_at: "2026-12-25T11:04:00Z",
+  };
+  const release = run(
+    5,
+    "Publish daily reading · release today (Europe/Berlin) 00:00",
+  );
+  const fetcher = history([release, noon]);
+  await expect(
+    dailyStartMode({ ...first, fetcher, releaseOnly: true }),
+  ).rejects.toThrow("Missing daily journal");
+  await expect(
+    dailyStartMode({ ...latest, fetcher, releaseOnly: true }),
+  ).resolves.toBe("resume");
+  await expect(
+    dailyStartMode({
+      ...latest,
+      fetcher,
+      releaseOnly: true,
+      cacheKey: latest.cacheKey.replace("4-1", "3-1"),
+    }),
+  ).rejects.toThrow("stale");
+  await expect(
+    dailyStartMode({
+      ...first,
+      now: new Date(noon.created_at),
+      fetcher: history([{ ...noon, id: 5 }]),
+    }),
+  ).resolves.toBe("start");
+  const fallback = history([
+    { ...release, id: 6 },
+    { ...release, status: "completed" },
+    noon,
+  ]);
+  await expect(
+    dailyStartMode({
+      ...latest,
+      runId: 6,
+      fetcher: fallback,
+      releaseOnly: true,
+    }),
+  ).resolves.toBe("resume");
+  expect(fallback).toHaveBeenCalledOnce();
 });

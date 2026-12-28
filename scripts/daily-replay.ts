@@ -69,6 +69,7 @@ type Stop =
   | "repeated-issue"
   | "repair-limit"
   | "source-copy"
+  | "needs-candidates"
   | "validation-limit"
   | "ambiguous-card";
 type Action =
@@ -162,7 +163,11 @@ export function replayDaily(context: Context) {
     let failedStage: string | undefined;
     // Both attempts belong to the same parent and stage across restarts.
     // An incomplete reply counts against retries but is never a verdict.
-    if (action.kind === "review" || action.kind === "revise") {
+    if (
+      action.kind === "review" ||
+      action.kind === "revise" ||
+      (action.kind === "draft" && action.stage.includes(".base-v1-"))
+    ) {
       const attempts = journal.calls.filter((c) => c.stage === pending);
       if (attempts.length && journal.calls.indexOf(attempts[0]) <= lastCall)
         throw new Error("Unfinished stage does not follow its parent.");
@@ -254,6 +259,8 @@ export function replayDaily(context: Context) {
     };
     return { action, versions, report, lastDensity };
   };
+  if (base.missing === slot + ".needs-candidates")
+    return finish({ kind: "stalled", reason: "needs-candidates" });
   if (base.missing) return finish({ kind: "draft", stage: base.missing });
 
   for (round = 0; round <= 2; round++) {

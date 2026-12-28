@@ -128,7 +128,7 @@ export async function polishDailyVersion(
       (a, b) =>
         Number(b.category === "technical") - Number(a.category === "technical"),
     );
-    if (terms.length < 6)
+    if (terms.length < dailyRetentionPolicy.minimumCards)
       throw new Error(
         "Daily polishing needs at least six source-checked candidate cards.",
       );
@@ -222,7 +222,7 @@ source 中 sentences 按顺序给出完整原文，另有 text 时按它保留�
           ),
         );
         if (
-          used.size < 6 ||
+          used.size < dailyRetentionPolicy.minimumCards ||
           [...used].some((id) => !terms.some((t) => t.id === id))
         )
           throw new Error(

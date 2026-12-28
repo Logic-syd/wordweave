@@ -1,0 +1,311 @@
+import { afterEach, beforeEach, it, expect, vi } from "vitest";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  date,
+  pass,
+  syntheticFixture,
+  response,
+} from "./fixtures/daily-recovery";
+import { phrases } from "./fixtures/daily-phrases";
+import { runDaily } from "../scripts/prepare-daily";
+import { inspectDaily } from "../scripts/inspect-daily";
+import { releasePrepared } from "../scripts/daily-release";
+import {
+  readJournal,
+  serializeJournal,
+  sha256,
+} from "../scripts/daily-journal";
+import { readPublishedDay } from "../scripts/daily-checkpoints";
+import {
+  publicationLevels,
+  validateDailyLearningVersion,
+} from "../src/lib/daily-publication";
+import { chunkBlocks, parseSource } from "../src/lib/markdown";
+
+const before = new Date("2026-12-25T22:59:59Z");
+const midnight = new Date("2026-12-25T23:00:00Z");
+const network = vi.fn<typeof fetch>();
+let f: ReturnType<typeof syntheticFixture>;
+let ledger: string, index: string, edition: string;
+let rows: ReturnType<typeof fixture>[];
+let serial: number;
+function fixture(section: "tech" | "general") {
+  const plan = JSON.parse(readFileSync(f.sourcePath, "utf8"));
+  const groups = Array.from({ length: 40 }, (_, i) =>
+    Array.from({ length: 3 }, (_, n) => phrases[(i + n) % phrases.length]),
+  );
+  const markdown = groups
+    .map(
+      (group, i) =>
+        `Before releasing ${section} report ${i + 1}, the engineers checked ${group.map(([term]) => term).join(", ")} and recorded their observations in the final report for the entire testing team to verify.`,
+    )
+    .join("\n\n");
+  const source = plan[section];
+  source.markdown = markdown;
+  source.sha256 = sha256(JSON.stringify([source.attribution, markdown]));
+  writeFileSync(f.sourcePath, JSON.stringify(plan));
+  return chunkBlocks(parseSource(markdown), 2400).map((chunk) => ({
+    title: "合成测试，禁止发布",
+    paragraphs: chunk.map(({ id }) => {
+      const i = Number(id.slice(1)) - 1;
+      const group = groups[i];
+      const chinese = `发布第 ${i + 1} 版前，工程师检查了${group.map(([, meaning]) => meaning).join("、")}，并将观察结果写入最终报告，供团队核查。`;
+      return {
+        id,
+        chinese,
+        candidates: group.map(([text, anchor]) => ({
+          text,
+          anchor,
+          lemma: text,
+          explanation: anchor,
+          category: "technical",
+          partOfSpeech: "noun",
+          sentence: "wws_" + id + "_0",
+          exampleTranslation: chinese,
+        })),
+      };
+    }),
+  }));
+}
+function reply(value: unknown) {
+  network.mockResolvedValueOnce(response(value, ++serial));
+}
+function supply(slot: number) {
+  for (const chunk of rows[slot]) reply(chunk);
+  reply(pass);
+}
+function prepare(count: 1 | 2 = 2) {
+  return runDaily({
+    ...f,
+    prepareOnly: true,
+    start: true,
+    articleCount: count,
+  });
+}
+function saved() {
+  const { journal } = readJournal(ledger);
+  if (journal.version !== 2) throw Error("expected dated journal");
+  return journal;
+}
+beforeEach(() => {
+  vi.stubEnv("OPENAI_API_KEY", "synthetic-mock-key-no-network");
+  vi.stubEnv("DAILY_OPENAI_MODEL", "synthetic-editor");
+  vi.stubEnv("DAILY_OPENAI_REVIEW_MODEL", "synthetic-review");
+  vi.stubEnv("DAILY_OPENAI_BASE_URL", "https://api.openai.com/v1");
+  serial = 0;
+  network
+    .mockReset()
+    .mockRejectedValue(new Error("No unmocked requests allowed"));
+  vi.stubGlobal("fetch", network);
+  f = syntheticFixture(mkdtempSync(join(tmpdir(), "daily-split-")));
+  ledger = join(f.work, "journal.json");
+  index = join(f.output, "index.json");
+  edition = join(f.output, "editions", date + ".json");
+  rows = [fixture("tech"), fixture("general")];
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  rmSync(f.root, { recursive: true, force: true });
+});
+
+it("Q19 Q20 translates each chunk once, renders three levels, keeps approvals off the feed and releases at Berlin midnight with no model", async () => {
+  supply(0);
+  supply(1);
+  const snapshot = readFileSync(index);
+  await prepare();
+  expect(existsSync(edition)).toBe(false);
+  expect(readFileSync(index)).toEqual(snapshot);
+  const calls = saved().calls;
+  expect(calls.filter((c) => c.stage.includes(".base-v1-"))).toHaveLength(
+    rows.flat().length,
+  );
+  expect(calls.filter((c) => c.stage.includes(".review-v7-"))).toHaveLength(2);
+  expect(calls).toHaveLength(rows.flat().length + 2);
+  expect(inspectDaily(f).articles.map((a) => a.status)).toEqual([
+    "approved",
+    "approved",
+  ]);
+  await prepare();
+  const frozen = readFileSync(ledger);
+  vi.stubEnv("OPENAI_API_KEY", "");
+  const publish = vi.fn();
+  expect(releasePrepared(f)).toBe(2);
+  expect(() => releasePrepared(f, publish, before)).toThrow(/midnight/);
+  expect(existsSync(edition)).toBe(false);
+  expect(releasePrepared(f, publish, midnight)).toBe(2);
+  const published = readPublishedDay(f.output, date)!;
+  expect(published.edition.publishedAt).toBe(midnight.toISOString());
+  for (const article of published.edition.articles) {
+    const cards = publicationLevels.map((level) =>
+      article.versions[level].content.terms.map((t) => t.id),
+    );
+    expect(cards[0].length).toBeGreaterThanOrEqual(6);
+    expect(cards[1]).toEqual(expect.arrayContaining(cards[0]));
+    expect(cards[2]).toEqual(expect.arrayContaining(cards[1]));
+    expect(
+      publicationLevels.map((level) =>
+        validateDailyLearningVersion(
+          article.versions[level].content,
+          article.sourceText,
+        ),
+      ),
+    ).toEqual([60, 170, 240]);
+  }
+  expect(releasePrepared(f, publish, midnight)).toBe(2);
+  expect(readPublishedDay(f.output, date)?.hash).toBe(published.hash);
+  expect(publish).toHaveBeenCalledOnce();
+  expect(network).toHaveBeenCalledTimes(calls.length);
+  expect(readFileSync(ledger)).toEqual(frozen);
+}, 60000);
+
+it("Q20 permits only a verified single article, then appends without rewriting it or resetting its timestamp", async () => {
+  supply(0);
+  await prepare(1);
+  expect(releasePrepared(f)).toBe(1);
+  const publish = vi.fn();
+  expect(releasePrepared(f, publish, midnight)).toBe(1);
+  const one = readPublishedDay(f.output, date)!.edition;
+  expect(one.articles).toHaveLength(1);
+  supply(1);
+  await prepare();
+  expect(readPublishedDay(f.output, date)?.edition).toEqual(one);
+  expect(releasePrepared(f, publish, new Date(+midnight + 60000))).toBe(2);
+  const two = readPublishedDay(f.output, date)!.edition;
+  expect(two.articles[0]).toEqual(one.articles[0]);
+  expect(two.publishedAt).toBe(one.publishedAt);
+  expect(publish).toHaveBeenCalledTimes(2);
+}, 60000);
+
+it("Q19 refuses insufficient candidates, never fabricates approvals or repeats translation on restart", async () => {
+  for (const c of rows[0])
+    reply({
+      ...c,
+      paragraphs: c.paragraphs.map((p) => ({ ...p, candidates: [] })),
+    });
+  await expect(prepare(1)).rejects.toThrow("needs-candidates");
+  await expect(prepare(1)).rejects.toThrow("needs-candidates");
+  expect(network).toHaveBeenCalledTimes(rows[0].length);
+  expect(releasePrepared(f, vi.fn(), midnight)).toBe(0);
+  expect(existsSync(edition)).toBe(false);
+});
+
+it("Q19 retries only the broken chunk, never retries a rejected chunk beyond the limit", async () => {
+  reply(rows[0][0]);
+  reply(rows[0][0]);
+  reply(rows[0][0]);
+  await expect(prepare(1)).rejects.toThrow();
+  await expect(prepare(1)).rejects.toThrow("validation-limit");
+  expect(network).toHaveBeenCalledTimes(3);
+  expect(saved().calls[1].stage).toBe(saved().calls[2].stage);
+  expect(
+    Object.keys(saved().checkpoints).filter((k) => k.includes(".base-v1-")),
+  ).toHaveLength(1);
+});
+
+it("Q20 rejects missing, stale, forged, migrated or altered evidence without publishing", async () => {
+  const publish = vi.fn();
+  const check = () => releasePrepared(f, publish, midnight);
+  expect(check).toThrow(/Missing/);
+  supply(0);
+  await prepare(1);
+  const journal = saved();
+  const approval = Object.keys(journal.checkpoints).find((k) =>
+    k.startsWith("1.approved-"),
+  )!;
+  const review = journal.calls.at(-1)!.stage;
+  const save = (value: typeof journal) =>
+    writeFileSync(ledger, serializeJournal(value));
+  writeFileSync(
+    ledger,
+    readFileSync(ledger, "utf8").replace("合成测试", "已改动"),
+  );
+  expect(check).toThrow(/checksum/);
+  save({ ...journal, migratedFrom: "a".repeat(64) });
+  expect(check).toThrow(/offline/);
+  save({ ...journal, date: "2026-12-25" });
+  expect(check).toThrow(/date mismatch/);
+  save({
+    ...journal,
+    checkpoints: { ...journal.checkpoints, [review]: { ...pass, fidelity: 3 } },
+  });
+  expect(check).toThrow();
+  const forged = structuredClone(journal);
+  (forged.checkpoints[approval] as { title: string }).title = "无人审过的标题";
+  save(forged);
+  expect(check).toThrow(/differs/);
+  save({ ...journal, checkpoints: { ...journal.checkpoints, "1.medium": {} } });
+  expect(check).toThrow(/mixed/);
+  save(journal);
+  const plan = JSON.parse(readFileSync(f.sourcePath, "utf8"));
+  plan.tech.markdown = plan.tech.markdown.replace("engineers", "editors");
+  writeFileSync(f.sourcePath, JSON.stringify(plan));
+  expect(check).toThrow(/checksum/);
+  expect(existsSync(edition)).toBe(false);
+  expect(publish).not.toHaveBeenCalled();
+}, 60000);
+
+it("Q19 drops a single malformed suggestion without retranslating a valid block", async () => {
+  const chunk = structuredClone(rows[0][0]);
+  chunk.paragraphs[0].candidates.push({
+    ...chunk.paragraphs[0].candidates[0],
+    partOfSpeech: "unknown",
+  });
+  reply(chunk);
+  rows[0].slice(1).forEach(reply);
+  reply(pass);
+  await prepare(1);
+  expect(network).toHaveBeenCalledTimes(rows[0].length + 1);
+  expect(releasePrepared(f)).toBe(1);
+}, 60000);
+
+it("Q22 blocks repeated fidelity 3/5 after revision and still delivers the other approved slot", async () => {
+  rows[0].forEach(reply);
+  const review = {
+    approved: false,
+    fidelity: 3,
+    naturalness: 5,
+    learningValue: 4,
+    issues: ["low p0001 漏译报告中的条件。"],
+  };
+  reply(review);
+  reply({
+    terms: [],
+    paragraphs: [
+      {
+        id: "p0001",
+        segments: [
+          {
+            type: "text",
+            text: "工程师发布报告前先检查设计，再记录观察结果。",
+          },
+        ],
+      },
+    ],
+  });
+  reply(review);
+  supply(1);
+  await expect(prepare()).rejects.toThrow("repeated-issue");
+  const calls = saved().calls;
+  expect(calls.filter((c) => c.stage.startsWith("1.review-v7-"))).toHaveLength(
+    2,
+  );
+  expect(calls.filter((c) => c.stage.includes(".revision-"))).toHaveLength(1);
+  expect(inspectDaily(f).articles[0]).toMatchObject({
+    status: "stalled",
+    reviewOutcome: "rejected",
+  });
+  expect(releasePrepared(f, vi.fn(), midnight)).toBe(1);
+  expect(
+    readPublishedDay(f.output, date)?.edition.articles.map((a) => a.id),
+  ).toEqual(["sample-daily-" + date + "-2"]);
+  expect(network).toHaveBeenCalledTimes(calls.length);
+}, 60000);

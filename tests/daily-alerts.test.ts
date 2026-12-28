@@ -210,3 +210,71 @@ it("Q16 conflicting or invalid log dates cannot suppress separate alerts or leak
   expect(notes).toHaveLength(3);
   expect(JSON.stringify(notes)).not.toContain("PRIVATE_TEXT");
 });
+
+it("Q21 warns before publication on a noon review failure or a missed preparation without leaking the log", async () => {
+  const { tickets, notes, report } = tracker();
+  const noon = {
+    ...nightly,
+    display_title: "Prepare daily reading · noon (Europe/Berlin) 12:00",
+    created_at: "2026-12-26T11:08:59Z",
+  };
+  await report(60, noon);
+  await report(61, {
+    ...noon,
+    event: "workflow_dispatch",
+    display_title: "Prepare daily reading · 2026-12-27",
+  });
+  expect(tickets[0].body).toContain("daily-incident:2026-12-27:review");
+  expect(tickets[0].body).toContain("次日预制预警");
+  expect(notes).toHaveLength(0);
+  for (const id of [62, 63])
+    await report(
+      id,
+      health,
+      "[daily-health] target=2026-12-28\nPRIVATE_TEXT",
+      "Verify prepared articles before midnight",
+    );
+  expect(tickets[1].body).toContain(
+    "daily-incident:2026-12-28:preparation-incomplete",
+  );
+  expect(tickets[1].body).not.toContain("PRIVATE_TEXT");
+  expect(notes).toHaveLength(0);
+});
+
+it("Q21 separates noon from release, requires a read-only readiness check and rejects 1/2 as complete", () => {
+  const workflow = readFileSync(".github/workflows/daily-reading.yml", "utf8");
+  const [prepare, release] = workflow.split("\n  release:");
+  expect(prepare).toContain("--prepare-only");
+  expect(prepare).not.toMatch(/--publish|contents: write/);
+  expect(prepare).toContain("persist-credentials: false");
+  expect(release).not.toMatch(/OPENAI|daily:generate|cache\/save/);
+  expect(release).toContain("daily-release.ts --publish");
+  expect(release).toContain("if (articleCount !== 2) process.exitCode = 1");
+  const health = readFileSync(
+    ".github/workflows/daily-reading-health.yml",
+    "utf8",
+  );
+  expect(health).toContain('cron: "0 15 * * *"');
+  expect(health).toContain("daily-release.ts --verify");
+  expect(health).not.toMatch(/daily:generate|--publish|OPENAI/);
+  expect(health).toContain(
+    "startsWith(github.event.workflow_run.display_title, 'Publish daily reading')",
+  );
+});
+
+it("Q21 files the actual 1/2 release as partial even when the release step exits nonzero", async () => {
+  const t = tracker();
+  await t.report(
+    81,
+    {
+      ...morning,
+      display_title:
+        "Publish daily reading · release today (Europe/Berlin) 00:00",
+    },
+    "[daily] available 1/2 for 2026-12-27",
+    "Release prepared articles after Berlin midnight",
+  );
+  expect(t.tickets[0].body).toContain(
+    "daily-incident:2026-12-27:publication-partial",
+  );
+});
