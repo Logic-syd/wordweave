@@ -34,7 +34,7 @@ export const dailyRegressions = {
   "daily-recovery": { R11: 1, R12: 1, R13: 1, R14: 1, R16: 1, R17: 1 },
   "daily-model": { R15: 1 },
   "daily-start": { R20: 4, "#25": 18, Q21: 1 },
-  "daily-split": { Q19: 4, Q20: 3, Q22: 1 },
+  "daily-split": { Q19: 4, Q20: 4, Q22: 1 },
   "daily-polish": { Q01: 1 },
   "daily-density-growth": { Q02: 16 },
   "daily-incidents": { Q03: 4, Q04: 2, Q05: 2, Q06: 1, Q09: 2, Q11: 11 },

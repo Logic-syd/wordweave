@@ -46,6 +46,25 @@ function addToIndex(
   atomicWrite(indexPath, index);
 }
 
+// Run the same edition-level checks during preparation and delivery. Two
+// individually approved slots can still be duplicates when considered together.
+export function validateReadyEdition(
+  date: string,
+  articles: DailyArticle[],
+  now: Date,
+  previous?: DailyEdition,
+) {
+  const value = {
+    schemaVersion: 1,
+    date,
+    publishedAt: previous?.publishedAt ?? now.toISOString(),
+    articles,
+  };
+  return previous
+    ? validateDailyAppend(previous, value)
+    : validateDailyEdition(value);
+}
+
 // The manifest and the edition are published together in one git commit.
 // Read back the source bindings and checksum before returning to the caller.
 export function stageDailyEdition(
@@ -58,15 +77,7 @@ export function stageDailyEdition(
   const previous = readPublishedDay(output, date);
   if (previous?.hash !== expectedHash)
     throw new Error("Published edition changed during this run.");
-  const value = {
-    schemaVersion: 1,
-    date,
-    publishedAt: previous?.edition.publishedAt ?? now.toISOString(),
-    articles,
-  };
-  const edition = previous
-    ? validateDailyAppend(previous.edition, value)
-    : validateDailyEdition(value);
+  const edition = validateReadyEdition(date, articles, now, previous?.edition);
   const path = join(output, "editions", date + ".json");
   atomicWrite(path, edition);
   addToIndex(edition, path, join(output, "index.json"), expectedHash);

@@ -309,3 +309,28 @@ it("Q22 blocks repeated fidelity 3/5 after revision and still delivers the other
   ).toEqual(["sample-daily-" + date + "-2"]);
   expect(network).toHaveBeenCalledTimes(calls.length);
 }, 60000);
+
+it("Q20 rejects a duplicate article in the readiness check before midnight, even with separate valid reviews", async () => {
+  const plan = JSON.parse(readFileSync(f.sourcePath, "utf8"));
+  plan.general.markdown = plan.tech.markdown;
+  plan.general.sha256 = sha256(
+    JSON.stringify([plan.general.attribution, plan.general.markdown]),
+  );
+  writeFileSync(f.sourcePath, JSON.stringify(plan));
+  supply(0);
+  supply(0);
+  await prepare();
+  const frozen = readFileSync(ledger);
+  const originalIndex = readFileSync(index);
+  const publish = vi.fn();
+  expect(() => releasePrepared(f, undefined, before)).toThrow(
+    /must be different/,
+  );
+  expect(() => releasePrepared(f, publish, midnight)).toThrow(
+    /must be different/,
+  );
+  expect(publish).not.toHaveBeenCalled();
+  expect(readFileSync(ledger)).toEqual(frozen);
+  expect(readFileSync(index)).toEqual(originalIndex);
+  expect(existsSync(edition)).toBe(false);
+}, 60000);

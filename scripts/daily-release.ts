@@ -16,7 +16,7 @@ import {
 import { readJournal, receiptFor, type WorkingJournal } from "./daily-journal";
 import { publishReadyDailyEdition } from "./daily-delivery";
 import { replayDaily } from "./daily-replay";
-import { stageDailyEdition } from "./daily-staging";
+import { stageDailyEdition, validateReadyEdition } from "./daily-staging";
 import { verifyJournal } from "./inspect-daily";
 
 type Options = { date: string; work: string; output: string };
@@ -84,7 +84,12 @@ export function releasePrepared(
         throw new Error("Published article differs from prepared approval.");
     } else if (article) articles.push(article);
   }
-  if (publish && articles.length > (current?.edition.articles.length ?? 0)) {
+  if (!publish && articles.length) {
+    validateReadyEdition(date, articles, now, current?.edition);
+  } else if (
+    publish &&
+    articles.length > (current?.edition.articles.length ?? 0)
+  ) {
     stageDailyEdition(output, date, articles, current?.hash, now);
     publish(output, date);
   }
