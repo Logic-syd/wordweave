@@ -2,8 +2,7 @@ name: Prepare daily reading
 run-name: >-
   ${{ inputs.check_only && 'Check OpenAI access' ||
       (inputs.phase == 'prepare' || github.event.schedule == '0 12 * * *') && 'Prepare daily reading' ||
-      'Publish daily reading' }} ·
-  ${{ inputs.check_only && (inputs.date || 'today') ||
+      'Publish daily reading' }} · ${{ inputs.check_only && (inputs.date || 'today') ||
       (inputs.phase == 'prepare' || github.event.schedule == '0 12 * * *') && (inputs.date || 'noon (Europe/Berlin) 12:00') ||
       (inputs.date && format('release {0}', inputs.date)) ||
       (github.event.schedule == '0 0 * * *' && 'release today (Europe/Berlin) 00:00') ||

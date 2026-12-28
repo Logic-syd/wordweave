@@ -244,6 +244,9 @@ it("Q21 warns before publication on a noon review failure or a missed preparatio
 it("Q21 separates noon from release, requires a read-only readiness check and rejects 1/2 as complete", () => {
   const workflow = readFileSync(".github/workflows/daily-reading.yml", "utf8");
   const [prepare, release] = workflow.split("\n  release:");
+  // YAML preserves a newline after an indented continuation in a folded
+  // scalar. The ledger recognizes the literal single-line " · release " prefix.
+  expect(prepare.split("\non:")[0]).toContain("}} · ${{");
   expect(prepare).toContain("--prepare-only");
   expect(prepare).not.toMatch(/--publish|contents: write/);
   expect(prepare).toContain("persist-credentials: false");
