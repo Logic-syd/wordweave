@@ -49,9 +49,62 @@ const instruction = [
   "examples 仅供参考中文语气。保持句子和列表项顺序，一句对一句。参照上下文确认指代与术语，同一概念译名一致。区分作者观点和事实，不为原文补充推断、对象或比较基准。先核对完整译文，再提名词卡。",
   "previous 仅提供上一块的末段作衔接参考，绝不重复翻译或将其中的信息加入本段。只返回 paragraphs 指定的段落。有通行中文名的概念直接用中文，保留必要的专名、代码和缩写，不在底稿反复附英文原名。",
   "每百词尽量选 8–12 个值得学的独立名词、名词短语和固定搭配，每个 1–3 词。优先具体概念，通识文章也选本领域词汇。不要截取从句、谓语框架或介词短语，不含冠词、代词、连接词。不用数字、缩写或人名凑数。标题无候选。",
+  "候选应能原位替换。核对词性和指代类别：组织、个人与其行为要分清，计算过程与结果要分清。不要用孤立形容词替换名词或带中心词的短语。译文如需转换词性，保留这处中文，另选表达。",
   "text 逐字摘自原句，sentence 填对应 sentences 的完整 id。anchor 是本段中文底稿中唯一对应的连续短语，至少两个汉字，避免包含“的”。两者范围必须严格相等，修饰语、数量、条件、否定、列举和例子留在正文。例：independent safety checks 译作“独立的安全检查”，safety checks 只能对应“安全检查”。",
   "把 anchor 逐一换回 text 试读。只看正文也要语义完整、中英文衔接自然，候选不相邻、不重叠，不确定就舍弃。lemma 给同一范围的词典原形，词性与整个表达匹配，explanation 只解释此处语义，exampleTranslation 逐字抄录该原句在底稿中的完整译文（不含列表标号），包含 anchor。",
 ].join("\n");
+
+type Nomination = NonNullable<
+  z.infer<typeof replySchema>["paragraphs"][number]["candidates"][number]
+>;
+
+// Translating a noun as a verb or an adjective as a noun can be good Chinese
+// but reversing just that part of the sentence breaks the grammar. Reject
+// risky nominations at intake only; never reinterpret an accepted checkpoint.
+export function usableNomination(
+  c: Nomination,
+  chinese: string,
+  sentence: string,
+) {
+  const form = c.text.trim().toLowerCase();
+  const anchor = c.anchor.trim();
+  if (!form.includes(" ")) {
+    if (c.partOfSpeech === "adjective") return false;
+    const at = chinese.indexOf(anchor);
+    if (
+      at >= 0 &&
+      anchor.endsWith("性") &&
+      /(?:具有|带有|具备|富有)\s*$/u.test(chinese.slice(0, at)) &&
+      !/(?:ity|ness|ence|ance|tion)$/i.test(form)
+    )
+      return false;
+    if (
+      form.endsWith("ing") &&
+      form !== c.lemma.toLowerCase() &&
+      /(?:值|结果)$/u.test(anchor)
+    )
+      return false;
+  }
+  // The explanation includes both a referent and something belonging to
+  // it, but the proposed standalone gloss describes only one of them.
+  if (
+    /(?:及其|和其|与其)(?!他|余)\p{Script=Han}/u.test(c.explanation) &&
+    !/[及和与、]/u.test(anchor)
+  )
+    return false;
+  // A light verb can disappear in the translation. A bare English noun
+  // must not replace the resulting Chinese predicate.
+  const offset = sentence.indexOf(c.text);
+  if (
+    offset > 0 &&
+    c.partOfSpeech === "noun" &&
+    /\b(?:make|made|makes|making|take|took|takes|taking|taken)\s+$/i.test(
+      sentence.slice(0, offset),
+    )
+  )
+    return false;
+  return true;
+}
 
 export function sharedChunks({
   slot,
@@ -94,6 +147,7 @@ export async function prepareSharedChunk(
             .paragraphs.slice(-2)
             .map((p) => p.chinese.slice(-500))
         : undefined;
+    const inputs = englishInputs(chunk.blocks, "high");
     const reply = await model.request(
       stage,
       replySchema,
@@ -102,7 +156,7 @@ export async function prepareSharedChunk(
         title: context.source.topic,
         examples,
         previous,
-        paragraphs: englishInputs(chunk.blocks, "high").map(
+        paragraphs: inputs.map(
           ({ id, kind, text, sentences, protectedTokens }) => ({
             id,
             kind,
@@ -115,6 +169,16 @@ export async function prepareSharedChunk(
       },
       signal,
     );
+    for (const [i, row] of reply.paragraphs.entries()) {
+      const sentences = new Map(
+        inputs[i]?.sentences.map((s) => [s.id, s.text]),
+      );
+      row.candidates = row.candidates.filter(
+        (c) =>
+          c &&
+          usableNomination(c, row.chinese, sentences.get(c.sentence) ?? ""),
+      );
+    }
     // A bad chunk never invalidates another chunk or becomes resumable.
     prepareDraft(context.source.sourceText, reply, chunk.blocks);
     return reply;

@@ -1,3 +1,4 @@
+import { markdownPassages, parseSource } from "../src/lib/markdown";
 import { digest, type QueuedSource } from "./daily-queue";
 
 // Keep deduplication identical for discovery and a read-only batch audit.
@@ -44,6 +45,50 @@ export function excerptReview(markdown: string) {
     )
   )
     return "visual-reference";
+  if (/^ {0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+/m.test(markdown))
+    return listReview(markdown);
+}
+
+function listReview(markdown: string) {
+  for (const block of parseSource(markdown)) {
+    if (block.kind !== "list") continue;
+    let previous: { name: string; words: Set<string> } | undefined;
+    for (const { start, text } of markdownPassages(block.original)) {
+      // Only the opening paragraph of a list item can carry its label.
+      const line = block.original.lastIndexOf("\n", start - 1) + 1;
+      if (
+        !/^\s*(?:[-+*]|\d{1,9}[.)])[ \t]+$/.test(
+          block.original.slice(line, start),
+        )
+      ) {
+        previous = undefined;
+        continue;
+      }
+      if (/^([A-Z][A-Za-z0-9]{2,})[ \t]+\1\b/.test(text))
+        return "repeated-list-name";
+
+      // Repeated sentence frames alone are common. Require a distinctive
+      // shared label (two capitals) and substantial vocabulary overlap.
+      const name = text.match(
+        /^([A-Z][A-Za-z0-9]*(?:[ \t]+[A-Z][A-Za-z0-9]*)*)\b/,
+      )?.[1];
+      if (!name || !/[A-Z]/.test(name.slice(1))) {
+        previous = undefined;
+        continue;
+      }
+      const words = new Set(text.toLowerCase().match(/[a-z]{4,}/g) ?? []);
+      if (previous?.name === name) {
+        let shared = 0;
+        for (const word of words) if (previous.words.has(word)) shared++;
+        if (
+          shared >= 12 &&
+          2 * shared >= 0.7 * (words.size + previous.words.size)
+        )
+          return "repeated-list-item";
+      }
+      previous = { name, words };
+    }
+  }
 }
 
 // Reserve positions follow regular positions in *one* ranked section.

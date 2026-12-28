@@ -133,6 +133,26 @@ it.each([
   },
 );
 
+const reports =
+  "provides historical performance reports for every website in your account, including detailed navigation timing, resource usage and layout changes across different browsers.";
+const listEntry = "North Star " + reports;
+const similarEntry = "North Star " + reports.replace("detailed", "monthly");
+it.each([
+  [`- ${listEntry}\n- ${similarEntry}`, "repeated-list-item"],
+  ["1. **Beacon** Beacon measures loading speed.", "repeated-list-name"],
+  [`- ${listEntry}\n- South Star ${reports}`, undefined],
+  [`- ${listEntry}\n- North Star can also export files.`, undefined],
+  [`- ${listEntry}\n- Other details.\n- ${similarEntry}`, undefined],
+  [`${listEntry}\n\n${similarEntry}`, undefined],
+  ["- This is very very useful.", undefined],
+  [`- It ${reports}\n- It ${reports}`, undefined],
+])(
+  "Q30 limits repeated-name and duplicate-item review to list evidence (%#)",
+  (value, reason) => {
+    expect(excerptReview(value)).toBe(reason);
+  },
+);
+
 it("Q15 does not reuse a duplicate or borrow from the other section when reserves run out", () => {
   const a = selectCandidate(candidate("tech", 1), "tech");
   const b = selectCandidate(candidate("tech", 2), "tech");
