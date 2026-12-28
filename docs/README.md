@@ -27,7 +27,7 @@
 
 ## 网页和每日阅读
 
-- **整改分支**　[Web 每日阅读资产与验收](daily-refactor.md) · 离线规划与质量基线，未切换生产。
+- **整改分支**　[Web 每日阅读资产与验收](daily-refactor.md) · 共用译稿、中午预制、故障预警和零点发布的验收与回退。
 
 - **日常运维**　[每日阅读发布](daily-publishing.md) · [定时触发](daily-clock.md) · [缺更和失败处理](daily-bugs.md) · [测试与发布验收](daily-testing.md) · [中断恢复](daily-recovery.md)
 - **部署**　[Netlify](netlify.md) · [Vercel](vercel.md) · [Railway](railway.md)
