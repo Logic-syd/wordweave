@@ -296,3 +296,89 @@ it("Q15 flags a frozen visual reference only in the shadow audit and leaves the 
   expect(readPlan(feed, first).tech).toEqual(date.tech);
   expect(snapshot(feed)).toEqual(before);
 }, 60000);
+
+const missingBars =
+  "The height of each bar is proportional to the amount of goods traded.";
+const brokenClause =
+  "First, designers being product testing. designers collect the results.";
+const doubleVerb =
+  "A computer is learns and performs tasks without further instructions.";
+
+it.each([
+  [missingBars, "visual-reference"],
+  [
+    "The **length** of each bar\nrepresents the annual cost.",
+    "visual-reference",
+  ],
+  ["- The heights of the bars correspond to population.", "visual-reference"],
+  [brokenClause, "malformed-clause"],
+  [
+    "Engineers being model training. engineers build an algorithm.",
+    "malformed-clause",
+  ],
+  [doubleVerb, "malformed-clause"],
+  ["The tool was predicts how long a request will take.", "malformed-clause"],
+  ["The search bar is positioned at the top.", undefined],
+  ["The length of each bar is proportional to its mass.", undefined],
+  ["We met at the bar to discuss the amount traded.", undefined],
+  ["Designers being trained can repeat the test.", undefined],
+  ["We saw engineers being trained. Engineers build tools.", undefined],
+  ["A computer learns and performs tasks.", undefined],
+  [
+    "The topic is networks and protocols. Understanding what it is requires effort.",
+    undefined,
+  ],
+  [`Run \`${doubleVerb}\` as a negative example.`, undefined],
+  [`~~~example\n${missingBars}\n~~~`, undefined],
+])(
+  "Q37 checks implied visual dependencies and malformed examples in prose (%#)",
+  (value, reason) => {
+    expect(excerptReview(value)).toBe(reason);
+  },
+);
+
+it("Q37 holds suspect sources before ranking and preserves a previously frozen pair on audit", async () => {
+  const feed = directory();
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const discover = async function* (section: Section) {
+    yield candidate(
+      section,
+      0,
+      "\n\n" + (section === "tech" ? brokenClause : missingBars),
+    );
+    yield* articles(section);
+  };
+  const editor = vi.fn(ordered);
+  const summary = join(feed, "summary.md");
+  expect(await refill(feed, day, discover, editor, summary)).toMatchObject({
+    complete: true,
+    pairs: 8,
+    reserves: 2,
+  });
+  expect(editor).toHaveBeenCalledOnce();
+  const [pool] = editor.mock.calls[0];
+  const pair = readPlan(feed, first);
+  for (const section of ["tech", "general"] as const) {
+    expect(pool[section][0].markdown).toBe(candidate(section, 0).markdown);
+    pair[section] = selectCandidate(
+      candidate(
+        section,
+        0,
+        "\n\n" + (section === "tech" ? doubleVerb : missingBars),
+      ),
+      section,
+    );
+  }
+  expect(readFileSync(summary, "utf8")).toContain("tech malformed-clause");
+  expect(readFileSync(summary, "utf8")).toContain("general visual-reference");
+  expect(JSON.stringify(log.mock.calls)).not.toContain("designers");
+
+  writeFileSync(join(feed, "sources", first + ".json"), JSON.stringify(pair));
+  const before = snapshot(feed);
+  expect(auditWeek(feed, week).rows.slice(0, 2)).toMatchObject([
+    { status: "review", reason: "malformed-clause" },
+    { status: "review", reason: "visual-reference" },
+  ]);
+  expect(readPlan(feed, first)).toEqual(pair);
+  expect(snapshot(feed)).toEqual(before);
+}, 60000);

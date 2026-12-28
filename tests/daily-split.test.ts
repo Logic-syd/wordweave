@@ -11,14 +11,16 @@ import { join } from "node:path";
 import {
   date,
   pass,
+  reject,
   syntheticFixture,
   response,
 } from "./fixtures/daily-recovery";
 import { phrases } from "./fixtures/daily-phrases";
 import { runDaily } from "../scripts/prepare-daily";
-import { inspectDaily } from "../scripts/inspect-daily";
+import { inspectDaily, verifyJournal } from "../scripts/inspect-daily";
 import { releasePrepared } from "../scripts/daily-release";
 import {
+  asWorkingJournal,
   readJournal,
   serializeJournal,
   sha256,
@@ -37,15 +39,18 @@ let f: ReturnType<typeof syntheticFixture>;
 let ledger: string, index: string, edition: string;
 let rows: ReturnType<typeof fixture>[];
 let serial: number;
-function fixture(section: "tech" | "general") {
+function fixture(section: "tech" | "general", recovery?: "sense" | "density") {
   const plan = JSON.parse(readFileSync(f.sourcePath, "utf8"));
   const groups = Array.from({ length: 40 }, (_, i) =>
     Array.from({ length: 3 }, (_, n) => phrases[(i + n) % phrases.length]),
   );
+  if (recovery === "sense") groups[0][0] = ["viewport size", "视口"];
+  const refill = (i: number) => recovery === "density" && i === 34;
   const markdown = groups
     .map(
       (group, i) =>
-        `Before releasing ${section} report ${i + 1}, the engineers checked ${group.map(([term]) => term).join(", ")} and recorded their observations in the final report for the entire testing team to verify.`,
+        `Before releasing ${section} report ${i + 1}, the engineers checked ${group.map(([term]) => term).join(", ")} and recorded their observations in the final report for the entire testing team to verify.` +
+        (refill(i) ? " Engineers document every result." : ""),
     )
     .join("\n\n");
   const source = plan[section];
@@ -58,10 +63,11 @@ function fixture(section: "tech" | "general") {
       const i = Number(id.slice(1)) - 1;
       const group = groups[i];
       const chinese = `发布第 ${i + 1} 版前，工程师检查了${group.map(([, meaning]) => meaning).join("、")}，并将观察结果写入最终报告，供团队核查。`;
+      const candidates = recovery === "density" ? group.slice(0, 1) : group;
       return {
         id,
-        chinese,
-        candidates: group.map(([text, anchor]) => ({
+        chinese: chinese + (refill(i) ? "工程师记录每项结果。" : ""),
+        candidates: candidates.map(([text, anchor]) => ({
           text,
           anchor,
           lemma: text,
@@ -345,3 +351,121 @@ it("Q20 rejects a duplicate article in the readiness check before midnight, even
   expect(readFileSync(index)).toEqual(originalIndex);
   expect(existsSync(edition)).toBe(false);
 }, 60000);
+
+// Both repairs write local-v2 checkpoints in production. A per-article
+// replay alone used to pass even when the whole day's reader rejected them.
+function supplySense() {
+  fixture("tech", "sense").forEach(reply);
+  reply(
+    reject(
+      "medium p0001 “viewport size” 的释义、解释、英文例句和例句译文缺少尺寸。",
+    ),
+  );
+  reply(pass);
+}
+
+it("Q36 #37 reads back both local repairs and releases only approved slots, once", async () => {
+  supplySense();
+  // Spend all 40 phrases. Removing two uncarded expressions then needs the
+  // extra aligned sentence in p0035 to restore the medium-to-high gap.
+  const density = fixture("general", "density");
+  density.forEach(reply);
+  reply(reject("high p0021 p0022 两处应改用中文表达。"));
+  reply({
+    terms: [],
+    paragraphs: density
+      .flatMap((c) => c.paragraphs)
+      .filter((p) => ["p0021", "p0022"].includes(p.id))
+      .map(({ id, chinese }) => ({
+        id,
+        segments: [{ type: "text", text: chinese }],
+      })),
+  });
+  reply(pass);
+  await prepare();
+  const journal = saved();
+  const keys = Object.keys(journal.checkpoints);
+  expect(keys.some((k) => k.startsWith("1.medium.local-v1-"))).toBe(true);
+  expect(keys.some((k) => k.startsWith("1.high.local-v2-"))).toBe(true);
+  expect(keys.some((k) => k.startsWith("2.high.local-v2-"))).toBe(true);
+  expect(journal.calls.some((c) => c.stage.includes(".local-"))).toBe(false);
+  expect(inspectDaily(f).articles.map((a) => a.status)).toEqual([
+    "approved",
+    "approved",
+  ]);
+  const publish = vi.fn();
+  const frozen = readFileSync(ledger);
+  expect(() => releasePrepared(f, publish, before)).toThrow(/midnight/);
+  const retry = new Date(+midnight + (5 * 60 + 17) * 60_000);
+  // Simulate each approval arriving separately. The review result or a
+  // progress record alone must never authorize publication.
+  for (const count of [0, 1, 2]) {
+    const copy = structuredClone(journal);
+    for (const key of keys)
+      if (key.includes(".approved-") && Number(key[0]) > count)
+        delete copy.checkpoints[key];
+    writeFileSync(ledger, serializeJournal(copy));
+    expect(releasePrepared(f, undefined, before)).toBe(count);
+    expect(releasePrepared(f, publish, midnight)).toBe(count);
+    expect(releasePrepared(f, publish, retry)).toBe(count);
+    expect(publish).toHaveBeenCalledTimes(count);
+    expect(readPublishedDay(f.output, date)?.edition.articles.length ?? 0).toBe(
+      count,
+    );
+  }
+  expect(network).toHaveBeenCalledTimes(journal.calls.length);
+  expect(readFileSync(ledger)).toEqual(frozen);
+}, 60000);
+
+it("Q36 #37 rejects a resealed change or stale fingerprint in a local repair", async () => {
+  supplySense();
+  await prepare(1);
+  const journal = saved();
+  const stage = Object.keys(journal.checkpoints).find((k) =>
+    k.includes(".local-v2-"),
+  )!;
+  const publish = vi.fn();
+  expect(releasePrepared(f)).toBe(1);
+  for (const change of ["content", "fingerprint", "receipt"]) {
+    const copy = structuredClone(journal);
+    const cp = copy.checkpoints;
+    if (change === "content") {
+      (cp[stage] as { title: string }).title = "未经过审校的改动";
+    } else if (change === "fingerprint") {
+      cp[stage.slice(0, -20) + "0".repeat(20)] = cp[stage];
+      delete cp[stage];
+    } else copy.calls.at(-1)!.id = "forged";
+    writeFileSync(ledger, serializeJournal(copy));
+    expect(() => releasePrepared(f, publish, midnight)).toThrow();
+    expect(() => inspectDaily(f)).toThrow();
+  }
+  expect(publish).not.toHaveBeenCalled();
+  expect(existsSync(edition)).toBe(false);
+}, 60000);
+
+it("Q36 #37 accepts local-v2 only as a shared checkpoint, never a paid receipt", () => {
+  const stage = "1.high.local-v2-" + "a".repeat(20);
+  const journal = asWorkingJournal(f.journal, date);
+  const cp = journal.checkpoints;
+  cp["1.source"] = {};
+  cp[stage] = {};
+  const verify = () => verifyJournal(journal, date);
+  expect(verify).toThrow(/unsupported/i);
+  cp["shared-draft-v1"] = true;
+  expect(verify).not.toThrow();
+  for (const invalid of [stage.replace("v2", "v3"), stage.slice(0, -1)]) {
+    cp[invalid] = {};
+    expect(verify).toThrow(/unsupported/i);
+    delete cp[invalid];
+  }
+  journal.attempts = journal.inputCharacters = 1;
+  journal.calls.push({
+    stage,
+    id: "fake",
+    model: "fake",
+    inputTokens: 1,
+    outputTokens: 1,
+    completedAt: midnight.toISOString(),
+  });
+  expect(verify).toThrow(/unsupported/i);
+});

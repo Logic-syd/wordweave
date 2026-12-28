@@ -1,28 +1,41 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { licensedSource, type Context } from "../scripts/daily-checkpoints";
 import { asWorkingJournal, sha256 } from "../scripts/daily-journal";
 import { revisionForLevel } from "../scripts/daily-candidate";
-import { dailyRevisionStage } from "../scripts/daily-revision";
+import {
+  planReviewEdits,
+  checkEdits,
+  coveredBySync,
+} from "../scripts/daily-edit-scope";
+import type { DailyModel } from "../scripts/daily-model";
+import { generationSchema } from "../src/lib/schemas";
+import {
+  dailyRevisionStage,
+  reviseDailyVersion,
+} from "../scripts/daily-revision";
 import { replayDaily } from "../scripts/daily-replay";
 import { sharedChunks, sharedMode } from "../scripts/daily-shared";
 import { publicationLevels } from "../src/lib/daily-publication";
 import { date, pass, reject } from "./fixtures/daily-recovery";
 import { phrases } from "./fixtures/daily-phrases";
 
-function fixture(sense = false, extra = false) {
+function fixture(sense = false, extra = false, training = false) {
   const rows = [...phrases, ...phrases];
   if (sense) {
     rows[0] = ["colonial powers", "殖民统治"];
     rows[1] = ["colonial powers", "殖民强国"];
   }
+  if (training) rows[0] = ["model training", "模型训练"];
   const markdown = rows
     .map(([text], i) =>
-      sense && i < 2
-        ? "Many countries became independent from their colonial powers."
-        : "The team checks " +
-          text +
-          " before every release." +
-          (extra && i === 34 ? " Engineers document every result." : ""),
+      training && i === 0
+        ? "Engineers start model training. They check the result."
+        : sense && i < 2
+          ? "Many countries became independent from their colonial powers."
+          : "The team checks " +
+            text +
+            " before every release." +
+            (extra && i === 34 ? " Engineers document every result." : ""),
     )
     .join("\n\n");
   const source = licensedSource({
@@ -64,13 +77,17 @@ function fixture(sense = false, extra = false) {
       paragraphs: blocks.map(({ id }) => {
         const [text, anchor] = rows[Number(id.slice(1)) - 1];
         const chinese =
-          sense && Number(id.slice(1)) <= 2
-            ? "许多国家脱离" + anchor + "取得独立。"
-            : "团队在每次发布前都会检查" + anchor + "。";
+          training && id === "p0001"
+            ? "工程师开始模型训练。"
+            : sense && Number(id.slice(1)) <= 2
+              ? "许多国家脱离" + anchor + "取得独立。"
+              : "团队在每次发布前都会检查" + anchor + "。";
         return {
           id,
           chinese:
-            chinese + (extra && id === "p0035" ? "工程师记录每项结果。" : ""),
+            chinese +
+            (training && id === "p0001" ? "他们检查结果。" : "") +
+            (extra && id === "p0035" ? "工程师记录每项结果。" : ""),
           candidates: [
             {
               anchor,
@@ -407,4 +424,341 @@ it("Q34 resumes an existing paid peer correction instead of granting a new budge
     kind: "stalled",
     reason: "validation-limit",
   });
+});
+
+// A reviewer identified a broken card example in one paragraph and a
+// separate prose problem elsewhere. The former used to admit a whole
+// paragraph rewrite which silently deleted the model-training step.
+it("Q38 locks the training step during a mixed, cross-level review", () => {
+  const f = fixture(false, false, true);
+  const card = f
+    .issue("low、medium、high")
+    .replace("词义超出英文范围。改成新文本。", "例句译文遗漏了动作。");
+  f.review([card, "low p0003 漏掉了原文的限制"]);
+  const { action } = replayDaily(f.context);
+  expect(action).toMatchObject({
+    kind: "revise",
+    level: "low",
+    revision: { scope: "fields-v1" },
+  });
+  if (action.kind !== "revise") throw Error("missing mixed repair");
+  const content = structuredClone(f.initial.versions.low.content);
+  const before = content.paragraphs[0].segments[0];
+  expect(before.text).toBe("工程师开始");
+  before.text = "工程师";
+  f.record(action.stage, content);
+  expect(() => replayDaily(f.context)).toThrow(/scope|locked/);
+});
+
+it("Q38 does not remove a shared card when the field review mentions an embedding", () => {
+  const f = fixture();
+  f.review([
+    f
+      .issue("low、medium、high")
+      .replace(
+        "词义超出英文范围。改成新文本。",
+        "[fields=exampleTranslation] 例句译文有误，嵌入位置正确。",
+      ),
+  ]);
+  expect(replayDaily(f.context).action).toMatchObject({
+    kind: "revise",
+    level: "low",
+    revision: { scope: "fields-v1" },
+  });
+});
+
+it("Q38 never opens all prose for an unlocated finding", () => {
+  const f = fixture();
+  f.review(["medium 个别句子不通顺"]);
+  expect(replayDaily(f.context).action).toEqual({
+    kind: "stalled",
+    reason: "ambiguous-prose",
+  });
+});
+
+it("Q38 repairs one example and a different sentence in one call, then requires a new review", async () => {
+  const f = fixture(false, true, true);
+  const card = f
+    .issue("low")
+    .replace(
+      "词义超出英文范围。改成新文本。",
+      "[fields=exampleTranslation] 例句译文有误。",
+    );
+  f.review([card, "low p0035.s2 应明确记录每项结果。"]);
+  const { action, versions } = replayDaily(f.context);
+  if (action.kind !== "revise") throw Error("missing mixed repair");
+  const before = structuredClone(versions.low.content);
+  const { id, meaning, explanation, example } = f.term;
+  const exampleTranslation = "工程师启动模型训练。";
+  const row = structuredClone(before.paragraphs[34]);
+  const last = row.segments.at(-1)!;
+  last.text = last.text.replace(
+    "工程师记录每项结果。",
+    "工程师逐项记录了结果。",
+  );
+  const reply = {
+    terms: [{ id, meaning, explanation, example, exampleTranslation }],
+    paragraphs: [{ id: row.id, segments: row.segments }],
+  };
+  type Request = (
+    stage: string,
+    schema: { parse: (x: unknown) => unknown },
+    instruction: string,
+    input: unknown,
+  ) => unknown;
+  const request = vi.fn<Request>((_stage, schema) => schema.parse(reply));
+  const model = {
+    request,
+    checkpoint: (_s: string, _schema: unknown, run: () => Promise<unknown>) =>
+      run(),
+  } as unknown as DailyModel;
+  const run = () =>
+    reviseDailyVersion(
+      model,
+      "1",
+      "low",
+      f.context.source.sourceText,
+      versions.low.content,
+      action.revision,
+      AbortSignal.timeout(10000),
+      undefined,
+      action.parent,
+    );
+  const content = generationSchema.parse(await run());
+  expect(request).toHaveBeenCalledOnce();
+  expect(request.mock.calls[0][3]).toMatchObject({
+    editableParagraphIds: ["p0035"],
+    editableSentences: { p0035: [2] },
+    cardTargets: [{ id, editableFields: ["exampleTranslation"] }],
+  });
+  expect(content.paragraphs[0]).toEqual(before.paragraphs[0]);
+  expect(content.paragraphs[34]).toEqual(row);
+  expect(content.terms[0]).toEqual({ ...f.term, exampleTranslation });
+  expect(versions.low.content).toEqual(before);
+  f.record(action.stage, content);
+  const local = replayDaily(f.context);
+  expect(local.action.kind).toBe("local");
+  for (const level of ["medium", "high"]) {
+    const next = replayDaily(f.context).action;
+    if (next.kind !== "local") throw Error("missing sync");
+    expect(next.level).toBe(level);
+    f.checkpoints[next.stage] = next.content;
+  }
+  const current = replayDaily(f.context);
+  expect(current.action.kind).toBe("review");
+  expect(current.report.candidateFingerprint).not.toBe(
+    f.initial.report.candidateFingerprint,
+  );
+  f.record(current.report.nextStage!, pass);
+  expect(replayDaily(f.context).action.kind).toBe("approved");
+  reply.terms[0].meaning = "越权修改释义";
+  await expect(run()).rejects.toThrow(/locked/);
+  reply.terms[0].meaning = meaning;
+  row.segments[0].text = "改写上一句" + row.segments[0].text;
+  await expect(run()).rejects.toThrow(/locked/);
+  row.segments[0].text = row.segments[0].text.replace(/^改写上一句/, "");
+  reply.paragraphs.push({
+    id: "p0001",
+    segments: before.paragraphs[0].segments,
+  });
+  await expect(run()).rejects.toThrow(/Unrelated edits/);
+}, 30000);
+
+it("Q38 preserves untouched sentences and annotations even when another sentence in the same paragraph needs editing", () => {
+  const f = fixture(false, false, true);
+  const base = f.initial.versions.low.content;
+  const context = {
+    draft: base,
+    level: "low" as const,
+    parent: f.initial.report.candidateFingerprint!,
+    sourceText: f.context.source.sourceText,
+    issues: ["low p0001 “他们检查结果”需要修正"],
+  };
+  const plan = planReviewEdits(context);
+  const clone = structuredClone(base);
+  clone.paragraphs[0].segments.at(-1)!.text = "。他们核实了结果。";
+  expect(() => checkEdits(plan, clone)).not.toThrow();
+  const inline = clone.paragraphs[0].segments.findIndex(
+    (s) => s.type === "term",
+  );
+  clone.paragraphs[0].segments[inline] = {
+    type: "text",
+    text: f.term.grammar.currentForm,
+  };
+  clone.terms.shift();
+  expect(() => checkEdits(plan, clone)).toThrow(/locked/);
+  for (const issue of [
+    "low p0001 信息不全",
+    "low p0001.s3 错误",
+    "low p0001.s0 错误",
+    "low p0001.s2 移到 p0049",
+    "low 正文有问题",
+  ])
+    expect(() => planReviewEdits({ ...context, issues: [issue] })).toThrow(
+      /ambiguous-prose/,
+    );
+});
+
+it("Q38 preserves card fields outside a precise single-field review and rejects ambiguous bindings", () => {
+  const f = fixture(false, false, true);
+  const draft = f.initial.versions.low.content;
+  const issue = f
+    .issue("low、medium、high")
+    .replace(
+      "词义超出英文范围。改成新文本。",
+      "[fields=meaning] 释义不清楚，解释正确。",
+    );
+  const context = {
+    draft,
+    level: "low" as const,
+    parent: f.initial.report.candidateFingerprint!,
+    sourceText: f.context.source.sourceText,
+    issues: [issue],
+  };
+  const plan = planReviewEdits(context);
+  const candidate = structuredClone(draft);
+  const term = candidate.terms[0];
+  const inline = candidate.paragraphs[0].segments.find(
+    (s) => s.type === "term",
+  )!;
+  term.meaning = inline.meaning = "训练模型";
+  expect(() => checkEdits(plan, candidate)).not.toThrow();
+  for (const k of [
+    "example",
+    "exampleTranslation",
+    "explanation",
+    "lemma",
+  ] as const) {
+    const old = term[k];
+    term[k] = "变更未授权字段";
+    expect(() => checkEdits(plan, candidate)).toThrow(/locked/);
+    term[k] = old;
+  }
+  for (const bad of [
+    issue + " " + draft.terms[1].id,
+    issue.replace("p0001", "p0002"),
+    issue.replace("meaning", "lemma"),
+    issue.replace(f.term.id, "d_" + "0".repeat(24)),
+  ])
+    expect(() => planReviewEdits({ ...context, issues: [bad] })).toThrow();
+});
+
+it("Q38 does not replace a failed field repair with a fresh budget", () => {
+  const f = fixture(false, false, true);
+  f.review([
+    f.issue("low").replace("词义超出英文范围。改成新文本。", "例句译文错误。"),
+  ]);
+  const current = replayDaily(f.context);
+  if (current.action.kind !== "revise") throw Error("missing card edit");
+  expect(current.action.revision.scope).toBe("fields-v1");
+  const stage = current.action.stage;
+  f.record(stage);
+  expect(replayDaily(f.context).action).toEqual(current.action);
+  f.record(stage);
+  expect(replayDaily(f.context).action).toEqual({
+    kind: "stalled",
+    reason: "validation-limit",
+  });
+});
+
+it("Q38 syncs a grouped review once while retaining a different field on the same card", () => {
+  const f = fixture(false, false, true);
+  const example = f
+    .issue("low、medium、high")
+    .replace(
+      "词义超出英文范围。改成新文本。",
+      "[fields=exampleTranslation] 例句译文有误。",
+    );
+  const explanation = f
+    .issue("high")
+    .replace(
+      "词义超出英文范围。改成新文本。",
+      "[fields=explanation] 解释不清。",
+    );
+  f.review([example, explanation]);
+  const { action, versions } = replayDaily(f.context);
+  if (action.kind !== "revise") throw Error("missing card edit");
+  expect(action.level).toBe("low");
+  const revised = structuredClone(versions.low.content);
+  revised.terms[0].exampleTranslation = "工程师启动了模型训练。";
+  f.record(action.stage, revised);
+  for (const level of ["medium", "high"]) {
+    const local = replayDaily(f.context).action;
+    if (local.kind !== "local") throw Error("missing sync");
+    expect(local.level).toBe(level);
+    f.checkpoints[local.stage] = local.content;
+  }
+  expect(replayDaily(f.context).action).toMatchObject({
+    kind: "revise",
+    level: "high",
+    revision: { issues: [explanation] },
+  });
+});
+
+it("Q38 does not grant edit permission from incidental references to other levels and paragraphs", () => {
+  const f = fixture(false, false, true);
+  const ctx = {
+    draft: f.initial.versions.low.content,
+    level: "low" as const,
+    parent: f.initial.report.candidateFingerprint!,
+    sourceText: f.context.source.sourceText,
+  };
+  for (const issue of [
+    "low p0001.s1 比 high p0002.s1 少一句",
+    "low p0001.s2 参考 p0003",
+    "high p0003 比 low 通顺",
+    "low p0003.sX 句子不通",
+  ])
+    expect(() => planReviewEdits({ ...ctx, issues: [issue] })).toThrow(
+      /ambiguous-prose/,
+    );
+});
+
+it("Q38 binds an enumerated card review by level without leaking a medium-only example to high", () => {
+  const f = fixture(false, false, true);
+  const id = f.term.id;
+  const extra = "d_" + "4".repeat(24);
+  const issue =
+    "词卡 low p0001 " +
+    id +
+    "、medium p0001 " +
+    id +
+    " 和 " +
+    extra +
+    "、high p0001 " +
+    id +
+    "：英文例句有语法错误。";
+  const context = {
+    level: "high" as const,
+    sourceText: f.context.source.sourceText,
+    parent: f.initial.report.candidateFingerprint!,
+    draft: f.initial.versions.high.content,
+    issues: [issue],
+  };
+  const plan = planReviewEdits(context);
+  expect([...plan.fields.keys()]).toEqual([id]);
+  expect([...plan.fields.get(id)!]).toEqual(["example"]);
+  expect(plan.prose.size).toBe(0);
+  const after = structuredClone(context.draft);
+  after.terms.find((t) => t.id === id)!.example =
+    "Engineers begin model training.";
+  expect(
+    coveredBySync(issue, "high", new Set([id]), context.draft, after),
+  ).toBe(true);
+  expect(
+    coveredBySync(issue, "medium", new Set([id]), context.draft, after),
+  ).toBe(false);
+  expect(() =>
+    planReviewEdits({
+      ...context,
+      level: "medium",
+      draft: f.initial.versions.medium.content,
+    }),
+  ).toThrow();
+  expect(() =>
+    planReviewEdits({
+      ...context,
+      issues: [issue.replace("high p0001", "high p0002")],
+    }),
+  ).toThrow();
 });

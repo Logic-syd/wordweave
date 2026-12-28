@@ -45,7 +45,7 @@ export function excerptReview(markdown: string) {
     )
   )
     return "visual-reference";
-  return repetitionReview(markdown);
+  return passageReview(markdown);
 }
 
 // Exact duplicates need no product name or adjacency. Compare entire
@@ -60,10 +60,40 @@ function repeated(seen: Set<string>, passage: string) {
   return false;
 }
 
-function repetitionReview(markdown: string) {
+// Inspect visible prose only. An ordinary bar or physical measurement
+// alone is not evidence that the author is decoding a missing graphic.
+function proseReview(value: string) {
+  const text = value.replace(/[*_~]/g, "").replace(/\s+/g, " ");
+  if (
+    /\b(?:height|length|width)s? of (?:each|every|the|these|those|this) bars? (?:represents?|depicts?|corresponds? to|(?:is|are) (?:directly )?proportional to (?:the )?(?:amount|number|proportion|percentage|share|rate|count|total|volume|quantity|value))\b/i.test(
+      text,
+    )
+  )
+    return "visual-reference";
+
+  // Require a short noun subject. In "knowing what it is requires…",
+  // the two predicates belong to different clauses.
+  // A dangling "being" phrase needs a second signal: the same subject
+  // restarts immediately in lower case after a full stop.
+  if (
+    /\b(?:the|an?|this|each|every) [a-z][a-z-]+(?: [a-z][a-z-]+)? (?:is|was) (?:learns|predicts|performs|understands|recogni[sz]es|requires|provides|computes|enables|detects|determines)\b/i.test(
+      text,
+    )
+  )
+    return "malformed-clause";
+  for (const match of text.matchAll(
+    /\b([A-Za-z][a-z]+s) being [^.!?]{1,60}\. ([a-z]+s)\b/g,
+  ))
+    if (match[1].toLowerCase() === match[2]) return "malformed-clause";
+}
+
+function passageReview(markdown: string) {
   const paragraphs = new Set<string>();
   const items = new Set<string>();
   for (const block of parseSource(markdown)) {
+    if (block.kind !== "paragraph" && block.kind !== "list") continue;
+    const cue = proseReview(block.masked);
+    if (cue) return cue;
     const prose = !Object.keys(block.protected).length;
     if (
       block.kind === "paragraph" &&

@@ -50,17 +50,22 @@ export function verifyJournal(journal: Journal, date: string) {
   const keys = Object.keys(journal.checkpoints);
   const shared =
     journal.version === 2 && journal.checkpoints[sharedMode] === true;
-  const sharedKey = (k: string) =>
+  const sharedBase = (k: string) =>
     shared && /^[12]\.base-v1-[a-f0-9]{20}$/.test(k);
+  // Unlike base translations, cross-level card sync and density refill
+  // are replayed locally. Never accept these stages as paid receipts.
+  const sharedEdit = (k: string) =>
+    shared && /^[12]\.(?:low|medium|high)\.local-v2-[a-f0-9]{20}$/.test(k);
   if (
     keys.some(
       (k) =>
         k !== "style-examples-v1" &&
         !(shared && k === sharedMode) &&
-        !sharedKey(k) &&
+        !sharedBase(k) &&
+        !sharedEdit(k) &&
         !checkpoint.test(k),
     ) ||
-    journal.calls.some((c) => !sharedKey(c.stage) && !call.test(c.stage))
+    journal.calls.some((c) => !sharedBase(c.stage) && !call.test(c.stage))
   )
     throw new Error("Unsupported daily checkpoint or receipt contract.");
   if (journal.version === 1 && !keys.some((k) => k.endsWith(".source")))

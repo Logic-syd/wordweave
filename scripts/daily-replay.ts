@@ -42,6 +42,12 @@ import {
   localCardSensePatch,
   applyCardSensePatch,
 } from "./daily-card-sense";
+import {
+  coveredBySync,
+  planReviewEdits,
+  UnclearTarget,
+  applyTeaching,
+} from "./daily-edit-scope";
 import { localDensityCut } from "./daily-density";
 import { dailyRepetitionChecks } from "./daily-overlap";
 import { parseSource } from "../src/lib/markdown";
@@ -76,6 +82,7 @@ type Stop =
   | "source-copy"
   | "needs-candidates"
   | "validation-limit"
+  | "ambiguous-prose"
   | "ambiguous-card";
 type Action =
   | { kind: "draft"; stage: string }
@@ -418,7 +425,16 @@ export function replayDaily(context: Context) {
             (k) => k.startsWith(slot + ".") && /\.(?:revision-|local-)/.test(k),
           );
         if (
-          (!started && !restoration.disputedAnchor) ||
+          (!started &&
+            !restoration.disputedAnchor &&
+            // Only a rejected embedding may be returned to its original
+            // Chinese anchor. A teaching-field issue must leave prose alone.
+            review.issues.every(
+              (issue) =>
+                restoration.remaining.includes(issue) ||
+                (!issue.includes("[fields=") &&
+                  /词义超出英文范围|嵌入范围|嵌入位置/.test(issue)),
+            )) ||
           [...restoration.edits.keys()].some((level) =>
             Object.hasOwn(saved, stageFor(level)),
           )
@@ -457,13 +473,15 @@ export function replayDaily(context: Context) {
       }
     }
     const synchronized = new Set<string>();
+    const syncedFields = new Set<string>();
     for (const level of publicationLevels) {
       // Do not pay for the same explicitly named card twice. A different
       // issue in the target version must still reach the editor.
       const remaining = pendingReview.issues.filter(
-        (issue) => !synchronized.has(issue),
+        (issue) =>
+          !synchronized.has(issue) && !syncedFields.has(level + " " + issue),
       );
-      if (!remaining.length && pendingReview.issues.length) break;
+      if (!remaining.length && pendingReview.issues.length) continue;
       const revision = revisionForLevel(
         { ...pendingReview, issues: remaining },
         level,
@@ -494,8 +512,10 @@ export function replayDaily(context: Context) {
             ),
           ]
         : [];
-      const current = preserve.length ? { ...revision, preserve } : revision;
-      const next = dailyRevisionStage(
+      let current: Revision = preserve.length
+        ? { ...revision, preserve }
+        : revision;
+      let next = dailyRevisionStage(
         slot,
         level,
         sourceText,
@@ -511,12 +531,58 @@ export function replayDaily(context: Context) {
         issues: revision.issues,
       };
       let cardPlan: ReturnType<typeof planCardSense>;
+      let mixed = false;
       let local: Generation | undefined;
+      // The scope is part of the revision fingerprint. Replay saved v6 work
+      // (including failed attempts) with its original key and retry budget.
+      const prior = next;
+      const localStage = (stage: string, value: Generation) =>
+        `${slot}.${level}.local-v1-${sha256(JSON.stringify([stage, value])).slice(0, 20)}`;
       if (!legacyKeys.length) {
         if (!revision.densityOnly) {
           try {
-            cardPlan = planCardSense(context);
+            const scoped =
+              shared &&
+              !Object.hasOwn(saved, prior) &&
+              !journal.calls.some((c) => c.stage === prior);
+            const edits = scoped ? planReviewEdits(context) : undefined;
+            cardPlan = edits ? edits.cards : planCardSense(context);
+            mixed = !!edits?.prose.size;
+            const patch =
+              cardPlan &&
+              !edits?.prose.size &&
+              localCardSensePatch(context, cardPlan);
+            if (patch && cardPlan) {
+              local = applyCardSensePatch(
+                edits?.cardContext ?? context,
+                cardPlan,
+                patch,
+              );
+            }
+            if (
+              edits &&
+              !(local && Object.hasOwn(saved, localStage(prior, local)))
+            ) {
+              current = { ...current, scope: "fields-v1" };
+              next = dailyRevisionStage(
+                slot,
+                level,
+                sourceText,
+                old,
+                current,
+                parent,
+              );
+              if (local && patch) {
+                try {
+                  applyTeaching(edits, patch.terms);
+                } catch {
+                  local = undefined;
+                } // Local glossary changed an unrequested field.
+              }
+            }
           } catch (error) {
+            if (error instanceof UnclearTarget)
+              return finish({ kind: "stalled", reason: error.reason });
             if (
               error instanceof Error &&
               /ambiguous word-card/i.test(error.message)
@@ -524,14 +590,9 @@ export function replayDaily(context: Context) {
               return finish({ kind: "stalled", reason: "ambiguous-card" });
             throw error;
           }
-          const patch = cardPlan && localCardSensePatch(context, cardPlan);
-          if (cardPlan && patch)
-            local = applyCardSensePatch(context, cardPlan, patch);
         } else local = localDensityCut(sourceText, old, current);
       }
-      const localKey = local
-        ? `${slot}.${level}.local-v1-${sha256(JSON.stringify([next, local])).slice(0, 20)}`
-        : undefined;
+      const localKey = local ? localStage(next, local) : undefined;
       const keys = [
         ...legacyKeys,
         ...[next, ...(localKey ? [localKey] : [])].filter((k) =>
@@ -641,7 +702,7 @@ export function replayDaily(context: Context) {
         contract: stage.split(".")[2].split("-").slice(0, 2).join("-"),
         kind: revision.densityOnly
           ? "density"
-          : cardPlan
+          : cardPlan && !mixed
             ? "card-sense"
             : "editorial",
         origin: isLocal ? "local" : "model",
@@ -678,6 +739,20 @@ export function replayDaily(context: Context) {
           if (!applied) continue;
           if (applied !== true) return applied;
           for (const item of verdict.locations) {
+            if (current.scope) {
+              if (
+                item.levels.includes(edit.level) &&
+                coveredBySync(
+                  item.issue,
+                  edit.level,
+                  edit.ids,
+                  old,
+                  edit.content,
+                )
+              )
+                syncedFields.add(edit.level + " " + item.issue);
+              continue;
+            }
             if (
               /^\[card-sense\]/i.test(item.issue) &&
               item.levels.length === 1 &&
