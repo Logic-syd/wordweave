@@ -457,6 +457,110 @@ try {
       await page.close();
     },
   );
+  await check("repetition limits use the current sense, language and verified form and restore exact linked prose", async () => {
+    const page = await fixture("<article>" + Array.from({length: 8}, (_,i) =>
+      '<p id="w'+i+'">Some complete original prose in this test paragraph number '+i+'.</p>').join("")+"</article>");
+    const result = await page.evaluate(() => {
+      const blocks = WWDom.extractPage("article").blocks;
+      const examples = [
+        ["warning", "警告"], ["Warning", "警告"], ["warning", "警告"], ["warning", "警示"],
+        ["Datenbanken","数据库","de","Datenbank"], ["Datenbank","数据库","de"],
+        ["Datenbank","数据库","en"], ["Datenbank","database","de"],
+      ];
+      const article = (indices) => ({id:"batch", version:{
+        paragraphs:indices.map(i=>({sourceId:blocks[i].id, segments:[
+          {type:"text", text: i===2 ? "[**NSA**" : "前文"},
+          {type:"term",text:examples[i][0],occurrenceId:"o"+i},
+          {type:"text",text: i===2 ? "level](https://example.org/)。" : "。"}
+        ]})),
+        occurrences:indices.map(i=>({
+          id:"o"+i, sourceId:blocks[i].id, vocabularyId:"v"+i, form:examples[i][0],
+          verifiedLemma:examples[i][3], meaning:examples[i][1],word:{language:examples[i][2]||"en"}
+        }))
+      }});
+      const original=document.querySelector("article").innerHTML;
+      const view=new WWDom.ReadingReplacement(blocks,article([2,3,4,5,6,7]),"all",()=>{});
+      const root=i=>document.querySelector("#w"+i+" [data-wordweave-learning]").shadowRoot;
+      const reference=root(2).querySelector("button");
+      const shown=()=>examples.flatMap((_,i)=>root(i).querySelector("button")?[i]:[]);
+      view.append(article([0,1,2,3,4,5,6,7]));
+      const initial=shown();
+      const anchor=root(2).querySelector("a");
+      const plain=anchor.textContent, href=anchor.href;
+      WWDom.ReadingReplacement.orderTerms([view],"once");
+      const once=shown(), count=view.wordCount;
+      view.setGlossMode("click");
+      WWDom.ReadingReplacement.orderTerms([view],"all");
+      const restored=shown(),reused=reference===root(2).querySelector("button");
+      const text=anchor.textContent.replace("（警告）","");
+      const noGloss=!examples.some((_,i)=>root(i).querySelector(".gloss:not([hidden])"));
+      view.restore();
+      return {initial,plain,href,once,count,restored,reused,text,noGloss,original:document.querySelector("article").innerHTML===original};
+    });
+    assert.deepEqual(result,{
+      initial:[0,1,3,4,5,6,7], plain:"NSA警告level",href:"https://example.org/",
+      once:[0,3,4,6,7],count:5,restored:[0,1,2,3,4,5,6,7],reused:true,text:"NSA warning level",noGloss:true,original:true,
+    });
+    await page.close();
+  });
+  for (const nested of [false, true]) {
+    await check(
+      "repeat limits keep the visible paragraph anchored across out-of-order jobs in " +
+        (nested ? "a scrollable article" : "the window"),
+      async () => {
+        const page = await fixture(
+          "<style>*{overflow-anchor:none}body{margin:0}article{width:218px;font:18px/30px system-ui}" +
+            "p{min-height:100px;margin:0}</style><article" +
+            (nested ? ' style="height:440px;overflow:auto"' : "") + ">" +
+            Array.from({ length: 28 }, (_, i) =>
+              "<p>Example " + i + " about a complex decision and the choices it involves.</p>",
+            ).join("") + "</article>",
+        );
+        const shifts = await page.evaluate(async () => {
+          const blocks = WWDom.extractPage("article").blocks;
+          const phrase = "a complex decision involving several different options that need careful consideration";
+          const batch = (rows, id) => new WWDom.ReadingReplacement(
+            rows,
+            {
+              id,
+              version: {
+                paragraphs: rows.map(({ id }) => ({
+                  sourceId: id,
+                  segments: [{ type: "term", text: phrase, occurrenceId: id }],
+                })),
+                occurrences: rows.map(({ id }) => ({
+                  id,
+                  sourceId: id,
+                  vocabularyId: "choice",
+                  form: phrase,
+                  meaning: "取舍",
+                  word: { language: "en" },
+                })),
+              },
+            },
+            "first", () => {}, true,
+          );
+          // The first job was translated far below the current viewport.
+          const views = [batch(blocks.slice(16), "later"), batch(blocks.slice(0, 16), "earlier")];
+          const reorder = (mode) => WWDom.ReadingReplacement.orderTerms(views, mode);
+          reorder("twice");
+          const reading = blocks[8].element;
+          reading.scrollIntoView();
+          const top = () => reading.getBoundingClientRect().top;
+          const before = top();
+          const deltas = [];
+          for (const mode of ["all", "once", "twice"]) {
+            reorder(mode);
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            deltas.push(top() - before);
+          }
+          return deltas;
+        });
+        assert.ok(shifts.every((delta) => Math.abs(delta) <= 1), JSON.stringify(shifts));
+        await page.close();
+      },
+    );
+  }
   await check(
     "dynamic content changes are skipped and never overwritten during restore",
     async () => {
@@ -646,7 +750,9 @@ try {
     await page.locator("[data-wordweave-learning]").waitFor();
     const mixed = await page.locator("[data-wordweave-learning]").evaluate((host) => host.shadowRoot.textContent);
     assert.ok(mixed.includes("are important"));
-    assert.ok(mixed.includes("Datenschutz"));
+    // At medium density this ten-word sentence has a single slot.
+    assert.ok(mixed.includes("Datenverarbeitung"));
+    assert.equal(await page.locator("[data-wordweave-learning] .term").count(), 1);
     assert.equal(/[\u3400-\u9fff]/.test(mixed), false);
     assert.deepEqual(await page.evaluate(() => window.translations), [{ source: "de", target: "zh-CN" }, { source: "de", target: "en" }]);
     await command({ type: "ww:restore" });
@@ -654,7 +760,7 @@ try {
     await page.close();
   });
 
-  await check("German word cards select a German speech voice", async () => {
+  await check("Card titles, accessibility and speech follow each English or German occurrence, including cached mismatches", async () => {
     const page = await fixture('<button id="trigger">Zuverlässigkeit</button>');
     await page.evaluate(() => {
       Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
@@ -664,21 +770,23 @@ try {
       window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
       const host = document.createElement("div"); document.body.append(host);
       const card = new WWDom.WordCard(host.attachShadow({ mode: "open" }));
-      window.germanCard = card;
+      window.testCard = card;
       card.open({ vocabularyId: "de", form: "Zuverlässigkeit", meaning: "reliability", sentence: "Zuverlässigkeit ist wichtig.", word: {
-        language: "de", lemma: "Zuverlässigkeit", explanation: "A German noun.", grammar: { note: "" },
+        language: "de", lemma: "Zuverlässigkeit", meaning: "reliability", explanation: "A German noun.", grammar: { note: "" },
         example: "Zuverlässigkeit ist wichtig.", exampleTranslation: "Reliability matters.", user: null,
       } }, document.querySelector("#trigger"));
     });
     await page.getByText("DEUTSCH · 语境词卡", { exact: true }).waitFor();
+    assert.match(await page.getByRole("dialog").innerText(), /A German noun\./);
+    assert.match(await page.getByRole("dialog").innerText(), /Reliability matters\./);
     await page.getByRole("button", { name: "朗读", exact: true }).click();
     assert.deepEqual(await page.evaluate(() => window.spoken), { text: "Zuverlässigkeit", lang: "de-DE" });
     // Cached cards may have assigned a negated gloss to a positive noun.
     await page.evaluate(() => {
-      window.germanCard.open({
+      window.testCard.open({
         vocabularyId: "old", form: "Ohne Freigabe", meaning: "未经批准",
         sentence: "Ohne Freigabe darf das Update nicht starten.",
-        word: { language: "de", lemma: "Freigabe", partOfSpeech: "noun", explanation: "许可或批准", grammar: { note: "" } },
+        word: { language: "de", lemma: "Freigabe", meaning: "未经批准", partOfSpeech: "noun", explanation: "许可或批准", grammar: { note: "" } },
       }, document.querySelector("#trigger"));
     });
     const cached = page.getByRole("dialog", { name: "词卡：Ohne Freigabe", exact: true });
@@ -687,6 +795,46 @@ try {
     assert.equal((await cached.innerText()).includes("许可或批准"), false);
     await cached.getByRole("button", { name: "朗读", exact: true }).click();
     assert.deepEqual(await page.evaluate(() => window.spoken), { text: "Ohne Freigabe", lang: "de-DE" });
+    for (const [form, lemma, meaning, sentence] of [
+      ["price increase", "price decrease", "价格上涨", "The price increase shocked consumers."],
+      ["went", "go", "去", "She went to Berlin."],
+      ["Pilot", "engine", "飞行员", "Pilot training starts today."],
+    ]) {
+      await page.evaluate(({form, lemma, meaning, sentence}) => {
+        window.testCard.open({
+          form, meaning, sentence,
+          word: {
+            language: "en", lemma, meaning, explanation: "stale explanation",
+            grammar: { note: "stale grammar" }, example: sentence, exampleTranslation: "stale translation",
+          },
+        }, document.querySelector("#trigger"));
+      }, {form, lemma, meaning, sentence});
+      const current = page.getByRole("dialog", { name: "词卡：" + form, exact: true });
+      assert.equal(await current.locator("h2").innerText(), form);
+      assert.equal(await current.locator(".meaning").innerText(), meaning);
+      assert.equal(await current.locator(".sentence").innerText(), sentence);
+      assert.doesNotMatch(await current.textContent(), /stale/);
+      await current.getByRole("button", { name: "朗读", exact: true }).click();
+      assert.deepEqual(await page.evaluate(() => window.spoken), { text: form, lang: "en-US" });
+    }
+    // The local dictionary can provide a secondary lemma but never the title or voice.
+    await page.evaluate(() => {
+      const sentence = "She went to Berlin.";
+      window.testCard.open({
+        form: "went", meaning: "去", sentence, verifiedLemma: "go",
+        word: {
+          language: "en", lemma: "go", meaning: "去", explanation: "表示前往",
+          grammar: { note: "过去式" }, example: sentence, exampleTranslation: "她去了柏林。",
+        },
+      }, document.querySelector("#trigger"));
+    });
+    const inflected = page.getByRole("dialog", { name: "词卡：went", exact: true });
+    assert.equal(await inflected.locator("h2").innerText(), "went");
+    assert.match(await inflected.innerText(), /原形 go/);
+    assert.match(await inflected.innerText(), /表示前往/);
+    assert.match(await inflected.innerText(), /她去了柏林/);
+    await inflected.getByRole("button", { name: "朗读", exact: true }).click();
+    assert.deepEqual(await page.evaluate(() => window.spoken), { text: "went", lang: "en-US" });
     await page.close();
   });
 

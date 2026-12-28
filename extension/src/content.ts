@@ -22,10 +22,13 @@ import { WordCard } from "./word-card";
 import { button, ui, UI_STYLE, spriteIcon } from "./ui";
 import { FloatingButton, FLOATING_STYLE } from "./floating-button";
 import {
+  DEFAULT_REPEAT,
   sendMessage,
   type ContentMessage,
+  type RepeatMode,
   type ExtensionPreferences,
   type JobRecord,
+  type ReadingResult,
   type Retention,
   type GlossMode,
   type ArticleDetail,
@@ -64,9 +67,14 @@ class ContentController {
   private previousJobId?: string;
   private batchCount = 1;
   private autoContinue = false;
+  // Gaps belong to their original jobs, even when reading another window.
+  private gaps = new Map<string, Extraction["blocks"]>();
+  private repairs: string[] = [];
+  private gapIndex = 0;
   private history: {
+    jobId: string;
     extraction: Extraction;
-    article: ArticleDetail;
+    article: ArticleDetail | null;
     replacement: ReadingReplacement | null;
   }[] = [];
   private card: WordCard;
@@ -82,6 +90,7 @@ class ContentController {
   // Identify the opening request so an old wait cannot clear a newer one.
   private opening = 0;
   private requestEpoch = 0;
+  private marksEpoch = 0;
   private jobRetention: Retention = "medium";
   private launcher: FloatingButton;
   private quiet = false;
@@ -180,7 +189,9 @@ class ContentController {
   pageState(): PageState {
     return {
       phase:
-        this.failed || this.message.classList.contains("error")
+        this.failed ||
+        this.message.classList.contains("error") ||
+        (!this.busy && !this.restored && this.gaps.size > 0)
           ? "error"
           : this.busy || this.opening
             ? "translating"
@@ -215,6 +226,8 @@ class ContentController {
       return;
     this.restore();
     this.history = [];
+    this.gaps.clear();
+    this.repairs = [];
     this.article = null;
     this.extraction = null;
     this.xArticleBlocks = [];
@@ -271,7 +284,10 @@ class ContentController {
       this.showTranslation();
       if (this.busy) return;
     }
-    if ((this.replacement || this.history.length) && scope === "article") {
+    if (
+      (this.replacement || this.history.length || this.gaps.size) &&
+      scope === "article"
+    ) {
       this.render();
       return;
     }
@@ -290,6 +306,8 @@ class ContentController {
       this.replacement?.restore();
       this.history.forEach((entry) => entry.replacement?.restore());
       this.history = [];
+      this.gaps.clear();
+      this.repairs = [];
       this.replacement = null;
       this.article = null;
       this.queued = [];
@@ -376,9 +394,12 @@ class ContentController {
         type: "ww:preferences:get",
       });
       if (epoch !== this.requestEpoch || this.pageUrl !== location.href) return;
-      this.history = this.history.filter((entry) =>
-        entry.extraction.blocks.some((block) => block.element.isConnected),
-      );
+      this.history = this.history.filter((entry) => {
+        if (entry.extraction.blocks.some((block) => block.element.isConnected))
+          return true;
+        this.gaps.delete(entry.jobId);
+        return false;
+      });
       // Count ordinary batches, not scroll events, towards the page limit.
       const retained = this.history.flatMap((entry) => entry.extraction.blocks);
       if (this.article && this.extraction)
@@ -400,12 +421,17 @@ class ContentController {
       this.reading?.stop();
       this.reading = batches.length ? reading : undefined;
       this.previousJobId = undefined;
-      if (this.article && this.extraction)
-        this.history.push({
-          extraction: this.extraction,
-          article: this.article,
-          replacement: this.replacement,
-        });
+      if (this.gaps.size) {
+        // An explicitly rescanned article owns these paragraphs now. Never
+        // offer to submit an older snapshot of the same or a detached node.
+        const fresh = new Set(extraction.blocks.map((block) => block.element));
+        for (const [id, blocks] of this.gaps)
+          if (
+            blocks.every((b) => !b.element.isConnected || fresh.has(b.element))
+          )
+            this.gaps.delete(id);
+      }
+      this.rememberWindow();
       this.extraction = first;
       this.xArticleBlocks =
         extraction.contentType === "x-article" && scope === "article"
@@ -497,6 +523,7 @@ class ContentController {
     }
   }
   restore() {
+    this.marksEpoch++;
     this.reading?.stop();
     this.requestEpoch++;
     this.opening = 0;
@@ -513,6 +540,8 @@ class ContentController {
     // A pending request may populate the cache, but must never rewrite the restored page.
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    // Already submitted work can be read back, but restoring cancels queued repairs.
+    this.repairs = this.repairs.slice(0, 1);
     this.resumePolling = this.busy || this.resumePolling;
     this.busy = false;
     this.restored = true;
@@ -539,24 +568,52 @@ class ContentController {
     this.requestEpoch++;
     this.restored = false;
     for (const entry of this.history)
-      entry.replacement ??= this.makeReplacement(
-        entry.extraction,
-        entry.article,
-      );
+      if (entry.article)
+        entry.replacement ??= this.makeReplacement(
+          entry.extraction,
+          entry.article,
+        );
     if (this.article && this.extraction)
       this.replacement ??= this.makeReplacement(this.extraction, this.article);
-    this.orderGlosses();
+    this.orderTerms();
+    void this.refreshHighlights();
     this.busy = this.resumePolling;
     this.resumePolling = false;
     this.render();
     if (this.busy && this.jobId) void this.poll();
   }
-  private orderGlosses() {
-    if (!this.history.length || !this.replacement) return;
+  private get views() {
     const views = this.history.flatMap((e) =>
       e.replacement ? [e.replacement] : [],
     );
-    ReadingReplacement.orderGlosses([...views, this.replacement]);
+    if (this.replacement) views.push(this.replacement);
+    return views;
+  }
+  private orderTerms() {
+    const scroller = ReadingReplacement.orderTerms(
+      this.views,
+      this.prefs.repeatMode,
+    );
+    this.reading?.anchored(scroller);
+  }
+  notebookChanged() {
+    this.card.refreshSavedState();
+    void this.refreshHighlights();
+  }
+  private async refreshHighlights() {
+    const epoch = ++this.marksEpoch;
+    const views = this.views.filter((view) => view.hasTerms);
+    for (let i = 0; i < views.length; i += MAX_PAGE_BATCHES) {
+      const batch = views.slice(i, i + MAX_PAGE_BATCHES);
+      // Ask only about existing jobs. Never send page-supplied word strings.
+      const keys = await sendMessage<string[]>({
+        type: "ww:notebook:marks",
+        jobIds: batch.map((view) => view.jobId),
+      }).catch(() => []);
+      if (epoch !== this.marksEpoch || this.pageUrl !== location.href) return;
+      const saved = new Set(Array.isArray(keys) ? keys : []);
+      for (const view of batch) view.setHighlights(saved);
+    }
   }
   private makeReplacement(extraction: Extraction, article: ArticleDetail) {
     const replacement = new ReadingReplacement(
@@ -567,6 +624,7 @@ class ContentController {
         this.collapse(true);
         this.card.open(occurrence, trigger, article.id);
       },
+      true,
     );
     replacement.setTheme(this.appearance?.theme ?? DEFAULT_APPEARANCE.theme);
     return replacement;
@@ -588,6 +646,43 @@ class ContentController {
         0,
       )
     );
+  }
+  private repeatControl(updateCount: () => void) {
+    const label = ui("label", "同一词义保留次数");
+    const select = ui("select");
+    select.setAttribute("aria-label", "同一词义保留次数");
+    for (const [value, text] of [
+      ["once", "每页仅 1 次"],
+      ["twice", "每页最多 2 次"],
+      ["all", "不限制"],
+    ]) {
+      const option = ui("option", text);
+      option.value = value;
+      select.append(option);
+    }
+    select.value = this.prefs.repeatMode ?? DEFAULT_REPEAT;
+    select.addEventListener("change", async () => {
+      const previous = this.prefs.repeatMode ?? DEFAULT_REPEAT;
+      const repeatMode = select.value as RepeatMode;
+      select.disabled = true;
+      this.prefs.repeatMode = repeatMode;
+      this.orderTerms();
+      updateCount();
+      try {
+        await sendMessage({ type: "ww:preferences:set", repeatMode });
+      } catch {
+        if (select.isConnected) {
+          select.value = this.prefs.repeatMode = previous;
+          this.orderTerms();
+          updateCount();
+          this.message.textContent = "次数设置未保存，请重试。";
+        }
+      } finally {
+        select.disabled = false;
+      }
+    });
+    label.append(select);
+    return label;
   }
   private get wordCount() {
     return (
@@ -611,6 +706,7 @@ class ContentController {
     return [...new Map(blocks.map((block) => [block.element, block])).values()];
   }
   private get batchLabel() {
+    if (this.repairs.length) return "正在补译";
     if (this.reading) return "随读随译";
     return this.batchCount > 1
       ? `第 ${this.batchCount - this.queued.length} / ${this.batchCount} 批`
@@ -653,6 +749,78 @@ class ContentController {
     if (missing.every((b) => b.heading)) return { title, label: "补译标题" };
     if (missing.some((b) => b.heading)) return { title, label: "补译剩余内容" };
     return { title, label: `补译剩余 ${missing.length} 段` };
+  }
+  private rememberWindow() {
+    if (
+      !this.jobId ||
+      !this.extraction ||
+      (!this.article && !this.gaps.has(this.jobId))
+    )
+      return;
+    this.history.push({
+      jobId: this.jobId,
+      extraction: this.extraction,
+      article: this.article,
+      replacement: this.replacement,
+    });
+  }
+  private locateGap() {
+    const blocks = [...this.gaps.values()]
+      .flat()
+      .filter(
+        (block) =>
+          block.element.isConnected && blockSnapshot(block) === block.snapshot,
+      )
+      .sort((a, b) =>
+        a.element.compareDocumentPosition(b.element) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
+      );
+    if (!blocks.length) {
+      this.showError(new Error("网页正文已变化，请重新识别正文。"));
+      return;
+    }
+    const { element } = blocks[this.gapIndex++ % blocks.length];
+    element.scrollIntoView({ block: "center" });
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      element.animate(
+        [
+          { outline: "2px solid currentColor" },
+          { outline: "2px solid transparent" },
+        ],
+        1500,
+      );
+  }
+  private async repairNext() {
+    const id = this.repairs[0];
+    const missing = this.gaps.get(id);
+    const epoch = this.requestEpoch;
+    try {
+      if (
+        !missing ||
+        this.pageUrl !== location.href ||
+        missing.some(
+          (b) => !b.element.isConnected || blockSnapshot(b) !== b.snapshot,
+        )
+      )
+        throw new Error("网页正文已变化，请重新识别正文。");
+      this.busy = true;
+      this.revision = -1;
+      this.render();
+      await sendMessage({ type: "ww:job:retry", id });
+      if (epoch === this.requestEpoch) await this.poll();
+    } catch (error) {
+      if (epoch !== this.requestEpoch) return;
+      this.stopRepair(error);
+    }
+  }
+  private stopRepair(error: unknown) {
+    this.busy = this.autoContinue = false;
+    this.repairs = [];
+    this.reading?.stop();
+    this.render();
+    this.showError(error);
   }
   private readNearby() {
     const reading = this.reading;
@@ -704,12 +872,7 @@ class ContentController {
     const batch = nearby ?? this.queued.shift();
     if (!batch) return;
     if (!this.queued.length) this.reading?.stop();
-    if (this.article && this.extraction)
-      this.history.push({
-        extraction: this.extraction,
-        article: this.article,
-        replacement: this.replacement,
-      });
+    this.rememberWindow();
     this.previousJobId = this.jobId ?? undefined;
     this.extraction = batch;
     this.article = null;
@@ -776,11 +939,19 @@ class ContentController {
         this.message.textContent = `${this.restoreSkipped} 段已被网页更新，语境没有覆盖这些内容。`;
       return;
     }
-    if (this.replacement || this.history.length) {
+    if (this.replacement || this.history.length || this.gaps.size) {
       const detached = this.xArticleBlocks.filter(
         (block) => !block.element.isConnected,
       );
-      const rescan = detached.length > 0 && !this.busy && !this.failed;
+      const rescan =
+        !this.busy &&
+        !this.failed &&
+        (detached.length > 0 ||
+          [...this.gaps.values()].some((blocks) =>
+            blocks.some(
+              (b) => !b.element.isConnected || blockSnapshot(b) !== b.snapshot,
+            ),
+          ));
       if (this.xArticleBlocks.length) {
         this.replacement?.reconcileXPosts();
         for (const entry of this.history)
@@ -793,7 +964,12 @@ class ContentController {
       const incomplete =
         this.extraction?.incomplete ||
         this.history.some((entry) => entry.extraction.incomplete);
+      const gapCount = [...this.gaps.values()].reduce(
+        (sum, blocks) => sum + blocks.length,
+        0,
+      );
       const complete =
+        !gapCount &&
         !detached.length &&
         !incomplete &&
         !this.queued.length &&
@@ -843,9 +1019,16 @@ class ContentController {
       );
       if (rescan)
         actions.append(
-          button("重新识别正文", () => this.rescanXArticle(), "primary"),
+          button(
+            "重新识别正文",
+            () =>
+              this.xArticleBlocks.length
+                ? this.rescanXArticle()
+                : void this.translateNew(this.extraction?.scope ?? "article"),
+            "primary",
+          ),
         );
-      else if (!this.busy && !this.queued.length)
+      else if (!this.busy && !this.queued.length && !gapCount)
         actions.append(
           button(
             "翻译新内容",
@@ -918,31 +1101,50 @@ class ContentController {
         this.body.append(actions);
       }
       this.body.append(label);
-      if (this.wordCount || !retry)
-        this.body.append(
-          ui(
-            "p",
-            this.wordCount
-              ? `已标注 ${this.wordCount} 处生词，点击原文词查看词卡。`
-              : "暂未匹配到词典中的学习词语。",
-            "muted",
+      const summary = ui("p", "", "muted");
+      const updateCount = () => {
+        const count = this.wordCount;
+        summary.textContent = count
+          ? `已标注 ${count} 处生词，点击原文词查看词卡。`
+          : "暂未匹配到词典中的学习词语。";
+        return count;
+      };
+      if (updateCount() || !retry)
+        this.body.append(this.repeatControl(updateCount), summary);
+      if (!retry) this.body.append(progress, this.message);
+      if (gapCount && !this.busy && !this.failed && !rescan) {
+        this.message.textContent = gapCount + " 段未完成，已保留原文。";
+        const fixes = ui("div", undefined, "row");
+        fixes.append(
+          button("定位未译", () => this.locateGap(), "quiet"),
+          button(
+            "补译缺失 " + gapCount + " 段",
+            () => {
+              if (this.busy || this.restored) return;
+              this.repairs = [...this.gaps.keys()];
+              void this.repairNext();
+            },
+            "primary",
           ),
         );
-      if (!retry) this.body.append(progress, this.message);
-      if (incomplete && !this.busy && !this.failed)
+        this.body.append(fixes);
+      }
+      if (incomplete && !gapCount && !this.busy && !this.failed)
         this.message.textContent =
           "仅翻译了已识别的段落，未识别的内容保留原文。";
       if (
         !this.busy &&
         !this.failed &&
         !this.translatedCount &&
+        !gapCount &&
         !this.queued.length
       )
         this.message.textContent =
           "网页正文已更新，旧译文没有覆盖新内容。请点击「翻译新内容」。";
       if (rescan) {
-        this.message.textContent =
-          "X 已重新加载正文。点击「重新识别正文」后，仅翻译尚未显示译文的段落。";
+        this.message.textContent = detached.length
+          ? "X 已重新加载正文。点击「重新识别正文」后，仅翻译尚未显示译文的段落。"
+          : "网页正文已变化，请重新识别正文。";
         this.quiet = false;
         this.panel.hidden = false;
         this.collapse(false);
@@ -1090,8 +1292,7 @@ class ContentController {
       this.pageUrl !== location.href ||
       this.extraction.blocks.some(
         (block) =>
-          !block.element.isConnected ||
-          blockSnapshot(block) !== block.snapshot,
+          !block.element.isConnected || blockSnapshot(block) !== block.snapshot,
       )
     ) {
       this.autoContinue = false;
@@ -1132,10 +1333,13 @@ class ContentController {
             input: {
               title: this.extraction.title,
               sourceUrl: this.extraction.sourceUrl,
-              blocks: this.extraction.blocks.map(({ id, markdown }) => ({
-                id,
-                markdown,
-              })),
+              blocks: this.extraction.blocks.map(
+                ({ id, markdown, wordOffset }) => ({
+                  id,
+                  markdown,
+                  wordOffset,
+                }),
+              ),
             },
             retention: this.prefs.retention,
           });
@@ -1164,16 +1368,20 @@ class ContentController {
     }
   }
   private async poll() {
-    if (!this.jobId || this.restored) return;
-    const id = this.jobId;
+    const repairing = this.repairs.length > 0;
+    const id = this.repairs[0] ?? this.jobId;
+    if (!id || this.restored) return;
     const epoch = this.requestEpoch;
     try {
-      const job = await sendMessage<JobRecord>({
+      const marksEpoch = this.marksEpoch;
+      const job = await sendMessage<ReadingResult>({
         type: "ww:job:get",
+        includeHighlights: true,
         id,
         ...(this.revision >= 0 ? { afterRevision: this.revision } : {}),
       });
-      if (id !== this.jobId || epoch !== this.requestEpoch) return;
+      if (id !== (this.repairs[0] ?? this.jobId) || epoch !== this.requestEpoch)
+        return;
       if (this.pageUrl !== location.href) {
         this.resetForRoute();
         this.render();
@@ -1182,25 +1390,53 @@ class ContentController {
         );
         return;
       }
-      const hadReplacement = !!this.replacement;
-      if (job.article && this.extraction) {
-        this.article = job.article;
+      const past =
+        id === this.jobId
+          ? undefined
+          : this.history.find((entry) => entry.jobId === id);
+      const extraction = past?.extraction ?? this.extraction;
+      const hadReplacement = !!(past ? past.replacement : this.replacement);
+      if (job.article && extraction) {
         this.revision = job.revision ?? this.revision + 1;
-        if (this.replacement) this.replacement.append(job.article);
-        else {
-          this.replacement = this.makeReplacement(this.extraction, job.article);
+        let view = past ? past.replacement : this.replacement;
+        if (view) view.append(job.article);
+        else view = this.makeReplacement(extraction, job.article);
+        if (past) {
+          past.article = job.article;
+          past.replacement = view;
+        } else {
+          this.article = job.article;
+          this.replacement = view;
         }
-        this.orderGlosses();
-        this.reading?.anchored();
+        this.orderTerms();
+        if (marksEpoch === this.marksEpoch)
+          view.setHighlights(new Set(job.savedHighlights));
+        else void this.refreshHighlights();
       }
       this.busy = job.status === "pending" || job.status === "running";
-      this.failed = job.status === "failed";
+      const partial = job.status === "failed" && job.paragraphFailure;
+      if (!this.busy && extraction && (partial || repairing)) {
+        const article = past ? past.article : this.article;
+        const saved = new Set(
+          article?.version?.paragraphs.map((p) => p.sourceId),
+        );
+        const missing = extraction.blocks.filter((b) => !saved.has(b.id));
+        if (missing.length) this.gaps.set(id, missing);
+        else this.gaps.delete(id);
+        this.gapIndex = 0;
+      }
+      const blocked = job.status === "failed" && !partial;
+      if (repairing && !this.busy) {
+        if (blocked) {
+          this.stopRepair(new Error(job.error || "补译已暂停。"));
+          return;
+        }
+        this.repairs.shift();
+        if (this.repairs.length) return this.repairNext();
+      }
+      this.failed = blocked;
       this.launcher.update(this.pageState());
-      if (
-        job.status === "succeeded" &&
-        this.autoContinue &&
-        this.queued.length
-      ) {
+      if (!this.busy && !blocked && this.autoContinue && this.queued.length) {
         const stale = this.xArticleBlocks.some(
           (block) => !block.element.isConnected,
         );
@@ -1218,6 +1454,13 @@ class ContentController {
           this.collapse(false);
         }
       }
+      if (
+        !this.busy &&
+        !this.queued.length &&
+        this.gaps.size &&
+        !this.panel.hidden
+      )
+        this.collapse(false);
       if ((!hadReplacement && this.replacement) || !this.busy) this.render();
       if (this.failed) {
         this.reading?.stop();
@@ -1235,11 +1478,16 @@ class ContentController {
         if (job.progress?.total)
           this.message.textContent = `${this.batchLabel ? this.batchLabel + " · " : ""}已处理 ${job.progress.completed} / ${job.progress.total} ${this.prefs.translationMode === "ai" ? "组" : "段"}，可以边读边等。`;
         this.timer = setTimeout(() => void this.poll(), 200);
-      } else if (!this.replacement) {
+      } else if (!this.replacement && !this.history.length && !this.gaps.size) {
         this.showError(new Error("未找到译文，请重新翻译。"));
       }
     } catch (error) {
-      if (id !== this.jobId || epoch !== this.requestEpoch) return;
+      if (id !== (this.repairs[0] ?? this.jobId) || epoch !== this.requestEpoch)
+        return;
+      if (repairing) {
+        this.stopRepair(error);
+        return;
+      }
       this.busy = false;
       this.reading?.stop();
       this.render();
@@ -1269,6 +1517,9 @@ if (!window.__wordweaveContentInstalled) {
         return false;
       if (message.type === "ww:page-state") {
         respond({ ok: true, data: controller.pageState() });
+      } else if (message.type === "ww:notebook:changed") {
+        controller.notebookChanged();
+        respond({ ok: true, data: null });
       } else if (message.type === "ww:appearance:changed") {
         controller.applyAppearance(message.appearance);
         respond({ ok: true, data: null });

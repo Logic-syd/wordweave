@@ -27,7 +27,7 @@ async function replay(
     blocks.push({
       id: "b65",
       markdown:
-        "Visitors sit near the window every morning to watch the small boats return to the quiet village just before the sun comes up.",
+        "Visitors sit near the window every morning to watch the small boats return to the quiet village just before the sun comes up. They stay for breakfast and share stories with the people who live there.",
     });
   }
   let calls = 0;
@@ -88,7 +88,7 @@ async function replay(
         paragraphs.push({
           id: second.id,
           translationStatus: "translated",
-          chinese: "每天早晨，游客们坐在窗边，看着小船在日出前回到安静的村庄。",
+          chinese: "每天早晨，游客们坐在窗边，看着小船在日出前回到安静的村庄。他们留下吃早餐，和当地人分享故事。",
           candidates: [],
         });
       }

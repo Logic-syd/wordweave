@@ -52,9 +52,7 @@ export function germanPolicy(targetLanguage: TargetLanguage): DraftPolicy {
     keepExpression: keepGermanExpression,
     knownMeanings: (form) =>
       germanExpressions(form, targetLanguage)
-        .filter(
-          (item) => item.match[0] === form && item.category === "technical",
-        )
+        .filter((item) => item.match[0] === form)
         .flatMap((item) => item.meanings),
     checkTranslation: (text, input, candidates) => {
       checkTranslation(text, input, targetLanguage);

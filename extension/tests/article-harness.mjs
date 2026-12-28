@@ -39,6 +39,7 @@ export function articleHarness(browser, extractCode, contentCode, articleHtml) {
   async function installController(page, options = {}) {
     await page.evaluate((options) => {
       window.inputs = [];
+      window.wordOffsets = [];
       window.retriedJobs = [];
       let polls = 0;
       let failedOnce = false;
@@ -55,6 +56,7 @@ export function articleHarness(browser, extractCode, contentCode, articleHtml) {
             status: "succeeded",
             revision: 1,
             article: {
+              id: message.id,
               version: {
                 paragraphs: blocks.map((block) => ({
                   sourceId: block.id,
@@ -88,7 +90,19 @@ export function articleHarness(browser, extractCode, contentCode, articleHtml) {
                 },
               };
             if (message.type === "ww:job:start") {
-              window.inputs.push(message.input);
+              // Keep exact source snapshots independent of density metadata.
+              const { blocks, ...input } = message.input;
+              const offsets = [];
+              window.inputs.push({
+                ...input,
+                blocks: blocks.map(({ wordOffset, ...block }) => {
+                  if (!Number.isSafeInteger(wordOffset) || wordOffset < 0)
+                    throw new Error("Missing or invalid source word offset");
+                  offsets.push(wordOffset);
+                  return block;
+                }),
+              });
+              window.wordOffsets.push(offsets);
               return {
                 ok: true,
                 data: { id: `j${window.inputs.length - 1}`, status: "running" },
@@ -99,17 +113,30 @@ export function articleHarness(browser, extractCode, contentCode, articleHtml) {
               return { ok: true, data: { id: message.id, status: "running" } };
             }
             if (message.type !== "ww:job:get") return { ok: true, data: null };
-            if (options.missingIds && !failedOnce) {
-              failedOnce = true;
+            if (
+              options.missingIds &&
+              !window.retriedJobs.includes(message.id)
+            ) {
               const response = results(message);
               const { version } = response.data.article;
+              const total = version.paragraphs.length;
               version.paragraphs = version.paragraphs.filter(
                 (p) => !options.missingIds.includes(p.sourceId),
               );
+              if (
+                options.missingIds.length &&
+                version.paragraphs.length === total
+              )
+                return response;
               response.data.status = "failed";
-              response.data.error = options.missingIds.length
-                ? "翻译服务暂时无法连接。"
-                : "浏览器存储空间不足。";
+              if (options.paragraphFailure) {
+                response.data.paragraphFailure = true;
+                response.data.error = "部分段落的链接标记损坏。";
+              } else {
+                response.data.error = options.missingIds.length
+                  ? "翻译服务暂时无法连接。"
+                  : "浏览器存储空间不足。";
+              }
               return response;
             }
             if (options.failSecond && message.id === "j1" && !failedOnce) {

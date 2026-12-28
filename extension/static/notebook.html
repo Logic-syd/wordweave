@@ -58,6 +58,40 @@
           </a>
         </div>
       </aside>
+      <div class="reading-settings" role="group" aria-label="网页阅读">
+        <label class="launcher-setting" for="notebook-priority">
+          <span>
+            <strong id="priority-title">优先保留生词</strong>
+            <small id="priority-help">新译文优先保留释义匹配的收藏词。</small>
+            <small id="priority-error" role="alert"></small>
+          </span>
+          <input
+            id="notebook-priority"
+            type="checkbox"
+            role="switch"
+            aria-labelledby="priority-title"
+            aria-describedby="priority-help"
+            hidden
+          />
+        </label>
+        <label class="launcher-setting" for="notebook-highlight">
+          <span>
+            <strong id="highlight-title">高亮已收藏词</strong>
+            <small id="highlight-help"
+              >用主题色标出译文里的<b>收藏词</b>。</small
+            >
+            <small id="highlight-error" role="alert"></small>
+          </span>
+          <input
+            id="notebook-highlight"
+            type="checkbox"
+            role="switch"
+            aria-labelledby="highlight-title"
+            aria-describedby="highlight-help"
+            hidden
+          />
+        </label>
+      </div>
       <div class="tools">
         <div id="filters" role="group" aria-label="按原文语言筛选">
           <button data-language="all" aria-pressed="true">
@@ -163,7 +197,6 @@
           <p class="meaning"></p>
         </div>
         <div class="context" aria-label="原文语境">
-          <span class="form"></span>
           <p></p>
         </div>
         <div class="manage">

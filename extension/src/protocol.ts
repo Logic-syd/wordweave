@@ -18,11 +18,14 @@ export type ArticleDetail = SharedArticle & {
 };
 
 export type Retention = "low" | "medium" | "high";
+export type RepeatMode = "once" | "twice" | "all";
+export const DEFAULT_REPEAT: RepeatMode = "twice";
 export type GlossMode = "all" | "first" | "click";
 export type TranslationMode = "free" | "ai";
 export type ExtensionPreferences = Partial<LanguagePair> & {
   retention: Retention;
   glossMode: GlossMode;
+  repeatMode?: RepeatMode;
   translationMode?: TranslationMode;
   localOnly?: boolean;
 };
@@ -51,6 +54,8 @@ export type JobRecord = {
   id: string;
   status: "pending" | "running" | "succeeded" | "failed";
   error?: string;
+  /** Only errors isolated to specific rows may let later reading windows proceed. */
+  paragraphFailure?: boolean;
   article?: ArticleDetail;
   progress?: { stage: string; completed: number; total: number };
   translationMode?: TranslationMode;
@@ -58,10 +63,12 @@ export type JobRecord = {
   sourceUrl?: string;
   revision?: number;
 };
+// Ephemeral UI state, intentionally outside JobRecord and the persisted article.
+export type ReadingResult = JobRecord & { savedHighlights?: string[] };
 export type ArticleInput = {
   title: string;
   sourceUrl: string;
-  blocks: { id: string; markdown: string }[];
+  blocks: { id: string; markdown: string; wordOffset?: number }[];
 };
 export type { NotebookEntry };
 export type NotebookSnapshot = {
@@ -75,6 +82,7 @@ type CardReference = {
   vocabularyId: string;
 };
 export type ExtensionMessage =
+  | { type: "ww:notebook:marks"; jobIds: string[] }
   | ({ type: "ww:notebook:state" } & CardReference)
   | ({ type: "ww:notebook:set"; saved: boolean } & CardReference)
   | { type: "ww:notebook:open" }
@@ -103,6 +111,7 @@ export type ExtensionMessage =
       type: "ww:preferences:set";
       retention?: Retention;
       glossMode?: GlossMode;
+      repeatMode?: RepeatMode;
     } & Partial<LanguagePair>)
   | {
       type: "ww:job:start";
@@ -114,7 +123,12 @@ export type ExtensionMessage =
       sourceLanguage?: LanguagePair["sourceLanguage"];
       targetLanguage?: LanguagePair["targetLanguage"];
     }
-  | { type: "ww:job:get"; id: string; afterRevision?: number }
+  | {
+      type: "ww:job:get";
+      id: string;
+      afterRevision?: number;
+      includeHighlights?: boolean;
+    }
   | { type: "ww:job:retry"; id: string }
   | { type: "ww:cache:clear" };
 export type PageState = {
@@ -122,6 +136,7 @@ export type PageState = {
   hasResult: boolean;
 };
 export type ContentMessage =
+  | { type: "ww:notebook:changed" }
   | { type: "ww:appearance:changed"; appearance: Appearance }
   | { type: "ww:open"; scope: "article" | "selection" }
   | { type: "ww:restore" }
@@ -143,6 +158,7 @@ export const DEFAULT_CONFIG: ExtensionConfig = {
   accessToken: "",
   retention: "medium",
   glossMode: "first",
+  repeatMode: DEFAULT_REPEAT,
 };
 
 export function normalizeAIBaseUrl(value: string): string {

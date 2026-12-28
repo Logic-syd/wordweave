@@ -13,7 +13,11 @@ for (const pair of supportedLanguagePairs) {
       c.sourceLanguage === sourceLanguage &&
       c.targetLanguage === targetLanguage,
   );
-  const blocks = samples.map(({ id, source }) => ({ id, markdown: source }));
+  const blocks = samples.map(({ id, source }) => ({
+    id,
+    markdown: source,
+    wordOffset: 0,
+  }));
   it.each(["openai", "deepseek"] as const)(
     `${sourceLanguage} → ${targetLanguage} preserves translations, exact cards and citations (%s offline)`,
     async (provider) => {

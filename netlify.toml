@@ -1,6 +1,7 @@
 [build]
   command = "npm run db:generate && npm run build:web"
   publish = ".next"
+  ignore = "bash ./scripts/netlify-ignore.sh"
 
 [build.environment]
   NODE_VERSION = "24"

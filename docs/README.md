@@ -30,7 +30,7 @@
 - **整改分支**　[Web 每日阅读资产与验收](daily-refactor.md) · 共用译稿、中午预制、故障预警和零点发布的验收与回退。
 
 - **日常运维**　[每日阅读发布](daily-publishing.md) · [定时触发](daily-clock.md) · [缺更和失败处理](daily-bugs.md) · [测试与发布验收](daily-testing.md) · [中断恢复](daily-recovery.md)
-- **部署**　[Netlify](netlify.md) · [Vercel](vercel.md) · [Railway](railway.md)
+- **部署**　[Netlify](netlify.md) · [按改动决定是否构建网站](netlify.md#哪些改动会构建网站) · [Vercel](vercel.md) · [Railway](railway.md)
 - **历史复盘**　[第一版环境验证](validation.md) · [模型拒绝与故障定位](model-failure-checks.md)。这两份记录只描述当时的版本和测试环境。
 
 ## 历史方案与实现快照
