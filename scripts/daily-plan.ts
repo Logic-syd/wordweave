@@ -14,6 +14,7 @@ import {
 import { restoreHeadingLevels } from "../src/lib/draft-recovery";
 import { englishInputs, englishPolicy } from "../src/lib/english-translation";
 import { assembleDraft, readLearningDraft } from "../src/lib/learning-draft";
+import { sentenceParts } from "../src/lib/translation-source";
 import {
   isLiteral,
   parseSource,
@@ -201,6 +202,78 @@ function rank(pool: Occurrence[]) {
   return ranked;
 }
 
+// Technical articles can contain many unavoidable product names, so even
+// using every verified card may leave high too close to medium. Only replace
+// the single unmarked sentence of a plain paragraph when every other pair
+// is pinned in order by a verified card and its verbatim translated example.
+// Never append a translation, invent a card or copy the whole paragraph.
+function alignedSentences(
+  source: string,
+  base: Generation,
+  pool: Occurrence[],
+) {
+  const segmenter = new Intl.Segmenter("zh-CN", { granularity: "sentence" });
+  const count = (text: string) =>
+    learningParagraphWords({ id: "", segments: [{ type: "text", text }] });
+  const blocks = parseSource(source);
+  return englishInputs(blocks, "high").flatMap(
+    ({ id, kind, sentences, protectedTokens }, i) => {
+      if (
+        kind !== "paragraph" ||
+        protectedTokens ||
+        sentences.length < 2 ||
+        blocks[i].original !== sentences.map((s) => s.text).join(" ")
+      )
+        return [];
+      const text = base.paragraphs[i].segments[0].text;
+      const parts = Array.from(sentenceParts(text, segmenter));
+      if (parts.length !== sentences.length) return [];
+      const terms = pool.filter((c) => c.paragraphId === id);
+      const gaps = [];
+      let chinese = "";
+      for (const [j, { index, segment }] of parts.entries()) {
+        const start = index,
+          end = index + segment.length;
+        const local = terms.filter((t) => t.start < end && start < t.end);
+        const original = sentences[j].text;
+        if (!local.length) {
+          const words = count(original) - count(segment);
+          if (
+            words <= 0 ||
+            !/[.!?]$/.test(original) ||
+            !/[。！？]$/.test(segment.trim()) ||
+            !/\p{Script=Han}/u.test(segment)
+          )
+            return [];
+          gaps.push({
+            paragraphId: id,
+            start,
+            end,
+            meaning: segment,
+            form: original,
+            words,
+          });
+          continue;
+        }
+        let cursor = start;
+        for (const c of local) {
+          if (
+            c.start < cursor ||
+            c.end > end ||
+            c.term.example !== original ||
+            c.term.exampleTranslation.trim() !== segment.trim()
+          )
+            return [];
+          chinese += text.slice(cursor, c.start);
+          cursor = c.end;
+        }
+        chinese += text.slice(cursor, end);
+      }
+      return gaps.length === 1 && /\p{Script=Han}/u.test(chinese) ? gaps : [];
+    },
+  );
+}
+
 /** Jointly select nested prefixes. For a fixed middle prefix the low and high
  * losses are independent, so the search is quadratic at most. A plan is never
  * an approval or a published version. */
@@ -228,8 +301,20 @@ export function planDailyDraft(sourceText: string, reply: unknown) {
     const target = (bounds.minimum + bounds.maximum) / 2;
     return Math.abs(counts[end] - target) / target;
   }
+  const second = Number.isFinite(first)
+    ? counts.findIndex((n) => n >= counts[first] * policy.separation)
+    : -1;
+  const passages =
+    second > first && counts.at(-1)! < counts[second] * policy.separation
+      ? alignedSentences(sourceText, draft.base, pool)
+      : [];
+  for (const p of passages) counts.push(counts.at(-1)! + p.words);
   let best: { ends: Record<Level, number>; loss: number } | undefined;
-  for (let medium = first + 1; medium < ranked.length; medium++) {
+  for (
+    let medium = first + 1;
+    medium <= ranked.length && medium + 1 < counts.length;
+    medium++
+  ) {
     let low = 0,
       high = 0;
     for (let i = first; i < medium; i++) {
@@ -237,10 +322,12 @@ export function planDailyDraft(sourceText: string, reply: unknown) {
       if (!low || loss("low", i) < loss("low", low)) low = i;
     }
     if (!low) continue;
-    for (let i = medium + 1; i <= ranked.length; i++) {
+    for (let i = medium + 1; i < counts.length; i++) {
       if (!hasDistinctDailyRetention([counts[low], counts[medium], counts[i]]))
         continue;
       if (!high || loss("high", i) < loss("high", high)) high = i;
+      // Take only the passages necessary to meet the existing separation.
+      if (i > ranked.length) break;
     }
     if (!high) continue;
     const ends = { low, medium, high };
@@ -255,7 +342,7 @@ export function planDailyDraft(sourceText: string, reply: unknown) {
     return {
       ...input,
       status: "needs_candidates" as const,
-      availableWords: counts.at(-1)! - draft.baseWords,
+      availableWords: counts[ranked.length] - draft.baseWords,
       distinctCards: cards.length,
     };
   function level(key: Level) {
@@ -264,6 +351,7 @@ export function planDailyDraft(sourceText: string, reply: unknown) {
     return {
       wordCount: counts[end],
       ids,
+      passages: passages.slice(0, Math.max(0, end - ranked.length)),
       cardIds: cards
         .filter((id) => ids.includes(id))
         .slice(0, policy.levels[key].cards),
@@ -285,7 +373,7 @@ export function renderDailyLevel(
 ) {
   if (sha256(sourceText) !== plan.sourceHash)
     throw new Error("Daily source changed.");
-  const { ids, cardIds, wordCount } = plan.levels[level];
+  const { ids, cardIds, wordCount, passages } = plan.levels[level];
   const terms: Term[] = [];
   const paragraphs = plan.base.paragraphs.map((p) => {
     const text = p.segments[0].text;
@@ -306,17 +394,31 @@ export function renderDailyLevel(
       )
         append(" ");
     };
-    for (const { term, start, end } of plan.candidates
+    const expressions = plan.candidates
       .filter((c) => c.paragraphId === p.id && ids.includes(c.term.id))
-      .sort((a, b) => a.start - b.start)) {
-      if (start < offset || text.slice(start, end) !== term.meaning)
+      .map(({ term, start, end }) => ({
+        term,
+        start,
+        end,
+        meaning: term.meaning,
+        form: term.grammar.currentForm,
+      }));
+    const sentences = passages
+      .filter((s) => s.paragraphId === p.id)
+      .map((s) => ({ ...s, term: undefined }));
+    for (const { term, start, end, meaning, form } of [
+      ...expressions,
+      ...sentences,
+    ].sort((a, b) => a.start - b.start)) {
+      if (start < offset || text.slice(start, end) !== meaning)
         throw new Error("Invalid daily candidate anchor.");
       const gap = text.slice(offset, start);
       separate(gap);
       append(gap);
-      const form = term.grammar.currentForm;
+      if (!term && !sourceContainsSentence(p.original!, form))
+        throw new Error("Unverified daily sentence.");
       separate(form);
-      if (cardIds.includes(term.id)) {
+      if (term && cardIds.includes(term.id)) {
         terms.push(term);
         segments.push({
           type: "term",

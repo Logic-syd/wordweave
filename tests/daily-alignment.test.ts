@@ -149,3 +149,93 @@ it.each(["", "，再"])(
     ).toBe(true);
   },
 );
+
+function technicalPassage(
+  mode:
+    "aligned" | "ambiguous" | "stale" | "protected" | "short" | "sufficient",
+) {
+  // Thirty retained English product names. Twenty-five two-word terms can
+  // separate low and medium, but cannot provide the full third level alone.
+  const length = mode === "short" ? 16 : mode === "sufficient" ? 35 : 25;
+  const rows = Array.from({ length }, (_, i) => phrases[i % phrases.length]);
+  const extra =
+    "Some teams measure the performance of each application before they make any changes to the site.";
+  const qualifier = "有些团队在修改网站前会测量每个应用的性能。";
+  const source = rows
+    .map(([text], i) => {
+      const label = i < 5 ? "Atlas Pro" : "Atlas";
+      const host = label + " checks " + text + " before every release.";
+      if (i > 0) return host;
+      if (mode === "ambiguous")
+        return host + " " + extra + " They record their results.";
+      if (mode === "protected")
+        return host + " " + extra.replace("site", "\u0060site\u0060");
+      return host + " " + extra;
+    })
+    .join("\n\n");
+  const paragraphs = parseSource(source).map(({ id, protected: mask }, i) => {
+    const label = i < 5 ? "Atlas Pro" : "Atlas";
+    const [text, anchor] = rows[i];
+    const host = label + " 每次发布前都检查" + anchor + "。";
+    const chinese = i
+      ? host
+      : host +
+        qualifier.replace("网站", Object.keys(mask)[0] ?? "网站") +
+        (mode === "ambiguous" ? "他们会记录结果。" : "");
+    return {
+      id,
+      chinese,
+      candidates: [
+        {
+          text,
+          anchor,
+          lemma: text,
+          partOfSpeech: "noun",
+          category: "technical",
+          sentence: "wws_" + id + "_0",
+          explanation: anchor,
+          exampleTranslation:
+            mode === "stale" ? host.replace("每次", "下次") : host,
+        },
+      ],
+    };
+  });
+  return {
+    source,
+    extra,
+    qualifier,
+    plan: planDailyDraft(source, { title: "发布检查", paragraphs }),
+  };
+}
+
+it("Q28 uses a single uniquely aligned original sentence in high without changing cards or retaining both translations", () => {
+  const { source, extra, qualifier, plan } = technicalPassage("aligned");
+  if (plan.status !== "planned") throw Error("Expected aligned fallback");
+  for (const level of publicationLevels) {
+    const v = renderDailyLevel(source, plan, level);
+    const text = v.paragraphs[0].segments.map((s) => s.text).join("");
+    expect(text.includes(extra)).toBe(level === "high");
+    expect(text.includes(qualifier)).toBe(level !== "high");
+    expect(text).toContain("发布前");
+    expect(v.terms.map((t) => t.id).sort()).toEqual(
+      [...plan.levels[level].cardIds].sort(),
+    );
+    expect(validateDailyLearningVersion(v, source)).toBe(
+      plan.levels[level].wordCount,
+    );
+  }
+  expect(plan.levels.high.wordCount).toBeGreaterThanOrEqual(
+    1.3 * plan.levels.medium.wordCount,
+  );
+});
+it.each(["ambiguous", "stale", "protected", "short"] as const)(
+  "Q28 never substitutes a sentence with %s alignment or inadequate lower levels",
+  (mode) => {
+    expect(technicalPassage(mode).plan.status).toBe("needs_candidates");
+  },
+);
+it("Q28 leaves an already feasible word plan untouched", () => {
+  const { plan } = technicalPassage("sufficient");
+  if (plan.status !== "planned") throw Error("Expected ordinary plan");
+  expect(plan.levels.high.passages).toHaveLength(0);
+});

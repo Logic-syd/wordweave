@@ -7,7 +7,7 @@ export const dailyRegressions = {
   "daily-list-boundary": { Q23: 6 },
   "daily-revision-contract": { Q24: 6 },
   "daily-review-recovery": { Q25: 4 },
-  "daily-alignment": { Q26: 2, Q27: 2 },
+  "daily-alignment": { Q26: 2, Q27: 2, Q28: 6 },
   "daily-source-audit": { Q15: 13 },
   "daily-alerts": { Q16: 6, Q21: 3 },
   "daily-evidence": { Q18: 8, Q21: 1 },
