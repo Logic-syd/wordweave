@@ -29,9 +29,35 @@ type Node = {
   title?: string | null;
   value?: string;
 };
+const parser = unified().use(remarkParse).use(remarkGfm);
 function tree(markdown: string): Root {
-  return unified().use(remarkParse).use(remarkGfm).parse(markdown);
+  return parser.parse(markdown);
 }
+
+// mdast's toString joins every child without a separator. Flatten only
+// containers so inline emphasis stays attached but list items cannot fuse.
+// The raw offsets let the draft assembler keep markers in the final text.
+export function markdownPassages(markdown: string) {
+  const passages: { start: number; end: number; text: string }[] = [];
+  function visit(node: RootContent) {
+    if (
+      node.type === "list" ||
+      node.type === "listItem" ||
+      node.type === "blockquote"
+    ) {
+      node.children.forEach(visit);
+      return;
+    }
+    passages.push({
+      start: node.position!.start.offset!,
+      end: node.position!.end.offset!,
+      text: toString(node),
+    });
+  }
+  tree(markdown).children.forEach(visit);
+  return passages;
+}
+
 /** Count readable English prose; headings, code blocks and link destinations do not pad it. */
 export function englishProseWordCount(blocks: SourceBlock[]): number {
   return blocks
@@ -370,5 +396,9 @@ export function chunkBlocks(blocks: SourceBlock[], max = 5000) {
 }
 
 export function sourceContainsSentence(source: string, sentence: string) {
-  return source.includes(sentence) || toString(tree(source)).includes(sentence);
+  if (!/[\r\n]/.test(sentence) && source.includes(sentence)) return true;
+  return markdownPassages(source).some(
+    ({ start, end, text }) =>
+      text.includes(sentence) || source.slice(start, end).includes(sentence),
+  );
 }

@@ -41,6 +41,31 @@ type Occurrence = {
   concept: string;
 };
 
+// Exact positions alone cannot establish equal scope. For the shared draft,
+// keep the grammatical frame in Chinese and teach short lexical units. A
+// rejected nomination costs nothing: its original Chinese remains in place.
+function lexicalSpan(form: string, anchor: string) {
+  const words = form.trim().split(/\s+/);
+  if (words.length > 3) return false;
+  // Dependent fragments often swallow the object of a preposition, a
+  // relative clause or an example when pasted into the Chinese sentence.
+  if (
+    /\b(?:a|an|the|of|to|for|from|by|as|on|at|with|in|into|and|or|than|that|which|who|is|was|are|were|be|been|has|have|had|their|your|its|they|we|you|this|these|those|it)\b/i.test(
+      form,
+    )
+  )
+    return false;
+  // Don't remove attributive clauses, enumerations or quantified facts
+  // just because they have a unique location in the translated sentence.
+  if (
+    /的|以及|包括|例如|之一|至少|至多|只有|仅有|超过|不到|而且|[一二三四五六七八九十两几多]+[个项次种类年月天倍家位份条]/u.test(
+      anchor,
+    )
+  )
+    return false;
+  return anchor.length <= Math.max(6, words.length * 4);
+}
+
 export function prepareDraft(
   sourceText: string,
   reply: unknown,
@@ -106,7 +131,7 @@ export function prepareDraft(
       const words =
         learningParagraphWords({ id, segments: [segment] }) -
         learningParagraphWords(base(segment.meaning));
-      if (words <= 0) continue;
+      if (words <= 0 || !lexicalSpan(segment.text, segment.meaning)) continue;
       if (pool.length >= 256)
         throw new Error("Too many verified daily candidates.");
       pool.push({
@@ -272,13 +297,25 @@ export function renderDailyLevel(
       if (tail?.type === "text") tail.text += value;
       else segments.push({ type: "text", text: value });
     };
+    // Both card and plain forms are joined with no separator by the reader.
+    // Add a boundary only where a replacement creates an English word seam.
+    const separate = (next: string) => {
+      if (
+        /[A-Za-z0-9]$/.test(segments.at(-1)?.text ?? "") &&
+        /^[A-Za-z0-9]/.test(next)
+      )
+        append(" ");
+    };
     for (const { term, start, end } of plan.candidates
       .filter((c) => c.paragraphId === p.id && ids.includes(c.term.id))
       .sort((a, b) => a.start - b.start)) {
       if (start < offset || text.slice(start, end) !== term.meaning)
         throw new Error("Invalid daily candidate anchor.");
-      append(text.slice(offset, start));
+      const gap = text.slice(offset, start);
+      separate(gap);
+      append(gap);
       const form = term.grammar.currentForm;
+      separate(form);
       if (cardIds.includes(term.id)) {
         terms.push(term);
         segments.push({
@@ -291,7 +328,9 @@ export function renderDailyLevel(
       } else append(form);
       offset = end;
     }
-    append(text.slice(offset));
+    const rest = text.slice(offset);
+    separate(rest);
+    append(rest);
     return { ...p, segments };
   });
   const result = generationSchema.parse({

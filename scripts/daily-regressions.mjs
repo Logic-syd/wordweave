@@ -4,6 +4,10 @@ import { basename } from "node:path";
 // the private Dec 26 journal replay and cannot be certified by a mock run.
 export const dailyRegressions = {
   "daily-plan": { Q14: 9 },
+  "daily-list-boundary": { Q23: 6 },
+  "daily-revision-contract": { Q24: 6 },
+  "daily-review-recovery": { Q25: 4 },
+  "daily-alignment": { Q26: 2, Q27: 2 },
   "daily-source-audit": { Q15: 13 },
   "daily-alerts": { Q16: 6, Q21: 3 },
   "daily-evidence": { Q18: 8, Q21: 1 },

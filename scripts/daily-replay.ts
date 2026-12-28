@@ -25,6 +25,7 @@ import {
   dailyVersionsFingerprint,
 } from "./daily-editorial";
 import { receiptFor, sha256 } from "./daily-journal";
+import { restoreSharedAnchors } from "./daily-review-recovery";
 import { savedReviews } from "./daily-resume";
 import {
   dailyRevisionStage,
@@ -335,8 +336,75 @@ export function replayDaily(context: Context) {
     }
     if (round === 2)
       return finish({ kind: "stalled", reason: stopped ?? "repair-limit" });
+    let pendingReview = review;
+    if (
+      round === 0 &&
+      !revisions.length &&
+      !review.approved &&
+      "baseWords" in base &&
+      typeof base.baseWords === "number"
+    ) {
+      const restoration = restoreSharedAnchors(
+        sourceText,
+        base.baseWords,
+        versions,
+        verdict.locations,
+      );
+      if (restoration) {
+        const key = sha256(
+          JSON.stringify(["shared-anchor", verdict.stage, review]),
+        ).slice(0, 20);
+        const stageFor = (level: Level) => `${slot}.${level}.local-v1-${key}`;
+        // Preserve the original route once a repair has started, including
+        // paid attempts without a checkpoint. Only this plan can resume it.
+        const started =
+          journal.calls
+            .slice(lastCall + 1)
+            .some((c) => c.stage.startsWith(slot + ".")) ||
+          Object.keys(saved).some(
+            (k) => k.startsWith(slot + ".") && /\.(?:revision-|local-)/.test(k),
+          );
+        if (
+          !started ||
+          [...restoration.edits.keys()].some((level) =>
+            Object.hasOwn(saved, stageFor(level)),
+          )
+        ) {
+          for (const [level, { content, paragraphIds }] of restoration.edits) {
+            const stage = stageFor(level);
+            if (!Object.hasOwn(saved, stage))
+              return finish({ kind: "local", stage, level, content });
+            if (JSON.stringify(saved[stage]) !== JSON.stringify(content))
+              throw new Error(
+                "Shared anchor repair differs from the reviewed draft.",
+              );
+            visited.add(stage);
+            const parent = fingerprint();
+            const { content: old, processing } = versions[level];
+            versions[level] = { content, processing };
+            stages[level] = stage;
+            revisions.push({
+              round: round + 1,
+              stage,
+              level,
+              contract: "local-v1",
+              kind: "card-sense",
+              origin: "local",
+              parent,
+              fingerprint: fingerprint(),
+              changedPaths: contentChanges(old, content, level),
+              paragraphIds,
+              reviewStage: verdict.stage,
+              receiptIds: processing.completionIds,
+            });
+          }
+          if (!restoration.remaining.length) continue;
+          pendingReview = { ...review, issues: restoration.remaining };
+        }
+      }
+    }
     for (const level of publicationLevels) {
-      const revision = revisionForLevel(review, level, counts());
+      const revision = revisionForLevel(pendingReview, level, counts());
       if (!revision) continue;
       const parent = fingerprint();
       const old = versions[level].content;

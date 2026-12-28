@@ -130,6 +130,17 @@ it("Q19 Q20 translates each chunk once, renders three levels, keeps approvals of
   );
   expect(calls.filter((c) => c.stage.includes(".review-v7-"))).toHaveLength(2);
   expect(calls).toHaveLength(rows.flat().length + 2);
+  // Only the preceding accepted chunk can provide translation context.
+  // Never leak one article's last paragraphs into the other article.
+  const prompt = (i: number) =>
+    JSON.parse(
+      JSON.parse(String(network.mock.calls[i][1]?.body)).messages[1].content,
+    );
+  expect(prompt(0)).not.toHaveProperty("previous");
+  expect(prompt(1).previous).toEqual(
+    rows[0][0].paragraphs.slice(-2).map((p) => p.chinese),
+  );
+  expect(prompt(rows[0].length + 1)).not.toHaveProperty("previous");
   expect(inspectDaily(f).articles.map((a) => a.status)).toEqual([
     "approved",
     "approved",

@@ -1,11 +1,13 @@
-import { toString } from "mdast-util-to-string";
-import { unified } from "unified";
-import remarkParse from "remark-parse";
-import remarkGfm from "remark-gfm";
-import type { SourceBlock } from "./markdown";
+import {
+  markdownPassages,
+  sourceContainsSentence,
+  type SourceBlock,
+} from "./markdown";
 
-const parser = unified().use(remarkParse).use(remarkGfm);
-export const readable = (text: string) => toString(parser.parse(text));
+export const readable = (text: string) =>
+  markdownPassages(text)
+    .map((part) => part.text)
+    .join("\n");
 export {
   retentionInterval,
   shortExpressionLimit,
@@ -14,24 +16,29 @@ export {
 
 // Intl can end "Many (most?) outputs ..." at the closing parenthesis.
 // Also keep Chinese asides like "许多（也许是大多数？）输出" together.
-export function* sentenceParts(text: string, segmenter: Intl.Segmenter) {
+export function* sentenceParts(
+  text: string,
+  segmenter: Intl.Segmenter,
+  preserveBreaks = false,
+) {
   let index = 0;
   let joinedBreaks = 0;
   const german = segmenter.resolvedOptions().locale.startsWith("de");
   for (const part of segmenter.segment(text)) {
     const end = part.index + part.segment.length;
     if (
+      !(preserveBreaks && /[\r\n]$/.test(part.segment)) &&
       // The period in a German day-of-month ordinal is not sentence-final.
       // Otherwise "ab dem 1. Mai" would introduce a spurious citation.
-      (german &&
+      ((german &&
         /(?:^|\s)(?:0?[1-9]|[12]\d|3[01])\.\s+$/u.test(part.segment) &&
         /^(?:Januar|Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b/u.test(
           text.slice(end),
         )) ||
-      (/\p{L}\s+\([^()]{1,60}[?!]\)\s+$/u.test(part.segment) &&
-        /\p{Ll}/u.test(text[end] ?? "")) ||
-      (/\p{Script=Han}（[^（）]{1,60}[？！]）$/u.test(part.segment) &&
-        /\p{Script=Han}/u.test(text[end] ?? ""))
+        (/\p{L}\s+\([^()]{1,60}[?!]\)\s+$/u.test(part.segment) &&
+          /\p{Ll}/u.test(text[end] ?? "")) ||
+        (/\p{Script=Han}（[^（）]{1,60}[？！]）$/u.test(part.segment) &&
+          /\p{Script=Han}/u.test(text[end] ?? "")))
     ) {
       joinedBreaks++;
       continue;
@@ -57,7 +64,8 @@ function citationSentences(block: SourceBlock, segmenter: Intl.Segmenter) {
   let start = 0;
   let cursor = 0;
   let closing: string | undefined;
-  for (const part of sentenceParts(text, segmenter)) {
+  const preserveBreaks = block.kind === "list" || block.kind === "blockquote";
+  for (const part of sentenceParts(text, segmenter, preserveBreaks)) {
     let end = part.index + part.segment.length;
     while (cursor < tokens.length && tokens[cursor].index < end) {
       const { 0: token, index } = tokens[cursor];
@@ -116,11 +124,10 @@ export function matchSourceCitation(
   language: "en" | "de" = "en",
 ): string | undefined {
   if (!sentence.trim()) return;
-  if (block.original.includes(sentence)) return sentence;
-  const source = readable(block.original);
-  if (source.includes(sentence)) return sentence;
+  if (sourceContainsSentence(block.original, sentence)) return sentence;
   const plain = readable(sentence);
   if (!plain.trim() || plain === sentence) return;
+  const source = readable(block.original);
   const at = source.indexOf(plain);
   if (at < 0 || at !== source.lastIndexOf(plain)) return;
   const [{ sentences }] = citationSources([block], language);
