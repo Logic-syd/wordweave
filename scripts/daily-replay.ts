@@ -55,6 +55,12 @@ import {
   remainingTerms,
   termTargets,
 } from "./daily-terminology";
+import {
+  linkedExamples,
+  refreshExamples,
+  remainingExamples,
+  type ExampleChange,
+} from "./daily-examples";
 import { parseSource } from "../src/lib/markdown";
 
 type Verdict = {
@@ -101,7 +107,11 @@ type Action =
     }
   | { kind: "local"; stage: string; level: Level; content: Generation }
   | { kind: "approved"; verdict: Verdict }
-  | { kind: "stalled"; reason: "unresolved-terminology"; verdict?: Verdict }
+  | {
+      kind: "stalled";
+      reason: "unresolved-terminology" | "unresolved-example";
+      verdict?: Verdict;
+    }
   | { kind: "stalled"; reason: Stop };
 
 function issueKeys(verdict: Verdict) {
@@ -136,6 +146,7 @@ export function replayDaily(context: Context) {
   const visited = new Set<string>();
   const reviews: Verdict[] = [];
   const terms: ReturnType<typeof rejectedTerms> = [];
+  const examples: ExampleChange[] = [];
   const revisions: Step[] = [];
   // Keep the before/after text in memory for explicit private proposals only.
   // It is never stored in progress or included in the exported inspection.
@@ -222,14 +233,17 @@ export function replayDaily(context: Context) {
     );
     // A real historical pass can coexist with a missed error. Preserve the
     // verdict for integrity checks without making the draft publishable.
-    const residual =
-      action.kind === "approved" || action.kind === "review"
-        ? remainingTerms(blocks, versions, terms)
-        : [];
-    if (residual.length) {
+    const checking = action.kind === "approved" || action.kind === "review";
+    const residual = checking ? remainingTerms(blocks, versions, terms) : [];
+    const unresolved = checking
+      ? [...residual, ...remainingExamples(versions, examples)]
+      : [];
+    if (unresolved.length) {
       action = {
         kind: "stalled",
-        reason: "unresolved-terminology",
+        reason: residual.length
+          ? "unresolved-terminology"
+          : "unresolved-example",
         verdict: action.kind === "approved" ? action.verdict : undefined,
       };
     }
@@ -280,8 +294,8 @@ export function replayDaily(context: Context) {
       retentionSeparated: base.missing
         ? undefined
         : hasDistinctDailyRetention(counts()),
-      unresolved: residual.length
-        ? locateIssues(residual, versions)
+      unresolved: unresolved.length
+        ? locateIssues(unresolved, versions)
         : ((current ?? last)?.locations ?? []),
       stalledReason: action.kind === "stalled" ? action.reason : undefined,
       next:
@@ -289,7 +303,7 @@ export function replayDaily(context: Context) {
           ? "targeted-repair-then-independent-review"
           : action.kind,
       failedStage,
-      nextStage: failedStage || residual.length ? undefined : pending,
+      nextStage: failedStage || unresolved.length ? undefined : pending,
       requiresIndependentReview: action.kind !== "approved",
     };
     return { action, versions, report, lastDensity };
@@ -497,6 +511,7 @@ export function replayDaily(context: Context) {
         }
       }
     }
+    const proseParents = new Map<Level, Generation>();
     const synchronized = new Set<string>();
     const syncedFields = new Set<string>();
     for (const level of publicationLevels) {
@@ -704,6 +719,7 @@ export function replayDaily(context: Context) {
           cardPlan,
           hasValidationRetry,
         );
+        if (shared && current.scope && mixed) proseParents.set(level, old);
       }
       if (revision.densityOnly)
         lastDensity[level] = { stage, before: old, after: content };
@@ -811,6 +827,25 @@ export function replayDaily(context: Context) {
               synchronized.add(item.issue);
           }
         }
+      }
+    }
+    // Only after all scoped and cross-level edits are verified. Preserve
+    // paid checkpoints and their retry keys, even when an old review missed
+    // a stale example. Each level keeps its own corrected wording.
+    if (shared) {
+      for (const [level, prior] of proseParents) {
+        const draft = versions[level].content;
+        const changes = linkedExamples(blocks, shared, level, prior, draft);
+        if (!changes.length) continue;
+        examples.push(...changes);
+        if (stopped) continue;
+        const content = refreshExamples(draft, changes);
+        if (!content) continue;
+        validateDailyLearningVersion(content, sourceText);
+        const applied = applySharedEdit(verdict, level, "card-sense", content, [
+          ...new Set(changes.map((c) => c.paragraph)),
+        ]);
+        if (applied && applied !== true) return applied;
       }
     }
     if (shared && !stopped && !hasDistinctDailyRetention(counts())) {

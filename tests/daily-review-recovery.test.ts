@@ -949,3 +949,39 @@ it("Q38 binds an enumerated card review by level without leaking a medium-only e
     }),
   ).toThrow();
 });
+
+it("Q42 refreshes only the translated example of a corrected sentence, with an independent review of the new fingerprint", () => {
+  const f = fixture(false, false, true);
+  f.review(["low p0001.s1：原文将仍待核实的结论说成了事实。"]);
+  const { action, versions } = replayDaily(f.context);
+  if (action.kind !== "revise") throw Error("missing prose edit");
+  const paid = structuredClone(versions.low.content);
+  paid.paragraphs[0].segments[0].text = "据原文称，工程师开始";
+  f.record(action.stage, paid);
+  const old = structuredClone(paid);
+  const repaired = replayDaily(f.context);
+  expect(repaired.action.kind).toBe("local");
+  if (repaired.action.kind !== "local") throw Error("expected linked example");
+  const { stage, content } = repaired.action;
+  expect(stage).toMatch(/^1\.low\.local-v2-/);
+  const expected = structuredClone(old);
+  expected.terms[0].exampleTranslation = "据原文称，工程师开始模型训练。";
+  expect(content).toEqual(expected);
+  expect(paid).toEqual(old);
+  const attempts = f.context.journal.attempts;
+  f.checkpoints[stage] = content;
+  const next = replayDaily(f.context);
+  expect(next.action.kind).toBe("review");
+  expect(next.report.candidateFingerprint).not.toBe(
+    repaired.report.candidateFingerprint,
+  );
+  expect(next.report.revisions.at(-1)).toMatchObject({
+    origin: "local",
+    changedPaths: ["low.terms." + f.term.id + ".exampleTranslation"],
+    paragraphIds: ["p0001"],
+  });
+  expect(next.versions.high.content).toEqual(f.initial.versions.high.content);
+  expect(f.context.journal.attempts).toBe(attempts);
+  content.terms[0].explanation = "不应一并修改的解释";
+  expect(() => replayDaily(f.context)).toThrow(/local repair/i);
+});
