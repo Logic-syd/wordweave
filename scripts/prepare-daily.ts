@@ -1,15 +1,9 @@
 import { pathToFileURL } from "node:url";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { z } from "zod";
 import { dailyLayout } from "./daily-layout";
+import { sharedMode, prepareSharedChunk } from "./daily-shared";
 import { DailyModel } from "./daily-model";
 import { publishReadyDailyEdition } from "./daily-delivery";
 import { publicationSource, sections, sourceSchema } from "./daily-queue";
@@ -21,17 +15,18 @@ import {
 import { polishDailyVersion, styleForEdition } from "./daily-polish";
 import { reviseDailyVersion } from "./daily-revision";
 import { dailyReviewInstruction, dailyReviewInput } from "./daily-review";
-import { dailyEditorialPolicyFingerprint } from "./daily-editorial";
+import { stageDailyEdition } from "./daily-staging";
 import { selectedDailyContent } from "./daily-candidate";
 import {
   lastReceipt,
   chunkStage,
+  approvalStage,
   licensedSource,
   readPublishedDay,
   type Source,
   type Slot,
 } from "./daily-checkpoints";
-import { sha256, receiptFor } from "./daily-journal";
+import { receiptFor } from "./daily-journal";
 import { replayDaily } from "./daily-replay";
 import { inspectDaily } from "./inspect-daily";
 import { generateTranslated } from "../src/lib/generation-engine";
@@ -56,17 +51,13 @@ import {
   parseSource,
 } from "../src/lib/markdown";
 import {
-  dailyIndexSchema,
   dailyArticleSchema,
   editorialReviewSchema,
   publicationDate,
   publicationDay,
   retentionSettings,
   validateDailyArticle,
-  validateDailyEdition,
-  validateDailyAppend,
   type DailyArticle,
-  type DailyEdition,
 } from "../src/lib/daily-publication";
 
 function stopGeneration(error: unknown, signal: AbortSignal) {
@@ -97,36 +88,6 @@ async function bounded<T>(
     );
   }
 }
-function atomicWrite(file: string, value: unknown) {
-  mkdirSync(resolve(file, ".."), { recursive: true });
-  writeFileSync(file + ".tmp", JSON.stringify(value, null, 2) + "\n", {
-    mode: 0o644,
-  });
-  renameSync(file + ".tmp", file);
-}
-function addToIndex(
-  edition: DailyEdition,
-  path: string,
-  indexPath: string,
-  appendFromHash?: string,
-) {
-  const index = existsSync(indexPath)
-    ? dailyIndexSchema.parse(JSON.parse(readFileSync(indexPath, "utf8")))
-    : { schemaVersion: 1 as const, editions: [] };
-  const hash = sha256(readFileSync(path, "utf8"));
-  const previous = index.editions.find((item) => item.date === edition.date);
-  if (previous && previous.sha256 !== hash) {
-    if (previous.sha256 !== appendFromHash)
-      throw new Error(
-        "Published edition checksum changed outside an approved append.",
-      );
-    previous.sha256 = hash;
-  }
-  if (!previous) index.editions.push({ date: edition.date, sha256: hash });
-  index.editions.sort((a, b) => b.date.localeCompare(a.date));
-  atomicWrite(indexPath, index);
-}
-
 // Preserve in-flight and historical editions before the first weekly selection.
 async function originalSource(
   model: DailyModel,
@@ -366,6 +327,7 @@ export type DailyRun = {
   work: string;
   output: string;
   articleCount?: 1 | 2;
+  prepareOnly?: boolean;
   signal?: AbortSignal;
   start?: boolean;
   modelOptions?: Pick<
@@ -384,9 +346,9 @@ export async function runDaily(options: DailyRun) {
     Model = DailyModel,
     articleCount = 2,
   } = options;
+  if (options.prepareOnly && options.publish)
+    throw new Error("Preparation cannot publish.");
   const day = publicationDate.parse(options.date);
-  const path = join(output, "editions", day + ".json");
-  const indexPath = join(output, "index.json");
   const published = readPublishedDay(output, day);
   const existingEdition = published?.edition;
   if (existingEdition && existingEdition.articles.length >= articleCount) {
@@ -450,25 +412,26 @@ export async function runDaily(options: DailyRun) {
       },
     });
     try {
+      // Pin the contract before the first source. Old journals never switch
+      // algorithms mid-recovery, including after a partial publication.
+      if (options.prepareOnly && !resuming)
+        await model.checkpoint(
+          sharedMode,
+          z.literal(true),
+          async () => true as const,
+        );
       const articles: DailyArticle[] = [...(existingEdition?.articles ?? [])];
       const failures: string[] = [];
       let stagedEdition = existingEdition;
       let previousHash = published?.hash;
       const writeReady = () => {
-        if (readPublishedDay(output, day)?.hash !== previousHash)
-          throw new Error("Published edition changed during this run.");
-        const value = {
-          schemaVersion: 1,
-          date: day,
-          publishedAt: stagedEdition?.publishedAt ?? new Date().toISOString(),
+        const { edition, hash } = stageDailyEdition(
+          output,
+          day,
           articles,
-        };
-        const edition = stagedEdition
-          ? validateDailyAppend(stagedEdition, value)
-          : validateDailyEdition(value);
-        atomicWrite(path, edition);
-        addToIndex(edition, path, indexPath, previousHash);
-        previousHash = sha256(readFileSync(path, "utf8"));
+          previousHash,
+        );
+        previousHash = hash;
         stagedEdition = edition;
         options.publish?.(output, day);
         console.log(
@@ -518,7 +481,7 @@ export async function runDaily(options: DailyRun) {
               );
             if (action.kind === "approved") {
               const { stage, result } = action.verdict;
-              const approval = `${prefix}.approved-v1-${sha256(sourceText).slice(0, 20)}-${dailyEditorialPolicyFingerprint(day, slot + 1)}`;
+              const approval = approvalStage(day, prefix, sourceText);
               const article = validateDailyArticle(
                 await model.checkpoint(approval, dailyArticleSchema, async () =>
                   validateDailyArticle({
@@ -531,7 +494,7 @@ export async function runDaily(options: DailyRun) {
                 ),
               );
               articles.push(article);
-              writeReady();
+              if (!options.prepareOnly) writeReady();
               break;
             }
             const editorialAttempt = async <T>(
@@ -565,7 +528,17 @@ export async function runDaily(options: DailyRun) {
               }
             };
             if (action.kind === "draft") {
-              await prepareDrafts(model, day, slot, source, signal);
+              if (journal.checkpoints[sharedMode] === true) {
+                await editorialAttempt(action.stage, (feedback) =>
+                  prepareSharedChunk(
+                    model,
+                    { date: day, slot: prefix, source, journal },
+                    action.stage,
+                    signal,
+                    feedback,
+                  ),
+                );
+              } else await prepareDrafts(model, day, slot, source, signal);
             } else if (action.kind === "local") {
               await model.checkpoint(
                 action.stage,
@@ -627,6 +600,18 @@ export async function runDaily(options: DailyRun) {
           if (stopGeneration(error, signal)) break;
         }
       }
+      if (options.prepareOnly) {
+        console.log(
+          "[daily] prepared " +
+            articles.length +
+            "/" +
+            articleCount +
+            "; no publication attempted.",
+        );
+        if (failures.length || articles.length !== articleCount)
+          throw new Error("Preparation incomplete: " + failures.join("; "));
+        return;
+      }
       if (!stagedEdition)
         throw new Error(
           failures.join("; ") || "No approved articles are ready.",
@@ -668,6 +653,8 @@ async function main() {
   const articleCount = Number(
     z.enum(["1", "2"]).parse(option("--articles", "2")),
   );
+  if (args.includes("--publish-ready") && day > publicationDay())
+    throw new Error("Cannot publish before Berlin midnight.");
   const output = resolve(option("--output", ".local/daily-feed"));
   const directory = resolve(
     option("--work", `.local/daily-publisher-openai/${day}`),
@@ -699,6 +686,7 @@ async function main() {
     articleCount: articleCount as 1 | 2,
     modelOptions,
     start: args.includes("--start-new"),
+    prepareOnly: args.includes("--prepare-only"),
     publish: args.includes("--publish-ready")
       ? publishReadyDailyEdition
       : undefined,

@@ -44,7 +44,7 @@ export const cardPatchSchema = z.strictObject({
 });
 type CardPatch = z.infer<typeof cardPatchSchema>;
 
-function senseOnly(issue: string) {
+export function senseOnly(issue: string) {
   if (/\[card-sense\]/i.test(issue)) return true;
   return (
     /词义|释义|词卡.*(?:解释|例句|译文|含义)|例句翻译|card (?:sense|meaning|explanation|example)/iu.test(

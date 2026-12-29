@@ -7,7 +7,7 @@ import {
   type PairConflict,
 } from "./term-alignment";
 import { z } from "zod";
-import type { SourceBlock } from "./markdown";
+import { markdownPassages, type SourceBlock } from "./markdown";
 import { isParagraphRefusal } from "./model-refusal";
 import {
   generationSchema,
@@ -139,10 +139,26 @@ type Aligned = Candidate & Span & { source: Span; score: number };
 const overlaps = (a: Span, b: Span) => a.start < b.end && b.start < a.end;
 type TargetPart = { index: number; segment: string };
 
-function targetParts(base: string, policy: DraftPolicy): TargetPart[] {
+function targetParts(
+  base: string,
+  policy: DraftPolicy,
+  kind: string,
+): TargetPart[] {
   const segmenter = new Intl.Segmenter(policy.targetLanguage, {
     granularity: "sentence",
   });
+  // Intl counts "1. " as its own sentence. Segment the contents of each
+  // item and retain the original UTF-16 offsets for the Chinese anchors.
+  if (kind === "list" || kind === "blockquote")
+    return markdownPassages(base).flatMap(({ start, end }) =>
+      Array.from(
+        sentenceParts(base.slice(start, end), segmenter),
+        ({ index, segment }) => ({
+          index: start + index,
+          segment,
+        }),
+      ),
+    );
   return Array.from(sentenceParts(base, segmenter));
 }
 
@@ -222,7 +238,7 @@ function align(
   input: DraftInput,
   policy: DraftPolicy,
   report?: DraftPolicy["onCandidateRejected"],
-  targets = targetParts(base, policy),
+  targets = targetParts(base, policy, input.kind),
 ): Aligned | undefined {
   function reject(reason: Rejection) {
     report?.(input.id, reason);
@@ -399,7 +415,7 @@ function select(
   const chosen: Aligned[] = [];
   const budget = Math.min(remaining, input.learningDensity.target);
   if (!budget || !draft.candidates.length) return chosen;
-  const targets = targetParts(draft.translation, policy);
+  const targets = targetParts(draft.translation, policy, input.kind);
   const preferred = new Set<Aligned>();
   const candidates = draft.candidates.flatMap((value) => {
     const item = align(

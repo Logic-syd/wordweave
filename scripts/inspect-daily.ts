@@ -26,6 +26,7 @@ import {
   type Journal,
 } from "./daily-journal";
 import { planTargetedRepair, replayDaily } from "./daily-replay";
+import { sharedMode } from "./daily-shared";
 import { savedReviews } from "./daily-resume";
 
 type Options = { date: string; work: string; output: string };
@@ -47,9 +48,24 @@ export function verifyJournal(journal: Journal, date: string) {
   )
     throw new Error("Inconsistent daily budget or duplicate receipts.");
   const keys = Object.keys(journal.checkpoints);
+  const shared =
+    journal.version === 2 && journal.checkpoints[sharedMode] === true;
+  const sharedBase = (k: string) =>
+    shared && /^[12]\.base-v1-[a-f0-9]{20}$/.test(k);
+  // Unlike base translations, cross-level card sync and density refill
+  // are replayed locally. Never accept these stages as paid receipts.
+  const sharedEdit = (k: string) =>
+    shared && /^[12]\.(?:low|medium|high)\.local-v2-[a-f0-9]{20}$/.test(k);
   if (
-    keys.some((k) => k !== "style-examples-v1" && !checkpoint.test(k)) ||
-    journal.calls.some((c) => !call.test(c.stage))
+    keys.some(
+      (k) =>
+        k !== "style-examples-v1" &&
+        !(shared && k === sharedMode) &&
+        !sharedBase(k) &&
+        !sharedEdit(k) &&
+        !checkpoint.test(k),
+    ) ||
+    journal.calls.some((c) => !sharedBase(c.stage) && !call.test(c.stage))
   )
     throw new Error("Unsupported daily checkpoint or receipt contract.");
   if (journal.version === 1 && !keys.some((k) => k.endsWith(".source")))
@@ -102,7 +118,8 @@ function verifyApproval(
         ids.includes(c.id) &&
         (level === "review"
           ? c.stage === reviewStage
-          : c.stage === slot + ".medium" ||
+          : c.stage.startsWith(slot + ".base-v1-") ||
+            c.stage === slot + ".medium" ||
             c.stage.startsWith(slot + "." + level + ".") ||
             c.stage.startsWith(slot + ".medium.polish")),
     );
@@ -148,10 +165,11 @@ export function inspectSlot(
   const { report, action } = replayDaily({ date, slot, source, journal });
   if (approved) {
     const exact = verifyApproval(journal, slot, approved, source);
+    const verdict = "verdict" in action ? action.verdict : undefined;
     if (
-      action.kind !== "approved" ||
+      !verdict ||
       exact.candidateFingerprint !== report.candidateFingerprint ||
-      action.verdict.stage !== exact.reviewStage ||
+      verdict.stage !== exact.reviewStage ||
       publicationLevels.some(
         (level) =>
           !report.receiptIds[level].every((id) =>

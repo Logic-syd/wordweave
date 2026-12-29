@@ -18,7 +18,9 @@ import {
   type QueuedSource,
 } from "./daily-queue";
 import { dailySourceSchema, validateDailySource } from "./daily-source";
+import { dailyEditorialPolicyFingerprint } from "./daily-editorial";
 import { topicsForDay } from "./daily-topics";
+import { replaySharedDrafts, sharedMode } from "./daily-shared";
 import { compactDailyIds } from "./daily-translation";
 
 export type Slot = "1" | "2";
@@ -125,6 +127,10 @@ export function sourceIdentity(source: Source) {
       );
 }
 
+export function approvalStage(date: string, slot: Slot, sourceText: string) {
+  return `${slot}.approved-v1-${sha256(sourceText).slice(0, 20)}-${dailyEditorialPolicyFingerprint(date, Number(slot))}`;
+}
+
 export function lastReceipt(journal: Journal, stage: string) {
   // A checkpoint is committed after validation. Failed output attempts with
   // the same stage remain in the cost ledger, never used as the verdict.
@@ -206,6 +212,8 @@ function verifyChunks(context: Context) {
 // Reconstruct the exact pre-review triple, not a combination of drafts with
 // high scores. A missing stage is resumable only at the end of a valid prefix.
 export function replayDrafts(context: Context) {
+  if (Object.hasOwn(context.journal.checkpoints, sharedMode))
+    return replaySharedDrafts(context);
   verifyChunks(context);
   const {
     slot,

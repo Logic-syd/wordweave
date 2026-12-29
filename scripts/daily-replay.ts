@@ -25,6 +25,11 @@ import {
   dailyVersionsFingerprint,
 } from "./daily-editorial";
 import { receiptFor, sha256 } from "./daily-journal";
+import { localDensityRefill } from "./daily-refill";
+import {
+  restoreSharedAnchors,
+  sharedSenseEdits,
+} from "./daily-review-recovery";
 import { savedReviews } from "./daily-resume";
 import {
   dailyRevisionStage,
@@ -37,8 +42,25 @@ import {
   localCardSensePatch,
   applyCardSensePatch,
 } from "./daily-card-sense";
+import {
+  coveredBySync,
+  planReviewEdits,
+  UnclearTarget,
+  applyTeaching,
+} from "./daily-edit-scope";
 import { localDensityCut } from "./daily-density";
 import { dailyRepetitionChecks } from "./daily-overlap";
+import {
+  rejectedTerms,
+  remainingTerms,
+  termTargets,
+} from "./daily-terminology";
+import {
+  linkedExamples,
+  refreshExamples,
+  remainingExamples,
+  type ExampleChange,
+} from "./daily-examples";
 import { parseSource } from "../src/lib/markdown";
 
 type Verdict = {
@@ -69,7 +91,9 @@ type Stop =
   | "repeated-issue"
   | "repair-limit"
   | "source-copy"
+  | "needs-candidates"
   | "validation-limit"
+  | "ambiguous-prose"
   | "ambiguous-card";
 type Action =
   | { kind: "draft"; stage: string }
@@ -83,6 +107,11 @@ type Action =
     }
   | { kind: "local"; stage: string; level: Level; content: Generation }
   | { kind: "approved"; verdict: Verdict }
+  | {
+      kind: "stalled";
+      reason: "unresolved-terminology" | "unresolved-example";
+      verdict?: Verdict;
+    }
   | { kind: "stalled"; reason: Stop };
 
 function issueKeys(verdict: Verdict) {
@@ -108,6 +137,7 @@ export function replayDaily(context: Context) {
   const saved = journal.checkpoints;
   const blocks = parseSource(sourceText);
   const base = replayDrafts(context);
+  const shared = "plan" in base ? base.plan : undefined;
   let versions = base.versions;
   const stages = { ...base.stages };
   let lastCall = base.lastCall;
@@ -115,6 +145,8 @@ export function replayDaily(context: Context) {
   const issues = new Set<string>();
   const visited = new Set<string>();
   const reviews: Verdict[] = [];
+  const terms: ReturnType<typeof rejectedTerms> = [];
+  const examples: ExampleChange[] = [];
   const revisions: Step[] = [];
   // Keep the before/after text in memory for explicit private proposals only.
   // It is never stored in progress or included in the exported inspection.
@@ -162,7 +194,11 @@ export function replayDaily(context: Context) {
     let failedStage: string | undefined;
     // Both attempts belong to the same parent and stage across restarts.
     // An incomplete reply counts against retries but is never a verdict.
-    if (action.kind === "review" || action.kind === "revise") {
+    if (
+      action.kind === "review" ||
+      action.kind === "revise" ||
+      (action.kind === "draft" && action.stage.includes(".base-v1-"))
+    ) {
       const attempts = journal.calls.filter((c) => c.stage === pending);
       if (attempts.length && journal.calls.indexOf(attempts[0]) <= lastCall)
         throw new Error("Unfinished stage does not follow its parent.");
@@ -195,6 +231,22 @@ export function replayDaily(context: Context) {
     const current = reviews.findLast(
       (r) => r.fingerprint === candidateFingerprint,
     );
+    // A real historical pass can coexist with a missed error. Preserve the
+    // verdict for integrity checks without making the draft publishable.
+    const checking = action.kind === "approved" || action.kind === "review";
+    const residual = checking ? remainingTerms(blocks, versions, terms) : [];
+    const unresolved = checking
+      ? [...residual, ...remainingExamples(versions, examples)]
+      : [];
+    if (unresolved.length) {
+      action = {
+        kind: "stalled",
+        reason: residual.length
+          ? "unresolved-terminology"
+          : "unresolved-example",
+        verdict: action.kind === "approved" ? action.verdict : undefined,
+      };
+    }
     const status =
       action.kind === "stalled"
         ? "stalled"
@@ -242,18 +294,70 @@ export function replayDaily(context: Context) {
       retentionSeparated: base.missing
         ? undefined
         : hasDistinctDailyRetention(counts()),
-      unresolved: (current ?? last)?.locations ?? [],
+      unresolved: unresolved.length
+        ? locateIssues(unresolved, versions)
+        : ((current ?? last)?.locations ?? []),
       stalledReason: action.kind === "stalled" ? action.reason : undefined,
       next:
         action.kind === "stalled"
           ? "targeted-repair-then-independent-review"
           : action.kind,
       failedStage,
-      nextStage: failedStage ? undefined : pending,
+      nextStage: failedStage || unresolved.length ? undefined : pending,
       requiresIndependentReview: action.kind !== "approved",
     };
     return { action, versions, report, lastDensity };
   };
+  // Keep the paid route for a parent that already has downstream work.
+  // Local steps are replayable only from exactly the same parent and verdict.
+  const hasLaterWork = () =>
+    journal.calls
+      .slice(lastCall + 1)
+      .some((c) => c.stage.startsWith(slot + ".")) ||
+    Object.keys(saved).some(
+      (k) =>
+        k.startsWith(slot + ".") && k.includes(".local-") && !visited.has(k),
+    );
+  function applySharedEdit(
+    verdict: Verdict,
+    level: Level,
+    kind: "density" | "card-sense",
+    content: Generation,
+    paragraphIds: string[],
+  ) {
+    const parent = fingerprint();
+    const key = sha256(
+      JSON.stringify([kind, parent, verdict.stage, verdict.result, content]),
+    ).slice(0, 20);
+    const stage = `${slot}.${level}.local-v2-${key}`;
+    if (!Object.hasOwn(saved, stage)) {
+      if (hasLaterWork()) return false;
+      return finish({ kind: "local", stage, level, content });
+    }
+    if (JSON.stringify(saved[stage]) !== JSON.stringify(content))
+      throw new Error("Local repair does not match the verified shared draft.");
+    visited.add(stage);
+    const { content: old, processing } = versions[level];
+    versions[level] = { content, processing };
+    stages[level] = stage;
+    revisions.push({
+      round: round + 1,
+      stage,
+      level,
+      contract: "local-v2",
+      kind,
+      origin: "local",
+      parent,
+      fingerprint: fingerprint(),
+      changedPaths: contentChanges(old, content, level),
+      paragraphIds,
+      reviewStage: verdict.stage,
+      receiptIds: processing.completionIds,
+    });
+    return true;
+  }
+  if (base.missing === slot + ".needs-candidates")
+    return finish({ kind: "stalled", reason: "needs-candidates" });
   if (base.missing) return finish({ kind: "draft", stage: base.missing });
 
   for (round = 0; round <= 2; round++) {
@@ -305,8 +409,11 @@ export function replayDaily(context: Context) {
       throw new Error(
         "A changed candidate requires an independent full-card review.",
       );
+    let roundTerms: typeof terms = [];
     for (const { stage, result } of available) {
       const receiptId = takeReceipt(stage).id;
+      roundTerms = rejectedTerms(blocks, versions, result.issues);
+      terms.push(...roundTerms);
       reviews.push({
         stage,
         fingerprint: fp,
@@ -328,8 +435,98 @@ export function replayDaily(context: Context) {
     }
     if (round === 2)
       return finish({ kind: "stalled", reason: stopped ?? "repair-limit" });
+    let pendingReview = review;
+    if (
+      round === 0 &&
+      !revisions.length &&
+      !review.approved &&
+      "baseWords" in base &&
+      typeof base.baseWords === "number"
+    ) {
+      const restoration = restoreSharedAnchors(
+        sourceText,
+        base.baseWords,
+        versions,
+        verdict.locations,
+      );
+      if (restoration) {
+        const key = sha256(
+          JSON.stringify(["shared-anchor", verdict.stage, review]),
+        ).slice(0, 20);
+        const stageFor = (level: Level) => `${slot}.${level}.local-v1-${key}`;
+        // Preserve the original route once a repair has started, including
+        // paid attempts without a checkpoint. Only this plan can resume it.
+        const started =
+          journal.calls
+            .slice(lastCall + 1)
+            .some((c) => c.stage.startsWith(slot + ".")) ||
+          Object.keys(saved).some(
+            (k) => k.startsWith(slot + ".") && /\.(?:revision-|local-)/.test(k),
+          );
+        if (
+          (!started &&
+            !restoration.disputedAnchor &&
+            // Only a rejected embedding may be returned to its original
+            // Chinese anchor. A teaching-field issue must leave prose alone.
+            review.issues.every(
+              (issue) =>
+                restoration.remaining.includes(issue) ||
+                (!issue.includes("[fields=") &&
+                  /词义超出英文范围|嵌入范围|嵌入位置/.test(issue)),
+            )) ||
+          [...restoration.edits.keys()].some((level) =>
+            Object.hasOwn(saved, stageFor(level)),
+          )
+        ) {
+          for (const [level, { content, paragraphIds }] of restoration.edits) {
+            const stage = stageFor(level);
+            if (!Object.hasOwn(saved, stage))
+              return finish({ kind: "local", stage, level, content });
+            if (JSON.stringify(saved[stage]) !== JSON.stringify(content))
+              throw new Error(
+                "Shared anchor repair differs from the reviewed draft.",
+              );
+            visited.add(stage);
+            const parent = fingerprint();
+            const { content: old, processing } = versions[level];
+            versions[level] = { content, processing };
+            stages[level] = stage;
+            revisions.push({
+              round: round + 1,
+              stage,
+              level,
+              contract: "local-v1",
+              kind: "card-sense",
+              origin: "local",
+              parent,
+              fingerprint: fingerprint(),
+              changedPaths: contentChanges(old, content, level),
+              paragraphIds,
+              reviewStage: verdict.stage,
+              receiptIds: processing.completionIds,
+            });
+          }
+          if (!restoration.remaining.length) continue;
+          pendingReview = { ...review, issues: restoration.remaining };
+        }
+      }
+    }
+    const proseParents = new Map<Level, Generation>();
+    const synchronized = new Set<string>();
+    const syncedFields = new Set<string>();
     for (const level of publicationLevels) {
-      const revision = revisionForLevel(review, level, counts());
+      // Do not pay for the same explicitly named card twice. A different
+      // issue in the target version must still reach the editor.
+      const remaining = pendingReview.issues.filter(
+        (issue) =>
+          !synchronized.has(issue) && !syncedFields.has(level + " " + issue),
+      );
+      if (!remaining.length && pendingReview.issues.length) continue;
+      const revision = revisionForLevel(
+        { ...pendingReview, issues: remaining },
+        level,
+        counts(),
+      );
       if (!revision) continue;
       const parent = fingerprint();
       const old = versions[level].content;
@@ -355,8 +552,10 @@ export function replayDaily(context: Context) {
             ),
           ]
         : [];
-      const current = preserve.length ? { ...revision, preserve } : revision;
-      const next = dailyRevisionStage(
+      let current: Revision = preserve.length
+        ? { ...revision, preserve }
+        : revision;
+      let next = dailyRevisionStage(
         slot,
         level,
         sourceText,
@@ -372,12 +571,79 @@ export function replayDaily(context: Context) {
         issues: revision.issues,
       };
       let cardPlan: ReturnType<typeof planCardSense>;
+      let mixed = false;
       let local: Generation | undefined;
+      // The scope is part of the revision fingerprint. Replay saved v6 work
+      // (including failed attempts) with its original key and retry budget.
+      const prior = next;
+      const localStage = (stage: string, value: Generation) =>
+        `${slot}.${level}.local-v1-${sha256(JSON.stringify([stage, value])).slice(0, 20)}`;
       if (!legacyKeys.length) {
         if (!revision.densityOnly) {
           try {
-            cardPlan = planCardSense(context);
+            const scoped =
+              shared &&
+              !Object.hasOwn(saved, prior) &&
+              !journal.calls.some((c) => c.stage === prior);
+            const edits = scoped ? planReviewEdits(context) : undefined;
+            cardPlan = edits ? edits.cards : planCardSense(context);
+            mixed = !!edits?.prose.size;
+            const patch =
+              cardPlan &&
+              !edits?.prose.size &&
+              localCardSensePatch(context, cardPlan);
+            if (patch && cardPlan) {
+              local = applyCardSensePatch(
+                edits?.cardContext ?? context,
+                cardPlan,
+                patch,
+              );
+            }
+            if (
+              edits &&
+              !(local && Object.hasOwn(saved, localStage(prior, local)))
+            ) {
+              current = { ...current, scope: "fields-v1" };
+              next = dailyRevisionStage(
+                slot,
+                level,
+                sourceText,
+                old,
+                current,
+                parent,
+              );
+              // Never re-key a repair that already spent a request. Scope
+              // expansion is limited to this level's authorized prose edit.
+              if (
+                edits.prose.size &&
+                !Object.hasOwn(saved, next) &&
+                !journal.calls.some((c) => c.stage === next)
+              ) {
+                const extra = termTargets(blocks, old, level, roundTerms);
+                if (extra.length) {
+                  context.issues = [...context.issues, ...extra];
+                  current = { ...current, issues: context.issues };
+                  next = dailyRevisionStage(
+                    slot,
+                    level,
+                    sourceText,
+                    old,
+                    current,
+                    parent,
+                  );
+                }
+              }
+              if (local && patch) {
+                try {
+                  applyTeaching(edits, patch.terms);
+                } catch {
+                  local = undefined;
+                } // Local glossary changed an unrequested field.
+              }
+            }
           } catch (error) {
+            if (error instanceof UnclearTarget)
+              return finish({ kind: "stalled", reason: error.reason });
             if (
               error instanceof Error &&
               /ambiguous word-card/i.test(error.message)
@@ -385,14 +651,9 @@ export function replayDaily(context: Context) {
               return finish({ kind: "stalled", reason: "ambiguous-card" });
             throw error;
           }
-          const patch = cardPlan && localCardSensePatch(context, cardPlan);
-          if (cardPlan && patch)
-            local = applyCardSensePatch(context, cardPlan, patch);
         } else local = localDensityCut(sourceText, old, current);
       }
-      const localKey = local
-        ? `${slot}.${level}.local-v1-${sha256(JSON.stringify([next, local])).slice(0, 20)}`
-        : undefined;
+      const localKey = local ? localStage(next, local) : undefined;
       const keys = [
         ...legacyKeys,
         ...[next, ...(localKey ? [localKey] : [])].filter((k) =>
@@ -402,6 +663,15 @@ export function replayDaily(context: Context) {
       if (keys.length > 1)
         throw new Error("Ambiguous revision contracts for the same parent.");
       if (!keys.length) {
+        // Recompute any English deficit after *all* semantic changes. An
+        // earlier paid attempt stays bound to its original budget and key.
+        if (
+          shared &&
+          revision.densityOnly &&
+          counts()[publicationLevels.indexOf(level)] < current.minimum &&
+          !journal.calls.some((c) => c.stage === next)
+        )
+          continue;
         if (stopped) return finish({ kind: "stalled", reason: stopped });
         // A newly available local fix must not orphan a request that
         // already used this parent's retry allowance. Resume that stage
@@ -449,6 +719,7 @@ export function replayDaily(context: Context) {
           cardPlan,
           hasValidationRetry,
         );
+        if (shared && current.scope && mixed) proseParents.set(level, old);
       }
       if (revision.densityOnly)
         lastDensity[level] = { stage, before: old, after: content };
@@ -493,7 +764,7 @@ export function replayDaily(context: Context) {
         contract: stage.split(".")[2].split("-").slice(0, 2).join("-"),
         kind: revision.densityOnly
           ? "density"
-          : cardPlan
+          : cardPlan && !mixed
             ? "card-sense"
             : "editorial",
         origin: isLocal ? "local" : "model",
@@ -505,6 +776,111 @@ export function replayDaily(context: Context) {
         reviewStage: verdict.stage,
         receiptIds: processing.completionIds,
       });
+      if (
+        shared &&
+        cardPlan &&
+        !legacyKeys.length &&
+        !stopped &&
+        changedPaths.length
+      ) {
+        for (const edit of sharedSenseEdits(
+          sourceText,
+          shared,
+          versions,
+          level,
+          old,
+          cardPlan.targets,
+        )) {
+          const applied = applySharedEdit(
+            verdict,
+            edit.level,
+            "card-sense",
+            edit.content,
+            edit.paragraphIds,
+          );
+          if (!applied) continue;
+          if (applied !== true) return applied;
+          for (const item of verdict.locations) {
+            if (current.scope) {
+              if (
+                item.levels.includes(edit.level) &&
+                coveredBySync(
+                  item.issue,
+                  edit.level,
+                  edit.ids,
+                  old,
+                  edit.content,
+                )
+              )
+                syncedFields.add(edit.level + " " + item.issue);
+              continue;
+            }
+            if (
+              /^\[card-sense\]/i.test(item.issue) &&
+              item.levels.length === 1 &&
+              item.levels[0] === edit.level &&
+              item.paragraphIds.length === 1 &&
+              item.cards.length === 1 &&
+              edit.ids.has(item.cards[0].termId) &&
+              item.issue.split(/\s+/)[3] === item.cards[0].termId
+            )
+              synchronized.add(item.issue);
+          }
+        }
+      }
+    }
+    // Only after all scoped and cross-level edits are verified. Preserve
+    // paid checkpoints and their retry keys, even when an old review missed
+    // a stale example. Each level keeps its own corrected wording.
+    if (shared) {
+      for (const [level, prior] of proseParents) {
+        const draft = versions[level].content;
+        const changes = linkedExamples(blocks, shared, level, prior, draft);
+        if (!changes.length) continue;
+        examples.push(...changes);
+        if (stopped) continue;
+        const content = refreshExamples(draft, changes);
+        if (!content) continue;
+        validateDailyLearningVersion(content, sourceText);
+        const applied = applySharedEdit(verdict, level, "card-sense", content, [
+          ...new Set(changes.map((c) => c.paragraph)),
+        ]);
+        if (applied && applied !== true) return applied;
+      }
+    }
+    if (shared && !stopped && !hasDistinctDailyRetention(counts())) {
+      const excluded = [
+        ...reviews.flatMap((r) => r.locations.flatMap((i) => i.paragraphIds)),
+        ...revisions.flatMap((r) => r.paragraphIds ?? []),
+      ];
+      for (const level of ["medium", "high"] as const) {
+        const content = localDensityRefill(
+          sourceText,
+          shared,
+          versions,
+          level,
+          excluded,
+        );
+        if (!content) continue;
+        const ids = content.paragraphs
+          .filter(
+            (p, i) =>
+              JSON.stringify(p) !==
+              JSON.stringify(versions[level].content.paragraphs[i]),
+          )
+          .map((p) => p.id);
+        const applied = applySharedEdit(
+          verdict,
+          level,
+          "density",
+          content,
+          ids,
+        );
+        if (applied && applied !== true) return applied;
+        break;
+      }
+      if (!hasDistinctDailyRetention(counts()) && !hasLaterWork())
+        return finish({ kind: "stalled", reason: "needs-candidates" });
     }
   }
   throw new Error("Invalid daily revision state.");

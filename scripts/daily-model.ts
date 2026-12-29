@@ -29,6 +29,11 @@ import {
   type Journal,
 } from "./daily-journal";
 
+type StructuredOutput = {
+  name: string;
+  schema: z.core.JSONSchema.JSONSchema;
+};
+
 export class DailyModel {
   private key: string;
   readonly model: string;
@@ -301,8 +306,17 @@ export class DailyModel {
     instruction: string,
     data: unknown,
     signal?: AbortSignal,
+    output?: StructuredOutput,
   ): Promise<T> {
-    return this.complete(this.model, stage, schema, instruction, data, signal);
+    return this.complete(
+      this.model,
+      stage,
+      schema,
+      instruction,
+      data,
+      signal,
+      output,
+    );
   }
   review<T>(
     stage: string,
@@ -327,6 +341,7 @@ export class DailyModel {
     instruction: string,
     data: unknown,
     signal?: AbortSignal,
+    output?: StructuredOutput,
   ): Promise<T> {
     if (this.journal.version === 2 && this.journal.migratedFrom)
       throw new ModelRequestError(
@@ -334,17 +349,26 @@ export class DailyModel {
         "configuration",
         false,
       );
+    // Keep legacy model overrides on JSON mode. Never buy a second request
+    // to probe support or fall back after a failed structured completion.
+    const strict = output && /^gpt-[56](?:[.-]|$)/.test(model);
+    const responseFormat = strict
+      ? { type: "json_schema", json_schema: { ...output, strict: true } }
+      : { type: "json_object" };
     const messages = [
       {
         role: "system",
-        content:
-          instruction +
-          "\nOnly return JSON matching this schema: " +
-          JSON.stringify(z.toJSONSchema(schema)),
+        content: strict
+          ? instruction
+          : instruction +
+            "\nOnly return JSON matching this schema: " +
+            JSON.stringify(output?.schema ?? z.toJSONSchema(schema)),
       },
       { role: "user", content: JSON.stringify(data) },
     ];
-    const chars = JSON.stringify(messages).length;
+    const chars =
+      JSON.stringify(messages).length +
+      (strict ? JSON.stringify(responseFormat).length : 0);
     if (
       this.journal.attempts >= this.requestLimit ||
       this.journal.inputCharacters + chars > this.inputLimit ||
@@ -378,7 +402,7 @@ export class DailyModel {
         body: JSON.stringify({
           model,
           messages,
-          response_format: { type: "json_object" },
+          response_format: responseFormat,
           ...(this.weekly
             ? { reasoning_effort: "low", max_completion_tokens: 5500 }
             : /^gpt-[56](?:[.-]|$)/.test(model)

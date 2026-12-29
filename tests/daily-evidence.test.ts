@@ -108,8 +108,8 @@ it("Q18 keeps planned times aligned with the actual Berlin workflow across DST a
   ].map(([, m, h]) => h.padStart(2, "0") + ":" + m.padStart(2, "0"));
   expect(plannedRuns(date).map((p) => p.time)).toEqual(slots);
   expect(plannedRuns("2026-03-29").map((p) => p.plannedAt)).toEqual([
-    "2026-03-28T23:00:00+01:00",
-    "2026-03-28T23:30:00+01:00",
+    "2026-03-28T12:00:00+01:00",
+    "2026-03-29T00:00:00+01:00",
     "2026-03-29T05:17:00+02:00",
   ]);
   expect(plannedRuns("2026-10-25").map((p) => p.plannedAt.slice(-6))).toEqual([
@@ -118,7 +118,7 @@ it("Q18 keeps planned times aligned with the actual Berlin workflow across DST a
     "+01:00",
   ]);
   expect(plannedRuns("2027-01-01")[0].plannedAt).toBe(
-    "2026-12-31T23:00:00+01:00",
+    "2026-12-31T12:00:00+01:00",
   );
 });
 
@@ -268,4 +268,42 @@ it("Q18 rejects invalid dates before any request", async () => {
     dailyEvidence({ date: "2026-02-31", now, fetcher }),
   ).rejects.toThrow();
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it("Q21 records preparation, release and fallback as separate events for one reading day", async () => {
+  const records = [
+    [
+      "Prepare daily reading · noon (Europe/Berlin) 12:00",
+      "2026-12-26T11:02:00Z",
+    ],
+    [
+      "Publish daily reading · release today (Europe/Berlin) 00:00",
+      "2026-12-26T23:00:13Z",
+    ],
+    [
+      "Publish daily reading · release today (Europe/Berlin) 05:17",
+      "2026-12-27T04:18:00Z",
+    ],
+  ].map(([display_title, created_at], i) => ({
+    ...base,
+    display_title,
+    created_at,
+    run_started_at: created_at,
+    id: i + 1,
+    conclusion: "success",
+  }));
+  const result = await dailyEvidence({
+    date,
+    now,
+    fetcher: fixture(records, { count: 0 }),
+  });
+  expect(result.workflow.observed.map((r) => r.delaySeconds)).toEqual([
+    120, 13, 60,
+  ]);
+  expect(result.workflow.slots.map((s) => s.state)).toEqual([
+    "triggered",
+    "triggered",
+    "triggered",
+  ]);
+  expect(result.publication.state).toBe("missing");
 });

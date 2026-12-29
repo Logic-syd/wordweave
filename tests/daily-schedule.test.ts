@@ -110,3 +110,39 @@ it.each([
     ).toBe("2026-12-26");
   },
 );
+
+it.each([
+  ["2026-03-28T11:00:00Z", "2026-03-29"],
+  ["2026-03-29T10:00:00Z", "2026-03-30"],
+  ["2026-10-24T10:00:00Z", "2026-10-25"],
+  ["2026-10-25T11:00:00Z", "2026-10-26"],
+  ["2026-12-31T23:11:44Z", "2027-01-01"],
+])(
+  "Q21 pins noon preparation and afternoon readiness to %s even when the runner starts tomorrow",
+  (createdAt, date) => {
+    const now = new Date(+new Date(createdAt) + 86400000);
+    for (const schedule of ["0 12 * * *", "0 15 * * *"])
+      expect(
+        publicationDateForRun({
+          eventName: "schedule",
+          schedule,
+          createdAt,
+          now,
+        }),
+      ).toBe(date);
+    expect(
+      publicationDateForRun({
+        runTitle: "Prepare daily reading · noon (Europe/Berlin) 12:00",
+        createdAt,
+        now,
+      }),
+    ).toBe(date);
+    expect(
+      publicationDateForRun({
+        runTitle: "Publish daily reading · release today (Europe/Berlin) 00:00",
+        createdAt: date + "T00:00:00Z",
+        now,
+      }),
+    ).toBe(date);
+  },
+);

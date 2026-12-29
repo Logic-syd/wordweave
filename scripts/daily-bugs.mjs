@@ -3,6 +3,7 @@ import { publicationDateForRun } from "./daily-schedule.mjs";
 // Treat run logs as untrusted. Only validated dates, fixed categories and GitHub numeric IDs
 // are written to the public tracker. Never quote a job's output or title.
 const titles = {
+  "preparation-incomplete": "次日预制未就绪，请在凌晨发布前核对两篇审校及缓存",
   "weekly-selection": "周三选稿失败或未备齐 8 组新稿（16 篇）",
   "term-id": "翻译分块因词条 ID 格式不合规而重复生成",
   "publication-partial": "检查时仅发布一篇（1/2）",
@@ -59,7 +60,7 @@ function issueDate(run, logs) {
     if (!run.created_at) return;
     if (run.path.endsWith("weekly-reading.yml"))
       return publicationDateForRun({ createdAt: run.created_at });
-    if (!run.display_title?.startsWith("Publish daily reading · ")) return;
+    if (!/^(Prepare|Publish) daily reading · /.test(run.display_title)) return;
     return publicationDateForRun({
       runTitle: run.display_title,
       createdAt: run.created_at,
@@ -83,7 +84,11 @@ export function publisherFailurePhase(job) {
   if (step === "Report the actual publication date and usage") return "report";
   if (/Check private configuration|Check OpenAI access/.test(step))
     return "credentials";
-  if (/Publish any approved|Open the public content/.test(step))
+  if (
+    /Publish any approved|Release prepared articles|Open the public content/.test(
+      step,
+    )
+  )
     return "delivery";
   if (step.includes("Prepare and validate")) return "prepare";
   if (step.startsWith("Verify the previous daily ledger")) return "ledger";
@@ -101,6 +106,11 @@ export function classify(run, job, logs) {
     return "weekly-selection";
   if ([run.conclusion, job?.conclusion].includes("timed_out")) return "timeout";
   if (run.path.endsWith("daily-reading-health.yml")) {
+    if (
+      failureStep(job) === "Verify prepared articles before midnight" ||
+      job?.name === "readiness"
+    )
+      return "preparation-incomplete";
     if (logs.includes("Partial publication (1/2)"))
       return "publication-partial";
     if (logs.includes("has not been published")) {
@@ -120,6 +130,14 @@ export function classify(run, job, logs) {
     return "health";
   }
   const phase = publisherFailurePhase(job);
+  if (
+    phase === "delivery" &&
+    failureStep(job) === "Release prepared articles after Berlin midnight" &&
+    /^(?:\d{4}-\d\d-\d\dT[\d:.]+Z +)?\[daily\] available 1\/2 for \d{4}-\d\d-\d\d\r?$/m.test(
+      logs,
+    )
+  )
+    return "publication-partial";
   if (phase === "report") {
     // Actions echoes every branch of the inline report script. Only accept
     // one actual output line, never a quoted alternative or conflicting lines.
@@ -141,7 +159,11 @@ export function classify(run, job, logs) {
   )
     return "term-id";
   if (/budget exhausted/i.test(logs)) return "budget";
-  if (/English words must be within|retention must increase/i.test(logs))
+  if (
+    /English words must be within|retention must increase|needs-candidates/i.test(
+      logs,
+    )
+  )
     return "retention";
   if (
     /editorial repair limit|stalled reason=(?:validation-limit|ambiguous-card|source-copy)/i.test(
@@ -208,7 +230,11 @@ export async function reportFailure(client, repo, id, attempt) {
     status ?? (key === "publication-partial" ? "failed" : run.conclusion);
   const prefix = date && `<!-- daily-incident:${date}:${cause}:`;
   const incident = prefix && `${prefix}${state} -->`;
+  const advance = run.display_title?.startsWith("Prepare daily reading · ")
+    ? "次日预制预警，尚未发布。请在柏林 00:00 前核对失败步骤和当日账本。\n\n"
+    : "";
   const record =
+    advance +
     (incident ? `${incident}\n${date} · ` : "") +
     `[失败记录 ${id} · 第 ${run.run_attempt} 次](${link})` +
     (status ? "\n\n" + observations[status] : "");

@@ -1,8 +1,8 @@
 # 免费每日阅读 / Free daily reading
 
-当前配置使用 OpenAI Chat Completions，由 `gpt-6-luna` 生成和修订，`gpt-6.1-terra` 独立审校。柏林时间 23:00 和 23:30 准备次日内容，05:17 补查当天并续跑未完成的任务。GitHub 定时事件可能延迟。历史文章保留原始服务商和调用凭据记录（不含密钥）。
+本分支将预制与交付分开。柏林时间前一日 12:00 翻译及审校，15:00 复核准备情况，阅读日 00:00 发布，05:17 只补发已有批准稿。排程可能延迟。[切换和验收](daily-refactor.md)需要记录正式部署和公开读回。历史文章保留原始服务商和调用回执。
 
-英语每天准备专业、通识各一篇。每篇英文正文至少 1,000 词。OpenAI 在翻译时一并生成中文标题，再从基础译文编辑三档语境学习版、逐段润色并独立审校。读者免费阅读，无需 Key。个人文章生成仍使用读者自己的 Key。
+每天准备专业、通识各一篇英文原稿，正文各至少 1,000 词。新预制任务由 `gpt-6-luna` 按原文分块生成共用中文底稿、标题和学习表达，程序本地构造三档。每篇由 `gpt-6.1-terra` 独立审校三档全文，有问题才对指定段落或词卡修订并重审。读者免费阅读，无需 Key。个人文章生成仍使用读者自己的 Key。
 
 ## 周三选稿与周四预备稿 / Weekly selection
 
@@ -51,19 +51,19 @@ The scheduled Wednesday job can make one optional Astra request after selection.
 
 Use a **secret** for the key, not a plain repository variable or a browser/Netlify variable. Domain-bound credential placeholders from a managed development environment cannot be copied to Actions. Obtain the actual key from OpenAI. The scheduled workflow migrates old GPT-4.1 pins to Luna for generation and Terra for review. Other explicit generator overrides retain single-model behavior unless a reviewer is configured.
 
-随后打开 Actions → **Prepare daily reading** → **Run workflow**。日期留空使用柏林当天；填写过去日期只检查或补那一天，不代表今天已生成。任务标题和运行摘要会显示目标日期及累计用量。第一次应确认当天两篇文章出现在公开清单中，而不只是看到绿色的运行状态。
+在 Actions → **Prepare daily reading** → **Run workflow** 中选择阶段。默认 `release` 只交付已有批准稿，日期留空时处理柏林当天。手动 `prepare` 必须填写阅读日期，按原账本续接，可能产生费用。核对是否已获授权和剩余预算。
 
-任务名称区分 **Check OpenAI access**（只检查）与 **Publish daily reading**（正式发布）。检查任务绿色成功不代表文章已生成；正式发布仍要核对当天公开清单。
+**Check OpenAI access** 只验证访问权限。**Prepare daily reading** 完成后核对两份批准稿和缓存。**Publish daily reading** 完成后再核对公开清单和成品。
 
 更新 Key 后可先勾选 **Only check OpenAI credentials and model** 运行，只验证鉴权和模型可用性，不生成或发布文章。
 
-按站主 2026 年 12 月 4 日的要求，改为每天柏林时间 23:00 提前准备次日两篇，23:30 保留一次补跑。两条 cron 都使用 GitHub 原生 `timezone: Europe/Berlin`，冬夏令时都保持当地 23:00／23:30，无需切换 UTC 配置。例如 12 月 4 日晚间准备 12 月 5 日的期次；延迟或排队跨过午夜时仍准备这个即将到来的早晨，不跳到后一天。手动运行留空日期仍处理柏林当天，明确填写日期则按填写值处理。
+原生排程使用 `Europe/Berlin`，自动适应冬夏令时。前一天 12:00 准备次日版。目标日按运行创建时间和计划时段计算，工作机排队跨午夜也保持原期次。00:00 及 05:17 按阅读日交付并检查公开结果。
 
-同一期次的任务串行，已发布的日期复用成品，不重复生成；未完成阶段复用该日期缓存检查点与预算，不因 23:30 补跑或跨午夜而清零。GitHub 可能延迟运行，公开仓库长期无活动时也可能停用定时任务，因此配置的时刻不是准时发布保证。原生时区语法见 [GitHub schedule 文档](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onschedule)。
+同一时间只有一个生成或发布任务运行。已发布日期复用成品，未完成阶段复用对应日期的缓存检查点和预算。发布不接触模型密钥，缓存丢失时停止。GitHub 可能延迟或跳过定时任务，参见 [GitHub schedule 文档](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onschedule)。
 
-晚间排程提交 `3d0821d` 已进入 `main`，34 项日期、缺更检查、修订与成品测试以及 TypeScript、lint 通过，覆盖冬夏令时、月底／年末、午夜延迟及手动历史日期。已从 GitHub 读取两份正式 workflow，确认柏林时区排程且状态均为 active；新代码的只读复核 [47312394531](https://github.com/Logic-syd/wordweave/actions/runs/47312394531) 成功。本次只核对 12 月 4 日的已发布成品，没有发起 DeepSeek 生成；这不代表尚未发生的首轮 23:00 定时运行已验证。
+历史记录　晚间排程提交 `3d0821d` 已进入 `main`，34 项日期、缺更检查、修订与成品测试以及 TypeScript、lint 通过，覆盖冬夏令时、月底／年末、午夜延迟及手动历史日期。已从 GitHub 读取两份正式 workflow，确认柏林时区排程且状态均为 active；新代码的只读复核 [47312394531](https://github.com/Logic-syd/wordweave/actions/runs/47312394531) 成功。本次只核对 12 月 4 日的已发布成品，没有发起 DeepSeek 生成；这不代表尚未发生的首轮 23:00 定时运行已验证。
 
-每次作业先通过官方模型列表接口检查 Key 和配置的模型，不发送文章、不发起生成请求；即使旧文章已经存在，也会检查当前凭据。鉴权失败请更新 Actions 中的 `OPENAI_API_KEY`，任一模型不可用请核对 `DAILY_OPENAI_MODEL` 和 `DAILY_OPENAI_REVIEW_MODEL`。云环境能调用 OpenAI 不代表 GitHub Actions 的独立密钥也有效。
+只有预制和凭据检查任务会使用官方模型列表接口。该检查不提交正文或发起生成。鉴权失败时核实仓库密钥配置和模型可用性，云端开发环境的验证结果不能替代 GitHub Actions 验证。
 
 2026-12-03 排查确认：12 月 2 日有自动任务，但在基础译文的词卡原句校验处失败；截至 12 月 3 日柏林下午，尚无当天自动触发记录。成功的手动补跑不代表定时流程已稳定。定时配置已拆为七个独立条目；GitHub 自身仍可能延迟或丢失调度，不能把这个改动当作已验证的准时保证。
 
@@ -77,7 +77,7 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 最终补发 [12 月 5 日任务](https://github.com/Logic-syd/wordweave/actions/runs/47651344036) 与 [12 月 6 日任务](https://github.com/Logic-syd/wordweave/actions/runs/47651342318) 均成功，每日两篇。已独立下载公开文件、核对清单 SHA-256 并重新执行成品校验：12 月 5 日为 `28d18d89c070df190c9ffc245e7e9c862d13e58351b19e6c3a78926f021ae6f3`，12 月 6 日为 `3223692d9239f48b53a3e476ee9ff07e54511ca7bc3b87eada69553b22ebc2a0`。两次发布后的自动复核 [47651481736](https://github.com/Logic-syd/wordweave/actions/runs/47651481736)、[47651617095](https://github.com/Logic-syd/wordweave/actions/runs/47651617095) 均成功。这是手动恢复的证据，不代表后续定时运行已成功。
 
-发布隔离现改为按篇交付，通过单篇即提交推送、后续只追加，不再等待两篇全部完成。保留所有单篇质量检查；剩余篇目失败仍报错，不伪装整期成功。对应验证包括 78 项每日内容测试、本地生产构建的 5 项浏览器端到端测试、TypeScript、修改文件 lint 和网站生产构建。临时本地 Git 远端实际验证了第一篇独立推送、第二篇追加、拒绝改写，以及推送失败后即使无暂存差异也再次推送；浏览器验证了同日期补篇后的缓存刷新和旧收藏离线读取。未新建队列、数据库或服务。
+历史记录　发布隔离现改为按篇交付，通过单篇即提交推送、后续只追加，不再等待两篇全部完成。保留所有单篇质量检查；剩余篇目失败仍报错，不伪装整期成功。对应验证包括 78 项每日内容测试、本地生产构建的 5 项浏览器端到端测试、TypeScript、修改文件 lint 和网站生产构建。临时本地 Git 远端实际验证了第一篇独立推送、第二篇追加、拒绝改写，以及推送失败后即使无暂存差异也再次推送；浏览器验证了同日期补篇后的缓存刷新和旧收藏离线读取。未新建队列、数据库或服务。
 
 发布隔离提交 `699447a` 已推送 `main`。新代码的 [Actions 复跑 47652617574](https://github.com/Logic-syd/wordweave/actions/runs/47652617574) 成功，日志明确记录 `2026-12-06 already published (2 articles); no model requests`、`Everything up-to-date`，最终推送检查没有改写成品。匿名访问线上 `/read` 返回 HTTP 200，下载的实际网页脚本包含新增的只允许追加校验，可确认前端修复已部署。远程 Chromium 检查受当前环境证书信任限制，未将它计为通过；上述 5 项浏览器测试针对本地生产构建和明确的远程清单夹具，不等同于真实线上浏览器全流程验证。
 
@@ -107,9 +107,9 @@ Use a **secret** for the key, not a plain repository variable or a browser/Netli
 
 已从公开下载地址取回 12 月 4 日清单与文章文件，SHA-256 为 `d19d955895c47b5b6931faa06ca18544b040540428a24a43f468d8bb36a0379a`，与清单一致，并重新通过完整成品校验。发布后自动复核 [47310176927](https://github.com/Logic-syd/wordweave/actions/runs/47310176927) 成功。本日累计 38 次生成请求尝试、389,647 记录 tokens、1,135,912 输入字符，均包含失败及中间自动补跑，未提高预算；这不是服务商最终账单。本次恢复为手动触发，不代表已经验证了次日 cron 的准时性。
 
-`Check daily reading publication` 在柏林时间 23:20、23:55 检查正在准备的次日期次，07:00 再复核当天期次，均自动适配冬夏令时；也会在生成任务报告成功后复核其实际日期的公开成品。晚间检查不能因当天旧期次已经存在就误报次日已发布；同一期次正在生成且未超过 30 分钟时明确显示等待。旧日期、仅检查 Key 成功、清单有条目但文件不一致都不能算目标期次发布成功。检查不调用 OpenAI，不自动增加预算或生成文章。
+`Check daily reading publication` 在前一日 15:00 只读复核次日版缓存，无批准稿或仅一篇时预警。发布成功后以及当日 00:20、00:55、07:00 复核公开结果。检查均不发起模型请求。
 
-生成任务失败会产生 Actions 失败通知；缺更检查发现当天成品缺失也会明确失败。开发者需在 GitHub → Settings → Notifications → Actions 开启 Email，可选只通知失败的任务。邮件发往 GitHub 配置的通知邮箱，而非自动使用 Chrome 商店联系邮箱；如需工作邮箱，先在 GitHub 账号中添加并验证后设置为通知邮箱。代码不包含 SMTP 密码，不从当前聊天后台发信。邮件发送与送达受 GitHub 通知设置及邮件服务影响，需实际收到一次确认。
+预制、发布或复核失败后通过 [GitHub Issues](https://github.com/Logic-syd/wordweave/issues) 记录。邮件送达取决于 GitHub → Settings → Notifications → Actions 和工单订阅。不会额外发送聊天提醒或单独的日报。
 
 12 月 3 日柏林 14:02 的手动告警检查发生在文章生成结束前，产生了过早的缺更提醒；该检查随后重跑已成功，原失败尝试保留在记录中。检查器现在会查询生成任务：同一日期仍在排队／运行且未超过 30 分钟时，明确显示「等待生成」，不当作缺更失败，也不宣称内容已经发布；超时、失败、其他日期或仅检查 Key 的任务不能压住真正告警。生成后自动复核使用触发它的任务日期，避免历史补发或跨午夜产生错日期提醒。这些判断通过 5 项检查器测试及 TypeScript、lint；本次修复不发起模型请求。
 
@@ -123,15 +123,15 @@ After the input budget is exhausted, stop by default. Only with the owner's expl
 
 When resuming the same approved recovery, `recovery_requests` can reduce the run to its one or two remaining calls; the cumulative character cap does not increase automatically. Only renewed owner authorization permits selecting a bounded cumulative limit of 1,400,000 or 1,500,000; previous usage remains counted. **Inspect saved daily reading** exports existing generated drafts and reviews for inspection, with one-day retention, no model calls and no budget changes.
 
-For a manual run, start **Prepare daily reading** from Actions and leave the date blank for today in Berlin. A past date checks or prepares only that edition, not today's. Scheduled nightly runs prepare the coming morning's edition instead. The run title and summary show the target date and cumulative usage. Verify that the target edition's two articles appear in the public index, rather than relying only on a green workflow status.
+The default manual phase, `release`, delivers approved articles for the selected Berlin date. A blank date selects today. Specify the reading date and confirm the remaining budget before starting `prepare` manually.
 
-Run names distinguish **Check OpenAI access** from **Publish daily reading**. A successful check-only run does not mean an article was generated; verify the dated public index after a publishing run.
+**Check OpenAI access** only verifies credentials and models. Check **Prepare daily reading** for saved approvals and **Publish daily reading** for delivery. Verify the public index and the edition checksum separately.
 
 After updating the key, select **Only check OpenAI credentials and model** to verify access without generating or publishing content.
 
-The primary cron prepares the next morning's edition at 23:00 Berlin time, with one recovery run at 23:30. Both use GitHub's native `Europe/Berlin` timezone, keeping the local times stable through DST. A delayed or queued run crossing midnight keeps the coming morning's date instead of skipping another day. Health checks at 23:20 and 23:55 verify that upcoming edition; 07:00 verifies the current day. Completion checks retain the publisher's date. Runs are serialized. Published dates reuse their editions without generating again; unfinished stages reuse the edition's cached checkpoints and unchanged budget. GitHub may delay schedules or disable them after repository inactivity; these times are not guaranteed publication deadlines.
+Berlin time governs the schedule. Prepare tomorrow’s edition at 12:00 and check its approvals at 15:00. Release at 00:00 with a delivery fallback at 05:17. Verify the public files at 00:20, 00:55 and 07:00. GitHub may delay scheduled events.
 
-Every job first checks the key and configured model against the official model-list endpoint, without sending articles or making generation requests. This check also runs when an older edition already exists. Update the Actions secret `OPENAI_API_KEY` for authentication failures, or check both model variables if either model is unavailable. Working credentials in the cloud development environment do not establish that GitHub Actions' separate secret is valid.
+Only preparation and the credential check use OpenAI access. The release step checks the stored articles against their source, final review and receipts. Both articles must pass before the edition counts as complete.
 
 代码在 `main`，公开内容在独立 `daily-content` 分支（首次内容分支需先存在）：
 
@@ -154,29 +154,30 @@ The site fetches public JSON and caches it locally. Daily content updates do not
 `npm ci` 后，设置服务端环境变量 `OPENAI_API_KEY`，可选 `DAILY_OPENAI_MODEL` 和 `DAILY_OPENAI_REVIEW_MODEL`。只允许官方 `api.openai.com` 地址。受管云环境中 Node 直连需使用已有代理。
 
 ```bash
-NODE_USE_ENV_PROXY=1 npm run daily:generate -- --date "$PUBLICATION_DATE"
+NODE_USE_ENV_PROXY=1 npm run daily:generate -- --date "$PUBLICATION_DATE" --prepare-only
+PUBLICATION_DATE="$PUBLICATION_DATE" node --import tsx scripts/daily-release.ts --verify
 ```
 
-输出默认在 `.local/daily-feed/`，检查通过后才把该目录的清单和文章提交到 `daily-content`。私有 `.local/daily-publisher-openai/<日期>/journal.json` 保存预算、成功分块与检查点；不要提交它。进程被强制终止时可能留锁，确认进程已停止后才移除对应 `publisher.lock`。不要删除 journal 来绕过当天预算。
+`--prepare-only` 只读 `.local/daily-feed/` 中的原稿和公开记录。预算、成功分块和审校检查点保存在 `.local/daily-publisher-openai/<日期>/journal.json`。禁止提交或删除账本。进程被强制终止时可能留锁，确认进程已停止后才移除对应 `publisher.lock`。
 
-For [offline inspection](daily-recovery.md), no provider key is needed. The generation command resumes an active dated ledger. Reserve `--start-new` for a verified first start. After `npm ci`, configure `OPENAI_API_KEY` and optionally `DAILY_OPENAI_MODEL` and `DAILY_OPENAI_REVIEW_MODEL`. Only the official OpenAI host is allowed. The command above uses the managed environment's existing Node proxy. Output is staged in `.local/daily-feed/`; publish only its manifest and edition files to `daily-content`. Keep the private journal for resumable work and the day's budget. Remove a stale lock only after confirming the process stopped; never delete the journal to bypass limits.
+For [offline inspection](daily-recovery.md), no provider key is needed. The preparation command resumes the dated ledger. Reserve `--start-new` for a verified first start. Keep the journal and its budget intact. The second command checks approvals without writing public files.
 
-默认仍准备两篇，但以文章为单位发布：一篇通过全部检查就先上线，另一篇失败不影响已发布文章。定时作业显式传入 `--publish-ready`，生成过程中逐篇提交并推送到 `daily-content`；作业结束时再检查一次，覆盖后续阶段失败及推送失败后的恢复。剩余篇目失败时作业仍报错并显示实际篇数，不把一篇宣称为两篇完成。重跑只补未发布的永久 ID；已有文章及首次发布时间不可改写或重排。网站按实际篇数显示切换入口，并按新清单校验和刷新缓存，使后来补上的第二篇可见。
+定时发布使用 `scripts/daily-release.ts --publish`。最早在柏林阅读日零点，按冻结原稿重建三档，核对最终审校对象、回执和批准稿。没有批准稿不写公开文件。一篇通过时保留该篇并以 1/2 报错。只允许追加另一篇，原首篇和首发时间不变。
 
-本机命令默认只暂存文件，不推送。可用 `--articles 1` 限制本次只准备一篇；显式使用 `--publish-ready` 前，输出目录须为配置好写权限的 `daily-content` Git 工作目录。单篇仍须通过全部质量检查，不能用未审通过的稿件凑数。
+旧账本保留原有恢复路径。新建预制账本固定使用共用底稿。不得用本机旧入口 `--publish-ready` 替代定时发布或绕开日期限制。
 
-The default job still prepares two articles, but publishes each approved article immediately through `--publish-ready`. A later failure leaves it readable and the job reports the actual count and remaining failure. Retries append only the missing permanent ID; published articles, their order and the original timestamp remain unchanged. The reader checks manifest hashes so its date cache can receive the second article. Local generation only stages files unless delivery is explicitly enabled against a configured content Git worktree. `--articles 1` limits preparation to one article without weakening its checks.
+Only `--publish` in the release job writes approved articles to `daily-content`. A partial edition remains visible and the job fails with 1/2. Later delivery can append the other article while preserving the original article and publication time.
 
 ## 发布约束 / Publication checks
 
 - 原稿目标为 1,200–1,500 英文正文词，实际验收范围为 1,000–1,700 词；最终成品同样至少 1,000 词。达到千词要求的稿件不会仅因不足 1,100 词而被丢弃。代码不计入篇幅，不交给翻译模型改写；行内代码、链接和段落对应均验证。
-- 三档共用基础译文，分别编辑润色，实际英文保留量递增。词卡必须出现在正文，原句对应原段；引用词形匹配原句。评分和结构不能代替人工核实所有事实。首期另有一处否定句校对，记录在 `src/content/daily-editorial-edits.json`，应用修正后重新审校。
-- 基础翻译、润色和针对性修订均接收本地分配的原句编号；词卡引用编号后由程序还原原句，减少模型复制原句的格式错误。旧式逐字引用继续兼容，仅允许空白、弯引号与 Markdown 显示格式等无语义变化的对应修正。未知编号、跨段引用、编造或改写的原句仍拒绝，代码和链接继续保护，引用校验与独立审校均保留。有效检查点和已计入的用量继续复用。
-- 每篇独立审校通过且没有阻止发布的问题后即可写出并发布，不等待另一篇。失败只阻止对应文章；共享凭据、预算或总超时错误仍停止生成。已发布文章不可改写，日期只允许追加另一篇合格文章，修订已有正文请使用新期次。
+- 新预制任务按同一底稿和可溯源候选在本地规划三档，实际英文保留量递增。词卡必须出现在正文，原句对应原段；引用词形匹配原句。评分和结构不能代替人工核实所有事实。首期另有一处否定句校对，记录在 `src/content/daily-editorial-edits.json`，应用修正后重新审校。
+- 共用底稿翻译和针对性修订均接收本地分配的原句编号；词卡引用编号后由程序还原原句，减少模型复制原句的格式错误。旧式逐字引用继续兼容，仅允许空白、弯引号与 Markdown 显示格式等无语义变化的对应修正。未知编号、跨段引用、编造或改写的原句仍拒绝，代码和链接继续保护，引用校验与独立审校均保留。有效检查点和已计入的用量继续复用。
+- 每篇独立审校通过后保存批准稿。共享凭据、预算或总超时错误仍停止生成。发布阶段不生成、不修订。已发布文章不可改写，日期只允许追加另一篇合格文章。
 - 审校未通过或三档英文保留量未拉开时，每篇最多进行两轮针对性修订，复用原稿和已有翻译，只修改相关档位的段落与词卡。修订仍须通过原文引用、代码／链接保护和保留量检查；审校检查点绑定具体正文，修改后的正文必须重新审校。所有修订和重审请求计入同一日期的原有预算，不清空计数。增加英文时分散替换对应中文表达；修订器拒绝把整段英文原文附在中文后凑比例。修订算法更新后隔离旧修订缓存，原稿、基础译文与累计用量继续保留。两轮后仍不合格则停止发布。
 - 普通正文可保留未设词卡的英文短语或分句；三档不要求相同词卡。旧审校若包含“无释义／没有词卡”这类否决，会用明确后的规则重新调用模型审校，不能在本地直接改成通过；原有合格审校继续复用。
 - 审校输入使用已还原的真实原文、三档全文及行内／词卡释义，不用占位符原文与真实译文比较。完全相同的段落通过 `sameAs` 复用，减少重复输入；不截断段落。人工修订记录在 `src/content/daily-editorial-revisions.json`，绑定日期、篇次、原稿指纹和精确文字；修订后仍校验三档结构与英文密度，并重新取得针对修订稿的模型审校结果。
-- 润色只缓存校验合格的完整版本；结构或保护标记不合格的草稿不缓存为可复用结果，避免后续任务反复读取同一份坏草稿而无法恢复。
+- 新任务仅复用校验通过的翻译分块，单个无效候选单独淘汰。无法构造三档时停止并预警。旧账本沿用原有润色和校验流程。
 - 每日期 journal 上限 **50 次模型请求、1,200,000 输入字符**，每次输入最多 160,000 字符、输出最多 12,000 tokens / 2 MiB。整次作业 24 分钟、单请求 120 秒，普通失败有限重试，遇到鉴权、余额、拒绝或不可重试错误停止。这些是保护上限，不是每日预估用量或精确账单；供应商可能对失败调用收费。
 - Actions 缓存只保存该日期的 journal，重跑复用成功阶段。已生成日期的缓存丢失、过期或与日期不符时停止恢复。检查点不能代替供应商账户的消费限制。定期查看 OpenAI 余额与实际用量。
 

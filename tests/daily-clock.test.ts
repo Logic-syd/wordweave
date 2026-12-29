@@ -11,11 +11,11 @@ afterEach(() => {
 });
 
 it.each([
-  ["2026-12-08T22:00:00Z", "2026-12-09", "prepare"],
-  ["2026-07-08T21:00:00Z", "2026-07-09", "prepare"],
-  ["2026-12-31T22:30:00Z", "2027-01-01", "resume"],
-  ["2026-03-29T21:20:00Z", "2026-03-30", "verify"],
-  ["2026-10-25T22:55:00Z", "2026-10-26", "verify"],
+  ["2026-12-08T11:00:00Z", "2026-12-09", "prepare"],
+  ["2026-07-08T10:00:00Z", "2026-07-09", "prepare"],
+  ["2026-12-31T23:00:00Z", "2027-01-01", "release"],
+  ["2026-03-29T22:20:00Z", "2026-03-30", "verify"],
+  ["2026-10-25T23:55:00Z", "2026-10-26", "verify"],
 ])(
   "keeps Berlin's night and next edition across DST and year changes (%s)",
   (time, date, purpose) => {
@@ -25,8 +25,10 @@ it.each([
 
 it.each([
   "2026-12-08T21:00:00Z",
-  "2026-07-08T22:00:00Z",
-  "2026-12-08T22:10:00Z",
+  "2026-12-08T22:00:00Z",
+  "2026-12-08T22:30:00Z",
+  "2026-07-08T21:00:00Z",
+  "2026-12-08T11:10:00Z",
   "2026-12-09T08:00:00Z",
 ])(
   "does not dispatch from the inactive UTC hour or a stale/outside slot (%s)",
@@ -36,10 +38,10 @@ it.each([
 );
 
 it("accepts a bounded cold start and rejects invalid time", () => {
-  expect(dailyClockDecision(new Date("2026-12-08T22:04:59Z"))?.purpose).toBe(
+  expect(dailyClockDecision(new Date("2026-12-08T11:04:59Z"))?.purpose).toBe(
     "prepare",
   );
-  expect(dailyClockDecision(new Date("2026-12-08T22:05:00Z"))).toBeNull();
+  expect(dailyClockDecision(new Date("2026-12-08T11:05:00Z"))).toBeNull();
   expect(() => dailyClockDecision(new Date("invalid"))).toThrow(
     "Invalid daily clock time",
   );
@@ -50,7 +52,7 @@ it("sends only a fixed workflow, main and explicit date; never requests addition
     async () => new Response(null, { status: 204 }),
   );
   const result = await dispatchDailyClock({
-    now: new Date("2026-12-08T22:00:00Z"),
+    now: new Date("2026-12-08T11:00:00Z"),
     token: "fixture-clock-key",
     fetcher,
   });
@@ -66,7 +68,7 @@ it("sends only a fixed workflow, main and explicit date; never requests addition
   );
   expect(JSON.parse(String(init.body))).toEqual({
     ref: "main",
-    inputs: { date: "2026-12-09" },
+    inputs: { date: "2026-12-09", phase: "prepare" },
   });
   expect(init).toMatchObject({
     method: "POST",
@@ -81,7 +83,7 @@ it("uses the read-only health workflow for the same upcoming date", async () => 
     async () => new Response(null, { status: 204 }),
   );
   await dispatchDailyClock({
-    now: new Date("2026-12-08T22:20:00Z"),
+    now: new Date("2026-12-08T23:20:00Z"),
     token: "fixture-clock-key",
     fetcher,
   });
@@ -90,7 +92,7 @@ it("uses the read-only health workflow for the same upcoming date", async () => 
 
 it("does not make requests without production credentials, outside the window or in dry run", async () => {
   const fetcher = vi.fn();
-  const now = new Date("2026-12-08T22:00:00Z");
+  const now = new Date("2026-12-08T11:00:00Z");
   expect(await dispatchDailyClock({ now, fetcher })).toMatchObject({
     status: "unconfigured",
   });
@@ -108,7 +110,7 @@ it("does not make requests without production credentials, outside the window or
 });
 
 it("reports failed dispatches without exposing provider bodies or transport details", async () => {
-  const now = new Date("2026-12-08T22:00:00Z");
+  const now = new Date("2026-12-08T11:00:00Z");
   const response = new Response("private response", { status: 401 });
   const read = vi.spyOn(response, "text");
   await expect(
@@ -133,7 +135,7 @@ it("reports failed dispatches without exposing provider bodies or transport deta
 it("deploys a scheduled-only wrapper that remains unconfigured without the Netlify secret", async () => {
   vi.stubEnv("DAILY_CLOCK_GITHUB_TOKEN", "");
   vi.spyOn(console, "log").mockImplementation(() => {});
-  expect(config.schedule).toBe("0,20,30,55 21,22 * * *");
+  expect(config.schedule).toBe("0,20,55 10,11,22,23 * * *");
   const response = await handler();
   expect(await response.json()).toMatchObject({ status: "unconfigured" });
 });
@@ -145,7 +147,7 @@ it("#2 treats the missing clock credential as an operational failure in a real d
     const network = vi.fn();
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("fetch", network);
-    vi.setSystemTime(new Date("2026-12-25T22:00:00Z"));
+    vi.setSystemTime(new Date("2026-12-25T11:00:00Z"));
     const broken = await handler();
     expect(broken.status).toBe(503);
     expect(await broken.json()).toMatchObject({
@@ -161,4 +163,19 @@ it("#2 treats the missing clock credential as an operational failure in a real d
     vi.useRealTimers();
     vi.unstubAllGlobals();
   }
+});
+
+it("Q21 dispatches only a release at midnight, never tomorrow's translation", async () => {
+  const fetcher = vi.fn<typeof fetch>(
+    async () => new Response(null, { status: 204 }),
+  );
+  await dispatchDailyClock({
+    now: new Date("2026-06-30T22:00:12Z"),
+    token: "fixture",
+    fetcher,
+  });
+  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({
+    ref: "main",
+    inputs: { date: "2026-07-01", phase: "release" },
+  });
 });

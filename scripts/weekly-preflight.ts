@@ -1,3 +1,4 @@
+import { markdownPassages, parseSource } from "../src/lib/markdown";
 import { digest, type QueuedSource } from "./daily-queue";
 
 // Keep deduplication identical for discovery and a read-only batch audit.
@@ -44,6 +45,107 @@ export function excerptReview(markdown: string) {
     )
   )
     return "visual-reference";
+  return passageReview(markdown);
+}
+
+// Exact duplicates need no product name or adjacency. Compare entire
+// substantial passages, not recurring fragments, and keep numbers and
+// punctuation significant. A prose introduction may recur in a list.
+function repeated(seen: Set<string>, passage: string) {
+  const key = passage.replace(/\s+/g, " ").trim();
+  const words = key.toLowerCase().match(/[a-z]+/g) ?? [];
+  if (words.length < 12 || new Set(words).size < 8) return false;
+  if (seen.has(key)) return true;
+  seen.add(key);
+  return false;
+}
+
+// Inspect visible prose only. An ordinary bar or physical measurement
+// alone is not evidence that the author is decoding a missing graphic.
+function proseReview(value: string) {
+  const text = value.replace(/[*_~]/g, "").replace(/\s+/g, " ");
+  if (
+    /\b(?:height|length|width)s? of (?:each|every|the|these|those|this) bars? (?:represents?|depicts?|corresponds? to|(?:is|are) (?:directly )?proportional to (?:the )?(?:amount|number|proportion|percentage|share|rate|count|total|volume|quantity|value))\b/i.test(
+      text,
+    )
+  )
+    return "visual-reference";
+
+  // Require a short noun subject. In "knowing what it is requires…",
+  // the two predicates belong to different clauses.
+  // A dangling "being" phrase needs a second signal: the same subject
+  // restarts immediately in lower case after a full stop.
+  if (
+    /\b(?:the|an?|this|each|every) [a-z][a-z-]+(?: [a-z][a-z-]+)? (?:is|was) (?:learns|predicts|performs|understands|recogni[sz]es|requires|provides|computes|enables|detects|determines)\b/i.test(
+      text,
+    )
+  )
+    return "malformed-clause";
+  for (const match of text.matchAll(
+    /\b([A-Za-z][a-z]+s) being [^.!?]{1,60}\. ([a-z]+s)\b/g,
+  ))
+    if (match[1].toLowerCase() === match[2]) return "malformed-clause";
+}
+
+function passageReview(markdown: string) {
+  const paragraphs = new Set<string>();
+  const items = new Set<string>();
+  for (const block of parseSource(markdown)) {
+    if (block.kind !== "paragraph" && block.kind !== "list") continue;
+    const cue = proseReview(block.masked);
+    if (cue) return cue;
+    const prose = !Object.keys(block.protected).length;
+    if (
+      block.kind === "paragraph" &&
+      prose &&
+      repeated(paragraphs, block.original)
+    )
+      return "repeated-paragraph";
+    if (block.kind !== "list") continue;
+    let previous: { name: string; words: Set<string> } | undefined;
+    for (const { start, end, text } of markdownPassages(block.original)) {
+      // Only the opening paragraph of a list item can carry its label.
+      const line = block.original.lastIndexOf("\n", start - 1) + 1;
+      if (
+        !/^\s*(?:[-+*]|\d{1,9}[.)])[ \t]+$/.test(
+          block.original.slice(line, start),
+        )
+      ) {
+        previous = undefined;
+        continue;
+      }
+      if (/^([A-Z][A-Za-z0-9]{2,})[ \t]+\1\b/.test(text))
+        return "repeated-list-name";
+
+      if (
+        prose &&
+        !/^(?:~~~|```)/.test(block.original.slice(start, end)) &&
+        repeated(items, text)
+      )
+        return "repeated-list-item";
+
+      // Repeated sentence frames alone are common. Require a distinctive
+      // shared label (two capitals) and substantial vocabulary overlap.
+      const name = text.match(
+        /^([A-Z][A-Za-z0-9]*(?:[ \t]+[A-Z][A-Za-z0-9]*)*)\b/,
+      )?.[1];
+      if (!name || !/[A-Z]/.test(name.slice(1))) {
+        previous = undefined;
+        continue;
+      }
+      const words = new Set(text.toLowerCase().match(/[a-z]{4,}/g) ?? []);
+      if (previous?.name === name) {
+        let shared = 0;
+        for (const word of words) if (previous.words.has(word)) shared++;
+        if (
+          shared >= 12 &&
+          2 * shared >= 0.7 * (words.size + previous.words.size)
+        )
+          return "repeated-list-item";
+      }
+      previous = { name, words };
+    }
+  }
 }
 
 // Reserve positions follow regular positions in *one* ranked section.

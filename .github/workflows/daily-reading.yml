@@ -1,28 +1,31 @@
 name: Prepare daily reading
 run-name: >-
-  ${{ inputs.check_only && 'Check OpenAI access' || 'Publish daily reading' }} ·
-  ${{ inputs.date ||
-      (github.event.schedule == '0 23 * * *' && 'nightly (Europe/Berlin) 23:00') ||
-      (github.event.schedule == '30 23 * * *' && 'nightly (Europe/Berlin) 23:30') ||
-      (github.event.schedule == '17 5 * * *' && 'today (Europe/Berlin) 05:17') ||
-      'today (Europe/Berlin)' }}
+  ${{ inputs.check_only && 'Check OpenAI access' ||
+      (inputs.phase == 'prepare' || github.event.schedule == '0 12 * * *') && 'Prepare daily reading' ||
+      'Publish daily reading' }} · ${{ inputs.check_only && (inputs.date || 'today') ||
+      (inputs.phase == 'prepare' || github.event.schedule == '0 12 * * *') && (inputs.date || 'noon (Europe/Berlin) 12:00') ||
+      (inputs.date && format('release {0}', inputs.date)) ||
+      (github.event.schedule == '0 0 * * *' && 'release today (Europe/Berlin) 00:00') ||
+      (github.event.schedule == '17 5 * * *' && 'release today (Europe/Berlin) 05:17') ||
+      'release today (Europe/Berlin)' }}
 on:
   schedule:
-    # Prepare the coming morning's edition at 23:00 Berlin, retry at 23:30.
-    # Native IANA timezone support handles winter/summer without duplicate runs.
-    # Both runs reuse the edition's checkpoints, budget and published content.
-    # GitHub schedules are best-effort, not a guaranteed publication deadline.
-    - cron: "0 23 * * *"
+    - cron: "0 12 * * *"
       timezone: "Europe/Berlin"
-    - cron: "30 23 * * *"
+    - cron: "0 0 * * *"
       timezone: "Europe/Berlin"
-    # Morning fallback for missing or delayed evening events.
+    # No model access at midnight or during fallback.
     - cron: "17 5 * * *"
       timezone: "Europe/Berlin"
   workflow_dispatch:
     inputs:
+      phase:
+        description: "Release existing approvals or explicitly prepare a dated edition"
+        type: choice
+        options: ["release", "prepare"]
+        default: "release"
       date:
-        description: "Publication date (YYYY-MM-DD); leave blank for today in Berlin"
+        description: "Publication date (YYYY-MM-DD); specify explicitly for manual preparation"
         required: false
         type: string
       check_only:
@@ -45,13 +48,14 @@ on:
         options: ["1300000", "1400000", "1500000"]
 
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: daily-reading-publisher
   cancel-in-progress: false
 
 jobs:
-  publish:
+  prepare:
+    if: github.ref == 'refs/heads/main' && (inputs.check_only || inputs.phase == 'prepare' || github.event.schedule == '0 12 * * *')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -66,16 +70,31 @@ jobs:
       SERVER_AI_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+        with:
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
-      - name: Determine the calendar date
+      - &day
+        name: Determine the calendar date
         id: day
         env:
           REQUESTED_DATE: ${{ inputs.date }}
           SCHEDULE_CRON: ${{ github.event.schedule }}
-        run: node scripts/daily-schedule.mjs
+          MANUAL_PREPARE: ${{ inputs.phase == 'prepare' && !inputs.check_only }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$MANUAL_PREPARE" == true && -z "$REQUESTED_DATE" ]]; then
+            echo "Manual preparation requires an explicit reading date."
+            exit 1
+          fi
+          RUN_CREATED_AT=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          test -n "$RUN_CREATED_AT"
+          export RUN_CREATED_AT
+          node scripts/daily-schedule.mjs
       - name: Check private configuration
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -83,19 +102,22 @@ jobs:
           test -n "$OPENAI_API_KEY" || { echo 'Add the OPENAI_API_KEY repository secret.'; exit 1; }
           test -n "$DAILY_OPENAI_MODEL" || { echo 'Add the DAILY_OPENAI_MODEL repository variable.'; exit 1; }
       - run: npm ci
-      - name: Open the public content branch
-        run: |
-          git fetch origin daily-content
-          git worktree add .local/daily-feed FETCH_HEAD
-          git -C .local/daily-feed config user.name 'WordWeave daily editor'
-          git -C .local/daily-feed config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-      - uses: actions/cache/restore@v4
+      - name: Read frozen sources and published editions
+        if: ${{ !inputs.check_only }}
+        uses: actions/checkout@v4
+        with:
+          ref: daily-content
+          path: .local/daily-feed
+          persist-credentials: false
+      - &restore
+        uses: actions/cache/restore@v4
         id: journal
         with:
           path: .local/daily-publisher-openai/${{ steps.day.outputs.value }}/journal.json
           key: daily-editor-openai-v1-${{ steps.day.outputs.value }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: daily-editor-openai-v1-${{ steps.day.outputs.value }}-
-      - name: Verify the previous daily ledger before starting or resuming
+      - &ledger
+        name: Verify the previous daily ledger before starting or resuming
         id: ledger
         if: ${{ !inputs.check_only }}
         env:
@@ -129,7 +151,7 @@ jobs:
           LEDGER_MODE: ${{ steps.ledger.outputs.mode }}
           RECOVERY_INPUT_LIMIT: ${{ inputs.recovery_input_limit }}
         run: |
-          args=(--date "$PUBLICATION_DATE" --publish-ready)
+          args=(--date "$PUBLICATION_DATE" --prepare-only)
           if [[ "$LEDGER_MODE" == 'start' ]]; then args+=(--start-new); fi
           if [[ "$RECOVERY_ALLOWANCE" == 'true' ]]; then
             args+=(--recovery-allowance --recovery-requests "${RECOVERY_REQUESTS:-3}" --recovery-input-limit "${RECOVERY_INPUT_LIMIT:-1300000}")
@@ -140,27 +162,44 @@ jobs:
         with:
           path: .local/daily-publisher-openai/${{ steps.day.outputs.value }}/journal.json
           key: daily-editor-openai-v1-${{ steps.day.outputs.value }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Publish any approved articles, including after a later failure
-        id: publish
-        if: ${{ always() && !inputs.check_only && steps.ledger.outcome == 'success' && steps.prepare.outcome != 'skipped' }}
+      - name: Verify both prepared approvals without writing public content
+        if: ${{ !inputs.check_only }}
         env:
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
+        run: node --import tsx scripts/daily-release.ts --verify
+
+  release:
+    if: github.ref == 'refs/heads/main' && !inputs.check_only && (inputs.phase == 'release' || github.event.schedule == '0 0 * * *' || github.event.schedule == '17 5 * * *')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      RELEASE_ONLY: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - *node
+      - *day
+      - run: npm ci
+      - name: Open the public content branch
         run: |
-          if [[ ! -f ".local/daily-feed/editions/$PUBLICATION_DATE.json" ]]; then
-            echo 'No approved article is ready; previously published content is unchanged.'
-            echo 'available=false' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          node --import tsx scripts/daily-delivery.ts --date "$PUBLICATION_DATE" --publish
-          echo 'available=true' >> "$GITHUB_OUTPUT"
+          git fetch origin daily-content
+          git worktree add .local/daily-feed FETCH_HEAD
+          git -C .local/daily-feed config user.name 'WordWeave daily editor'
+          git -C .local/daily-feed config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - *restore
+      - *ledger
+      - name: Release prepared articles after Berlin midnight
+        id: publish
+        env:
+          PUBLICATION_DATE: ${{ steps.day.outputs.value }}
+        run: node --import tsx scripts/daily-release.ts --publish
       - name: Report the actual publication date and usage
         if: always()
         env:
           PUBLICATION_DATE: ${{ steps.day.outputs.value }}
           ARTICLES_AVAILABLE: ${{ steps.publish.outputs.available }}
           INITIAL_ATTEMPTS: ${{ steps.ledger.outputs.before }}
-          CHECK_ONLY: ${{ inputs.check_only }}
-          ACCESS_OUTCOME: ${{ steps.access.outcome }}
           RECOVERY_ALLOWANCE: ${{ inputs.recovery_allowance }}
           RECOVERY_INPUT_LIMIT: ${{ inputs.recovery_input_limit }}
         run: |
@@ -168,15 +207,12 @@ jobs:
           import { appendFileSync, existsSync, readFileSync } from 'node:fs';
           const date = process.env.PUBLICATION_DATE || 'unavailable';
           const available = process.env.ARTICLES_AVAILABLE === 'true';
-          const checkOnly = process.env.CHECK_ONLY === 'true';
           const editionPath = `.local/daily-feed/editions/${date}.json`;
           const articleCount = available && existsSync(editionPath)
             ? JSON.parse(readFileSync(editionPath, 'utf8')).articles.length : 0;
           const lines = [
             `## 每日阅读 / Daily reading · ${date}`,
-            checkOnly
-              ? `仅检查凭据，未生成或发布文章。检查结果 / Credentials-only check; no articles generated or published. Result: ${process.env.ACCESS_OUTCOME}.`
-              : articleCount === 2
+            articleCount === 2
               ? '发布完成 (2/2)。两篇成品均可阅读。 / Both articles are available (2/2).'
               : articleCount === 1
               ? '部分发布 (1/2)。已通过的一篇可阅读，本期仍缺一篇。 / Partial publication (1/2). One article remains unfinished.'
@@ -211,8 +247,8 @@ jobs:
               lines.push(`第 ${article} 篇候选稿 / Candidate for article ${article}: ${JSON.stringify(summary)}`);
             }
           }
-          lines.push('模型列表检查不生成文章；请求尝试和记录 tokens 不是服务商的最终账单。 / Model-list checks do not generate content. Attempts and recorded tokens are not a billing statement.');
+          lines.push('本次发布不调用模型。累计用量以预制账本为准，实际费用见服务商账单。');
           console.log(lines.join('\n\n'));
           appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n\n') + '\n');
-          if (!checkOnly && articleCount !== 2) process.exitCode = 1;
+          if (articleCount !== 2) process.exitCode = 1;
           NODE
