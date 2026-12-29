@@ -165,10 +165,11 @@ export function inspectSlot(
   const { report, action } = replayDaily({ date, slot, source, journal });
   if (approved) {
     const exact = verifyApproval(journal, slot, approved, source);
+    const verdict = "verdict" in action ? action.verdict : undefined;
     if (
-      action.kind !== "approved" ||
+      !verdict ||
       exact.candidateFingerprint !== report.candidateFingerprint ||
-      action.verdict.stage !== exact.reviewStage ||
+      verdict.stage !== exact.reviewStage ||
       publicationLevels.some(
         (level) =>
           !report.receiptIds[level].every((id) =>

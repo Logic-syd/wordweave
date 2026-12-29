@@ -50,6 +50,11 @@ import {
 } from "./daily-edit-scope";
 import { localDensityCut } from "./daily-density";
 import { dailyRepetitionChecks } from "./daily-overlap";
+import {
+  rejectedTerms,
+  remainingTerms,
+  termTargets,
+} from "./daily-terminology";
 import { parseSource } from "../src/lib/markdown";
 
 type Verdict = {
@@ -96,6 +101,7 @@ type Action =
     }
   | { kind: "local"; stage: string; level: Level; content: Generation }
   | { kind: "approved"; verdict: Verdict }
+  | { kind: "stalled"; reason: "unresolved-terminology"; verdict?: Verdict }
   | { kind: "stalled"; reason: Stop };
 
 function issueKeys(verdict: Verdict) {
@@ -129,6 +135,7 @@ export function replayDaily(context: Context) {
   const issues = new Set<string>();
   const visited = new Set<string>();
   const reviews: Verdict[] = [];
+  const terms: ReturnType<typeof rejectedTerms> = [];
   const revisions: Step[] = [];
   // Keep the before/after text in memory for explicit private proposals only.
   // It is never stored in progress or included in the exported inspection.
@@ -213,6 +220,19 @@ export function replayDaily(context: Context) {
     const current = reviews.findLast(
       (r) => r.fingerprint === candidateFingerprint,
     );
+    // A real historical pass can coexist with a missed error. Preserve the
+    // verdict for integrity checks without making the draft publishable.
+    const residual =
+      action.kind === "approved" || action.kind === "review"
+        ? remainingTerms(blocks, versions, terms)
+        : [];
+    if (residual.length) {
+      action = {
+        kind: "stalled",
+        reason: "unresolved-terminology",
+        verdict: action.kind === "approved" ? action.verdict : undefined,
+      };
+    }
     const status =
       action.kind === "stalled"
         ? "stalled"
@@ -260,14 +280,16 @@ export function replayDaily(context: Context) {
       retentionSeparated: base.missing
         ? undefined
         : hasDistinctDailyRetention(counts()),
-      unresolved: (current ?? last)?.locations ?? [],
+      unresolved: residual.length
+        ? locateIssues(residual, versions)
+        : ((current ?? last)?.locations ?? []),
       stalledReason: action.kind === "stalled" ? action.reason : undefined,
       next:
         action.kind === "stalled"
           ? "targeted-repair-then-independent-review"
           : action.kind,
       failedStage,
-      nextStage: failedStage ? undefined : pending,
+      nextStage: failedStage || residual.length ? undefined : pending,
       requiresIndependentReview: action.kind !== "approved",
     };
     return { action, versions, report, lastDensity };
@@ -373,8 +395,11 @@ export function replayDaily(context: Context) {
       throw new Error(
         "A changed candidate requires an independent full-card review.",
       );
+    let roundTerms: typeof terms = [];
     for (const { stage, result } of available) {
       const receiptId = takeReceipt(stage).id;
+      roundTerms = rejectedTerms(blocks, versions, result.issues);
+      terms.push(...roundTerms);
       reviews.push({
         stage,
         fingerprint: fp,
@@ -572,6 +597,27 @@ export function replayDaily(context: Context) {
                 current,
                 parent,
               );
+              // Never re-key a repair that already spent a request. Scope
+              // expansion is limited to this level's authorized prose edit.
+              if (
+                edits.prose.size &&
+                !Object.hasOwn(saved, next) &&
+                !journal.calls.some((c) => c.stage === next)
+              ) {
+                const extra = termTargets(blocks, old, level, roundTerms);
+                if (extra.length) {
+                  context.issues = [...context.issues, ...extra];
+                  current = { ...current, issues: context.issues };
+                  next = dailyRevisionStage(
+                    slot,
+                    level,
+                    sourceText,
+                    old,
+                    current,
+                    parent,
+                  );
+                }
+              }
               if (local && patch) {
                 try {
                   applyTeaching(edits, patch.terms);

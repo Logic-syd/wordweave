@@ -38,7 +38,8 @@ function approvedArticle(
     throw new Error("Stale or ambiguous approval.");
   const { action, versions } = replayDaily({ journal, source, date, slot });
   if (
-    action.kind !== "approved" ||
+    !("verdict" in action) ||
+    !action.verdict ||
     !action.verdict.stage.startsWith(slot + ".review-v7-")
   )
     throw new Error("Missing independent full-card review.");
@@ -55,7 +56,7 @@ function approvedArticle(
   const saved = validateDailyArticle(journal.checkpoints[stage]);
   if (JSON.stringify(expected) !== JSON.stringify(saved))
     throw new Error("Prepared article differs from reviewed content.");
-  return expected;
+  return { article: expected, ready: action.kind === "approved" };
 }
 
 // With no publish callback this is a read-only preflight, including on the
@@ -78,11 +79,14 @@ export function releasePrepared(
     throw new Error("Cannot release a legacy or offline journal.");
   for (const slot of ["1", "2"] as const) {
     const existing = articles.find((a) => a.id.endsWith("-" + slot));
-    const article = approvedArticle(journal, options, slot);
+    const prepared = approvedArticle(journal, options, slot);
     if (existing) {
-      if (!article || JSON.stringify(existing) !== JSON.stringify(article))
+      if (
+        !prepared ||
+        JSON.stringify(existing) !== JSON.stringify(prepared.article)
+      )
         throw new Error("Published article differs from prepared approval.");
-    } else if (article) articles.push(article);
+    } else if (prepared?.ready) articles.push(prepared.article);
   }
   if (!publish && articles.length) {
     validateReadyEdition(date, articles, now, current?.edition);

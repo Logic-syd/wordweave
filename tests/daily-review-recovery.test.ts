@@ -551,9 +551,11 @@ it("Q38 repairs one example and a different sentence in one call, then requires 
   );
   f.record(current.report.nextStage!, pass);
   expect(replayDaily(f.context).action.kind).toBe("approved");
-  reply.terms[0].meaning = "越权修改释义";
-  await expect(run()).rejects.toThrow(/locked/);
-  reply.terms[0].meaning = meaning;
+  const saved = structuredClone(content);
+  saved.terms[0].meaning = "越权修改释义";
+  f.checkpoints[action.stage] = saved;
+  expect(() => replayDaily(f.context)).toThrow(/locked/);
+  f.checkpoints[action.stage] = content;
   row.segments[0].text = "改写上一句" + row.segments[0].text;
   await expect(run()).rejects.toThrow(/locked/);
   row.segments[0].text = row.segments[0].text.replace(/^改写上一句/, "");
@@ -563,6 +565,191 @@ it("Q38 repairs one example and a different sentence in one call, then requires 
   });
   await expect(run()).rejects.toThrow(/Unrelated edits/);
 }, 30000);
+
+function fieldRepair(mixed = false, multiCard = false) {
+  const f = fixture(false, true, true);
+  const draft = f.initial.versions.low.content;
+  const [first, second, third] = draft.terms;
+  const card = (id: string, fields: string) => {
+    const row = draft.paragraphs.find((p) =>
+      p.segments.some((s) => s.type === "term" && s.termId === id),
+    )!;
+    return `[card-sense] low ${row.id} ${id} [fields=${fields}] 修订指定字段。`;
+  };
+  const issues = [
+    card(first.id, mixed ? "meaning,explanation" : "explanation"),
+    ...(multiCard
+      ? [card(second.id, "example"), card(third.id, "explanation")]
+      : []),
+    ...(mixed ? ["low p0035.s2 应明确记录每项结果。"] : []),
+  ];
+  f.review(issues);
+  const { action } = replayDaily(f.context);
+  if (action.kind !== "revise" || action.revision.scope !== "fields-v1")
+    throw Error("missing field repair");
+  const { id, segments } = structuredClone(draft.paragraphs[34]);
+  const last = segments.at(-1)!;
+  last.text = last.text.replace(
+    "工程师记录每项结果。",
+    "工程师逐项记录了结果。",
+  );
+  const paragraphs = mixed ? [{ id, segments }] : [];
+  const request = vi.fn<DailyModel["request"]>();
+  const model = {
+    request,
+    checkpoint: (_s: string, _schema: unknown, run: () => Promise<unknown>) =>
+      run(),
+  } as unknown as DailyModel;
+  const run = async (terms: unknown[], rows: unknown[] = paragraphs) => {
+    request.mockImplementationOnce(async (_stage, schema) =>
+      schema.parse({ terms, paragraphs: rows }),
+    );
+    return generationSchema.parse(
+      await reviseDailyVersion(
+        model,
+        "1",
+        "low",
+        f.context.source.sourceText,
+        draft,
+        action.revision,
+        AbortSignal.timeout(10000),
+        undefined,
+        action.parent,
+      ),
+    );
+  };
+  return { f, draft, first, second, third, paragraphs, action, request, run };
+}
+
+it("Q40 requests and accepts just the one authorized field on a card-only repair", async () => {
+  const { draft, first, request, run } = fieldRepair();
+  const edit = { id: first.id, explanation: "用样本数据训练模型。" };
+  const content = await run([edit]);
+  expect(request).toHaveBeenCalledOnce();
+  expect(request.mock.calls[0][5]?.schema).toMatchObject({
+    additionalProperties: false,
+    properties: {
+      paragraphs: { maxItems: 0 },
+      terms: {
+        minItems: 1,
+        maxItems: 1,
+        items: {
+          additionalProperties: false,
+          required: ["id", "explanation"],
+          properties: { id: { enum: [first.id] } },
+        },
+      },
+    },
+  });
+  const expected = structuredClone(draft);
+  expected.terms[0].explanation = edit.explanation;
+  expect(content).toEqual(expected);
+  expect(await run([{ ...edit, exampleTranslation: "越权改写。" }])).toEqual(
+    expected,
+  );
+});
+
+it("Q40 keeps distinct card permissions bound to their IDs regardless of reply order", async () => {
+  const { draft, first, second, third, run, request } = fieldRepair(
+    false,
+    true,
+  );
+  const firstEdit = { id: first.id, explanation: "用样本数据训练模型。" };
+  const secondEdit = { id: second.id, example: "We check it carefully." };
+  const thirdEdit = { id: third.id, explanation: "第三个词卡的说明。" };
+  const content = await run([
+    { ...secondEdit, explanation: firstEdit.explanation },
+    thirdEdit,
+    { ...firstEdit, example: secondEdit.example },
+  ]);
+  expect(request.mock.calls[0][5]?.schema).toMatchObject({
+    properties: {
+      terms: {
+        minItems: 3,
+        maxItems: 3,
+        items: {
+          anyOf: [
+            {
+              required: ["id", "explanation"],
+              properties: { id: { enum: [first.id, third.id] } },
+            },
+            {
+              required: ["id", "example"],
+              properties: { id: { enum: [second.id] } },
+            },
+          ],
+        },
+      },
+    },
+  });
+  const expected = structuredClone(draft);
+  expected.terms[0].explanation = firstEdit.explanation;
+  expected.terms[1].example = secondEdit.example;
+  expected.terms[2].explanation = thirdEdit.explanation;
+  expect(content).toEqual(expected);
+  await expect(run([firstEdit, secondEdit])).rejects.toThrow();
+  await expect(run([firstEdit, firstEdit, thirdEdit])).rejects.toThrow();
+  await expect(
+    run([firstEdit, { ...firstEdit, id: second.id }, thirdEdit]),
+  ).rejects.toThrow();
+});
+
+it("Q40 discards a stray example translation in a live mixed edit but rejects a tampered receipt", async () => {
+  const { f, draft, action, first, run, request, paragraphs } =
+    fieldRepair(true);
+  const edit = {
+    id: first.id,
+    meaning: "训练模型",
+    explanation: "用样本数据训练模型。",
+  };
+  const content = await run([
+    {
+      ...edit,
+      example: first.example,
+      exampleTranslation: "越权改写。",
+    },
+  ]);
+  expect(request).toHaveBeenCalledOnce();
+  expect(request.mock.calls[0][5]?.schema).toMatchObject({
+    properties: {
+      terms: { items: { required: ["id", "meaning", "explanation"] } },
+    },
+  });
+  expect(content).toEqual(await run([edit]));
+  await expect(run([{ id: first.id, meaning: edit.meaning }])).rejects.toThrow(
+    /explanation/,
+  );
+  expect(content.terms[0]).toEqual({ ...first, ...edit });
+  expect(content.paragraphs[34].segments).toEqual(paragraphs[0].segments);
+  expect(content.paragraphs[0].segments).toContainEqual(
+    expect.objectContaining({
+      type: "term",
+      termId: first.id,
+      meaning: edit.meaning,
+    }),
+  );
+  expect(draft.terms[0].meaning).toBe("模型训练");
+  f.record(action.stage, content);
+  expect(replayDaily(f.context).action.kind).toBe("local");
+  content.terms[0].exampleTranslation = "越权改写。";
+  expect(() => replayDaily(f.context)).toThrow(/locked/);
+});
+
+it("Q40 rejects incomplete, unrelated, identity-changing and unknown edits before projecting", async () => {
+  const { draft, first, second, run } = fieldRepair();
+  const before = structuredClone(draft);
+  const edit = { id: first.id, explanation: "用样本数据训练模型。" };
+  for (const invalid of [
+    { id: first.id, example: "Unrelated." },
+    { ...edit, explanation: " " },
+    { ...edit, id: second.id },
+    { ...edit, lemma: first.lemma },
+    { ...edit, other: "unknown" },
+  ])
+    await expect(run([invalid])).rejects.toThrow();
+  await expect(run([edit], [draft.paragraphs[0]])).rejects.toThrow();
+  expect(draft).toEqual(before);
+});
 
 it("Q38 preserves untouched sentences and annotations even when another sentence in the same paragraph needs editing", () => {
   const f = fixture(false, false, true);

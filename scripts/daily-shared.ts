@@ -3,6 +3,7 @@ import { englishInputs } from "../src/lib/english-translation";
 import { chunkBlocks, isLiteral, parseSource } from "../src/lib/markdown";
 import { publicationLevels } from "../src/lib/daily-publication";
 import { generationSchema, termSchema } from "../src/lib/schemas";
+import { uniqueStart } from "../src/lib/term-alignment";
 import type { Versions } from "./daily-candidate";
 import type { Context } from "./daily-checkpoints";
 import { receiptFor, sha256, type DailyCall } from "./daily-journal";
@@ -59,6 +60,76 @@ type Nomination = NonNullable<
   z.infer<typeof replySchema>["paragraphs"][number]["candidates"][number]
 >;
 
+// Check the boundaries of the actual substitution, not the model's gloss.
+// In particular, English can move a modifier outside the selected noun or
+// encode as a verb what Chinese leaves just before the anchor.
+function crossesBoundary(
+  form: string,
+  anchor: string,
+  noun: boolean,
+  sentence: string,
+  chinese: string,
+) {
+  const at = uniqueStart(chinese, anchor, true);
+  const offset = uniqueStart(sentence.toLowerCase(), form);
+  if (at < 0 || offset < 0) return true;
+  const before = chinese.slice(0, at).trimEnd();
+  const after = chinese.slice(at + anchor.length).trimStart();
+  const left = sentence.slice(0, offset);
+  const right = sentence.slice(offset + form.length).trimStart();
+
+  if (
+    /其他|其它|其余/u.test(anchor) &&
+    !/\b(?:other|others|remaining|rest)\b/.test(form) &&
+    /\b(?:other|remaining)\s+$/i.test(left)
+  )
+    return true;
+  if (
+    /越来越|愈来愈|日益|愈发/u.test(anchor) &&
+    !/\b(?:increasing(?:ly)?|growing|rising|declining|decreasing|more|less)\b/.test(
+      form,
+    )
+  )
+    return true;
+  if (
+    /^(?:feels?|felt|feeling|experiences?|experienced|makes?|made|takes?|took)\s/.test(
+      form,
+    ) &&
+    /(?:产生|感到|感受(?:到)?|体验(?:到)?|作出|做出|采取)(?:了)?$/u.test(before)
+  )
+    return true;
+  if (!noun) return false;
+
+  // The Chinese anchor is acting as a predicate, either with an aspect
+  // marker or by absorbing an English verb which falls outside the noun.
+  if (/^了(?!解|结|断|如)\s*[\p{L}\p{N}]/u.test(after)) return true;
+  const lightVerb =
+    /\b(?:make|made|makes|making|take|took|takes|taking|taken)\s+(?:(a|an|the)\s+)?$/i.exec(
+      left,
+    );
+  if (
+    lightVerb &&
+    (!lightVerb[1] || /^(?:作出|做出|采取|进行|提出|发表)/u.test(anchor))
+  )
+    return true;
+  if (
+    /^(?:said|says?|note[ds]?|state[ds]?|report(?:s|ed)?|declare[ds]?)\b/i.test(
+      right,
+    ) &&
+    /(?:表示|指出|说|声称|宣布|认为|提到)$/u.test(anchor)
+  )
+    return true;
+
+  // With "do + action noun", the object of the translated verb can be
+  // the input to the action, not the action or its result.
+  return (
+    /\b(?:do|did|does|done|doing)\s+$/i.test(left) &&
+    /(?:tion|sion|ment|ing)s?$/.test(form) &&
+    before.endsWith("了") &&
+    /(?:内容|材料|文本|文件)$/u.test(anchor)
+  );
+}
+
 // Translating a noun as a verb or an adjective as a noun can be good Chinese
 // but reversing just that part of the sentence breaks the grammar. Reject
 // risky nominations at intake only; never reinterpret an accepted checkpoint.
@@ -69,13 +140,27 @@ export function usableNomination(
 ) {
   const form = c.text.trim().toLowerCase();
   const anchor = c.anchor.trim();
+  if (!form || !anchor) return false;
+  // A repeated anchor may act as a verb in one sentence and a noun in
+  // another. Only use the copied sentence when it occurs verbatim in the
+  // base. The assembler still checks the exact sentence ID and alignment.
+  const example = c.exampleTranslation.trim();
+  const target =
+    chinese.indexOf(anchor) !== chinese.lastIndexOf(anchor) &&
+    chinese.includes(example)
+      ? example
+      : chinese;
+  if (
+    crossesBoundary(form, anchor, c.partOfSpeech === "noun", sentence, target)
+  )
+    return false;
   if (!form.includes(" ")) {
     if (c.partOfSpeech === "adjective") return false;
-    const at = chinese.indexOf(anchor);
+    const at = target.indexOf(anchor);
     if (
       at >= 0 &&
       anchor.endsWith("性") &&
-      /(?:具有|带有|具备|富有)\s*$/u.test(chinese.slice(0, at)) &&
+      /(?:具有|带有|具备|富有)\s*$/u.test(target.slice(0, at)) &&
       !/(?:ity|ness|ence|ance|tion)$/i.test(form)
     )
       return false;
@@ -91,17 +176,6 @@ export function usableNomination(
   if (
     /(?:及其|和其|与其)(?!他|余)\p{Script=Han}/u.test(c.explanation) &&
     !/[及和与、]/u.test(anchor)
-  )
-    return false;
-  // A light verb can disappear in the translation. A bare English noun
-  // must not replace the resulting Chinese predicate.
-  const offset = sentence.indexOf(c.text);
-  if (
-    offset > 0 &&
-    c.partOfSpeech === "noun" &&
-    /\b(?:make|made|makes|making|take|took|takes|taking|taken)\s+$/i.test(
-      sentence.slice(0, offset),
-    )
   )
     return false;
   return true;
@@ -205,7 +279,13 @@ export async function prepareSharedChunk(
           if (
             c &&
             (part.kind !== "listItem" || sentences.has(c.sentence)) &&
-            usableNomination(c, body, sentences.get(c.sentence) ?? "")
+            usableNomination(
+              c,
+              body,
+              !c.sentence && part.sentences.length === 1
+                ? part.sentences[0].text
+                : (sentences.get(c.sentence) ?? ""),
+            )
           )
             candidates.push(c);
         }

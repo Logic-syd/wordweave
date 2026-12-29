@@ -19,9 +19,14 @@ import { phrases } from "./fixtures/daily-phrases";
 import { runDaily } from "../scripts/prepare-daily";
 import { inspectDaily, verifyJournal } from "../scripts/inspect-daily";
 import { releasePrepared } from "../scripts/daily-release";
+import { stageDailyEdition } from "../scripts/daily-staging";
+import { revisionForLevel } from "../scripts/daily-candidate";
+import { dailyRevisionStage } from "../scripts/daily-revision";
+import { dailyVersionsFingerprint } from "../scripts/daily-editorial";
 import {
   asWorkingJournal,
   readJournal,
+  receiptFor,
   serializeJournal,
   sha256,
 } from "../scripts/daily-journal";
@@ -29,6 +34,7 @@ import { readPublishedDay } from "../scripts/daily-checkpoints";
 import {
   publicationLevels,
   validateDailyLearningVersion,
+  type DailyArticle,
 } from "../src/lib/daily-publication";
 import { chunkBlocks, parseSource } from "../src/lib/markdown";
 
@@ -469,3 +475,186 @@ it("Q36 #37 accepts local-v2 only as a shared checkpoint, never a paid receipt",
   });
   expect(verify).toThrow(/unsupported/i);
 });
+
+// Build the old fields-v1 history explicitly. Today's editor must not be
+// asked to produce (or approve) the very omission this test guards against.
+async function historicalTermApproval() {
+  for (const p of rows[0][0].paragraphs.slice(0, 2))
+    p.chinese = p.chinese.replace("最终报告", "旧译术语");
+  supply(0);
+  supply(1);
+  await prepare();
+  const journal = saved();
+  const cp = journal.checkpoints;
+  const key = Object.keys(cp).find((k) => k.startsWith("1.approved-"))!;
+  const article = cp[key] as DailyArticle;
+  const { sourceText, versions } = article;
+  const parent = dailyVersionsFingerprint(sourceText, versions);
+  const first = journal.calls.find((c) => c.stage === "1.review-v7-" + parent)!;
+  const rejected = reject(
+    "low p0001.s1：“final report”误译为“旧译术语”，同一术语在后文也需统一修正。",
+  );
+  cp[first.stage] = rejected;
+  const counts = publicationLevels.map((l) =>
+    validateDailyLearningVersion(versions[l].content, sourceText),
+  );
+  const draft = versions.low.content;
+  const revision = dailyRevisionStage(
+    "1",
+    "low",
+    sourceText,
+    draft,
+    { ...revisionForLevel(rejected, "low", counts)!, scope: "fields-v1" },
+    parent,
+  );
+  const prose = draft.paragraphs[0].segments.find((s) =>
+    s.text.includes("旧译术语"),
+  )!;
+  prose.text = prose.text.replace("旧译术语", "最终报告");
+  cp[revision] = draft;
+  const repair = {
+    ...first,
+    stage: revision,
+    id: "historical-revision",
+    model: "synthetic-editor",
+  };
+  versions.low.processing = receiptFor([repair]);
+  const review = {
+    ...first,
+    stage: "1.review-v7-" + dailyVersionsFingerprint(sourceText, versions),
+    id: "historical-review",
+  };
+  cp[review.stage] = pass;
+  article.review.processing = receiptFor([review]);
+  journal.calls.splice(journal.calls.indexOf(first) + 1, 0, repair, review);
+  journal.attempts += 2;
+  writeFileSync(ledger, serializeJournal(journal));
+  return { journal, article, key };
+}
+
+it("Q41 #38 isolates a historic false pass without bypassing integrity checks or blocking slot two", async () => {
+  const { journal, key } = await historicalTermApproval();
+  const frozen = readFileSync(ledger);
+  const requests = network.mock.calls.length;
+  const publish = vi.fn();
+  expect(inspectDaily(f).articles).toMatchObject([
+    {
+      status: "stalled",
+      stalledReason: "unresolved-terminology",
+      reviewOutcome: "passed",
+      unresolved: expect.arrayContaining([
+        expect.objectContaining({ levels: ["low"], paragraphIds: ["p0002"] }),
+      ]),
+    },
+    { status: "approved" },
+  ]);
+  expect(releasePrepared(f)).toBe(1);
+  expect(readFileSync(ledger)).toEqual(frozen);
+  const forged = structuredClone(journal);
+  const approval = forged.checkpoints[key] as DailyArticle;
+  approval.title = "未审校的新标题";
+  writeFileSync(ledger, serializeJournal(forged));
+  expect(() => releasePrepared(f, publish, midnight)).toThrow(/differs/);
+  approval.title = (journal.checkpoints[key] as DailyArticle).title;
+  approval.review.result.fidelity = 5; // Still a pass, but not the recorded verdict.
+  writeFileSync(ledger, serializeJournal(forged));
+  expect(() => inspectDaily(f)).toThrow(/exact review/);
+  expect(() => releasePrepared(f, publish, midnight)).toThrow(/differs/);
+  expect(publish).not.toHaveBeenCalled();
+  expect(existsSync(edition)).toBe(false);
+  writeFileSync(ledger, frozen);
+  expect(releasePrepared(f, publish, midnight)).toBe(1);
+  expect(
+    readPublishedDay(f.output, date)?.edition.articles.map((a) => a.id),
+  ).toEqual(["sample-daily-" + date + "-2"]);
+  expect(publish).toHaveBeenCalledOnce();
+  expect(readFileSync(ledger)).toEqual(frozen);
+  expect(network).toHaveBeenCalledTimes(requests);
+}, 60000);
+
+it("Q41 #38 preserves an already published historical article when appending the other slot", async () => {
+  const { article } = await historicalTermApproval();
+  const frozen = readFileSync(ledger);
+  const requests = network.mock.calls.length;
+  const one = stageDailyEdition(
+    f.output,
+    date,
+    [article],
+    undefined,
+    midnight,
+  ).edition;
+  expect(inspectDaily(f).articles[0].status).toBe("published");
+  expect(releasePrepared(f)).toBe(2);
+  expect(readPublishedDay(f.output, date)?.edition).toEqual(one);
+  const publish = vi.fn();
+  expect(releasePrepared(f, publish, new Date(+midnight + 60000))).toBe(2);
+  const two = readPublishedDay(f.output, date)!.edition;
+  expect(two.articles[0]).toEqual(one.articles[0]);
+  expect(two.publishedAt).toBe(one.publishedAt);
+  expect(publish).toHaveBeenCalledOnce();
+  expect(readFileSync(ledger)).toEqual(frozen);
+  expect(network).toHaveBeenCalledTimes(requests);
+}, 60000);
+
+it.each([true, false])(
+  "Q41 #38 sends just the matching sentences in the existing round and rechecks the entire article (complete=%s)",
+  async (complete) => {
+    for (const p of rows[0][0].paragraphs.slice(0, 2))
+      p.chinese = p.chinese.replace("最终报告", "旧译术语");
+    for (const chunk of rows[0]) reply(chunk);
+    reply({
+      ...reject("fixture"),
+      issues: publicationLevels.map(
+        (level) =>
+          level + " p0001.s1：“final report”误译为“旧译术语”，全文统一修正。",
+      ),
+    });
+    const scopes: unknown[] = [];
+    for (let i = 0; i < publicationLevels.length; i++) {
+      const seq = ++serial;
+      network.mockImplementationOnce(async (_url, init) => {
+        const edit = JSON.parse(
+          JSON.parse(String(init?.body)).messages[1].content,
+        );
+        scopes.push(edit.editableSentences);
+        const paragraphs = edit.current.paragraphs.slice(0, complete ? 2 : 1);
+        return response(
+          {
+            terms: [],
+            paragraphs: JSON.parse(
+              JSON.stringify(paragraphs).replaceAll("旧译术语", "最终报告"),
+            ),
+          },
+          seq,
+        );
+      });
+    }
+    if (complete) {
+      reply(pass);
+      await prepare(1);
+      expect(releasePrepared(f)).toBe(1);
+      const last = JSON.parse(
+        JSON.parse(String(network.mock.calls.at(-1)![1]?.body)).messages[1]
+          .content,
+      );
+      expect(last.paragraphs).toHaveLength(40);
+      expect(JSON.stringify(last)).not.toContain("旧译术语");
+      expect(last.recheck).toHaveLength(3);
+      await prepare(1);
+    } else {
+      await expect(prepare(1)).rejects.toThrow("unresolved-terminology");
+      await expect(prepare(1)).rejects.toThrow("unresolved-terminology");
+      expect(releasePrepared(f)).toBe(0);
+    }
+    expect(scopes).toEqual(
+      publicationLevels.map(() => ({ p0001: [1], p0002: [1] })),
+    );
+    expect(
+      saved().calls.filter((c) => c.stage.includes(".revision-")),
+    ).toHaveLength(3);
+    expect(network).toHaveBeenCalledTimes(
+      rows[0].length + 4 + Number(complete),
+    );
+  },
+  60000,
+);
