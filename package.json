@@ -7,6 +7,7 @@
     "dev": "npm run reading:build && next dev --hostname 0.0.0.0",
     "build": "npm run build:web",
     "build:web": "npm run reading:build && next build",
+    "weekly:preview": "node --import tsx scripts/weekly-preview.ts",
     "reading:build": "node scripts/build-readalong.mjs",
     "daily:generate": "tsx scripts/prepare-daily.ts",
     "test:daily:offline": "node scripts/test-daily-offline.mjs",

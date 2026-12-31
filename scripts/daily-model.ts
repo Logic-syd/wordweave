@@ -1,3 +1,4 @@
+import { DailyFault, guardDaily } from "./daily-fault";
 import {
   mkdirSync,
   readFileSync,
@@ -19,6 +20,8 @@ import { readModelResponse } from "../src/lib/generation-limits";
 import type { Replay } from "./daily-replay";
 
 import {
+  sharedMode,
+  usesScopedReview,
   asWorkingJournal,
   dailyLimits,
   readJournal,
@@ -81,7 +84,8 @@ export class DailyModel {
       base.hash ||
       !["/", "/v1", "/v1/"].includes(base.pathname)
     )
-      throw new Error(
+      throw new DailyFault(
+        "credential",
         "The daily publisher sends its key only to the official OpenAI API.",
       );
     this.endpoint = base.href.replace(/\/$/, "") + "/chat/completions";
@@ -142,22 +146,26 @@ export class DailyModel {
       : dailyLimits.input;
   }
   private save() {
-    const raw = serializeJournal(this.journal);
-    if (
-      (existsSync(this.path)
-        ? sha256(readFileSync(this.path, "utf8"))
-        : undefined) !== this.lastDigest
-    )
-      throw new Error(
-        "Daily journal changed during this run. Stopping before another request.",
-      );
-    if (raw.includes(this.key))
-      throw new Error(
-        "Credential found in a model result; publication stopped.",
-      );
-    writeFileSync(this.path + ".tmp", raw, { mode: 0o600 });
-    renameSync(this.path + ".tmp", this.path);
-    this.lastDigest = sha256(raw);
+    guardDaily("persistence", () => {
+      const raw = serializeJournal(this.journal);
+      if (
+        (existsSync(this.path)
+          ? sha256(readFileSync(this.path, "utf8"))
+          : undefined) !== this.lastDigest
+      )
+        throw new DailyFault(
+          "journal",
+          "Daily journal changed during this run. Stopping before another request.",
+        );
+      if (raw.includes(this.key))
+        throw new DailyFault(
+          "credential",
+          "Credential found in a model result; publication stopped.",
+        );
+      writeFileSync(this.path + ".tmp", raw, { mode: 0o600 });
+      renameSync(this.path + ".tmp", this.path);
+      this.lastDigest = sha256(raw);
+    });
   }
   async checkpoint<T>(
     name: string,
@@ -347,14 +355,42 @@ export class DailyModel {
     const chars = JSON.stringify(messages).length;
     if (
       this.journal.attempts >= this.requestLimit ||
-      this.journal.inputCharacters + chars > this.inputLimit ||
-      chars > dailyLimits.single
+      this.journal.inputCharacters + chars > this.inputLimit
     )
       throw new ModelRequestError(
         "Daily model budget exhausted. The last published edition stays available.",
         "quota",
         false,
       );
+    if (chars > dailyLimits.single)
+      throw new ModelRequestError(
+        "Daily single request budget exceeded.",
+        "input_length",
+        false,
+      );
+    if (signal?.aborted)
+      throw new DailyFault("cancelled", "Daily generation cancelled.");
+    // Reserve alongside the budget. A lost HTTP response may still be
+    // billable. Never retry that stage on restart or charge the other slot.
+    const slot = stage.startsWith("1.")
+      ? "1"
+      : stage.startsWith("2.")
+        ? "2"
+        : undefined;
+    const pending =
+      this.journal.version === 2 &&
+      usesScopedReview(this.journal.checkpoints[sharedMode]) &&
+      slot
+        ? (this.journal.unconfirmed ??= {})
+        : undefined;
+    if (pending && slot) {
+      if (pending[slot])
+        throw new DailyFault(
+          "unconfirmed-request",
+          "Unconfirmed daily request. Verify the receipt before retrying.",
+        );
+      pending[slot] = stage;
+    }
     this.journal.attempts++;
     this.journal.inputCharacters += chars;
     this.save();
@@ -441,9 +477,13 @@ export class DailyModel {
       })
       .parse(body);
     if (result.choices[0].message.content.includes(this.key))
-      throw new Error(
+      throw new DailyFault(
+        "credential",
         "Credential found in model output; stopped without saving it.",
       );
+    if (this.journal.calls.some((c) => c.id === result.id))
+      throw new DailyFault("journal", "Duplicate daily model receipt.");
+    if (pending && slot) delete pending[slot];
     this.journal.calls.push({
       stage,
       id: result.id,

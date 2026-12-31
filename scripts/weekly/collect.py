@@ -1,4 +1,5 @@
 """One bounded stream of public, licensed English text. No model or git access."""
+from hashlib import sha256
 import json
 from datetime import date
 import re
@@ -36,6 +37,8 @@ def fetch(url):
 
 
 def collect(section, used, download=fetch):
+    if section not in paths:
+        raise ValueError("Unknown reading section")
     if section == "tech":
         import tech as source
     else:
@@ -43,25 +46,41 @@ def collect(section, used, download=fetch):
     deadline = time.monotonic() + 600
     # Keep curated and recent entries first. Rotate through the rest of the
     # archive so a run of ineligible pages cannot permanently block discovery.
-    urls = list(dict.fromkeys(source.discover(download)))
-    archive = urls[30:]
+    guide_notice = None
+
+    def discovery_page(url):
+        nonlocal guide_notice
+        page = download(url)
+        if section == "tech" and url == "https://opensource.guide/notices/":
+            guide_notice = source.guides_notice(page)
+        return page
+
+    # Previously the first 30 slots included already locked URLs. Reserve
+    # half the existing request cap for unseen recent and curated articles.
+    urls = list(dict.fromkeys(url for url in source.discover(discovery_page)
+                             if url not in used and re.fullmatch(paths[section], url)))
+    limit = 160
+    recent, archive = urls[:limit // 2], urls[limit // 2:]
     offset = (date.today().toordinal() // 7 * 90) % max(1, len(archive))
-    attempts = 0
-    for url in urls[:30] + archive[offset:] + archive[:offset]:
-        if url in used or not re.fullmatch(paths[section], url):
-            continue
-        if attempts >= 160 or time.monotonic() >= deadline:
+    for url in (recent + archive[offset:] + archive[:offset])[:limit]:
+        if time.monotonic() >= deadline:
             break
-        attempts += 1
         used.add(url)
         try:
-            article = source.extract(url, download(url))
+            page = download(url)
+            article = source.extract(url, page)
         except (OSError, ValueError, IndexError, KeyError) as error:
             print(f"{section}: skipping page ({type(error).__name__})", file=sys.stderr)
             continue
         if article and article["url"] == url and len(article["markdown"]) >= 4000:
-            # Both source adapters require positive CC BY 4.0 evidence.
-            yield {**article, "license": "CC BY 4.0"}
+            # Keep the actual licence statement with the fetch result, never
+            # copy it into the article or the translation prompt.
+            notice = (guide_notice if url.startswith("https://opensource.guide/")
+                      else article.get("licenseNotice"))
+            if not notice:
+                continue
+            yield {**article, "license": "CC BY 4.0", "licenseNotice": notice,
+                   "pageSha256": sha256(page).hexdigest()}
 
 
 if __name__ == "__main__":

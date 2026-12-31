@@ -1,3 +1,4 @@
+import { require as loadTypeScript } from "tsx/cjs/api";
 import { createHash } from "node:crypto";
 import { appendFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
@@ -11,53 +12,12 @@ export { berlinPublicationDate } from "./daily-schedule.mjs";
 
 const repository = "Logic-syd/wordweave";
 
-// This workflow runs without installing the publisher's Markdown or schema
-// dependencies. Check the same approval thresholds and require real artifacts
-// for all three levels, including historical editions from the old provider.
-function hasReceipt(processing) {
-  const ids = processing?.completionIds;
-  return (
-    Array.isArray(ids) &&
-    ids.length > 0 &&
-    ids.every((id) => typeof id === "string" && id.trim().length > 0)
-  );
-}
-
-function hasReviewedVersions(article) {
-  const review = article.review?.result;
-  return (
-    typeof article.sourceText === "string" &&
-    article.sourceText.trim().length > 0 &&
-    review?.approved === true &&
-    Array.isArray(review.issues) &&
-    review.issues.length === 0 &&
-    [review.fidelity, review.naturalness, review.learningValue].every(
-      (score) => Number.isFinite(score) && score >= 4 && score <= 5,
-    ) &&
-    hasReceipt(article.review.processing) &&
-    ["low", "medium", "high"].every((level) => {
-      const version = article.versions?.[level];
-      const paragraphs = version?.content?.paragraphs;
-      return (
-        Array.isArray(paragraphs) &&
-        paragraphs.length > 0 &&
-        paragraphs.every(
-          (p) =>
-            typeof p?.id === "string" &&
-            p.id.length > 0 &&
-            p.translationStatus !== "refused" &&
-            Array.isArray(p.segments) &&
-            p.segments.length > 0 &&
-            p.segments.every((s) => typeof s?.text === "string"),
-        ) &&
-        paragraphs.some((p) =>
-          p.segments.some((s) => s.text.trim().length > 0),
-        ) &&
-        hasReceipt(version.processing)
-      );
-    })
-  );
-}
+// Keep the plain Node entry points for both health and timeline checks.
+// Read only the public artifact. Private approval replay stays in daily-release.
+const { validateDailyEdition } = loadTypeScript(
+  "../src/lib/daily-publication.ts",
+  import.meta.url,
+);
 
 function matchesPublisher(run, date, now) {
   const title = run.display_title ?? run.name ?? "";
@@ -309,29 +269,20 @@ export async function checkDailyPublication({
         "Published daily content does not match the manifest checksum.",
       );
   }
-  const edition = JSON.parse(bytes.toString("utf8"));
-  if (
-    edition?.date !== date ||
-    !Array.isArray(edition.articles) ||
-    ![1, 2].includes(edition.articles.length)
-  )
+  let edition;
+  try {
+    edition = JSON.parse(bytes.toString("utf8"));
+    validateDailyEdition(edition);
+  } catch {
+    // Do not copy model-authored text or schema values into the workflow log.
+    throw new Error(
+      "The published edition is incomplete or has a different date. Expected unique article IDs, three levels and a passing editorial review.",
+    );
+  }
+  if (edition.date !== date)
     throw new Error(
       "The published edition is incomplete or has a different date.",
     );
-  // Either slot can publish first. A second copy of it cannot complete the day.
-  const remaining = new Set(
-    [1, 2].map((slot) => `sample-daily-${date}-${slot}`),
-  );
-  for (const article of edition.articles) {
-    if (!remaining.delete(article?.id))
-      throw new Error(
-        "The published edition is incomplete or has a different date. Invalid or duplicate article ID.",
-      );
-    if (!hasReviewedVersions(article))
-      throw new Error(
-        "The published edition is incomplete or has a different date. Expected three levels and a passing editorial review.",
-      );
-  }
   // The verifier can compare the first article across two pinned revisions
   // without returning the article text. Either slot can arrive first.
   const firstArticleHash = createHash("sha256")
@@ -352,10 +303,6 @@ export async function checkDailyPublication({
       reason: `${date} 部分发布 (1/2) / Partial publication (1/2). 已上线一篇，${history.pending ? "另一篇正在处理，尚未完成。" : "另一篇尚未发布。"} ${history.description}`,
     };
   }
-  if (edition.articles[0].sourceText === edition.articles[1].sourceText)
-    throw new Error(
-      "The published edition is incomplete or has a different date. Duplicate source text.",
-    );
   return {
     published: true,
     date,

@@ -1,5 +1,6 @@
 """Discover licensed web.dev and Open Source Guides prose, without embedded assets."""
 
+from datetime import datetime
 import re
 
 from lxml import etree, html
@@ -11,25 +12,26 @@ _WEB = re.compile(r"https://web\.dev/(articles|blog)/[a-z0-9]+(?:-[a-z0-9]+)*")
 _GUIDES = tuple(
     f"https://opensource.guide/{slug}/"
     for slug in (
-        "finding-users", "leadership-and-governance", "getting-paid", "metrics",
-        "code-of-conduct", "how-to-contribute", "starting-a-project",
+        "starting-a-project", "code-of-conduct", "getting-paid", "metrics",
+        "finding-users", "how-to-contribute", "leadership-and-governance",
         "building-community", "best-practices", "accessibility-best-practices-for-your-project",
     )
 )
 # Curated from web.dev's archive. Its multilingual sitemap shards are >80 MB each.
 # The same licence and content checks apply to both the archive and new entries.
 _ARCHIVE = (
+    "baseline-and-polyfills", "optimize-inp", "ai-model-selection", "pwa-checklist",
+    "fixing-website-speed-cross-functionally", "user-centric-performance-metrics",
     "ai-overview", "site-speed-and-business-metrics", "ps-on-the-web",
-    "ai-model-selection", "fixing-website-speed-cross-functionally", "pwa-checklist",
     "ai-agents", "vitals-measurement-getting-started", "how-to-choose-your-baseline-target",
-    "user-centric-performance-metrics", "the-end-of-ie", "ta-strategies",
+    "the-end-of-ie", "ta-strategies",
     "crux-and-rum-differences", "a11y-for-teams", "optimizing-content-efficiency-eliminate-downloads",
     "passkey-google-ux", "client-side-ai-performance", "rendering-on-the-web",
     "ta-types", "vitals-spa-faq", "overloaded-server", "nativedebate",
     "vitals-tools", "optimize-input-delay", "lab-and-field-data-differences", "right-sized-ai",
     "semantics-builtin", "client-side-rendering-of-html-and-interactivity",
     "building-multiple-pwas-on-the-same-domain", "aria-poison-or-antidote",
-    "baseline-and-polyfills", "antialiasing-101",
+    "antialiasing-101",
 )
 _BLOG = (
     "ai-chats-and-takeaways", "common-misconceptions-lcp", "passkeys-hackathon-tokyo",
@@ -45,9 +47,17 @@ _EXCERPTS = {
 _TOPICS = ("explore/ai", "explore/fast", "accessibility", "identity")
 
 _EXTERNAL = re.compile(
-    r"©|\b(?:all rights reserved|guest (?:post|article)|originally published|"
-    r"republished|reprinted|reproduced (?:from|with)|adapted from|used with permission|no longer accurate|"
-    r"cc[- ]by[- ](?:nc|nd|sa)|licensed under (?!cc by 4\.0))\b", re.I,
+    r"©|\b(?:all rights reserved|copyright (?:\(c\) |\d{4}|by )|guest (?:post|article|author)|"
+    r"(?:previously|first) published (?:at|in|on|by)|originally published|"
+    r"republished|reprinted|(?:reproduced|adapted|excerpted|translated) (?:from|with)|"
+    r"(?:used|included|shared) (?:by|with) permission|no longer accurate|"
+    r"cc[- ]by[- ](?:nc|nd|sa)|creative commons attribution[- ](?:sharealike|noncommercial|noderivatives)|"
+    r"(?:licensed|released) under (?!cc[- ]by[- ]4\.0\b|(?:the )?creative commons attribution 4\.0\b)|"
+    r"(?:this (?:article|post|text)|(?:the )?following (?:text|excerpt)) (?:is )?(?:courtesy of|provided by))\b",
+    re.I,
+)
+_ATTRIBUTED_QUOTE = re.compile(
+    r'\b(?:according to|said|says|wrote|put it|quoted)\b[^“”"]{0,80}[“"]|[”"]\s*[—–]\s*[@A-Z]', re.I
 )
 _DEPENDENT = re.compile(
     r"\b(?:memes?|(?:bar|pie|line) chart|visualized by the (?:left|right)|(?:this|the|following|above|below|next) (?:code (?:sample|snippet|block)|"
@@ -73,19 +83,29 @@ def _document(url, page):
     return doc
 
 
-def _guides_licensed(page):
+def guides_notice(page):
+    """Return the publisher's content grant, never the separate grant for code."""
     doc = _document(_NOTICES, page)
-    return doc is not None and any(
-        _text(p).startswith("Content is copyright © Open Source Guides authors, released under CC-BY-4.0")
-        for p in doc.xpath("//article//p[a/@href=$by]", by=_BY)
-    )
+    if doc is None:
+        return None
+    notices = [p for p in doc.xpath("//article//p") if _text(p).startswith("Content is copyright")]
+    if len(notices) != 1 or notices[0].xpath("./a[normalize-space(.)='CC-BY-4.0']/@href") != [_BY]:
+        return None
+    text = _text(notices[0])
+    prefix = "Content is copyright © Open Source Guides authors, released under CC-BY-4.0"
+    if not text.startswith(prefix):
+        return None
+    suffix = text[len(prefix):]
+    if suffix and (not suffix.startswith((".", ",")) or _EXTERNAL.search(suffix)):
+        return None
+    return text[:500]
 
 
 def discover(fetch):
     """Check Guides' site-wide copyright notice anew for each collection."""
     guides = iter(())
     try:
-        if _guides_licensed(fetch(_NOTICES)):
+        if guides_notice(fetch(_NOTICES)):
             guides = iter(_GUIDES)
     except (OSError, ValueError, KeyError):
         pass
@@ -127,15 +147,54 @@ def discover(fetch):
     yield from dict.fromkeys(urls)
 
 
+def _web_notice(doc):
+    # Bind the actual licence name to its link. A second, unrelated CC link
+    # must not turn a restricted page into an eligible one. Apache covers code only.
+    prefix = "Except as otherwise noted, the content of this page is licensed under the "
+    notices = [p for p in doc.xpath("//devsite-content-footer//p") if _text(p).startswith(prefix)]
+    if len(notices) != 1:
+        return None
+    notice = notices[0]
+    label = "Creative Commons Attribution 4.0 License"
+    text = _text(notice)
+    if notice.xpath("./a[normalize-space(.)=$label]/@href", label=label) != [_BY]:
+        return None
+    if not text.startswith(prefix + label):
+        return None
+    suffix = text[len(prefix + label):]
+    code = ", and code samples are licensed under the Apache 2.0 License."
+    if suffix != "." and (not suffix.startswith(code) or _EXTERNAL.search(suffix[len(code):])):
+        return None
+    return text[:500]
+
+
+def _web_dates(doc, body):
+    # Page-level metadata, not dates quoted in the article. Older pages only
+    # expose an update date. It is not evidence of when the piece first ran.
+    dates = {}
+    for node in body.xpath('.//p[contains(concat(" ", normalize-space(@class), " "), " wd-pubdates ")]'):
+        for label, raw in re.findall(r"\b(Published|Last updated): ([A-Za-z]+ \d{1,2}, \d{4})\b", _text(node)):
+            for fmt in ("%B %d, %Y", "%b %d, %Y"):
+                try:
+                    field = "publishedAt" if label == "Published" else "updatedAt"
+                    dates[field] = datetime.strptime(raw, fmt).date().isoformat()
+                    break
+                except ValueError:
+                    continue
+    for node in doc.xpath("//devsite-content-footer//p"):
+        match = re.fullmatch(r"Last updated (\d{4}-\d{2}-\d{2}) UTC\.", _text(node))
+        if match:
+            try:
+                dates.setdefault("updatedAt", datetime.strptime(match[1], "%Y-%m-%d").date().isoformat())
+            except ValueError:
+                continue
+    return dates
+
+
 def _credits(doc, body, guide):
     if guide:
         if doc.xpath('//a[@href="/notices/"]'):
             return "© Open Source Guides authors"
-        return None
-    if not any(
-        _text(p).startswith("Except as otherwise noted, the content of this page is licensed under the Creative Commons Attribution 4.0")
-        for p in doc.xpath("//devsite-content-footer//p[a/@href=$by]", by=_BY)
-    ):
         return None
     authors = body.xpath('.//*[contains(concat(" ", normalize-space(@class), " "), " wd-author ")]')
     names = []
@@ -162,12 +221,12 @@ def _prose(body):
             heading = "## " + title if title and not _DEPENDENT.search(title) else ""
             intro = ""
             continue
-        if node.tag not in ("p", "ol", "ul") or node.get("class") == "wd-pubdates":
+        if node.tag not in ("p", "ol", "ul") or "wd-pubdates" in node.classes:
             intro = ""
             continue
         if node.tag == "p" and not _text(node) and node.xpath('./img[@alt=""]'):
             continue  # An optional decoration may separate a list from its lead-in.
-        if node.xpath(".//img|.//picture|.//q|.//cite|.//svg|.//blockquote|.//math"):
+        if node.xpath(".//img|.//picture|.//q|.//cite|.//svg|.//blockquote|.//math|.//samp"):
             intro = ""
             continue
         # Names of attributes and APIs are prose terms. Never copy snippets.
@@ -176,7 +235,8 @@ def _prose(body):
             continue
         is_list = node.tag in ("ol", "ul")
         lines = [_text(li) for li in node.xpath("./li")] if is_list else [_text(node)]
-        if not lines or any(not line or _DEPENDENT.search(line) for line in lines):
+        if not lines or any(not line or _DEPENDENT.search(line) or _ATTRIBUTED_QUOTE.search(line)
+                            for line in lines):
             intro = ""
             continue
         if not is_list and lines[0].endswith(":"):
@@ -210,16 +270,33 @@ def extract(url, page):
     if len(headings) != 1 or len(bodies) != 1:
         return None
     body = bodies[0]
+    for node in doc.xpath("//script|//style|//noscript|//*[@hidden]"):
+        node.drop_tree()
     author = _credits(doc, body, guide)
     if not author:
         return None
-    for node in doc.xpath("//script|//style|//noscript|//*[@hidden or @data-nosnippet]"):
+    metadata = {}
+    if not guide:
+        notice = _web_notice(doc)
+        if not notice:
+            return None
+        metadata = {"licenseNotice": notice, **_web_dates(doc, body)}
+    # Exceptions can be in a byline, caption or note outside the prose div.
+    # Check before cutting an approved excerpt or discarding quoted blocks.
+    article_text = " ".join(" ".join(doc.xpath("//article//text()[not(ancestor::devsite-content-footer)]")).split())
+    if _EXTERNAL.search(article_text):
+        return None
+    for link in doc.xpath("//a[@href] | //link[@href]"):
+        href = link.get("href")
+        if ("license" in link.get("rel", "").lower().split()
+                or "creativecommons.org/licenses/" in href.lower()
+                or "creativecommons.org/publicdomain/" in href.lower()) and href != _BY:
+            return None
+    # web.dev puts its actual licence notice inside a data-nosnippet element.
+    for node in doc.xpath("//*[@data-nosnippet]"):
         node.drop_tree()
     title = _text(headings[0])
-    body_text = " ".join(" ".join(body.itertext()).split())
-    if not title or _EXTERNAL.search(body_text):
-        return None
-    if any(href != _BY for href in body.xpath('.//a[contains(@href, "creativecommons.org/licenses/")]/@href')):
+    if not title:
         return None
     if url in _EXCERPTS:
         stop = body.xpath("./*[self::h2 or self::h3 or self::h4][@id=$end]", end=_EXCERPTS[url])
@@ -239,5 +316,5 @@ def extract(url, page):
     if re.search(r"\b(?:Google Optimize|Optimizely or Optimize|Photoshop beta)\b", markdown, re.I):
         return None
     if markdown:
-        return {"url": url, "title": title, "author": author, "markdown": markdown}
+        return {"url": url, "title": title, "author": author, "markdown": markdown, **metadata}
     return None

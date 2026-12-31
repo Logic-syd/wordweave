@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import {
   dailyIndexSchema,
   publicationDate,
+  publicationDay,
   validateDailyEdition,
   validateDailyAppend,
 } from "../src/lib/daily-publication";
@@ -67,6 +68,8 @@ export function checkStagedDailyEdition(
 }
 
 export function publishReadyDailyEdition(directory: string, date: string) {
+  if (publicationDate.parse(date) > publicationDay())
+    throw new Error("Cannot publish before Berlin midnight.");
   const { edition, sha256 } = verifyStaged(directory, date);
   execFileSync("git", [
     "-C",

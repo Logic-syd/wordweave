@@ -1,3 +1,4 @@
+import { validateDailyEdition } from "../src/lib/daily-publication";
 import { createHash } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import seed from "../src/content/daily-seed.json";
@@ -18,8 +19,12 @@ const [first, second] = seed[0].articles.map((article, i) => ({
   ...article,
   id: `sample-daily-${date}-${i + 1}`,
 }));
-function feed(articles: unknown[], editionDate = date) {
-  const body = JSON.stringify({ ...seed[0], date: editionDate, articles });
+function feed(
+  articles: unknown[],
+  editionDate = date,
+  edition: unknown = { ...seed[0], date: editionDate, articles },
+) {
+  const body = JSON.stringify(edition);
   const entry = {
     date,
     sha256: createHash("sha256").update(body).digest("hex"),
@@ -517,3 +522,38 @@ it("#11 rejects blank reviews, empty paragraph objects and missing article sourc
     ).rejects.toThrow("incomplete");
   }
 });
+
+it.each([
+  "empty glossary",
+  "collapsed levels",
+  "wrong quotation",
+  "wrong schema",
+  "missing timestamp",
+])(
+  "Q58 rejects %s even with a recomputed publication checksum",
+  async (change) => {
+    const row = structuredClone(first);
+    const { medium, high } = row.versions;
+    if (change === "empty glossary") medium.content.terms = [];
+    if (change === "collapsed levels")
+      high.content = structuredClone(medium.content);
+    if (change === "wrong quotation") {
+      const term = medium.content.paragraphs
+        .flatMap((p) => p.segments)
+        .find((s) => s.type === "term")!;
+      Object.assign(term, {
+        sentence: "This fabricated quotation is absent from the source.",
+      });
+    }
+    const value = { ...seed[0], date, articles: [row, second] };
+    if (change === "wrong schema") value.schemaVersion = 2;
+    if (change === "missing timestamp")
+      Reflect.deleteProperty(value, "publishedAt");
+    expect(() => validateDailyEdition(value)).toThrow();
+    const fetcher = feed(value.articles, date, value);
+    await expect(
+      checkDailyPublication({ date, token: "", fetcher, now }),
+    ).rejects.toThrow("incomplete");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  },
+);

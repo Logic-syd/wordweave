@@ -3,6 +3,27 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { publicationDate } from "../src/lib/daily-publication";
 
+export const sharedMode = "shared-draft-v1";
+// Persist the route together with the shared draft before any source is read.
+export const scopedMode = "review-v9-scoped-v1";
+export const termMode = "review-v9-scoped-v2";
+export const groupMode = "review-v9-scoped-v3";
+// Changing the draft wire format or expression selection changes the rendered
+// article. Pin it before spending anything, including for no-approval resumes.
+export const compactMode = "review-v9-compact-v1";
+export function usesGroupReview(mode: unknown) {
+  return mode === groupMode || mode === compactMode;
+}
+export function usesScopedReview(
+  mode: unknown,
+): mode is
+  typeof scopedMode | typeof termMode | typeof groupMode | typeof compactMode {
+  return mode === scopedMode || mode === termMode || usesGroupReview(mode);
+}
+export function usesStructuredReview(mode: unknown) {
+  return mode === "review-v9" || usesScopedReview(mode);
+}
+
 export const dailyLimits = { requests: 50, input: 1_200_000, single: 160_000 };
 const counter = z.number().int().nonnegative();
 const identifier = z.string().min(1).max(200);
@@ -35,6 +56,7 @@ const journalSchema = z.discriminatedUnion("version", [
     ...ledger,
     date: publicationDate,
     migratedFrom: sha.optional(),
+    unconfirmed: z.partialRecord(z.enum(["1", "2"]), identifier).optional(),
     progress: z.partialRecord(z.enum(["1", "2"]), z.unknown()),
     checksum: sha,
   }),

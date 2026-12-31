@@ -1,8 +1,10 @@
+import { dailyPolicy } from "./daily-policy.mjs";
 import { publicationDateForRun } from "./daily-schedule.mjs";
 
 // Treat run logs as untrusted. Only validated dates, fixed categories and GitHub numeric IDs
 // are written to the public tracker. Never quote a job's output or title.
 const titles = {
+  "preparation-incomplete": "次日预制未就绪，请在凌晨发布前核对两篇审校及缓存",
   "weekly-selection": "周三选稿失败或未备齐 8 组新稿（16 篇）",
   "term-id": "翻译分块因词条 ID 格式不合规而重复生成",
   "publication-partial": "检查时仅发布一篇（1/2）",
@@ -59,7 +61,7 @@ function issueDate(run, logs) {
     if (!run.created_at) return;
     if (run.path.endsWith("weekly-reading.yml"))
       return publicationDateForRun({ createdAt: run.created_at });
-    if (!run.display_title?.startsWith("Publish daily reading · ")) return;
+    if (!/^(Prepare|Publish) daily reading · /.test(run.display_title)) return;
     return publicationDateForRun({
       runTitle: run.display_title,
       createdAt: run.created_at,
@@ -83,7 +85,11 @@ export function publisherFailurePhase(job) {
   if (step === "Report the actual publication date and usage") return "report";
   if (/Check private configuration|Check OpenAI access/.test(step))
     return "credentials";
-  if (/Publish any approved|Open the public content/.test(step))
+  if (
+    /Publish any approved|Release prepared articles|Open the public content/.test(
+      step,
+    )
+  )
     return "delivery";
   if (step.includes("Prepare and validate")) return "prepare";
   if (step.startsWith("Verify the previous daily ledger")) return "ledger";
@@ -93,14 +99,49 @@ export function publisherFailurePhase(job) {
   return "setup";
 }
 
+// The issue worker runs without TypeScript or dependencies. Accept only the
+// exact records the publisher can emit, never quote a log-supplied field.
+const decisions = new Map(
+  Object.entries(dailyPolicy)
+    .filter(([, rule]) => rule.level === "P0" || rule.level === "P1")
+    .flatMap(([code, rule]) =>
+      [undefined, "1", "2"].map((slot) => [
+        JSON.stringify({ code, ...rule, slot }),
+        { code, ...rule, slot },
+      ]),
+    ),
+);
+function incidentDecision(logs) {
+  let selected;
+  for (const match of logs.matchAll(
+    /^(?:\d{4}-\d\d-\d\dT[\d:.]+Z +)?\[daily\] decision (\{[^\r\n]{1,160}\})\r?$/gm,
+  )) {
+    const decision = decisions.get(match[1]);
+    if (
+      decision &&
+      (!selected ||
+        decision.level < selected.level ||
+        (selected.level === decision.level && decision.action === "stop"))
+    )
+      selected = decision;
+  }
+  return selected;
+}
+
 export function classify(run, job, logs) {
   if (
     run.path.endsWith("weekly-reading.yml") ||
-    /Weekly reading (queue missing|source|date)/.test(logs)
+    (!logs.includes("[daily] decision ") &&
+      /Weekly reading (queue missing|source|date)/.test(logs))
   )
     return "weekly-selection";
   if ([run.conclusion, job?.conclusion].includes("timed_out")) return "timeout";
   if (run.path.endsWith("daily-reading-health.yml")) {
+    if (
+      failureStep(job) === "Verify prepared articles before midnight" ||
+      job?.name === "readiness"
+    )
+      return "preparation-incomplete";
     if (logs.includes("Partial publication (1/2)"))
       return "publication-partial";
     if (logs.includes("has not been published")) {
@@ -120,6 +161,14 @@ export function classify(run, job, logs) {
     return "health";
   }
   const phase = publisherFailurePhase(job);
+  if (
+    phase === "delivery" &&
+    failureStep(job) === "Release prepared articles after Berlin midnight" &&
+    /^(?:\d{4}-\d\d-\d\dT[\d:.]+Z +)?\[daily\] available 1\/2 for \d{4}-\d\d-\d\d\r?$/m.test(
+      logs,
+    )
+  )
+    return "publication-partial";
   if (phase === "report") {
     // Actions echoes every branch of the inline report script. Only accept
     // one actual output line, never a quoted alternative or conflicting lines.
@@ -134,6 +183,33 @@ export function classify(run, job, logs) {
   }
   if (phase === "credentials" || phase === "delivery") return phase;
   if (phase !== "prepare") return "setup";
+  const decision = incidentDecision(logs);
+  if (decision) {
+    const { code } = decision;
+    if (["authentication", "credential", "configuration"].includes(code))
+      return "credentials";
+    if (code === "quota") return "budget";
+    if (["needs-candidates", "retention"].includes(code)) return "retention";
+    if (["source", "source-integrity"].includes(code))
+      return "weekly-selection";
+    if (
+      [
+        "unchanged",
+        "cycle",
+        "repeated-issue",
+        "repair-limit",
+        "source-copy",
+        "ambiguous-card",
+        "source-review",
+        "needs-evidence",
+        "terminology-residual",
+        "approval",
+      ].includes(code)
+    )
+      return "review";
+    if (code === "validation-limit") return "schema";
+    if (code !== "article") return "generation";
+  }
   if (
     /词条 ID 重复|出现未声明的词条|"terms",[^\n]*\n[^\n]*\n[^\n]*"id"/.test(
       logs,
@@ -141,7 +217,11 @@ export function classify(run, job, logs) {
   )
     return "term-id";
   if (/budget exhausted/i.test(logs)) return "budget";
-  if (/English words must be within|retention must increase/i.test(logs))
+  if (
+    /English words must be within|retention must increase|needs-candidates/i.test(
+      logs,
+    )
+  )
     return "retention";
   if (
     /editorial repair limit|stalled reason=(?:validation-limit|ambiguous-card|source-copy)/i.test(
@@ -208,7 +288,22 @@ export async function reportFailure(client, repo, id, attempt) {
     status ?? (key === "publication-partial" ? "failed" : run.conclusion);
   const prefix = date && `<!-- daily-incident:${date}:${cause}:`;
   const incident = prefix && `${prefix}${state} -->`;
+  const advance = run.display_title?.startsWith("Prepare daily reading · ")
+    ? "次日预制预警，尚未发布。请在柏林 00:00 前核对失败步骤和当日账本。\n\n"
+    : "";
+  const decision = incidentDecision(logs);
+  const scope = {
+    slot: "隔离单篇",
+    generation: "停止新请求",
+    journal: "冻结账本",
+    delivery: "停止交付",
+  };
+  const severity = decision
+    ? `本次处置 ${decision.level} · ${scope[decision.scope]} · ${decision.code}\n\n`
+    : "";
   const record =
+    advance +
+    severity +
     (incident ? `${incident}\n${date} · ` : "") +
     `[失败记录 ${id} · 第 ${run.run_attempt} 次](${link})` +
     (status ? "\n\n" + observations[status] : "");

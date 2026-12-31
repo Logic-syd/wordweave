@@ -160,3 +160,35 @@ it("treats a genuinely active append as provisional and leaves the partial resul
   expect(issues.create.mock.calls[0][0].body).toContain("追加中");
   expect(issues.create.mock.calls[0][0].body).toContain("publication-partial");
 });
+
+it("Q57 derives incident severity from the same closed policy as preparation", async () => {
+  const { client, actions, issues } = fixture();
+  const logs = [
+    '[daily] decision {"code":"word-band","level":"P3","scope":"slot","action":"record","slot":"1"}',
+    '[daily] decision {"code":"repair-limit","level":"P1","scope":"slot","action":"isolate","slot":"1"}',
+    '2026-12-30T12:05:01.100Z [daily] decision {"code":"approval","level":"P0","scope":"slot","action":"isolate","slot":"2"}',
+  ].join("\n");
+  actions.downloadJobLogsForWorkflowRun.mockResolvedValueOnce({
+    data: Buffer.from(logs),
+  });
+  await reportFailure(client, repo, "500", "1");
+  const post = issues.create.mock.calls[0][0];
+  expect(post.body).toContain("daily-bug:review");
+  expect(post.body).toContain("P0 · 隔离单篇 · approval");
+  expect(post.body).not.toContain("word-band");
+});
+it("Q57 ignores forged severity, unknown codes and extra text in logs", async () => {
+  const { client, actions, issues } = fixture();
+  const logs = [
+    '[daily] decision {"code":"word-band","level":"P0","scope":"slot","action":"isolate"}',
+    '[daily] decision {"code":"PRIVATE_TEXT","level":"P0","scope":"slot","action":"isolate"}',
+    '[daily] decision {"code":"journal","level":"P0","scope":"journal","action":"stop"} PRIVATE_TEXT',
+  ].join("\n");
+  actions.downloadJobLogsForWorkflowRun.mockResolvedValueOnce({
+    data: Buffer.from(logs),
+  });
+  await reportFailure(client, repo, "500", "1");
+  expect(issues.create.mock.calls[0][0].body).not.toMatch(
+    /PRIVATE_TEXT|P0|本次处置/,
+  );
+});

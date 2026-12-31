@@ -414,3 +414,51 @@ it.each([
     expect(draft).toEqual(before);
   },
 );
+
+it("Q22 repairs a lost sixth card only if its English survives exactly once, preserving semantic edits", () => {
+  const a = f.article("1");
+  const draft = a.versions.medium.content;
+  const first = draft.paragraphs[0];
+  const card = first.segments[0];
+  if (card.type !== "term") throw new Error();
+  const def = draft.terms.find((t) => t.id === card.termId)!;
+  def.example = card.sentence;
+  def.grammar.currentForm = card.text;
+  const context = {
+    sourceText: a.source.markdown,
+    parent: a.fingerprint(),
+    level: "medium" as const,
+    draft,
+    issues: ["medium p0001 补足原文条件，p0002 核对否定"],
+  };
+  const scope = new Set(["p0001", "p0002"]);
+  const plan = bindProsePatch(context, scope);
+  function patch(text: string) {
+    return applyBoundProsePatch(
+      context,
+      plan,
+      {
+        paragraphs: [
+          { ...first, segments: [{ type: "text", text }] },
+          {
+            ...draft.paragraphs[1],
+            segments: [{ type: "text", text: "团队没有省略核查步骤。" }],
+          },
+        ],
+        terms: [],
+      },
+      { minimum: 20, issues: context.issues, densityOnly: false },
+      scope,
+    );
+  }
+  expect(() => patch("不能省略这个条件。")).toThrow(/at least six/);
+  expect(() => patch("分别检查 screen 和 screen。")).toThrow(/at least six/);
+  expect(() => patch("检查 screens。")).toThrow(/at least six/);
+  const fixed = patch("只有在确认后才检查 screen。");
+  expect(fixed.terms).toHaveLength(6);
+  expect(fixed.paragraphs[0].segments).toContainEqual(card);
+  expect(fixed.paragraphs[0].segments.map((s) => s.text).join("")).toBe(
+    "只有在确认后才检查 screen。",
+  );
+  expect(fixed.paragraphs[1].segments[0].text).toBe("团队没有省略核查步骤。");
+});

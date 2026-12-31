@@ -1,3 +1,4 @@
+import { DailyFault } from "./daily-fault";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,9 +37,15 @@ export function validateSelection(source: QueuedSource, section: Section) {
     attribution.url.startsWith("https://ourworldindata.org/") !==
     (section === "general")
   )
-    throw new Error("Unexpected publisher for this reading slot.");
+    throw new DailyFault(
+      "source-integrity",
+      "Unexpected publisher for this reading slot.",
+    );
   if (digest(JSON.stringify([attribution, markdown])) !== sha256)
-    throw new Error("Weekly reading source checksum mismatch.");
+    throw new DailyFault(
+      "source-integrity",
+      "Weekly reading source checksum mismatch.",
+    );
   validateDailySource(markdown);
   assertNoGeneratedMarkup(markdown);
   if (

@@ -33,11 +33,13 @@ function id(section: Section, i: number) {
 function sample(source: QueuedSource) {
   const {
     markdown,
-    attribution: { title },
+    attribution: { title, publishedAt, updatedAt },
   } = source;
   const midpoint = Math.floor(markdown.length / 2);
   return {
     title,
+    publishedAt,
+    updatedAt,
     headings: markdown
       .split("\n")
       .filter((line) => line.startsWith("#"))

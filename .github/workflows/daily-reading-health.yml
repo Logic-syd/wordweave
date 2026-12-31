@@ -6,9 +6,11 @@ on:
   schedule:
     # Separate checks catch missing editions even when a publisher trigger was
     # skipped. This still depends on GitHub's scheduler; not an external SLA.
-    - cron: "20 23 * * *"
+    - cron: "0 15 * * *"
       timezone: "Europe/Berlin"
-    - cron: "55 23 * * *"
+    - cron: "20 0 * * *"
+      timezone: "Europe/Berlin"
+    - cron: "55 0 * * *"
       timezone: "Europe/Berlin"
     - cron: "0 7 * * *"
       timezone: "Europe/Berlin"
@@ -25,18 +27,64 @@ concurrency:
   group: daily-reading-health
   cancel-in-progress: false
 jobs:
+  readiness:
+    if: github.event.schedule == '0 15 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Determine tomorrow's edition by run creation time
+        id: day
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+        run: |
+          RUN_CREATED_AT=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          test -n "$RUN_CREATED_AT"
+          export RUN_CREATED_AT
+          node scripts/daily-schedule.mjs
+      - uses: actions/checkout@v4
+        with:
+          ref: daily-content
+          path: .local/daily-feed
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: .local/daily-publisher-openai/${{ steps.day.outputs.value }}/journal.json
+          key: daily-editor-openai-v1-${{ steps.day.outputs.value }}-
+          restore-keys: daily-editor-openai-v1-${{ steps.day.outputs.value }}-
+      - run: npm ci
+      - name: Verify prepared articles before midnight
+        env:
+          PUBLICATION_DATE: ${{ steps.day.outputs.value }}
+        run: node --import tsx scripts/daily-release.ts --verify
+
   check:
     # A failed publisher already triggers its own failure notification. This
     # extra workflow verifies successful claims and missing scheduled editions.
     if: >-
-      github.event_name != 'workflow_run' ||
+      github.event.schedule != '0 15 * * *' &&
+      (github.event_name != 'workflow_run' ||
       (github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.conclusion == 'success' &&
-       startsWith(github.event.workflow_run.display_title, 'Publish daily reading'))
+       startsWith(github.event.workflow_run.display_title, 'Publish daily reading')))
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify the dated public edition and checksum
         env:
           GITHUB_TOKEN: ${{ github.token }}

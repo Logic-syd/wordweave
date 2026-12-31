@@ -1,5 +1,6 @@
 import {
   publicationLevels,
+  editorialReviewSchema,
   learningEnglishWords,
   validateDailyLearningVersion,
 } from "../src/lib/daily-publication";
@@ -40,7 +41,31 @@ import {
 import { localDensityCut } from "./daily-density";
 import { dailyRepetitionChecks } from "./daily-overlap";
 import { parseSource } from "../src/lib/markdown";
+import { assertSourceFileIndex, isSourceFileIndex } from "./daily-compact";
 
+import { scopedRevision, TooManyScopedEdits } from "./daily-scoped-revision";
+import { reviewRequest } from "./daily-review-v9";
+import { correctionChecks, type Correction } from "./daily-correction-guard";
+import type { TermEvidence } from "./daily-terminology";
+import {
+  compactMode,
+  sharedMode,
+  termMode,
+  usesGroupReview,
+  usesScopedReview,
+  usesStructuredReview,
+} from "./daily-shared";
+type Request = ReturnType<typeof reviewRequest>;
+type StructuredReport = Omit<
+  ReturnType<Request["read"]>,
+  "result" | "expanded"
+> & {
+  stage: string;
+  fingerprint: string;
+  receiptId: string;
+  scores: number[];
+  remaining?: Request["remaining"];
+};
 type Verdict = {
   stage: string;
   fingerprint: string;
@@ -69,11 +94,19 @@ type Stop =
   | "repeated-issue"
   | "repair-limit"
   | "source-copy"
+  | "needs-candidates"
+  | "unconfirmed-request"
   | "validation-limit"
-  | "ambiguous-card";
+  | "ambiguous-card"
+  | "source-review"
+  | "terminology-residual"
+  | "needs-evidence"
+  | "scope-only"
+  | "retention";
 type Action =
+  | { kind: "scoped"; stage: string; batch: ReturnType<typeof scopedRevision> }
   | { kind: "draft"; stage: string }
-  | { kind: "review"; stage: string }
+  | { kind: "review"; stage: string; request?: Request }
   | {
       kind: "revise";
       stage: string;
@@ -115,6 +148,14 @@ export function replayDaily(context: Context) {
   const issues = new Set<string>();
   const visited = new Set<string>();
   const reviews: Verdict[] = [];
+  let structured: StructuredReport | undefined;
+  const mode = saved[sharedMode];
+  const scoped = usesScopedReview(mode);
+  const evidence: TermEvidence[] = [];
+  const corrections: Correction[] = [];
+  const grouped = usesGroupReview(mode);
+  const previousIssues: NonNullable<Parameters<typeof reviewRequest>[6]> = [];
+  const priorReviews: StructuredReport[] = [];
   const revisions: Step[] = [];
   // Keep the before/after text in memory for explicit private proposals only.
   // It is never stored in progress or included in the exported inspection.
@@ -160,13 +201,27 @@ export function replayDaily(context: Context) {
   const finish = (action: Action) => {
     const pending = "stage" in action ? action.stage : undefined;
     let failedStage: string | undefined;
+    const unconfirmed = journal.version === 2 && journal.unconfirmed?.[slot];
+    if (unconfirmed && (!scoped || unconfirmed !== pending))
+      throw new Error("Unlinked request reservation.");
     // Both attempts belong to the same parent and stage across restarts.
     // An incomplete reply counts against retries but is never a verdict.
-    if (action.kind === "review" || action.kind === "revise") {
+    if (
+      action.kind === "review" ||
+      action.kind === "revise" ||
+      action.kind === "scoped" ||
+      (action.kind === "draft" && action.stage.includes(".base-v1-"))
+    ) {
       const attempts = journal.calls.filter((c) => c.stage === pending);
       if (attempts.length && journal.calls.indexOf(attempts[0]) <= lastCall)
         throw new Error("Unfinished stage does not follow its parent.");
-      if (attempts.length >= 2) {
+      if (scoped && (unconfirmed || attempts.length === 1)) {
+        // A crash between receipt and checkpoint leaves no validated output.
+        // The normal bounded validation retry happens inside the same run.
+        visited.add(action.stage);
+        failedStage = action.stage;
+        action = { kind: "stalled", reason: "unconfirmed-request" };
+      } else if (attempts.length >= 2) {
         visited.add(action.stage);
         failedStage = action.stage;
         action = { kind: "stalled", reason: "validation-limit" };
@@ -202,7 +257,7 @@ export function replayDaily(context: Context) {
           ? "approved"
           : action.kind === "draft"
             ? "incomplete"
-            : current
+            : current || structured
               ? "rejected"
               : "pending-review";
     const report = {
@@ -228,32 +283,45 @@ export function replayDaily(context: Context) {
         ]),
       ),
       reviews,
+      ...(structured ? { structured } : {}),
+      ...(scoped ? { priorReviews } : {}),
       revisions,
       repetitionChecks: repetitionChecks(),
       recheck: recheck(),
-      reviewFingerprint: current?.fingerprint,
-      reviewStage: current?.stage,
-      lastReviewFingerprint: last?.fingerprint,
-      reviewOutcome: !current
-        ? "pending"
-        : passedReview(current.result)
+      reviewFingerprint: current?.fingerprint ?? structured?.fingerprint,
+      reviewStage: current?.stage ?? structured?.stage,
+      lastReviewFingerprint:
+        last?.fingerprint ??
+        structured?.fingerprint ??
+        priorReviews.at(-1)?.fingerprint,
+      reviewOutcome: structured
+        ? structured.decision === "approved" && !structured.remaining?.length
           ? "passed"
-          : "rejected",
+          : "rejected"
+        : !current
+          ? "pending"
+          : passedReview(current.result)
+            ? "passed"
+            : "rejected",
       retentionSeparated: base.missing
         ? undefined
         : hasDistinctDailyRetention(counts()),
       unresolved: (current ?? last)?.locations ?? [],
       stalledReason: action.kind === "stalled" ? action.reason : undefined,
       next:
-        action.kind === "stalled"
-          ? "targeted-repair-then-independent-review"
-          : action.kind,
+        usesStructuredReview(saved[sharedMode]) && action.kind === "stalled"
+          ? action.reason
+          : action.kind === "stalled"
+            ? "targeted-repair-then-independent-review"
+            : action.kind,
       failedStage,
       nextStage: failedStage ? undefined : pending,
       requiresIndependentReview: action.kind !== "approved",
     };
     return { action, versions, report, lastDensity };
   };
+  if (base.missing === slot + ".needs-candidates")
+    return finish({ kind: "stalled", reason: "needs-candidates" });
   if (base.missing) return finish({ kind: "draft", stage: base.missing });
 
   for (round = 0; round <= 2; round++) {
@@ -264,6 +332,15 @@ export function replayDaily(context: Context) {
       sourceText,
       versions,
     );
+    if (mode === compactMode)
+      blocks.forEach((block, index) => {
+        if (isSourceFileIndex(block))
+          for (const level of publicationLevels)
+            assertSourceFileIndex(
+              block,
+              versions[level].content.paragraphs[index],
+            );
+      });
     const fp = fingerprint();
     if (versions !== before) {
       revisions.push({
@@ -289,6 +366,156 @@ export function replayDaily(context: Context) {
     if (seen.has(effective))
       return finish({ kind: "stalled", reason: stopped ?? "cycle" });
     seen.add(effective);
+    if (usesStructuredReview(saved[sharedMode])) {
+      if (journal.version !== 2 || journal.date !== date)
+        throw new Error("Stale structured review date.");
+      const request = reviewRequest(
+        context,
+        versions,
+        recheck(),
+        scoped ? mode : undefined,
+        evidence,
+        corrections,
+        previousIssues,
+      );
+      const { stage } = request;
+      const calls = journal.calls.filter((c) => c.stage === stage);
+      if (
+        calls.length > 2 ||
+        (calls.length && journal.calls.indexOf(calls[0]) <= lastCall)
+      )
+        throw new Error("Invalid structured review receipt order.");
+      if (repetitionChecks().some((c) => c.reason === "verbatim-source"))
+        return finish({ kind: "stalled", reason: "source-copy" });
+      if (!Object.hasOwn(saved, stage))
+        return finish({ kind: "review", stage, request });
+      const call = takeReceipt(stage);
+      const { result, expanded, ...assessment } = request.read(
+        saved[stage],
+        call,
+      );
+      structured = {
+        stage,
+        fingerprint: fp,
+        receiptId: call.id,
+        scores: [result.fidelity, result.naturalness, result.learningValue],
+        ...(request.remaining.length ? { remaining: request.remaining } : {}),
+        ...assessment,
+      };
+      // Never pass structured findings to the legacy free-text planner.
+      if (scoped && assessment.decision === "scope-only") {
+        if (round >= 2)
+          return finish({ kind: "stalled", reason: "repair-limit" });
+        for (const finding of assessment.scope) {
+          const key = JSON.stringify([
+            ...(grouped ? [] : [finding.kind]),
+            finding.target,
+            finding.field,
+          ]);
+          if (issues.has(key))
+            return finish({ kind: "stalled", reason: "repeated-issue" });
+          issues.add(key);
+        }
+        let batch;
+        try {
+          batch = scopedRevision(
+            context,
+            versions,
+            result,
+            call,
+            mode === termMode || grouped,
+            grouped,
+          );
+        } catch (error) {
+          if (error instanceof TooManyScopedEdits)
+            return finish({ kind: "stalled", reason: "needs-evidence" });
+          throw error;
+        }
+        const patch = batch.stage;
+        const attempts = journal.calls.filter((c) => c.stage === patch);
+        if (
+          attempts.length > 2 ||
+          (attempts.length && journal.calls.indexOf(attempts[0]) <= lastCall)
+        )
+          throw new Error("Invalid scoped revision receipt order.");
+        if (!Object.hasOwn(saved, patch))
+          return finish({ kind: "scoped", stage: patch, batch });
+        const receipt = takeReceipt(patch);
+        const next = batch.read(saved[patch], receipt);
+        const child = dailyVersionsFingerprint(sourceText, next);
+        for (const level of batch.levels) {
+          const original = versions[level];
+          const ids = original.processing.completionIds;
+          next[level].processing = receiptFor([
+            ...journal.calls.filter((c) => ids.includes(c.id)),
+            receipt,
+          ]);
+          stages[level] = patch;
+          revisions.push({
+            round: round + 1,
+            stage: patch,
+            level,
+            kind: "editorial",
+            origin: "model",
+            contract: "revision-scoped-v1",
+            reviewStage: stage,
+            parent: fp,
+            fingerprint: child,
+            changedPaths: contentChanges(
+              original.content,
+              next[level].content,
+              level,
+            ),
+            paragraphIds: batch.paragraphs(level),
+            receiptIds: [receipt.id],
+          });
+        }
+        if (mode === termMode || grouped) {
+          const groups = result.issues.filter((g) => "locations" in g);
+          previousIssues.push(...groups);
+          corrections.push(
+            ...correctionChecks(
+              sourceText,
+              versions,
+              next,
+              assessment.scope,
+              expanded.terminology ?? [],
+              groups,
+              source.attribution?.title ?? source.topic,
+            ),
+          );
+        }
+        for (const rule of expanded.terminology ?? []) {
+          if (
+            !evidence.some(
+              (old) => JSON.stringify(old) === JSON.stringify(rule),
+            )
+          )
+            evidence.push(rule);
+        }
+        priorReviews.push(structured);
+        structured = undefined;
+        versions = next;
+        continue;
+      }
+      if (assessment.decision !== "approved")
+        return finish({ kind: "stalled", reason: assessment.decision });
+      if (request.remaining.length)
+        return finish({ kind: "stalled", reason: "terminology-residual" });
+      if (!hasDistinctDailyRetention(counts()))
+        return finish({ kind: "stalled", reason: "retention" });
+      const verdict: Verdict = {
+        stage,
+        fingerprint: fp,
+        receiptId: call.id,
+        // Keep private evidence in the checkpoint. Approval and resume must
+        // compare the same public verdict, including when terminology is [].
+        result: editorialReviewSchema.parse(result),
+        locations: [],
+      };
+      reviews.push(verdict);
+      return finish({ kind: "approved", verdict });
+    }
     const available = savedReviews(saved, slot, fp);
     if (!available.length) {
       if (stopped) return finish({ kind: "stalled", reason: stopped });

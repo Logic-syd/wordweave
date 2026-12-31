@@ -1,4 +1,62 @@
-import { digest, type QueuedSource } from "./daily-queue";
+import { z } from "zod";
+import { englishProseWordCount, parseSource } from "../src/lib/markdown";
+import { licensedSource } from "./daily-checkpoints";
+import { compactRequest } from "./daily-compact";
+import { digest, type QueuedSource, type Section } from "./daily-queue";
+import { fullRequestBlocks, sharedChunks } from "./daily-shared";
+
+export const evidence = z.object({
+  pageSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  licenseNotice: z.string().trim().min(1).max(500),
+});
+
+export function licenseSource(url: string) {
+  return url.startsWith("https://opensource.guide/")
+    ? "https://opensource.guide/notices/"
+    : url;
+}
+
+// Use the publisher's chunker and both request formats. No model or journal.
+// In compact requests a missing text field means a lossless join of sentences.
+export function translationPreflight(source: QueuedSource, section: Section) {
+  const blocks = parseSource(source.markdown);
+  const chunks = sharedChunks({
+    slot: section === "tech" ? "1" : "2",
+    source: licensedSource(source),
+  });
+  let offset = 0;
+  for (const chunk of chunks) {
+    for (const inputs of [
+      fullRequestBlocks(chunk.blocks),
+      compactRequest(chunk.blocks).blocks,
+    ]) {
+      if (
+        inputs.length !== chunk.blocks.length ||
+        inputs.some((input, i) => {
+          const block = blocks[offset + i];
+          const text =
+            input.text ?? input.sentences.map((s) => s.text).join(" ");
+          return (
+            !block ||
+            input.id !== block.id ||
+            input.kind !== block.kind ||
+            text !== block.masked ||
+            chunk.blocks[i].original !== block.original
+          );
+        })
+      )
+        throw new Error("Translation input differs from the selected excerpt.");
+    }
+    offset += chunk.blocks.length;
+  }
+  if (!offset || offset !== blocks.length)
+    throw new Error("Missing translation blocks.");
+  return {
+    words: englishProseWordCount(blocks),
+    blocks: blocks.length,
+    chunks: chunks.length,
+  };
+}
 
 // Keep deduplication identical for discovery and a read-only batch audit.
 export function selectionHistory() {
@@ -25,6 +83,29 @@ export function selectionHistory() {
 // A cue is a request for editorial inspection, not proof of an error.
 // Only inspect the final extracted text. No historical read path calls this.
 export function excerptReview(markdown: string) {
+  // The collectors omit illustrations and sidebars. Inspect every paragraph
+  // of the sized excerpt, including material outside the editor's samples.
+  for (const block of markdown.split("\n\n")) {
+    if (/^\s*[(\[]\s*(?:[A-Za-z]\.?){1,5}\s*$/.test(block))
+      return "orphan-fragment";
+    if (
+      /\b(?:the|this|a) (?:text |info(?:rmation)? |callout )?box (?:at the (?:end|bottom|top) of (?:this|the) (?:article|post|page)|below|above)\b/i.test(
+        block,
+      )
+    )
+      return "missing-sidebar";
+    if (
+      /\b(?:each (?:box|dot|line|bar|circle) represents|(?:the|this) shaded (?:zone|region|area) (?:shows|indicates|represents)|the (?:vertical|horizontal) scales? (?:vary|shows?|starts?)|(?:using|on) the timeline (?:above|below|you can))\b/i.test(
+        block,
+      )
+    )
+      return "visual-reference";
+    if (
+      /\bthis (?:page|screen|interface)\b/i.test(block) &&
+      /\b(?:illustration|screenshot|mockup|diagram|iconography)\b/i.test(block)
+    )
+      return "visual-reference";
+  }
   if (/(?:[:：]|\.{3}|…)\s*$/.test(markdown)) return "unfinished-ending";
   if (
     /\[(?:\^?\d{1,3}|citation needed)\]|\b(?:see|refer to) (?:footnote|note|reference) \d+\b/i.test(
