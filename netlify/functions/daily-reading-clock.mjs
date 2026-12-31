@@ -28,6 +28,6 @@ export default async function dailyReadingClock() {
   }
 }
 
-// UTC: winter uses 22, summer uses 21. The core skips the other hour and
-// always sends an explicit next-morning date to GitHub, including checks.
-export const config = { schedule: "0,20,30,55 21,22 * * *" };
+// UTC candidates for Berlin noon and midnight. The Berlin gate skips
+// inactive hours and skips daytime readbacks of tomorrow's private edition.
+export const config = { schedule: "0,20,55 10,11,22,23 * * *" };

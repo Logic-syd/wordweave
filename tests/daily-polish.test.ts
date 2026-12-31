@@ -84,9 +84,10 @@ it("recovers from invalid polishing drafts on a later run without resetting usag
   const good = { paragraphs };
   const bad = { paragraphs: paragraphs.slice(1) }; // Valid schema, missing source paragraph.
   let response: unknown = bad;
+  let serial = 0;
   const fetcher = vi.fn(async () =>
     Response.json({
-      id: "fixture-polish-completion",
+      id: "fixture-polish-completion-" + ++serial,
       model: "fixture-model",
       choices: [
         {

@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { hasDistinctDailyRetention } from "./daily-retention";
+import {
+  dailyRetentionPolicy,
+  hasDistinctDailyRetention,
+} from "./daily-retention";
 import { generationSchema, type Generation, type Settings } from "./schemas";
 import {
   assertNoGeneratedMarkup,
@@ -26,7 +29,7 @@ const receiptSchema = z.object({
   provider: z.enum(["deepseek", "openai"]),
   model: z.string().min(1).max(120),
   completedAt: z.iso.datetime(),
-  completionIds: z.array(z.string().min(1).max(200)).min(1).max(50),
+  completionIds: z.array(z.string().regex(/\S/).max(200)).min(1).max(50),
   inputTokens: z.number().int().nonnegative(),
   outputTokens: z.number().int().nonnegative(),
 });
@@ -50,6 +53,8 @@ export const attributionSchema = z.object({
   title: z.string().trim().min(1).max(160),
   author: z.string().trim().min(1).max(500),
   license: z.literal("CC BY 4.0"),
+  publishedAt: publicationDate.optional(),
+  updatedAt: publicationDate.optional(),
 });
 export type Attribution = z.infer<typeof attributionSchema>;
 
@@ -198,7 +203,7 @@ export function validateDailyLearningVersion(
         used.add(s.termId);
       }
   });
-  if (used.size < 6 || used.size !== terms.size)
+  if (used.size < dailyRetentionPolicy.minimumCards || used.size !== terms.size)
     throw new Error(
       "Daily expressions must appear in the article; at least six are required.",
     );

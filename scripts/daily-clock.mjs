@@ -1,15 +1,25 @@
 import { pathToFileURL } from "node:url";
-import { nightlyPublicationDate } from "./daily-schedule.mjs";
+import { noonPublicationDate } from "./daily-schedule.mjs";
 
 const slots = [
-  { minute: 0, workflow: "daily-reading.yml", purpose: "prepare" },
-  { minute: 20, workflow: "daily-reading-health.yml", purpose: "verify" },
-  { minute: 30, workflow: "daily-reading.yml", purpose: "resume" },
-  { minute: 55, workflow: "daily-reading-health.yml", purpose: "verify" },
+  { hour: 12, minute: 0, workflow: "daily-reading.yml", purpose: "prepare" },
+  { hour: 0, minute: 0, workflow: "daily-reading.yml", purpose: "release" },
+  {
+    hour: 0,
+    minute: 20,
+    workflow: "daily-reading-health.yml",
+    purpose: "verify",
+  },
+  {
+    hour: 0,
+    minute: 55,
+    workflow: "daily-reading-health.yml",
+    purpose: "verify",
+  },
 ];
 
 /** Netlify's clock is UTC. Two candidate hours plus this Berlin gate keep
- * 23:00 local through DST. Never accept dates or workflows from a web request. */
+ * noon and midnight local through DST. Never accept dates or workflows from a web request. */
 export function dailyClockDecision(now = new Date()) {
   if (!Number.isFinite(now.getTime()))
     throw new Error("Invalid daily clock time.");
@@ -21,12 +31,14 @@ export function dailyClockDecision(now = new Date()) {
     second: "2-digit",
   }).formatToParts(now);
   const part = (kind) => Number(parts.find((p) => p.type === kind).value);
-  if (part("hour") !== 23) return null;
   const minutes = part("minute") + part("second") / 60;
   // Allow a short cold start; do not turn an hours-late invocation into a
   // publication for a different day. The next slot/native fallback can retry.
-  const slot = slots.find((s) => minutes >= s.minute && minutes < s.minute + 5);
-  return slot ? { ...slot, date: nightlyPublicationDate(now) } : null;
+  const slot = slots.find(
+    (s) =>
+      part("hour") === s.hour && minutes >= s.minute && minutes < s.minute + 5,
+  );
+  return slot ? { ...slot, date: noonPublicationDate(now) } : null;
 }
 
 /** Only starts the existing workflow. A 204 acknowledges dispatch, not a
@@ -57,7 +69,15 @@ export async function dispatchDailyClock({
           "Content-Type": "application/json",
           "User-Agent": "Wordweave-independent-daily-clock",
         },
-        body: JSON.stringify({ ref: "main", inputs: { date: decision.date } }),
+        body: JSON.stringify({
+          ref: "main",
+          inputs: {
+            date: decision.date,
+            ...(decision.purpose === "verify"
+              ? {}
+              : { phase: decision.purpose }),
+          },
+        }),
       },
     );
   } catch {

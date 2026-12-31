@@ -44,7 +44,9 @@ const limits = {
   issues: ["Fix the word-card meaning in medium."],
 };
 let directory: string;
+let serial: number;
 beforeEach(() => {
+  serial = 0;
   directory = mkdtempSync(join(tmpdir(), "daily-revision-test-"));
   vi.stubEnv("OPENAI_API_KEY", "fixture-revision-key");
   vi.stubEnv("DAILY_OPENAI_MODEL", "fixture-model");
@@ -57,7 +59,7 @@ afterEach(() => {
 });
 function completion(value: unknown) {
   return Response.json({
-    id: "fixture-revision-response",
+    id: "fixture-revision-response-" + ++serial,
     model: "fixture-model",
     choices: [
       { finish_reason: "stop", message: { content: JSON.stringify(value) } },

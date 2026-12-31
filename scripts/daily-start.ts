@@ -7,7 +7,7 @@ import { readPublishedDay } from "./daily-checkpoints";
 import { readJournal } from "./daily-journal";
 import {
   berlinPublicationDate,
-  nightlyPublicationDate,
+  noonPublicationDate,
   publicationDateForRun,
 } from "./daily-schedule.mjs";
 
@@ -114,6 +114,16 @@ function publisherHistory({
   };
 }
 
+// Include the pre-split dual-purpose jobs. A release-only job cannot
+// consume generation budget or supersede a preparation cache.
+function mayPrepare(title: string) {
+  return (
+    title.startsWith("Prepare daily reading · ") ||
+    (title.startsWith("Publish daily reading") &&
+      !title.startsWith("Publish daily reading · release "))
+  );
+}
+
 // This probe runs in the separate inspection workflow. It never restores
 // a cache, reads a journal, sets a start mode or dispatches the publisher.
 export async function inspectPublisherHistory(
@@ -124,7 +134,7 @@ export async function inspectPublisherHistory(
   const { workflow_runs: runs } = await history.runs();
   const latest = runs.find(
     (r) =>
-      r.display_title.startsWith("Publish daily reading") &&
+      mayPrepare(r.display_title) &&
       publicationDateForRun({
         runTitle: r.display_title,
         createdAt: r.created_at,
@@ -147,6 +157,7 @@ export async function dailyStartMode({
   hasJournal,
   articleCount,
   now = new Date(),
+  releaseOnly = false,
   ...options
 }: HistoryOptions & {
   date: string;
@@ -156,6 +167,7 @@ export async function dailyStartMode({
   hasJournal: boolean;
   articleCount: number;
   now?: Date;
+  releaseOnly?: boolean;
 }) {
   publicationDate.parse(date);
   if (articleCount === 2) return "complete";
@@ -173,9 +185,10 @@ export async function dailyStartMode({
     throw new Error("Journal and restored cache identity disagree.");
   if (
     !hasJournal &&
-    (articleCount ||
+    (releaseOnly ||
+      articleCount ||
       attempt > 1 ||
-      ![berlinPublicationDate(now), nightlyPublicationDate(now)].includes(date))
+      ![berlinPublicationDate(now), noonPublicationDate(now)].includes(date))
   )
     throw new Error(
       "Missing daily journal for an existing, retried or historical publication.",
@@ -199,7 +212,7 @@ export async function dailyStartMode({
       (r) =>
         r.id !== runId &&
         r.status === "completed" &&
-        r.display_title.startsWith("Publish daily reading") &&
+        mayPrepare(r.display_title) &&
         publicationDateForRun({
           runTitle: r.display_title,
           createdAt: r.created_at,
@@ -213,7 +226,7 @@ export async function dailyStartMode({
       (r) =>
         r.id !== runId &&
         r.status === "in_progress" &&
-        r.display_title.startsWith("Publish daily reading") &&
+        mayPrepare(r.display_title) &&
         publicationDateForRun({
           runTitle: r.display_title,
           createdAt: r.created_at,
@@ -223,7 +236,7 @@ export async function dailyStartMode({
     throw new Error(
       "Another publisher may still be updating the daily journal.",
     );
-  if (attempt > 1)
+  if (!releaseOnly && attempt > 1)
     prior.push({ id: runId, attempt: attempt - 1, updated: now.toISOString() });
   for (const run of prior.sort((a, b) => b.updated.localeCompare(a.updated))) {
     const expected = `daily-editor-openai-v1-${date}-${run.id}-${run.attempt}`;
@@ -262,6 +275,7 @@ async function main() {
     cacheKey: process.env.CACHE_KEY ?? "",
     hasJournal,
     articleCount,
+    releaseOnly: process.env.RELEASE_ONLY === "true",
   });
   const before = hasJournal ? readJournal(path).journal.attempts : 0;
   appendFileSync(

@@ -27,6 +27,9 @@
 
 ## 网页和每日阅读
 
+- **Web 交接**　[当前状态与真实验收](web-status.md) · [路线图](web-roadmap.md) · [架构决策](web-decisions.md) · [分时发布与回退](daily-refactor.md)
+- **翻译与审校**　[审校接口](web-review-interface.md) · [修订范围](web-scoped-revision.md) · [阻断清单](web-blockers.md) · [故障分级](web-severity.md) · [稳定性记录](web-stability-20261231.md) · [精简版质量和成本对照](web-compact-acceptance.md)
+
 - **日常运维**　[每日阅读发布](daily-publishing.md) · [定时触发](daily-clock.md) · [缺更和失败处理](daily-bugs.md) · [测试与发布验收](daily-testing.md) · [中断恢复](daily-recovery.md)
 - **部署**　[Netlify](netlify.md) · [Vercel](vercel.md) · [Railway](railway.md)
 - **历史复盘**　[第一版环境验证](validation.md) · [模型拒绝与故障定位](model-failure-checks.md)。这两份记录只描述当时的版本和测试环境。

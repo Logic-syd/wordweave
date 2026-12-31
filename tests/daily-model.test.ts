@@ -6,9 +6,11 @@ import { z } from "zod";
 import { DailyModel } from "../scripts/daily-model";
 
 let directory: string;
+let serial: number;
 const key = "fixture-private-daily-key-never-published";
 const schema = z.object({ text: z.string() });
 beforeEach(() => {
+  serial = 0;
   directory = mkdtempSync(join(tmpdir(), "wordweave-daily-test-"));
   vi.stubEnv("OPENAI_API_KEY", key);
   vi.stubEnv("DAILY_OPENAI_MODEL", "fixture-model");
@@ -25,7 +27,7 @@ function success(
   model = "fixture-model",
 ) {
   return Response.json({
-    id: "fixture-completion",
+    id: "fixture-completion-" + ++serial,
     model,
     choices: [{ finish_reason: "stop", message: { content } }],
     usage: { prompt_tokens: 15, completion_tokens: 9 },
@@ -261,7 +263,7 @@ describe("private daily publisher", () => {
     expect(payload.max_completion_tokens).toBe(12000);
     expect(payload).not.toHaveProperty("thinking");
     expect(model.receipt("1.source").completionIds).toEqual([
-      "fixture-completion",
+      "fixture-completion-1",
     ]);
     expect(readFileSync(join(directory, "journal.json"), "utf8")).not.toContain(
       key,
@@ -614,4 +616,22 @@ describe("R15 persistent daily limits across restarts", () => {
       expect(mock).not.toHaveBeenCalled();
     },
   );
+});
+
+it("Q57 reserves the attempt but never saves a duplicate provider receipt", async () => {
+  const reply = await success().json();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json(reply)),
+  );
+  const model = new DailyModel(directory);
+  await model.request("1.source", schema, "JSON", {});
+  await expect(
+    model.request("2.source", schema, "JSON", {}),
+  ).rejects.toMatchObject({ code: "journal" });
+  expect(new DailyModel(directory).statistics()).toMatchObject({
+    requests: 2,
+    requestsWithoutUsage: 1,
+    inputTokens: 15,
+  });
 });

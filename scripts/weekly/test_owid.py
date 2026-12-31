@@ -64,6 +64,7 @@ class OwidTests(unittest.TestCase):
     def test_original_prose_and_full_byline(self):
         self.assertEqual(owid.extract(URL, PAGE.encode()), {
             "url": URL, "title": "A walk to work", "author": "Ali Lee, Jo Smith",
+            "licenseNotice": "All articles produced by Our World in Data are licensed under CC BY.",
             "markdown": "Let’s walk.\n\n## The route\n\nThere are two paths.\n\n"
                         "One goes through a park.\n\nThe other runs along the river.",
         })
@@ -86,6 +87,112 @@ class OwidTests(unittest.TestCase):
             with self.subTest(original=original):
                 self.assertEqual(owid._prose(original), expected)
 
+    def test_graphic_notes_never_leave_their_opening_fragment(self):
+        note = "(NB. This interactive map shows the same data across Europe.)"
+        self.assertEqual(owid._prose(note), "")
+        self.assertEqual(owid._prose(f"Hiring rose. {note} Wages fell."), "Hiring rose. Wages fell.")
+        for prose in ("A year passed. (NB. This was in winter.) Then hiring rose.",
+                      "Data from AR5) still apply. The figure is 10%."):
+            self.assertEqual(owid._prose(prose), prose)
+
+    def test_keeps_the_antecedent_when_only_an_aside_points_to_the_graph(self):
+        for original, expected in [
+            ("People focus on differences at the bottom of the chart — between coal and wind. "
+             "This comparison is misguided.",
+             "People focus on differences — between coal and wind. This comparison is misguided."),
+            ("On the right, we have the amount of gas emitted. These are not just fuel emissions.",
+             "We have the amount of gas emitted. These are not just fuel emissions."),
+            ("The figures we reference are estimates. However, they are useful.",
+             "The figures we reference are estimates. However, they are useful."),
+        ]:
+            with self.subTest(original=original):
+                page = PAGE.replace("Explore the map below.", original)
+                self.assertIn(expected, owid.extract(URL, page.encode())["markdown"])
+
+    def test_wrapped_body_is_not_a_caption_or_a_duplicate_pull_quote(self):
+        wrapper = ('<div class="article-block__pull-quote--right-center">'
+                   '<blockquote>Duplicate quote</blockquote>'
+                   '<p class="article-block__text">Compare both options.</p></div>'
+                   '<div class="pull-chart"><a>Click to explore</a>'
+                   '<div class="pull-chart__content"><p class="article-block__text">'
+                   'The second option helps more people.</p></div></div>')
+        page = PAGE.replace("<figure>", wrapper + "<figure>")
+        text = owid.extract(URL, page.encode())["markdown"]
+        self.assertIn("two paths.\n\nCompare both options.\n\nThe second option helps", text)
+        self.assertNotIn("Duplicate quote", text)
+        self.assertNotIn("Click to explore", text)
+        self.assertIsNone(owid.extract(URL, page.replace(
+            "Compare both options.", "All rights reserved.").encode()))
+
+    def test_numeric_sentences_and_visual_legends(self):
+        prose = "5% of electricity is used by data centers. For AI alone it is 2.5%."
+        self.assertEqual(owid._prose("In the chart, you can see electricity use. " + prose), prose)
+        for legend in ("Each box represents 1%.", "Each line represents one country.",
+                       "See Fig. 2 for details.", "1. See the chart."):
+            self.assertEqual(owid._prose(legend + " " + prose), prose)
+        for sentence in ("Smith et al. (2016) saw a rise.", "The U.S. 2019 total was 2.5%.",
+                         "The study used e.g. 10 participants.", "Trial No. 5 lasted a week."):
+            self.assertEqual(list(owid._sentences(sentence)), [sentence])
+
+    def test_keeps_direct_editorial_lists_with_their_intro_as_one_block(self):
+        for tag in ("ul", "ol"):
+            block = (f'<{tag} class="article-block__list"><li><strong>Coal:</strong> 25;</li>'
+                     f'<li>Oil: 18.<a class="ref"><sup>7</sup></a></li></{tag}>')
+            page = PAGE.replace("Explore the map below.</p>", "Compare these rates:</p>" + block)
+            self.assertIn("Compare these rates:\n- Coal: 25;\n- Oil: 18.", owid.extract(URL, page.encode())["markdown"])
+            standalone = page.replace("Compare these rates:", "There are two rates.")
+            self.assertIn("There are two rates.\n\n- Coal: 25;", owid.extract(URL, standalone.encode())["markdown"])
+
+    def test_numbered_lists_preserve_terms_and_ignore_link_icons_only(self):
+        rows = ('<ol class="article-block__numbered-list"><li>Review the “rate”.</li>'
+                '<li>Use <a href="/detail">each total<svg class="span-linked-chart-icon">'
+                '<path/></svg></a>.</li></ol>')
+        page = PAGE.replace("Explore the map below.</p>", "Two tasks:</p>" + rows)
+        self.assertIn("Two tasks:\n- Review the “rate”.\n- Use each total.",
+                      owid.extract(URL, page.encode())["markdown"])
+        self.assertNotIn("Two tasks:", owid.extract(URL, page.replace(
+            "span-linked-chart-icon", "separate-graphic").encode())["markdown"])
+
+    def test_an_article_specific_exception_overrides_the_general_license(self):
+        for exception in ('<a href="https://creativecommons.org/licenses/by-sa/4.0/">rights</a>', "CC BY-SA"):
+            page = PAGE.replace("There are two paths.", exception)
+            self.assertIsNone(owid.extract(URL, page.encode()))
+
+    def test_unsafe_list_loses_its_intro_and_all_rows(self):
+        for unsafe in ("<ul><li>nested</li></ul>", "<q>External</q>", "“Quoted”", "© Company",
+                       "<img src='x'>", "See the chart."):
+            block = f'<ul class="article-block__list"><li>Safe row</li><li>{unsafe}</li></ul>'
+            page = PAGE.replace("Explore the map below.</p>", "Compare these rates:</p>" + block)
+            result = owid.extract(URL, page.encode())["markdown"]
+            self.assertNotIn("Compare these rates:", result)
+            self.assertNotIn("Safe row", result)
+
+    def test_rejects_lost_antecedent_in_the_same_or_next_paragraph_only(self):
+        for join in (" ", '</p><p class="article-block__text">'):
+            for followup in ("This comparison is misleading.", "These are preliminary estimates."):
+                page = PAGE.replace("Explore the map below.", "The chart compares costs." + join + followup)
+                self.assertIsNone(owid.extract(URL, page.encode()))
+                page = page.replace("The chart compares costs.", "We compare two costs.")
+                self.assertIn(followup, owid.extract(URL, page.encode())["markdown"])
+
+    def test_excludes_attributed_quotes_even_if_short(self):
+        for text in ('She writes: “Walk away.”', '<q>Walk away.</q>'):
+            page = PAGE.replace("Explore the map below.", text)
+            self.assertNotIn("Walk away", owid.extract(URL, page.encode())["markdown"])
+
+    def test_uses_structured_dates_and_bounds_the_original_license_notice(self):
+        meta = {**META, "datePublished": "2020-07-20T15:27:00.000Z", "dateModified": "2023-02-11"}
+        page = PAGE.replace(json.dumps(META), json.dumps(meta)).replace("CC BY</a>.</p>", "CC BY</a>. " + "x" * 550 + "</p>")
+        result = owid.extract(URL, page.encode())
+        self.assertEqual(result["publishedAt"], "2020-07-20")
+        self.assertEqual(result["updatedAt"], "2023-02-11")
+        self.assertEqual(len(result["licenseNotice"]), 500)
+        self.assertIsNone(owid.extract(URL, page.replace("2023-02-11", "2023-02-29").encode()))
+        del meta["dateModified"]
+        result = owid.extract(URL, PAGE.replace(json.dumps(META), json.dumps(meta)).encode())
+        self.assertEqual(result["publishedAt"], "2020-07-20")
+        self.assertNotIn("updatedAt", result)
+
     def test_omits_old_time_sensitive_claims_but_not_historical_data(self):
         old = PAGE.replace('"@type": "Article"', '"@type": "Article", "datePublished": "2010-03-01"')
         self.assertIsNotNone(owid.extract(URL, old.encode()))
@@ -104,6 +211,8 @@ class OwidTests(unittest.TestCase):
             ('rel="canonical"', 'rel="other"'),
             ("--article", "--topic-page"),
             ("article-licence", "no-licence"),
+            ("are licensed under", "are not licensed under"),
+            ("CC BY</a>", "CC BY-NC</a>"),
             (LICENSE, LICENSE.replace("/by/", "/by-nd/")),
             ('"@type": "Article"', '"@type": "WebSite"'),
             ('"name": "Jo Smith"', '"name": "Someone Else"'),

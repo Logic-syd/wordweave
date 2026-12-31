@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -9,6 +10,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { previewSources } from "../scripts/weekly-preview";
+import * as compact from "../scripts/daily-compact";
 import { auditWeek } from "../scripts/weekly-audit";
 import {
   bindRanking,
@@ -17,7 +20,13 @@ import {
 } from "../scripts/weekly-preflight";
 import { refill, selectCandidate } from "../scripts/weekly-reading";
 import { type Pool, type Brief } from "../scripts/weekly-editor";
-import { readPlan, type Section } from "../scripts/daily-queue";
+import {
+  digest,
+  publicationSource,
+  readPlan,
+  validateSelection,
+  type Section,
+} from "../scripts/daily-queue";
 
 const day = new Date("2026-12-30T09:17:00Z");
 const week = "2026-12-30",
@@ -244,3 +253,235 @@ it("Q15 flags a frozen visual reference only in the shadow audit and leaves the 
   expect(readPlan(feed, first).tech).toEqual(date.tech);
   expect(snapshot(feed)).toEqual(before);
 }, 60000);
+
+it.each([
+  ["(NB.", "orphan-fragment"],
+  ["The data are in the box at the end of this article.", "missing-sidebar"],
+  [
+    "They will see this page. It uses the same layout and illustration.",
+    "visual-reference",
+  ],
+  ["Each box represents the same number of animals.", "visual-reference"],
+  ["The vertical scales vary between the panels.", "visual-reference"],
+  ["On this page, you can see your project activity.", undefined],
+  ["A music box can play this tune.", undefined],
+  ["The survey used the Fifth Assessment Report AR5).", undefined],
+  ["There were many figures available for comparison.", undefined],
+])(
+  "Q72 checks middle paragraphs without rejecting ordinary words (%#)",
+  (text, reason) => {
+    expect(
+      excerptReview(["Introduction.", text, "Conclusion."].join("\n\n")),
+    ).toBe(reason);
+  },
+);
+
+const proof = {
+  pageSha256: "a".repeat(64),
+  licenseNotice: "English text under Creative Commons Attribution 4.0.",
+  publishedAt: "2020-07-20",
+  updatedAt: "2025-01-10",
+};
+
+it("Q72 previews five fresh pairs, excluding history, reserves and broken excerpts without writing or ranking", async () => {
+  const feed = directory();
+  await refill(feed, day, articles, ordered);
+  const initial = snapshot(feed);
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const preview = await previewSources(
+    feed,
+    5,
+    async function* (section, used) {
+      expect(used).toHaveLength(20);
+      const broken = candidate(section, 21);
+      broken.markdown = broken.markdown.replace("\n\n", "\n\n(NB.\n\n");
+      yield { ...broken, ...proof };
+      for (let i = 0; i < 15; i++) yield { ...candidate(section, i), ...proof };
+    },
+  );
+  expect(preview.complete).toBe(true);
+  expect(preview.historyCount).toBe(20);
+  expect(preview.candidates).toHaveLength(10);
+  expect(log).toHaveBeenCalledTimes(2);
+  for (const row of preview.candidates) {
+    expect(row.attribution.title).toMatch(/ 1[0-4]$/);
+    expect(row.licenseNotice).toBe(proof.licenseNotice);
+    expect(row.licenseSource).toBe(row.attribution.url);
+    expect(row.attribution.publishedAt).toBe(proof.publishedAt);
+    expect(row.markdown).not.toContain(proof.licenseNotice);
+    expect(row.attribution).not.toHaveProperty("pageSha256");
+    expect(row.words).toBeGreaterThanOrEqual(1000);
+    validateSelection(row, row.section);
+    expect(() =>
+      validateSelection(
+        {
+          ...row,
+          attribution: { ...row.attribution, publishedAt: "2026-12-01" },
+        },
+        row.section,
+      ),
+    ).toThrow(/checksum/);
+  }
+  expect(snapshot(feed)).toEqual(initial);
+}, 30000);
+
+it("Q72 reports shortages without borrowing another section, inventing publication dates or reusing an article", async () => {
+  const feed = directory();
+  await refill(feed, day, articles, ordered);
+  const result = await previewSources(feed, 1, async function* (section) {
+    if (section !== "tech") return;
+    yield {
+      ...candidate(section, 11),
+      ...proof,
+      publishedAt: undefined,
+      url: "https://opensource.guide/getting-paid/",
+    };
+  });
+  expect(result.complete).toBe(false);
+  expect(result.candidates).toHaveLength(1);
+  expect(result.candidates[0].licenseSource).toBe(
+    "https://opensource.guide/notices/",
+  );
+  expect(result.candidates[0].attribution.publishedAt).toBeUndefined();
+}, 30000);
+
+it("Q72 requires a valid batch size, queue history and positive evidence for new downloads", async () => {
+  const feed = directory();
+  await expect(previewSources(feed, 0, articles)).rejects.toThrow();
+  await expect(previewSources(feed, 1, articles)).rejects.toThrow(/history/);
+  await refill(feed, day, articles, ordered);
+  await expect(
+    previewSources(feed, 1, async function* (section) {
+      yield candidate(section, 16);
+    }),
+  ).rejects.toThrow();
+  expect(() =>
+    selectCandidate(
+      { ...candidate("tech", 17), publishedAt: "2024-02-31" },
+      "tech",
+    ),
+  ).toThrow();
+}, 30000);
+
+function activeFeed() {
+  const feed = directory();
+  mkdirSync(join(feed, "sources"));
+  writeFileSync(
+    join(feed, "sources/index.json"),
+    JSON.stringify({ firstDate: first }),
+  );
+  return feed;
+}
+
+async function* freshArticles(section: Section) {
+  for await (const article of articles(section)) yield { ...article, ...proof };
+}
+
+function frozen(value: unknown) {
+  const preview = JSON.stringify(value);
+  return { preview, sha256: digest(preview) };
+}
+
+it("Q73 ranks only the saved excerpts and reads them back byte-for-byte, including both dates", async () => {
+  const feed = activeFeed();
+  const preview = await previewSources(feed, 10, freshArticles);
+  const input = frozen(preview);
+  const editor = vi.fn(ordered);
+  const run = () => refill(feed, day, input, editor);
+  expect(await run()).toMatchObject({
+    changed: 8,
+    pairs: 8,
+    reserves: 2,
+    complete: true,
+  });
+  const reserves = JSON.parse(
+    readFileSync(join(feed, "sources/reserves", week + ".json"), "utf8"),
+  );
+  for (const [i, row] of preview.candidates.entries()) {
+    expect(row.chunks).toBeGreaterThan(1);
+    const n = i % 10;
+    const date = n ? "2027-01-0" + n : first;
+    const saved =
+      n < 8
+        ? publicationSource(feed, date, row.section)
+        : reserves[row.section][n - 8];
+    expect(saved).toEqual({
+      attribution: row.attribution,
+      markdown: row.markdown,
+      sha256: row.sha256,
+    });
+  }
+  const initial = snapshot(feed);
+  expect(await run()).toMatchObject({ changed: 0, pairs: 8, complete: true });
+  expect(editor).toHaveBeenCalledTimes(1);
+  expect(snapshot(feed)).toEqual(initial);
+}, 60000);
+
+it("Q73 never buys a short ranking or recollects when a preview is too small or its file changed", async () => {
+  const feed = activeFeed();
+  const input = frozen(await previewSources(feed, 5, freshArticles));
+  const initial = snapshot(feed);
+  const editor = vi.fn(ordered);
+  await expect(refill(feed, day, input, editor)).rejects.toThrow(
+    "5 unused pairs, need 10",
+  );
+  await expect(
+    refill(
+      feed,
+      day,
+      {
+        ...input,
+        preview: input.preview.replace("a".repeat(64), "0".repeat(64)),
+      },
+      editor,
+    ),
+  ).rejects.toThrow("file checksum");
+  expect(editor).not.toHaveBeenCalled();
+  expect(snapshot(feed)).toEqual(initial);
+}, 30000);
+
+it("Q73 rejects changed text, dates, evidence, section or counts before ranking or writing", async () => {
+  const feed = activeFeed();
+  const preview = await previewSources(feed, 1, freshArticles);
+  const firstRow = preview.candidates[0];
+  const initial = snapshot(feed);
+  const editor = vi.fn(ordered);
+  for (const patch of [
+    { markdown: firstRow.markdown + " Extra." },
+    { attribution: { ...firstRow.attribution, publishedAt: "2020-07-21" } },
+    { section: "general" },
+    { blocks: 1 },
+    { chunks: 99 },
+    { licenseSource: "https://example.com" },
+    { licenseNotice: "" },
+    { licenseNotice: "All rights reserved." },
+    { pageSha256: undefined },
+  ]) {
+    const changed = structuredClone(preview);
+    Object.assign(changed.candidates[0], patch);
+    await expect(refill(feed, day, frozen(changed), editor)).rejects.toThrow(
+      /invalid|mismatch|unverified/i,
+    );
+  }
+  await expect(
+    refill(feed, day, frozen({ ...preview, complete: false }), editor),
+  ).rejects.toThrow(/incomplete/);
+  expect(editor).not.toHaveBeenCalled();
+  expect(snapshot(feed)).toEqual(initial);
+}, 30000);
+
+it("Q73 catches a dropped translation block before ranking and continues within that section", async () => {
+  const feed = activeFeed();
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const build = compact.compactRequest;
+  vi.spyOn(compact, "compactRequest").mockImplementationOnce((blocks) =>
+    build(blocks.slice(1)),
+  );
+  const preview = await previewSources(feed, 1, freshArticles);
+  expect(preview.complete).toBe(true);
+  expect(preview.candidates.map((row) => row.attribution.title)).toEqual([
+    "tech 1",
+    "general 0",
+  ]);
+  expect(log.mock.calls[0][1]).toContain("translation-input");
+}, 30000);

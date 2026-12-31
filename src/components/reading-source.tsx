@@ -29,6 +29,14 @@ export function ReadingSource({
       <a href={attribution.url} target="_blank" rel="noopener noreferrer">
         <cite lang="en">{attribution.title}</cite> ↗
       </a>{" "}
+      {attribution.publishedAt && (
+        <>
+          ·{" "}
+          <time dateTime={attribution.publishedAt}>
+            {attribution.publishedAt}
+          </time>{" "}
+        </>
+      )}
       · {ui("作者")} {attribution.author} ·{" "}
       {host === "opensource.guide" ? (
         <a

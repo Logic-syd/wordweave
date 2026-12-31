@@ -1,3 +1,4 @@
+import { DailyFault } from "./daily-fault";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -18,7 +19,9 @@ import {
   type QueuedSource,
 } from "./daily-queue";
 import { dailySourceSchema, validateDailySource } from "./daily-source";
+import { dailyEditorialPolicyFingerprint } from "./daily-editorial";
 import { topicsForDay } from "./daily-topics";
+import { replaySharedDrafts, sharedMode } from "./daily-shared";
 import { compactDailyIds } from "./daily-translation";
 
 export type Slot = "1" | "2";
@@ -94,7 +97,8 @@ export function sourceForReplay(
   if (queued) {
     const saved = sourceSchema.strict().parse(raw);
     if (JSON.stringify(saved) !== JSON.stringify(queued))
-      throw new Error(
+      throw new DailyFault(
+        "source-integrity",
         "Daily source, date or attribution differs from the original checkpoint.",
       );
     return licensedSource(queued);
@@ -123,6 +127,10 @@ export function sourceIdentity(source: Source) {
     : sha256(
         JSON.stringify([source.topic, source.sourceText, source.references]),
       );
+}
+
+export function approvalStage(date: string, slot: Slot, sourceText: string) {
+  return `${slot}.approved-v1-${sha256(sourceText).slice(0, 20)}-${dailyEditorialPolicyFingerprint(date, Number(slot))}`;
 }
 
 export function lastReceipt(journal: Journal, stage: string) {
@@ -206,6 +214,8 @@ function verifyChunks(context: Context) {
 // Reconstruct the exact pre-review triple, not a combination of drafts with
 // high scores. A missing stage is resumable only at the end of a valid prefix.
 export function replayDrafts(context: Context) {
+  if (Object.hasOwn(context.journal.checkpoints, sharedMode))
+    return replaySharedDrafts(context);
   verifyChunks(context);
   const {
     slot,

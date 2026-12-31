@@ -18,6 +18,8 @@ LICENSE = (
     f"is licensed under the {CC}Creative Commons Attribution 4.0 License</a>.</p>"
     "</devsite-content-footer>"
 )
+GRANT = ("Except as otherwise noted, the content of this page is licensed under the "
+         "Creative Commons Attribution 4.0 License.")
 
 
 def document(url, content, footer=""):
@@ -43,11 +45,16 @@ class TechTest(unittest.TestCase):
             f"released under {CC}CC-BY-4.0</a>.</p>",
         )
         urls = list(tech.discover({NOTICE: notice}.__getitem__))
+        self.assertEqual(tech.guides_notice(notice),
+                         "Content is copyright © Open Source Guides authors, released under CC-BY-4.0.")
         self.assertIn(GUIDE, urls)
         self.assertEqual([url.startswith("https://opensource.guide/") for url in urls[:6]],
                          [False, False, True, False, False, True])
         for bad in (b"", notice.replace(b"by/4.0", b"by-nc/4.0"),
+                    notice.replace(b"CC-BY-4.0", b"CC-BY-4.0-NC"),
+                    notice.replace(b"</p>", b" All rights reserved.</p>"),
                     notice.replace(b"Open Source Guides authors", b"Another project")):
+            self.assertIsNone(tech.guides_notice(bad))
             self.assertTrue(all(u.startswith("https://web.dev/")
                                 for u in tech.discover({NOTICE: bad}.__getitem__)))
 
@@ -102,7 +109,48 @@ class TechTest(unittest.TestCase):
         self.assertEqual(tech.extract(ARTICLE, page), {
             "url": ARTICLE, "title": "A title", "author": "Alex, Sam · Google (web.dev)",
             "markdown": "## Start\n\nTry a new approach.\n\nBuild trust.",
+            "licenseNotice": GRANT,
         })
+
+    def test_web_dates_and_separate_code_licence_are_not_article_prose(self):
+        footer = LICENSE.replace("<devsite-content-footer>", "<devsite-content-footer data-nosnippet>").replace(
+            "</a>.</p>", '</a>, and code samples are licensed under the '
+            '<a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0 License</a>.</p>'
+            '<p>Last updated 2026-01-05 UTC.</p>')
+        content = ('<p class="small wd-pubdates">Published: February 6, 2019, '
+                   'Last updated: Jan 5, 2026</p><p>Content.</p>')
+        result = tech.extract(ARTICLE, article(content, footer=footer))
+        self.assertEqual(result["publishedAt"], "2019-02-06")
+        self.assertEqual(result["updatedAt"], "2026-01-05")
+        self.assertEqual(result["licenseNotice"], GRANT[:-1] + ", and code samples are licensed under the Apache 2.0 License.")
+        self.assertEqual(result["markdown"], "Content.")
+        updated_only = tech.extract(ARTICLE, article("<p>Published: June 7, 1990</p>", footer=footer))
+        self.assertNotIn("publishedAt", updated_only)
+        self.assertEqual(updated_only["updatedAt"], "2026-01-05")
+        invalid = tech.extract(ARTICLE, article(
+            '<p class="wd-pubdates">Published: February 30, 2019</p><p>Content.</p>'))
+        self.assertNotIn("publishedAt", invalid)
+        self.assertNotIn("updatedAt", invalid)
+
+    def test_rights_in_header_and_metadata_override_general_footer(self):
+        page = article("<p>Content.</p>")
+        for bad in (
+            page.replace(b"<h1>", b"<p>This text is courtesy of Another Publisher.</p><h1>"),
+            page.replace(b"</head>", b'<link rel="alternate license" href="https://example.org/terms"></head>'),
+            page.replace(b"</a>.</p>", b"</a>, except this guest article.</p>"),
+            page.replace(b"Attribution 4.0 License", b"Attribution 4.0 License - NonCommercial"),
+            page.replace(b"</body>", LICENSE.encode() + b"</body>"),
+        ):
+            self.assertIsNone(tech.extract(ARTICLE, bad))
+
+    def test_discards_attributed_quotes_and_samples_not_discussion_of_third_party_code(self):
+        content = ('<p>Discussion of third-party JavaScript and browser permissions.</p>'
+                   '<p>Alex said, “This is an external quotation.”</p>'
+                   '<p>Quoted <q cite="https://example.org/">external words</q>.</p>'
+                   '<p><samp>Example program output</samp></p>'
+                   '<p>Use <code>worker.js</code>.</p>')
+        self.assertEqual(tech.extract(ARTICLE, article(content))["markdown"],
+                         "Discussion of third-party JavaScript and browser permissions.\n\nUse worker.js.")
 
     def test_missing_author_license_or_wrong_canonical(self):
         prose = "<p>A plain paragraph.</p>"
@@ -138,6 +186,10 @@ class TechTest(unittest.TestCase):
     def test_rejects_tutorials_and_separate_rights(self):
         for excluded in ("<pre>example()</pre>", "<iframe></iframe>",
                          "<p>Reproduced with permission.</p>", "<p>© Another source</p>",
+                         "<p>Excerpted from a different publication.</p>",
+                         "<p>This post was previously published by another publisher.</p>",
+                         "<p>Copyright 2024 A publisher</p>",
+                         "<p>Creative Commons Attribution-NonCommercial 4.0</p>",
                          '<a href="https://creativecommons.org/licenses/by-nd/4.0/">Terms</a>',
                          "<p>CC BY-NC 4.0</p>"):
             self.assertIsNone(tech.extract(ARTICLE, article("<p>Intro</p>" + excluded)))

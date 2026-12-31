@@ -61,13 +61,17 @@ const yesterday = (date) =>
 
 // Both supported evening and morning slots are outside the DST change hour.
 // Get each slot's own offset: a night spanning a clock change uses two.
-export function plannedRuns(date) {
+export function plannedRuns(date, legacy = false) {
   const local = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Berlin",
     timeZoneName: "longOffset",
   });
-  return ["23:00", "23:30", "05:17"].map((time) => {
-    const day = time.startsWith("23") ? yesterday(date) : date;
+  const times = legacy
+    ? ["23:00", "23:30", "05:17"]
+    : ["12:00", "00:00", "05:17"];
+  return times.map((time) => {
+    const day =
+      time === "12:00" || time.startsWith("23") ? yesterday(date) : date;
     const wall = day + "T" + time + ":00";
     const offset = local
       .formatToParts(new Date(wall + "Z"))
@@ -77,7 +81,7 @@ export function plannedRuns(date) {
 }
 
 async function publishers(date, now, get) {
-  const plan = plannedRuns(date);
+  let plan = plannedRuns(date);
   const window = yesterday(date) + ".." + date;
   let coverage = "unknown";
   const observed = [];
@@ -90,11 +94,29 @@ async function publishers(date, now, get) {
     );
     coverage =
       list.total_count === list.workflow_runs.length ? "complete" : "truncated";
+    const related = list.workflow_runs.filter(
+      (r) =>
+        publicationDateForRun({
+          runTitle: r.display_title,
+          createdAt: r.created_at,
+        }) === date,
+    );
+    if (
+      related.some((r) =>
+        r.display_title.includes("nightly (Europe/Berlin)"),
+      ) &&
+      !related.some(
+        (r) =>
+          r.display_title.startsWith("Prepare daily reading · ") ||
+          r.display_title.startsWith("Publish daily reading · release "),
+      )
+    )
+      plan = plannedRuns(date, true);
     for (const run of list.workflow_runs) {
       const title = run.display_title;
       if (title.startsWith("Check OpenAI access")) continue;
       if (
-        !title.startsWith("Publish daily reading · ") ||
+        !/^(Prepare|Publish) daily reading · /.test(title) ||
         Date.parse(run.created_at) > now.getTime()
       ) {
         coverage = "unknown";

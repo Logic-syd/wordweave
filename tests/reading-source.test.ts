@@ -37,6 +37,17 @@ function render(
 }
 
 describe("reading credits", () => {
+  it("shows only the original publication date and never substitutes an update", () => {
+    const updated = { ...source, updatedAt: "2026-07-20" };
+    const dated = { ...updated, publishedAt: "2025-03-18" };
+    for (const language of ["zh", "en", "de"] as const) {
+      const html = render(language, source.url, dated);
+      expect(html).toContain(`>${dated.publishedAt}</time>`);
+      expect(html).not.toContain(updated.updatedAt);
+      expect(render(language, source.url, updated)).not.toContain("<time");
+    }
+  });
+
   it("keeps the credit through catalog registration, retention changes and progress restoration", () => {
     const date = "2031-02-01";
     const id = `sample-daily-${date}-1`;

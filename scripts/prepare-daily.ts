@@ -1,15 +1,19 @@
 import { pathToFileURL } from "node:url";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { z } from "zod";
 import { dailyLayout } from "./daily-layout";
+import { sourceDateContext } from "./daily-source-context";
+import {
+  sharedMode,
+  scopedMode,
+  termMode,
+  groupMode,
+  compactMode,
+  usesScopedReview,
+  usesStructuredReview,
+  prepareSharedChunk,
+} from "./daily-shared";
 import { DailyModel } from "./daily-model";
 import { publishReadyDailyEdition } from "./daily-delivery";
 import { publicationSource, sections, sourceSchema } from "./daily-queue";
@@ -20,20 +24,33 @@ import {
 } from "./daily-source";
 import { polishDailyVersion, styleForEdition } from "./daily-polish";
 import { reviseDailyVersion } from "./daily-revision";
+import { reviewProtocol, reviewRecord } from "./daily-review-v9";
+
 import { dailyReviewInstruction, dailyReviewInput } from "./daily-review";
-import { dailyEditorialPolicyFingerprint } from "./daily-editorial";
+import { stageDailyEdition } from "./daily-staging";
 import { selectedDailyContent } from "./daily-candidate";
 import {
   lastReceipt,
   chunkStage,
+  approvalStage,
   licensedSource,
   readPublishedDay,
   type Source,
   type Slot,
 } from "./daily-checkpoints";
-import { sha256, receiptFor } from "./daily-journal";
+import { receiptFor } from "./daily-journal";
 import { replayDaily } from "./daily-replay";
-import { inspectDaily } from "./inspect-daily";
+import { readResumePlan } from "./inspect-daily";
+import { dailyRetentionPolicy } from "../src/lib/daily-retention";
+import {
+  DailyFault,
+  dailyPolicy,
+  canRetryStage,
+  classifyDailyFailure,
+  reportDailyFault,
+  dailyOutcome,
+  guardDaily,
+} from "./daily-fault";
 import { generateTranslated } from "../src/lib/generation-engine";
 import { GenerationRetryBudget } from "../src/lib/generation-limits";
 import { ModelRequestError } from "../src/lib/model-errors";
@@ -56,37 +73,25 @@ import {
   parseSource,
 } from "../src/lib/markdown";
 import {
-  dailyIndexSchema,
   dailyArticleSchema,
+  publicationLevels,
   editorialReviewSchema,
   publicationDate,
   publicationDay,
   retentionSettings,
   validateDailyArticle,
-  validateDailyEdition,
-  validateDailyAppend,
   type DailyArticle,
-  type DailyEdition,
 } from "../src/lib/daily-publication";
 
-function stopGeneration(error: unknown, signal: AbortSignal) {
-  return (
-    signal.aborted ||
-    (error instanceof ModelRequestError && !error.retryable) ||
-    (error instanceof Error &&
-      /budget|journal|checkpoint|[Cc]redential|[Kk]ey|[Aa]uth|余额|鉴权|[Tt]imeout|aborted|拒绝/.test(
-        error.message,
-      ))
-  );
-}
 async function bounded<T>(
   signal: AbortSignal,
   action: (feedback?: string) => Promise<T>,
+  mayRetry: () => boolean = () => true,
 ) {
   try {
     return await action();
   } catch (error) {
-    if (stopGeneration(error, signal)) throw error;
+    if (!canRetryStage(error, signal) || !mayRetry()) throw error;
     console.log("[daily] retrying this stage once after validation failure");
     if (error instanceof ModelRequestError)
       await new Promise((resolve) => setTimeout(resolve, error.retryDelayMs));
@@ -97,36 +102,6 @@ async function bounded<T>(
     );
   }
 }
-function atomicWrite(file: string, value: unknown) {
-  mkdirSync(resolve(file, ".."), { recursive: true });
-  writeFileSync(file + ".tmp", JSON.stringify(value, null, 2) + "\n", {
-    mode: 0o644,
-  });
-  renameSync(file + ".tmp", file);
-}
-function addToIndex(
-  edition: DailyEdition,
-  path: string,
-  indexPath: string,
-  appendFromHash?: string,
-) {
-  const index = existsSync(indexPath)
-    ? dailyIndexSchema.parse(JSON.parse(readFileSync(indexPath, "utf8")))
-    : { schemaVersion: 1 as const, editions: [] };
-  const hash = sha256(readFileSync(path, "utf8"));
-  const previous = index.editions.find((item) => item.date === edition.date);
-  if (previous && previous.sha256 !== hash) {
-    if (previous.sha256 !== appendFromHash)
-      throw new Error(
-        "Published edition checksum changed outside an approved append.",
-      );
-    previous.sha256 = hash;
-  }
-  if (!previous) index.editions.push({ date: edition.date, sha256: hash });
-  index.editions.sort((a, b) => b.date.localeCompare(a.date));
-  atomicWrite(indexPath, index);
-}
-
 // Preserve in-flight and historical editions before the first weekly selection.
 async function originalSource(
   model: DailyModel,
@@ -174,7 +149,9 @@ async function prepareSource(
   day: string,
   signal: AbortSignal,
 ): Promise<Source> {
-  const queued = publicationSource(output, day, sections[slot]);
+  const queued = guardDaily("source", () =>
+    publicationSource(output, day, sections[slot]),
+  );
   if (!queued) return originalSource(model, slot, day, signal);
   const saved = await model.checkpoint(
     `${slot + 1}.source`,
@@ -182,7 +159,8 @@ async function prepareSource(
     async () => queued,
   );
   if (JSON.stringify(saved) !== JSON.stringify(queued))
-    throw new Error(
+    throw new DailyFault(
+      "source-integrity",
       "Weekly reading source differs from the original checkpoint.",
     );
   return licensedSource(queued);
@@ -197,6 +175,7 @@ async function prepareDrafts(
 ) {
   const { sourceText, attribution } = source;
   const licensed = !!attribution;
+  const dates = sourceDateContext(attribution);
   const prefix = String(slot + 1);
   const blocks = parseSource(sourceText);
   const saved = model.savedCheckpoints();
@@ -297,8 +276,10 @@ async function prepareDrafts(
                         "\n" +
                         instruction +
                         "\n" +
-                        dailyCitationInstruction,
+                        dailyCitationInstruction +
+                        dates.instruction,
                       {
+                        ...dates.data,
                         data: {
                           ...input,
                           ...(licensed
@@ -342,6 +323,7 @@ async function prepareDrafts(
       content,
       signal,
       examples,
+      attribution,
     );
     const selected = selectedDailyContent(
       day,
@@ -366,6 +348,14 @@ export type DailyRun = {
   work: string;
   output: string;
   articleCount?: 1 | 2;
+  prepareOnly?: boolean;
+  // Opt in on a new preparation only. The CLI and scheduled default stay v7.
+  reviewProtocol?:
+    | typeof reviewProtocol
+    | typeof scopedMode
+    | typeof termMode
+    | typeof groupMode
+    | typeof compactMode;
   signal?: AbortSignal;
   start?: boolean;
   modelOptions?: Pick<
@@ -377,6 +367,15 @@ export type DailyRun = {
 };
 
 export async function runDaily(options: DailyRun) {
+  try {
+    await prepareEdition(options);
+  } catch (error) {
+    if (error instanceof DailyFault) reportDailyFault(error.code);
+    throw error;
+  }
+}
+
+async function prepareEdition(options: DailyRun) {
   const {
     output,
     work: directory,
@@ -384,10 +383,20 @@ export async function runDaily(options: DailyRun) {
     Model = DailyModel,
     articleCount = 2,
   } = options;
+  if (
+    options.reviewProtocol &&
+    (!options.prepareOnly || !usesStructuredReview(options.reviewProtocol))
+  )
+    throw new DailyFault(
+      "configuration",
+      "Structured review requires explicit preparation.",
+    );
+  if (options.prepareOnly && options.publish)
+    throw new DailyFault("configuration", "Preparation cannot publish.");
   const day = publicationDate.parse(options.date);
-  const path = join(output, "editions", day + ".json");
-  const indexPath = join(output, "index.json");
-  const published = readPublishedDay(output, day);
+  const published = guardDaily("published", () =>
+    readPublishedDay(output, day),
+  );
   const existingEdition = published?.edition;
   if (existingEdition && existingEdition.articles.length >= articleCount) {
     console.log(
@@ -402,23 +411,39 @@ export async function runDaily(options: DailyRun) {
       existingEdition ||
       options.modelOptions?.recoveryAllowance)
   )
-    throw new Error(
+    throw new DailyFault(
+      "persistence",
       "Missing daily journal. Recovery cannot start a new budget.",
     );
-  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  guardDaily("persistence", () =>
+    mkdirSync(directory, { recursive: true, mode: 0o700 }),
+  );
   const lock = join(directory, "publisher.lock");
   // Never let a second local process bypass the persisted request budget.
   try {
     writeFileSync(lock, String(process.pid), { flag: "wx", mode: 0o600 });
   } catch {
-    throw new Error(
+    throw new DailyFault(
+      "persistence",
       "Daily publisher is already running or left a lock. Confirm it stopped before removing publisher.lock.",
     );
   }
   try {
     const resuming = existsSync(journalPath);
-    if (resuming) {
-      const plan = inspectDaily(options);
+    const resume = resuming
+      ? guardDaily("journal", () => readResumePlan(options))
+      : undefined;
+    if (resume) {
+      const plan = resume.report;
+      if (
+        (options.reviewProtocol &&
+          resume.protocol !== options.reviewProtocol) ||
+        (plan.structuredReview && !options.prepareOnly)
+      )
+        throw new DailyFault(
+          "configuration",
+          "Cannot switch review contracts on an existing journal.",
+        );
       if (plan.version === 1) {
         for (const record of plan.articles)
           if ("stalledReason" in record)
@@ -426,7 +451,8 @@ export async function runDaily(options: DailyRun) {
               `[daily] article ${record.slot}: ${record.status} ${record.stalledReason ?? ""}; candidate ${record.candidateFingerprint}; review ${record.reviewFingerprint ?? "pending"}`,
             );
         console.log(JSON.stringify(plan.budget));
-        throw new Error(
+        throw new DailyFault(
+          "journal",
           "Legacy journal is read-only. Verify and migrate a copy before resuming.",
         );
       }
@@ -438,43 +464,57 @@ export async function runDaily(options: DailyRun) {
           .slice(0, articleCount)
           .some((a) => a.status !== "stalled" && a.status !== "published")
       )
-        throw new Error(
+        throw new DailyFault(
+          "journal",
           "An offline migration cannot generate or publish articles.",
         );
     }
-    const model = new Model(directory, {
-      ...options.modelOptions,
-      publication: {
-        date: day,
-        start: options.start && !published && !resuming,
-      },
-    });
+    const model = guardDaily(
+      "configuration",
+      () =>
+        new Model(directory, {
+          ...options.modelOptions,
+          publication: {
+            date: day,
+            start: options.start && !published && !resuming,
+          },
+        }),
+    );
     try {
+      // Pin the contract before the first source. Old journals never switch
+      // algorithms mid-recovery, including after a partial publication.
+      if (options.prepareOnly && !resuming)
+        await model.checkpoint(
+          sharedMode,
+          z.union([
+            z.literal(true),
+            z.literal(reviewProtocol),
+            z.literal(scopedMode),
+            z.literal(termMode),
+            z.literal(groupMode),
+            z.literal(compactMode),
+          ]),
+          async () => options.reviewProtocol ?? (true as const),
+        );
       const articles: DailyArticle[] = [...(existingEdition?.articles ?? [])];
       const failures: string[] = [];
       let stagedEdition = existingEdition;
       let previousHash = published?.hash;
-      const writeReady = () => {
-        if (readPublishedDay(output, day)?.hash !== previousHash)
-          throw new Error("Published edition changed during this run.");
-        const value = {
-          schemaVersion: 1,
-          date: day,
-          publishedAt: stagedEdition?.publishedAt ?? new Date().toISOString(),
-          articles,
-        };
-        const edition = stagedEdition
-          ? validateDailyAppend(stagedEdition, value)
-          : validateDailyEdition(value);
-        atomicWrite(path, edition);
-        addToIndex(edition, path, indexPath, previousHash);
-        previousHash = sha256(readFileSync(path, "utf8"));
-        stagedEdition = edition;
-        options.publish?.(output, day);
-        console.log(
-          `[daily] ${edition.articles.length}/${articleCount} approved article(s) available for ${day}.`,
-        );
-      };
+      const writeReady = () =>
+        guardDaily("staging", () => {
+          const { edition, hash } = stageDailyEdition(
+            output,
+            day,
+            articles,
+            previousHash,
+          );
+          previousHash = hash;
+          stagedEdition = edition;
+          guardDaily("delivery", () => options.publish?.(output, day));
+          console.log(
+            `[daily] ${edition.articles.length}/${articleCount} approved article(s) available for ${day}.`,
+          );
+        });
       for (let slot = 0; slot < articleCount; slot++) {
         if (
           articles.some(
@@ -482,11 +522,16 @@ export async function runDaily(options: DailyRun) {
           )
         )
           continue;
+        const prefix = String(slot + 1) as Slot;
         try {
-          const prefix = String(slot + 1) as Slot;
+          const blocked = resume?.blocked.get(prefix);
+          if (blocked) throw blocked;
+          if (signal.aborted)
+            throw new DailyFault("cancelled", "Daily generation cancelled.");
           const source = await prepareSource(model, slot, output, day, signal);
           const { sourceText } = source;
           const licensed = !!source.attribution;
+          const dates = sourceDateContext(source.attribution);
           console.log(
             `[daily] article ${prefix}: ${licensed ? "weekly selection" : "original"}`,
           );
@@ -512,26 +557,51 @@ export async function runDaily(options: DailyRun) {
             console.log(
               `[daily] article ${prefix}: ${report.status} candidate=${report.candidateFingerprint ?? "pending"} review=${report.reviewFingerprint ?? "pending"} saved=${report.reusable.length}${report.stalledReason ? " reason=" + report.stalledReason : ""}`,
             );
+            if (
+              action.kind === "stalled" &&
+              action.reason === "unconfirmed-request"
+            )
+              throw new DailyFault(
+                action.reason,
+                "Unconfirmed daily request (unconfirmed-request). Verify the receipt before retrying.",
+              );
             if (action.kind === "stalled")
-              throw new Error(
+              throw new DailyFault(
+                action.reason,
                 `Daily editorial repair limit or stalled decision (${action.reason}); targeted repair and independent review required.`,
               );
             if (action.kind === "approved") {
               const { stage, result } = action.verdict;
-              const approval = `${prefix}.approved-v1-${sha256(sourceText).slice(0, 20)}-${dailyEditorialPolicyFingerprint(day, slot + 1)}`;
+              const approval = approvalStage(day, prefix, sourceText);
+              const expected = validateDailyArticle({
+                ...metadata(versions),
+                review: {
+                  result,
+                  processing: receiptFor([lastReceipt(journal, stage)]),
+                },
+              });
               const article = validateDailyArticle(
-                await model.checkpoint(approval, dailyArticleSchema, async () =>
-                  validateDailyArticle({
-                    ...metadata(versions),
-                    review: {
-                      result,
-                      processing: receiptFor([lastReceipt(journal, stage)]),
-                    },
-                  }),
+                await model.checkpoint(
+                  approval,
+                  dailyArticleSchema,
+                  async () => expected,
                 ),
               );
+              if (JSON.stringify(expected) !== JSON.stringify(article))
+                throw new DailyFault(
+                  "approval",
+                  "Prepared article differs from reviewed content.",
+                );
+              if (
+                report.wordCounts?.some((words, index) => {
+                  const band =
+                    dailyRetentionPolicy.levels[publicationLevels[index]];
+                  return words < band.minimum || words > band.maximum;
+                })
+              )
+                reportDailyFault("word-band", prefix);
               articles.push(article);
-              writeReady();
+              if (!options.prepareOnly) writeReady();
               break;
             }
             const editorialAttempt = async <T>(
@@ -542,11 +612,28 @@ export async function runDaily(options: DailyRun) {
                 // The initial attempt may already be in the persisted ledger.
                 return await (journal.calls.some((call) => call.stage === stage)
                   ? perform()
-                  : bounded(signal, perform));
+                  : bounded(signal, perform, () => {
+                      if (!usesScopedReview(journal.checkpoints[sharedMode]))
+                        return true;
+                      const current = model.snapshot();
+                      return (
+                        current.version === 2 && !current.unconfirmed?.[prefix]
+                      );
+                    }));
               } catch (error) {
-                const updated = model.snapshot();
                 if (
-                  updated.calls.filter((c) => c.stage === stage).length >= 2 &&
+                  dailyPolicy[classifyDailyFailure(error, signal)].action ===
+                  "stop"
+                )
+                  throw error;
+                const updated = model.snapshot();
+                const unconfirmed =
+                  updated.version === 2 &&
+                  updated.unconfirmed?.[prefix] === stage;
+                if (
+                  (unconfirmed ||
+                    updated.calls.filter((c) => c.stage === stage).length >=
+                      2) &&
                   !Object.hasOwn(updated.checkpoints, stage)
                 ) {
                   const stopped = replayDaily({
@@ -561,40 +648,121 @@ export async function runDaily(options: DailyRun) {
                       `[daily] article ${prefix}: stalled reason=${stopped.action.reason} stage=${stage}`,
                     );
                 }
+                if (unconfirmed && canRetryStage(error, signal))
+                  throw new DailyFault(
+                    "unconfirmed-request",
+                    "Unconfirmed daily request. Verify the receipt before retrying.",
+                  );
                 throw error;
               }
             };
             if (action.kind === "draft") {
-              await prepareDrafts(model, day, slot, source, signal);
+              if (
+                journal.checkpoints[sharedMode] === true ||
+                usesStructuredReview(journal.checkpoints[sharedMode])
+              ) {
+                await editorialAttempt(action.stage, (feedback) =>
+                  prepareSharedChunk(
+                    model,
+                    { date: day, slot: prefix, source, journal },
+                    action.stage,
+                    signal,
+                    feedback,
+                  ),
+                );
+              } else await prepareDrafts(model, day, slot, source, signal);
+            } else if (action.kind === "scoped") {
+              const { stage, batch } = action;
+              await model.checkpoint(stage, batch.recordSchema, () =>
+                editorialAttempt(stage, async () => {
+                  try {
+                    const reply = await model.request(
+                      stage,
+                      batch.schema,
+                      batch.instruction,
+                      batch.data,
+                      signal,
+                    );
+                    return batch.verify(
+                      reply,
+                      lastReceipt(model.snapshot(), stage),
+                    ).record;
+                  } catch (error) {
+                    if (
+                      !canRetryStage(error, signal) ||
+                      error instanceof ModelRequestError
+                    )
+                      throw error;
+                    throw new Error("Invalid scoped revision.");
+                  }
+                }),
+              );
             } else if (action.kind === "local") {
               await model.checkpoint(
                 action.stage,
                 generationSchema,
                 async () => action.content,
               );
+              reportDailyFault("local-repair", prefix);
             } else if (action.kind === "review") {
-              await model.checkpoint(action.stage, editorialReviewSchema, () =>
-                editorialAttempt(action.stage, () =>
-                  model.review(
-                    action.stage,
-                    editorialReviewSchema,
-                    dailyReviewInstruction +
-                      (licensed
-                        ? " 同时核对英文原题和中文标题的含义与量级，尤其是数字、单位和否定。"
-                        : ""),
-                    {
-                      ...dailyReviewInput(sourceText, versions, report.recheck),
-                      ...(source.attribution
-                        ? {
-                            sourceTitle: source.attribution.title,
-                            title: versions.medium.content.title,
-                          }
-                        : {}),
-                    },
-                    signal,
-                  ),
-                ),
-              );
+              const request = action.request;
+              if (request) {
+                await model.checkpoint(action.stage, reviewRecord, () =>
+                  editorialAttempt(action.stage, async () => {
+                    try {
+                      const reply = await model.review(
+                        action.stage,
+                        request.schema,
+                        request.instruction,
+                        request.data,
+                        signal,
+                      );
+                      return request.record(
+                        reply,
+                        lastReceipt(model.snapshot(), action.stage),
+                      );
+                    } catch (error) {
+                      if (
+                        error instanceof z.ZodError ||
+                        error instanceof SyntaxError
+                      )
+                        throw new Error("Invalid structured review response.");
+                      throw error;
+                    }
+                  }),
+                );
+              } else
+                await model.checkpoint(
+                  action.stage,
+                  editorialReviewSchema,
+                  () =>
+                    editorialAttempt(action.stage, () =>
+                      model.review(
+                        action.stage,
+                        editorialReviewSchema,
+                        dailyReviewInstruction +
+                          (licensed
+                            ? " 同时核对英文原题和中文标题的含义与量级，尤其是数字、单位和否定。"
+                            : "") +
+                          dates.instruction,
+                        {
+                          ...dates.data,
+                          ...dailyReviewInput(
+                            sourceText,
+                            versions,
+                            report.recheck,
+                          ),
+                          ...(source.attribution
+                            ? {
+                                sourceTitle: source.attribution.title,
+                                title: versions.medium.content.title,
+                              }
+                            : {}),
+                        },
+                        signal,
+                      ),
+                    ),
+                );
             } else {
               await editorialAttempt(action.stage, (feedback) =>
                 reviseDailyVersion(
@@ -607,25 +775,41 @@ export async function runDaily(options: DailyRun) {
                   signal,
                   feedback,
                   action.parent,
+                  source.attribution,
                 ),
               );
             }
             if (!Object.hasOwn(model.savedCheckpoints(), action.stage))
-              throw new Error(
+              throw new DailyFault(
+                "persistence",
                 "Daily stage did not persist its expected checkpoint.",
               );
           }
         } catch (error) {
+          const code = classifyDailyFailure(error, signal);
+          // A failed publish callback cannot turn staged files into a success.
+          if (dailyPolicy[code].scope === "delivery") throw error;
           const reason =
             error instanceof Error
               ? error.message
               : "Article preparation failed";
           failures.push(`article ${slot + 1}: ${reason}`);
-          console.log(
-            `[daily] article ${slot + 1} incomplete; other approved articles remain available. ${reason}`,
-          );
-          if (stopGeneration(error, signal)) break;
+          const decision = reportDailyFault(code, prefix);
+          if (decision.action === "stop") break;
         }
+      }
+      if (options.prepareOnly) {
+        console.log(
+          "[daily] prepared " +
+            articles.length +
+            "/" +
+            articleCount +
+            "; no publication attempted. edition=" +
+            dailyOutcome(articles.length),
+        );
+        if (failures.length || articles.length !== articleCount)
+          throw new Error("Preparation incomplete: " + failures.join("; "));
+        return;
       }
       if (!stagedEdition)
         throw new Error(
@@ -635,8 +819,7 @@ export async function runDaily(options: DailyRun) {
       console.log(
         JSON.stringify({
           date: day,
-          publicationStatus:
-            edition.articles.length === 2 ? "complete" : "partial",
+          publicationStatus: dailyOutcome(edition.articles.length),
           articles: edition.articles.length,
           ...(edition.articles.length === 2 ? { published: day } : {}),
           words: edition.articles.map((a) =>
@@ -668,6 +851,8 @@ async function main() {
   const articleCount = Number(
     z.enum(["1", "2"]).parse(option("--articles", "2")),
   );
+  if (args.includes("--publish-ready") && day > publicationDay())
+    throw new Error("Cannot publish before Berlin midnight.");
   const output = resolve(option("--output", ".local/daily-feed"));
   const directory = resolve(
     option("--work", `.local/daily-publisher-openai/${day}`),
@@ -697,8 +882,14 @@ async function main() {
     output,
     signal,
     articleCount: articleCount as 1 | 2,
+    reviewProtocol: args.includes("--review-protocol")
+      ? z
+          .enum([termMode, groupMode, compactMode])
+          .parse(option("--review-protocol", ""))
+      : undefined,
     modelOptions,
     start: args.includes("--start-new"),
+    prepareOnly: args.includes("--prepare-only"),
     publish: args.includes("--publish-ready")
       ? publishReadyDailyEdition
       : undefined,

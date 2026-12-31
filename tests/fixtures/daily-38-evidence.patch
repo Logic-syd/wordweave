@@ -1,0 +1,113 @@
+--- a/tests/daily-split.test.ts
++++ b/tests/daily-split.test.ts
+@@ -906,3 +906,110 @@
+   },
+   60000,
+ );
++
++function acceptanceRound(variant: string) {
++  const p = "p0001";
++  const plain = variant === "fidelity-without-term";
++  reply({
++    ...flagged,
++    issues: ["L", "M", "H"].map((level) => ({
++      kind: variant === "consistency" ? "consistency" : "fidelity",
++      target: level + "." + p + ".s1",
++      field: null,
++      references: ["S." + p],
++      reason:
++        "engineers 是工程师，误译为工头，需要核实同一术语在其他段落的译法。",
++    })),
++    terminology: plain
++      ? []
++      : [
++          {
++            english: "engineers",
++            rejected: "工头",
++            preferred: "工程师",
++            otherSenses: [],
++          },
++        ],
++  });
++  network.mockImplementationOnce(async (_url, init) => {
++    const data = JSON.parse(JSON.parse(String(init!.body)).messages[1].content);
++    return response(
++      {
++        edits: data.tasks.map(
++          (task: { target: string; parts: { value?: string }[] }) => ({
++            target: task.target,
++            field: null,
++            values: task.parts.flatMap((part) =>
++              part.value ? [part.value.replaceAll("工头", "工程师")] : [],
++            ),
++          }),
++        ),
++      },
++      ++serial,
++    );
++  });
++}
++
++it.each(["fidelity-without-term", "fidelity-with-term", "consistency"])(
++  "STABLE-RISK #38 a known mistranslation must not survive restart or a final passing score with %s",
++  async (variant) => {
++    for (const chunk of rows[0]) {
++      const draft = structuredClone(chunk);
++      for (const p of draft.paragraphs)
++        if (["p0001", "p0039"].includes(p.id))
++          p.chinese = p.chinese.replace("工程师", "工头");
++      reply(draft);
++    }
++    acceptanceRound(variant);
++    reply({ ...pass, terminology: [] });
++    supply(1);
++    const attempt = async () => {
++      try {
++        await prepareTerms();
++        return "ok";
++      } catch (e) {
++        if (!String(e).includes("terminology-residual")) throw e;
++        return "held";
++      }
++    };
++    const result = await attempt();
++    const calls = network.mock.calls.length;
++    const restarted = await attempt();
++    expect(restarted).toBe(result);
++    const status = inspectDaily(f).articles[0];
++    const preflight = releasePrepared(f);
++    const publish = vi.fn();
++    const mock = releasePrepared(f, publish, midnight);
++    expect(releasePrepared(f, publish, midnight)).toBe(mock);
++    expect(network).toHaveBeenCalledTimes(calls);
++    expect(publish).toHaveBeenCalledTimes(1);
++    const issued = readPublishedDay(f.output, date)!.edition;
++    const a = issued.articles.find((a) => a.id.endsWith("-1"));
++    const residual = a
++      ? Object.values(a.versions).filter((v) =>
++          v.content.paragraphs[38].segments.some((s) =>
++            s.text.includes("工头"),
++          ),
++        ).length
++      : 0;
++    console.log(
++      "MEASURE",
++      JSON.stringify({
++        variant,
++        result,
++        restarted,
++        status: status.status,
++        preflight,
++        mock,
++        residual,
++        requests: calls,
++        publishes: publish.mock.calls.length,
++      }),
++    );
++    expect(residual).toBe(0);
++    expect(preflight).toBe(1);
++    expect(mock).toBe(1);
++    expect(result).toBe("held");
++  },
++  60000,
++);

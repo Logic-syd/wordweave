@@ -29,8 +29,11 @@ import {
 import { editWeekly, type Pool } from "./weekly-editor";
 import {
   bindRanking,
+  evidence,
   excerptReview,
+  licenseSource,
   selectionHistory,
+  translationPreflight,
 } from "./weekly-preflight";
 
 export const pairsPerWeek = 8;
@@ -150,13 +153,9 @@ export function futureDates(now: Date, count = pairsPerWeek) {
   );
 }
 
-export async function refill(
-  feed: string,
-  now: Date,
-  discover = collect,
-  editor = editWeekly,
-  reviewSummary?: string,
-) {
+// A preview reads exactly the same dated and spare inventory as the
+// Wednesday run. No model, reservation or feed writes happen here.
+export function weeklyInventory(feed: string, now: Date) {
   const directory = join(feed, "sources");
   const start = queueStart(feed);
   const { urls, remember } = selectionHistory();
@@ -204,19 +203,38 @@ export async function refill(
       if (name === week + ".json") hasReserves = true;
     }
   }
-  const dates = futureDates(now, reserved.size + pairsPerWeek);
-  const free = dates.filter(
-    (date) =>
-      !reserved.has(date) &&
-      !existsSync(join(feed, "editions", date + ".json")),
-  );
-  const needed = Math.max(0, pairsPerWeek - already);
-  const target = needed + (hasReserves ? 0 : sparePairs);
+  return {
+    directory,
+    start,
+    week,
+    elapsed,
+    reserved,
+    backups,
+    hasReserves,
+    recentTitles,
+    already,
+    urls,
+    remember,
+  };
+}
+
+export async function collectPool(
+  inventory: ReturnType<typeof weeklyInventory>,
+  limit: number,
+  discover = collect,
+  reviewSummary?: string,
+  onAccepted?: (
+    source: QueuedSource,
+    raw: unknown,
+    stats: ReturnType<typeof translationPreflight>,
+  ) => void,
+): Promise<Pool> {
+  const { urls, remember } = inventory;
   const history = [...urls];
   const [techPool, generalPool] = await Promise.all(
     sections.map(async (section) => {
       const selected: QueuedSource[] = [];
-      if (!target) return selected;
+      if (!limit) return selected;
       for await (const value of discover(section, history)) {
         let source;
         try {
@@ -224,8 +242,16 @@ export async function refill(
         } catch {
           continue;
         }
-        const cue = excerptReview(source.markdown);
-        if (cue) {
+        let cue: string | undefined = excerptReview(source.markdown);
+        let stats;
+        if (!cue) {
+          try {
+            stats = translationPreflight(source, section);
+          } catch {
+            cue = "translation-input";
+          }
+        }
+        if (!stats) {
           // All fields are fixed values or validated by the source schema.
           const item = [
             section,
@@ -239,15 +265,119 @@ export async function refill(
           continue;
         }
         if (!remember(source)) continue;
+        onAccepted?.(source, value, stats);
         selected.push(source);
-        if (selected.length >= 2 * target) break;
+        if (selected.length >= limit) break;
       }
       return selected;
     }),
   );
 
-  const pool: Pool = { tech: techPool, general: generalPool };
+  return { tech: techPool, general: generalPool };
+}
+
+const previewSchema = z.object({
+  complete: z.literal(true),
+  retrievedAt: z.iso.datetime(),
+  pairsRequested: z.number().int().min(1).max(20),
+  licenseUrl: z.literal("https://creativecommons.org/licenses/by/4.0/"),
+  candidates: z
+    .array(
+      sourceSchema.extend({
+        ...evidence.shape,
+        section: z.enum(sections),
+        licenseSource: z.string(),
+        words: z.number().int(),
+        blocks: z.number().int(),
+        chunks: z.number().int().optional(),
+      }),
+    )
+    .max(40),
+});
+
+type FrozenPreview = { preview: string; sha256: string };
+
+// An explicit preview is the entire candidate pool. Never rediscover, resize,
+// re-sign or substitute its excerpts. Recheck history in case a retry consumed
+// some rows since the preview was made. Only queue the normal source fields.
+export function previewPool(
+  { preview, sha256 }: FrozenPreview,
+  inventory: ReturnType<typeof weeklyInventory>,
+): Pool {
+  if (digest(preview) !== sha256)
+    throw new Error("Weekly preview file checksum mismatch.");
+  let value: unknown;
+  try {
+    value = JSON.parse(preview);
+  } catch {
+    throw new Error("Invalid weekly preview JSON.");
+  }
+  const parsed = previewSchema.safeParse(value);
+  if (!parsed.success) throw new Error("Invalid or incomplete weekly preview.");
+  const { candidates, pairsRequested } = parsed.data;
+  const pool: Pool = { tech: [], general: [] };
+  const batch = selectionHistory();
+  for (const section of sections) {
+    const rows = candidates.filter((row) => row.section === section);
+    if (rows.length !== pairsRequested)
+      throw new Error("Weekly preview section count mismatch.");
+    for (const row of rows) {
+      const source = validateSelection(sourceSchema.parse(row), section);
+      checkExcerptContext(source.markdown);
+      if (
+        row.licenseSource !== licenseSource(source.attribution.url) ||
+        !/\b(?:Creative Commons (?:Attribution 4\.0|BY license)|CC[- ]BY[- ]4\.0)\b/i.test(
+          row.licenseNotice,
+        ) ||
+        excerptReview(source.markdown) ||
+        !batch.remember(source)
+      )
+        throw new Error("Unverified or duplicate weekly preview source.");
+      const stats = translationPreflight(source, section);
+      if (
+        stats.words !== row.words ||
+        stats.blocks !== row.blocks ||
+        (row.chunks !== undefined && stats.chunks !== row.chunks)
+      )
+        throw new Error("Weekly preview translation input mismatch.");
+      if (inventory.remember(source)) pool[section].push(source);
+    }
+  }
+  return pool;
+}
+
+export async function refill(
+  feed: string,
+  now: Date,
+  discover: typeof collect | FrozenPreview = collect,
+  editor = editWeekly,
+  reviewSummary?: string,
+) {
+  const inventory = weeklyInventory(feed, now);
+  const { directory, start, week, reserved, backups, recentTitles, already } =
+    inventory;
+  let { hasReserves } = inventory;
+  const dates = futureDates(now, reserved.size + pairsPerWeek);
+  const free = dates.filter(
+    (date) =>
+      !reserved.has(date) &&
+      !existsSync(join(feed, "editions", date + ".json")),
+  );
+  const needed = Math.max(0, pairsPerWeek - already);
+  const target = needed + (hasReserves ? 0 : sparePairs);
+  const pool =
+    typeof discover === "function"
+      ? await collectPool(inventory, 2 * target, discover, reviewSummary)
+      : target
+        ? previewPool(discover, inventory)
+        : { tech: [], general: [] };
+  const { tech: techPool, general: generalPool } = pool;
   const available = Math.min(techPool.length, generalPool.length);
+  // A small inspection batch is not an implicit request to pay for a short week.
+  if (typeof discover !== "function" && available < target)
+    throw new Error(
+      `Weekly preview has ${available} unused pairs, need ${target}. No ranking or writes.`,
+    );
   // No paid call for an impossible first activation or an incomplete
   // reserve-only refill. Active feeds can still benefit from a partial week.
   const minimum = !start ? needed : needed ? 1 : sparePairs;
@@ -258,7 +388,7 @@ export async function refill(
   const bindTech = bindRanking(techPool),
     bindGeneral = bindRanking(generalPool);
   const ranked =
-    available >= minimum
+    target && available >= minimum
       ? await editor(pool, {
           week,
           regular: needed,
@@ -280,7 +410,8 @@ export async function refill(
   const firstGap = dates.findIndex((date) => !reserved.has(date));
   const coverage = firstGap < 0 ? dates.length : firstGap;
   // On Thursday or later, dates already consumed are not a shortage.
-  const ready = pairs >= pairsPerWeek && coverage >= pairsPerWeek - elapsed;
+  const ready =
+    pairs >= pairsPerWeek && coverage >= pairsPerWeek - inventory.elapsed;
   if (!start && !ready)
     throw new Error(
       `Weekly reading needs eight pairs before activation. Found ${pairs}.`,
@@ -331,10 +462,23 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
+  const [, , feed, option, file, sha256] = process.argv;
+  if (
+    feed?.startsWith("-") ||
+    (process.argv.length > 3 &&
+      (process.argv.length !== 6 ||
+        option !== "--preview" ||
+        !feed ||
+        !file ||
+        !/^[a-f0-9]{64}$/.test(sha256)))
+  )
+    throw new Error(
+      "Usage: weekly-reading.ts [feed [--preview local-preview.json expected-sha256]]",
+    );
   refill(
-    process.argv[2] || ".local/daily-feed",
+    feed || ".local/daily-feed",
     new Date(),
-    collect,
+    file ? { preview: readFileSync(file, "utf8"), sha256 } : collect,
     editWeekly,
     process.env.GITHUB_STEP_SUMMARY,
   )
