@@ -3,6 +3,9 @@ import { basename } from "node:path";
 // Require *executed* test results, including parameterized variants. R19 is
 // the private Dec 26 journal replay and cannot be certified by a mock run.
 export const dailyRegressions = {
+  "daily-weekly-context": { Q76: 21 },
+  "daily-source-notes": { Q77: 9 },
+  "daily-chunk-reuse": { Q78: 6 },
   "daily-plan": { Q14: 9, Q27: 3 },
   "daily-compact": { Q69: 14, Q70: 1, Q71: 13 },
   "daily-source-audit": { Q15: 13, Q72: 12, Q73: 4 },
@@ -49,6 +52,7 @@ export const dailyRegressions = {
     Q64: 4,
     Q69: 1,
     Q74: 3,
+    Q79: 1,
   },
   "daily-scoped-revision": { Q27: 1, Q56: 15, Q59: 6, Q62: 14, Q66: 1 },
   "daily-correction-guard": { Q61: 10, Q65: 2 },

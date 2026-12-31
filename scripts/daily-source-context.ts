@@ -17,3 +17,32 @@ export function sourceDateContext(attribution?: SourceDates) {
     },
   };
 }
+
+// A caption can explain how to read an omitted chart. It is never evidence
+// that the surrounding argument is complete. Keep it visible to both models.
+export function figureNoteContext(
+  blocks: readonly { id: string; original: string }[],
+) {
+  const scaleNotes = blocks.flatMap(({ id, original }) => {
+    const suffix =
+      /\s+\((?:note that )?(?:this|the (?:chart|graph|figure|[xy]-axis)) (?:is (?:shown )?on|uses) a logarithmic scale\.?\)$/i.exec(
+        original,
+      );
+    if (!suffix) return [];
+    const claim = original.slice(0, suffix.index);
+    if (
+      !/[.!?]$/.test(claim) ||
+      /\b(?:see|shown|chart|graph|figure|above|below|axis|curve|table|plotted)\b/i.test(
+        claim,
+      )
+    )
+      return [];
+    return [id];
+  });
+  if (!scaleNotes.length) return { instruction: "", data: {} };
+  return {
+    instruction:
+      "\nscaleNotes 标出句末独立的读图括注。保留正文事实和全部限定，括注译成“（原图使用对数刻度，文字版未附图。）”，不要为括注生成词卡或推断图中数值。",
+    data: { scaleNotes },
+  };
+}

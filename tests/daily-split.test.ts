@@ -1108,34 +1108,37 @@ it("Q64 holds 25 distinct edits before spending a revision request and keeps the
   expect(releasePrepared(f)).toBe(1);
 }, 60000);
 
+function prepareCompact() {
+  return runDaily({
+    ...f,
+    prepareOnly: true,
+    start: true,
+    reviewProtocol: "review-v9-compact-v1",
+  });
+}
+function supplyCompact(slot: number, verdict: unknown = pass) {
+  for (const c of rows[slot])
+    reply({
+      ...c,
+      paragraphs: c.paragraphs.map((p) => ({
+        ...p,
+        candidates: p.candidates.map(({ text, anchor, sentence }) => ({
+          text,
+          anchor,
+          sentence,
+          pos: "noun",
+        })),
+      })),
+    });
+  reply(verdict);
+}
 it("Q69 Q74 uses compact generation with dated independent group review, replays at zero cost and rejects a contract switch", async () => {
   const dates = { publishedAt: "2026-07-20" };
   dateTechArticle(dates);
   const originalIndex = readFileSync(index);
-  const go = () =>
-    runDaily({
-      ...f,
-      prepareOnly: true,
-      start: true,
-      reviewProtocol: "review-v9-compact-v1",
-    });
-  for (const chunks of rows) {
-    for (const c of chunks)
-      reply({
-        ...c,
-        paragraphs: c.paragraphs.map((p) => ({
-          ...p,
-          candidates: p.candidates.map(({ text, anchor, sentence }) => ({
-            text,
-            anchor,
-            sentence,
-            pos: "noun",
-          })),
-        })),
-      });
-    reply(pass);
-  }
-  await go();
+  supplyCompact(0);
+  supplyCompact(1);
+  await prepareCompact();
   const calls = network.mock.calls.length;
   expect(calls).toBe(rows[0].length + rows[1].length + 2);
   checkDateContext(dates);
@@ -1159,9 +1162,56 @@ it("Q69 Q74 uses compact generation with dated independent group review, replays
   );
   expect(readFileSync(index)).toEqual(originalIndex);
   expect(existsSync(edition)).toBe(false);
-  await go();
+  await prepareCompact();
   await expect(prepareGroups()).rejects.toThrow("switch");
   expect(releasePrepared(f)).toBe(2);
   expect(releasePrepared(f)).toBe(2);
   expect(network).toHaveBeenCalledTimes(calls);
+}, 60000);
+
+it("Q79 compact source review isolates the first article and reports partial at both midnight and 05:17", async () => {
+  supplyCompact(0, {
+    ...flagged,
+    issues: [
+      {
+        basis: "source",
+        term: null,
+        reason: "原文预告了工具清单，但节选缺少清单。",
+        locations: [
+          {
+            kind: "source_missing",
+            target: "S.p0040",
+            field: null,
+            references: [],
+          },
+        ],
+      },
+    ],
+  });
+  supplyCompact(1);
+  await expect(prepareCompact()).rejects.toThrow("source-review");
+  expect(inspectDaily(f).articles).toMatchObject([
+    { status: "stalled", stalledReason: "source-review" },
+    { status: "approved" },
+  ]);
+  expect(existsSync(edition)).toBe(false);
+  const frozen = readFileSync(ledger);
+  vi.stubEnv("OPENAI_API_KEY", "");
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const publish = vi.fn();
+  const fallback = new Date("2026-12-26T04:17:00Z");
+  for (const time of [midnight, fallback]) {
+    expect(releasePrepared(f, publish, time)).toBe(1);
+    expect(log).toHaveBeenLastCalledWith(
+      expect.stringContaining('"status":"partial"'),
+    );
+    const result = readPublishedDay(f.output, date)!.edition;
+    expect(result.articles.map((a) => a.id)).toEqual([
+      "sample-daily-" + date + "-2",
+    ]);
+    expect(result.publishedAt).toBe(midnight.toISOString());
+  }
+  expect(publish).toHaveBeenCalledOnce();
+  expect(readFileSync(ledger)).toEqual(frozen);
+  expect(network).toHaveBeenCalledTimes(rows.flat().length + 2);
 }, 60000);

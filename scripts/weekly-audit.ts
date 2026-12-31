@@ -8,14 +8,17 @@ import { publicationDate } from "../src/lib/daily-publication";
 import { englishProseWordCount, parseSource } from "../src/lib/markdown";
 import {
   digest,
+  publicationSource,
   sections,
   sourceSchema,
   validateSelection,
   type Section,
 } from "./daily-queue";
+import { figureNoteContext } from "./daily-source-context";
 import { pairsPerWeek, sparePairs, selectCandidate } from "./weekly-reading";
 import {
   excerptReview,
+  translationPreflight,
   placeInOrder,
   selectionHistory,
 } from "./weekly-preflight";
@@ -171,19 +174,59 @@ export function auditWeek(feed: string, value: string) {
   };
 }
 
+// Calendar coverage is distinct from inventory. Follow the publisher's date
+// and slot reads across selection batches. Never fill gaps from a reserve.
+export function auditReadingWindow(feed: string, first: string) {
+  const start = Date.parse(publicationDate.parse(first));
+  const { remember } = selectionHistory();
+  const rows: (Row & { chunks?: number; scaleNotes?: string[] })[] = [];
+  for (let offset = 0; offset < 7; offset++) {
+    const date = new Date(start + offset * 86400000).toISOString().slice(0, 10);
+    for (const section of sections) {
+      const path = join(feed, "sources", date + ".json");
+      if (!existsSync(path)) {
+        rows.push({ date, section, status: "invalid", reason: "missing" });
+        continue;
+      }
+      try {
+        const source = publicationSource(feed, date, section);
+        const row = { ...inspect(source, section, remember), date };
+        if (!source || row.status !== "ok") {
+          rows.push(row);
+          continue;
+        }
+        const { chunks } = translationPreflight(source, section);
+        const { scaleNotes } = figureNoteContext(
+          parseSource(source.markdown),
+        ).data;
+        rows.push({ ...row, chunks, scaleNotes });
+      } catch {
+        rows.push({ date, section, status: "invalid", reason: "input" });
+      }
+    }
+  }
+  return { first, ready: rows.filter((r) => r.status === "ok").length, rows };
+}
+
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   try {
-    if (process.argv.length !== 4) throw new Error("Arguments");
-    const result = auditWeek(process.argv[2], process.argv[3]);
-    console.log(JSON.stringify(result, null, 2));
-    if (!result.completeInventory || result.counts.ok !== result.rows.length)
-      process.exitCode = 2;
+    if (process.argv.length === 5 && process.argv[3] === "--from") {
+      const result = auditReadingWindow(process.argv[2], process.argv[4]);
+      console.log(JSON.stringify(result, null, 2));
+      if (result.ready !== result.rows.length) process.exitCode = 2;
+    } else {
+      if (process.argv.length !== 4) throw new Error("Arguments");
+      const result = auditWeek(process.argv[2], process.argv[3]);
+      console.log(JSON.stringify(result, null, 2));
+      if (!result.completeInventory || result.counts.ok !== result.rows.length)
+        process.exitCode = 2;
+    }
   } catch {
     console.error(
-      "Cannot audit this snapshot. Expected a readable feed and a valid Wednesday (YYYY-MM-DD).",
+      "Cannot audit this snapshot. Expected a readable feed and a Wednesday or --from YYYY-MM-DD.",
     );
     process.exitCode = 1;
   }

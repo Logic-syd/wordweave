@@ -6,13 +6,14 @@ import {
   parseSource,
   type SourceBlock,
 } from "../src/lib/markdown";
-import { sourceDateContext } from "./daily-source-context";
+import { figureNoteContext, sourceDateContext } from "./daily-source-context";
 import { publicationLevels } from "../src/lib/daily-publication";
 import { generationSchema, termSchema } from "../src/lib/schemas";
 import type { Versions } from "./daily-candidate";
 import type { Context } from "./daily-checkpoints";
 import { receiptFor, sha256, type DailyCall } from "./daily-journal";
 import type { DailyModel } from "./daily-model";
+import { DailyFault } from "./daily-fault";
 import { planDailyDraft, prepareDraft, renderDailyLevel } from "./daily-plan";
 import { styleForEdition } from "./daily-polish";
 import { compactMemory, compactReply, compactRequest } from "./daily-compact";
@@ -118,6 +119,21 @@ export async function prepareSharedChunk(
   const chunks = sharedChunks(context);
   const chunk = chunks.find((c) => c.stage === stage);
   if (!chunk) throw new Error("Unknown shared translation stage.");
+  // On a derived copy, never mix the explicitly selected prefix model
+  // with a different continuation model, even if the caller changed env.
+  const calls = context.journal.calls;
+  if (
+    calls.some((c) => c.stage.startsWith("retired-v1-" + context.slot + "-")) &&
+    calls.some(
+      (c) =>
+        c.stage.startsWith(context.slot + ".base-v1-") &&
+        c.model !== model.model,
+    )
+  )
+    throw new DailyFault(
+      "article",
+      "Cannot change the model of a reused compact draft.",
+    );
   const dates = sourceDateContext(context.source.attribution);
   const examples = await styleForEdition(
     model,
@@ -126,6 +142,7 @@ export async function prepareSharedChunk(
   );
   if (context.journal.checkpoints[sharedMode] === compactMode) {
     const request = compactRequest(chunk.blocks);
+    const figures = figureNoteContext(chunk.blocks);
     const index = chunks.indexOf(chunk);
     return model.checkpoint(stage, compactReply, async () => {
       const history = chunks.slice(0, index).map(({ stage, blocks }) => {
@@ -141,10 +158,11 @@ export async function prepareSharedChunk(
       const reply = await model.request(
         stage,
         compactReply,
-        request.instruction + dates.instruction,
+        request.instruction + dates.instruction + figures.instruction,
         {
           title: context.source.attribution?.title ?? context.source.topic,
           ...dates.data,
+          ...figures.data,
           examples,
           context: {
             previous: chunks[index - 1]?.blocks.at(-1)?.masked,
