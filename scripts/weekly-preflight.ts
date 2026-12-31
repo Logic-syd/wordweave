@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { englishProseWordCount, parseSource } from "../src/lib/markdown";
+import { sourceCue } from "./daily-source-cues";
 import { licensedSource } from "./daily-checkpoints";
 import { compactRequest } from "./daily-compact";
 import { digest, type QueuedSource, type Section } from "./daily-queue";
@@ -83,6 +84,8 @@ export function selectionHistory() {
 // A cue is a request for editorial inspection, not proof of an error.
 // Only inspect the final extracted text. No historical read path calls this.
 export function excerptReview(markdown: string) {
+  const cue = sourceCue(markdown);
+  if (cue) return cue;
   // The collectors omit illustrations and sidebars. Inspect every paragraph
   // of the sized excerpt, including material outside the editor's samples.
   for (const block of markdown.split("\n\n")) {
@@ -95,14 +98,9 @@ export function excerptReview(markdown: string) {
     )
       return "missing-sidebar";
     if (
-      /\b(?:each (?:box|dot|line|bar|circle) represents|(?:the|this) shaded (?:zone|region|area) (?:shows|indicates|represents)|the (?:vertical|horizontal) scales? (?:vary|shows?|starts?)|(?:using|on) the timeline (?:above|below|you can))\b/i.test(
+      /\b(?:each (?:box|dot|line|bar|circle) represents|(?:the|this) shaded (?:zone|region|area) (?:shows|indicates|represents)|(?:using|on) the timeline (?:above|below|you can))\b/i.test(
         block,
       )
-    )
-      return "visual-reference";
-    if (
-      /\bthis (?:page|screen|interface)\b/i.test(block) &&
-      /\b(?:illustration|screenshot|mockup|diagram|iconography)\b/i.test(block)
     )
       return "visual-reference";
   }

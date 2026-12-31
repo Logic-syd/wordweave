@@ -104,6 +104,11 @@ export function WordCard({
     utterance.onerror = () => setMessage("语音播放失败，请检查设备语音设置。");
     window.speechSynthesis.speak(utterance);
   }
+  // A sentence extracted just before a parenthetical note may contain
+  // its opening bracket. Leave the reviewed article and full notes intact.
+  const exampleTranslation = word.id.startsWith("sample-")
+    ? word.exampleTranslation.replace(/([。！？])\s*[（(]\s*$/u, "$1")
+    : word.exampleTranslation;
   const g = word.grammar;
   return (
     <dialog
@@ -166,12 +171,12 @@ export function WordCard({
             {context?.sentence ?? word.example}
           </p>
           {!context || context.sentence === word.example ? (
-            <p className="example-translation">{word.exampleTranslation}</p>
+            <p className="example-translation">{exampleTranslation}</p>
           ) : (
             <div className="additional-example">
               <span className="small-label">{ui("再看一个例句")}</span>
               <p className="example-sentence">{word.example}</p>
-              <p className="example-translation">{word.exampleTranslation}</p>
+              <p className="example-translation">{exampleTranslation}</p>
             </div>
           )}
         </div>

@@ -58,3 +58,30 @@ it("retains a distinct explanation and compares it to the meaning shown in conte
     "表达说明",
   );
 });
+
+it.each([
+  ["较贫困国家的灾害死亡率往往更高。（", "较贫困国家的灾害死亡率往往更高。"],
+  [
+    "较贫困国家的灾害死亡率往往更高。（原图采用对数刻度。）",
+    "较贫困国家的灾害死亡率往往更高。（原图采用对数刻度。）",
+  ],
+  ["符号（", "符号（"],
+])(
+  "Q80 shows only a complete example before a parenthetical note %s",
+  (source, expected) => {
+    const sample = {
+      ...word,
+      id: "sample-daily-test",
+      exampleTranslation: source,
+    };
+    const html = renderToStaticMarkup(
+      createElement(WordCard, {
+        word: sample,
+        onClose: vi.fn(),
+        onUpdate: vi.fn(),
+      }),
+    );
+    expect(html).toContain('class="example-translation">' + expected + "</p>");
+    expect(sample.exampleTranslation).toBe(source);
+  },
+);

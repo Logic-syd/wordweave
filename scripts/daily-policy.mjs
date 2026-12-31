@@ -67,4 +67,5 @@ export const dailyPolicy = /** @type {const} */ {
   "local-repair": repair,
   "term-id": repair,
   "word-band": note,
+  "source-note": note,
 };

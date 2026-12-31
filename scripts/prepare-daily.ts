@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { z } from "zod";
 import { dailyLayout } from "./daily-layout";
-import { sourceDateContext } from "./daily-source-context";
+import { sourceDateContext, figureNoteContext } from "./daily-source-context";
+import { sourceCue } from "./daily-source-cues";
 import {
   sharedMode,
   scopedMode,
@@ -153,6 +154,26 @@ async function prepareSource(
     publicationSource(output, day, sections[slot]),
   );
   if (!queued) return originalSource(model, slot, day, signal);
+  // Previously queued readings predate the weekly filters. Check the actual
+  // frozen input here too, before any billable stage, without editing it
+  // or invalidating an existing approval during replay.
+  const prefix = String(slot + 1) as Slot;
+  const snapshot = model.snapshot();
+  if (
+    !Object.hasOwn(
+      snapshot.checkpoints,
+      approvalStage(day, prefix, queued.markdown),
+    )
+  ) {
+    const cue = sourceCue(queued.markdown);
+    if (cue)
+      throw new DailyFault(
+        "source-review",
+        "Incomplete scheduled excerpt: " + cue,
+      );
+    if (figureNoteContext(parseSource(queued.markdown)).instruction)
+      reportDailyFault("source-note", prefix);
+  }
   const saved = await model.checkpoint(
     `${slot + 1}.source`,
     sourceSchema,

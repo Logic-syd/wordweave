@@ -26,6 +26,7 @@ import {
   type QueuedSource,
   type Section,
 } from "./daily-queue";
+import { sourceCue } from "./daily-source-cues";
 import { editWeekly, type Pool } from "./weekly-editor";
 import {
   bindRanking,
@@ -93,6 +94,16 @@ export function selectCandidate(
     end++;
   }
   if (end < blocks.length && boundary) end = boundary;
+  // If the list itself cannot fit, keep the preceding complete text and
+  // drop its dependent lead-in. Never resize a frozen edition on read.
+  const tail = blocks[end - 1];
+  if (
+    blocks[end]?.kind === "list" &&
+    tail?.kind === "paragraph" &&
+    (/[:：]$/.test(tail.original) ||
+      sourceCue(tail.original) === "missing-list")
+  )
+    end--;
   while (end && blocks[end - 1].kind === "heading") end--;
   const markdown = candidateSchema.shape.markdown.max(20000).parse(
     blocks

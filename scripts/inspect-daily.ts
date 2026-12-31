@@ -29,6 +29,7 @@ import {
 } from "./daily-journal";
 import { planTargetedRepair, replayDaily } from "./daily-replay";
 import {
+  compactMode,
   sharedMode,
   usesScopedReview,
   usesStructuredReview,
@@ -87,6 +88,40 @@ export function verifySharedJournal(journal: Journal, date: string) {
     throw new Error("Mixed structured and legacy review contracts.");
   const sharedKey = (k: string) =>
     shared && /^[12]\.base-v1-[a-f0-9]{20}$/.test(k);
+  // Explicit source correction copies retain the rejected source's spent
+  // calls. A retired receipt can never be a checkpoint or an active stage.
+  const retired = new Set<string>();
+  for (const slot of slots) {
+    const prefix = "retired-v1-" + slot + "-";
+    const calls = journal.calls.filter((c) => c.stage.startsWith(prefix));
+    if (!calls.length) continue;
+    const source = journal.checkpoints[slot + ".source"];
+    const hash = calls[0].stage.slice(prefix.length, prefix.length + 64);
+    const head = prefix + hash + "-";
+    if (
+      journal.version !== 2 ||
+      journal.checkpoints[sharedMode] !== compactMode ||
+      !source ||
+      typeof source !== "object" ||
+      !("sha256" in source) ||
+      source.sha256 === hash ||
+      !/^[a-f0-9]{64}$/.test(hash) ||
+      calls.length < 2 ||
+      !journal.calls.some(
+        (c) => c.stage.startsWith(slot + ".base-v1-") && !c.incomplete,
+      ) ||
+      calls.some(({ stage, incomplete }, i) => {
+        if (incomplete || retired.has(stage)) return true;
+        retired.add(stage);
+        const kind = i === calls.length - 1 ? "review-v9-" : "base-v1-";
+        return (
+          !stage.startsWith(head + kind) ||
+          !/^[a-f0-9]{20}$/.test(stage.slice(head.length + kind.length))
+        );
+      })
+    )
+      throw new Error("Invalid archived translation receipts.");
+  }
   if (
     keys.some(
       (k) =>
@@ -102,7 +137,8 @@ export function verifySharedJournal(journal: Journal, date: string) {
         !sharedKey(c.stage) &&
         !reviewKey(c.stage) &&
         !scopedKey(c.stage) &&
-        !call.test(c.stage),
+        !call.test(c.stage) &&
+        !retired.has(c.stage),
     )
   )
     throw new Error("Unsupported daily checkpoint or receipt contract.");

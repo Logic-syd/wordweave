@@ -1,4 +1,4 @@
-import { usesGroupReview, termMode } from "./daily-journal";
+import { usesGroupReview, termMode, compactMode } from "./daily-journal";
 import {
   termChecks,
   termInstruction,
@@ -12,7 +12,7 @@ import {
 } from "../src/lib/daily-publication";
 import { dailyVersionsFingerprint } from "./daily-editorial";
 import { sourceIdentity, type Context } from "./daily-checkpoints";
-import { sourceDateContext } from "./daily-source-context";
+import { sourceDateContext, figureNoteContext } from "./daily-source-context";
 import { sha256, type DailyCall } from "./daily-journal";
 import type { Versions } from "./daily-candidate";
 import {
@@ -124,8 +124,18 @@ export function reviewRequest(
     : context
       ? structuredReviewInstruction + "\n" + termInstruction
       : structuredReviewInstruction;
-  const instruction = rubric + dates.instruction;
-  const data = {
+  const notes = figureNoteContext(
+    revisionMode === compactMode
+      ? paragraphs.map((p) => ({ id: p.id, original: p.source }))
+      : [],
+  );
+  const baseInstruction = rubric + dates.instruction;
+  const instruction =
+    baseInstruction +
+    (notes.instruction
+      ? "\nscaleNotes 仅标记原文中独立的读图括注。逐条判断正文能否独立理解。若文字已给出结论且译文准确交代原图刻度和缺图情况，仅缺装饰性配图不构成 source_missing。若结论、数值或比较对象必须看图才能确定，仍报 source_missing。译文遗漏或曲解正文、附注、数字或限定时仍按对应档位报错。"
+      : "");
+  const baseData = {
     ...dates.data,
     ...(context ? { termChecks: checks } : {}),
     ...(grouped ? { previousIssues, correctionChecks: residuals } : {}),
@@ -137,11 +147,23 @@ export function reviewRequest(
       .filter(([, t]) => !("paragraphId" in t))
       .map(([id]) => id),
   };
+  const data = { ...baseData, ...notes.data };
   const schema: z.ZodType<z.infer<typeof reviewRecord>["result"]> = grouped
     ? groupReviewReply
     : context
       ? termReviewReply
       : reviewReply;
+  function requestDigest(prompt: string, input: typeof baseData) {
+    return sha256(
+      JSON.stringify([
+        ...(revisionMode ? [revisionMode] : []),
+        prompt,
+        ...(grouped ? [z.toJSONSchema(schema)] : []),
+        input,
+        publicationLevels.map((l) => versions[l].processing),
+      ]),
+    );
+  }
   const binding = {
     protocol: reviewProtocol,
     date,
@@ -149,15 +171,7 @@ export function reviewRequest(
     source: sourceIdentity(source),
     fingerprint: dailyVersionsFingerprint(sourceText, versions),
     targets: sha256(JSON.stringify([...targets])),
-    request: sha256(
-      JSON.stringify([
-        ...(revisionMode ? [revisionMode] : []),
-        instruction,
-        ...(grouped ? [z.toJSONSchema(schema)] : []),
-        data,
-        publicationLevels.map((l) => versions[l].processing),
-      ]),
-    ),
+    request: requestDigest(instruction, data),
   };
   const stage = slot + "." + reviewProtocol + "-" + binding.fingerprint;
   function bind(
@@ -179,6 +193,10 @@ export function reviewRequest(
       throw new Error("Invalid structured review checkpoint.");
     const saved = parsed.data;
     const expected = bind(saved.result, call);
+    // Historical v9 reviews predate the display hint. Require their exact
+    // old request and receipt, and keep the original verdict unchanged.
+    if (notes.instruction && saved.request !== expected.request)
+      expected.request = requestDigest(baseInstruction, baseData);
     if (JSON.stringify(reviewRecord.parse(expected)) !== JSON.stringify(saved))
       throw new Error("Stale structured review binding or receipt.");
     return resolveReview(targets, saved.result, context);
