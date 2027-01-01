@@ -485,3 +485,33 @@ it("Q73 catches a dropped translation block before ranking and continues within 
   ]);
   expect(log.mock.calls[0][1]).toContain("translation-input");
 }, 30000);
+
+it("Q85 rechecks translation input on all eight pairs and all four reserves, including an otherwise valid second spare", async () => {
+  const feed = directory();
+  await refill(feed, day, articles, ordered);
+  const before = snapshot(feed);
+  const build = compact.compactRequest;
+  vi.spyOn(compact, "compactRequest").mockImplementation((blocks) =>
+    build(
+      blocks.some((b) =>
+        b.original.includes("general group checked version 9 at step 0"),
+      )
+        ? blocks.slice(1)
+        : blocks,
+    ),
+  );
+  const report = auditWeek(feed, week);
+  expect(report.counts).toMatchObject({ ok: 19, invalid: 1 });
+  expect(report.rows.filter((r) => r.status === "invalid")).toMatchObject([
+    { section: "general", reserve: 2, reason: "translation-input" },
+  ]);
+  expect(snapshot(feed)).toEqual(before);
+  const workflow = readFileSync(".github/workflows/weekly-reading.yml", "utf8");
+  const check = workflow.indexOf(
+    "scripts/weekly-audit.ts .local/daily-feed --current",
+  );
+  expect(check).toBeGreaterThan(workflow.indexOf("unset OPENAI_API_KEY"));
+  expect(check).toBeLessThan(
+    workflow.indexOf("git push origin HEAD:daily-content"),
+  );
+}, 60000);

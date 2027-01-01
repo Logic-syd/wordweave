@@ -69,6 +69,7 @@ export function scopedRevision(
   review: DailyCall,
   checkTerms = false,
   grouped = false,
+  embeddedEvidence = false,
 ) {
   if (grouped && !checkTerms) invalid();
   const dates = sourceDateContext(source.attribution);
@@ -85,7 +86,9 @@ export function scopedRevision(
   const { scope, expanded, result } = resolveReview(
     targets,
     reply,
-    checkTerms ? { versions, sourceTitle, grouped } : undefined,
+    checkTerms
+      ? { versions, sourceTitle, grouped, embeddedEvidence }
+      : undefined,
   );
   if (!scope.length) throw new Error("Missing authorized scope.");
   // Share each explanation and source paragraph once.
@@ -313,6 +316,7 @@ export function scopedRevision(
       parent,
       checkTerms ? sourceTitle : undefined,
       grouped,
+      embeddedEvidence,
     );
     if (
       !hasDistinctDailyRetention(

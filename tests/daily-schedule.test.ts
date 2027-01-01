@@ -154,6 +154,6 @@ it("Q75 pins the verified pair and starts only new journals on the compact contr
   expect(workflow).toMatch(/^ +DAILY_OPENAI_REVIEW_MODEL: gpt-6\.1-terra$/m);
   expect(workflow.split("--review-protocol")).toHaveLength(2);
   expect(workflow).toContain(
-    `if [[ "$LEDGER_MODE" == 'start' ]]; then args+=(--start-new --review-protocol review-v9-compact-v1); fi`,
+    `if [[ "$LEDGER_MODE" == 'start' ]]; then args+=(--start-new --review-protocol review-v9-compact-v2); fi`,
   );
 });

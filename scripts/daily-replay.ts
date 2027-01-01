@@ -48,7 +48,8 @@ import { reviewRequest } from "./daily-review-v9";
 import { correctionChecks, type Correction } from "./daily-correction-guard";
 import type { TermEvidence } from "./daily-terminology";
 import {
-  compactMode,
+  usesCompactReview,
+  guardedCompactMode,
   sharedMode,
   termMode,
   usesGroupReview,
@@ -332,7 +333,7 @@ export function replayDaily(context: Context) {
       sourceText,
       versions,
     );
-    if (mode === compactMode)
+    if (usesCompactReview(mode))
       blocks.forEach((block, index) => {
         if (isSourceFileIndex(block))
           for (const level of publicationLevels)
@@ -425,6 +426,7 @@ export function replayDaily(context: Context) {
             call,
             mode === termMode || grouped,
             grouped,
+            mode === guardedCompactMode,
           );
         } catch (error) {
           if (error instanceof TooManyScopedEdits)

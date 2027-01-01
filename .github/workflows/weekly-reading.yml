@@ -55,6 +55,11 @@ jobs:
           unset OPENAI_API_KEY
           # A shortage can still leave useful new selections in the queue.
           if [[ "$result" != 0 && "$result" != 2 ]]; then exit "$result"; fi
+          # Check the final 16 selections and four spares, including a no-op
+          # rerun. Keep the existing partial-inventory path on a shortage.
+          if [[ "$result" == 0 ]]; then
+            node --import tsx scripts/weekly-audit.ts .local/daily-feed --current
+          fi
           cd .local/daily-feed
           git add -- sources
           if ! git diff --cached --quiet; then

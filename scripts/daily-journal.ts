@@ -11,13 +11,24 @@ export const groupMode = "review-v9-scoped-v3";
 // Changing the draft wire format or expression selection changes the rendered
 // article. Pin it before spending anything, including for no-approval resumes.
 export const compactMode = "review-v9-compact-v1";
+// V2 changes local selection, never the meaning of an existing checkpoint.
+export const guardedCompactMode = "review-v9-compact-v2";
+export function usesCompactReview(
+  mode: unknown,
+): mode is typeof compactMode | typeof guardedCompactMode {
+  return mode === compactMode || mode === guardedCompactMode;
+}
 export function usesGroupReview(mode: unknown) {
-  return mode === groupMode || mode === compactMode;
+  return mode === groupMode || usesCompactReview(mode);
 }
 export function usesScopedReview(
   mode: unknown,
 ): mode is
-  typeof scopedMode | typeof termMode | typeof groupMode | typeof compactMode {
+  | typeof scopedMode
+  | typeof termMode
+  | typeof groupMode
+  | typeof compactMode
+  | typeof guardedCompactMode {
   return mode === scopedMode || mode === termMode || usesGroupReview(mode);
 }
 export function usesStructuredReview(mode: unknown) {

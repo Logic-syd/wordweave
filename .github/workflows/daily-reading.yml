@@ -148,7 +148,7 @@ jobs:
           RECOVERY_INPUT_LIMIT: ${{ inputs.recovery_input_limit }}
         run: |
           args=(--date "$PUBLICATION_DATE" --prepare-only)
-          if [[ "$LEDGER_MODE" == 'start' ]]; then args+=(--start-new --review-protocol review-v9-compact-v1); fi
+          if [[ "$LEDGER_MODE" == 'start' ]]; then args+=(--start-new --review-protocol review-v9-compact-v2); fi
           if [[ "$RECOVERY_ALLOWANCE" == 'true' ]]; then
             args+=(--recovery-allowance --recovery-requests "${RECOVERY_REQUESTS:-3}" --recovery-input-limit "${RECOVERY_INPUT_LIMIT:-1300000}")
           fi

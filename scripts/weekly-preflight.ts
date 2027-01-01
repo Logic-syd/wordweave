@@ -92,12 +92,6 @@ export function excerptReview(markdown: string) {
     if (/^\s*[(\[]\s*(?:[A-Za-z]\.?){1,5}\s*$/.test(block))
       return "orphan-fragment";
     if (
-      /\b(?:the|this|a) (?:text |info(?:rmation)? |callout )?box (?:at the (?:end|bottom|top) of (?:this|the) (?:article|post|page)|below|above)\b/i.test(
-        block,
-      )
-    )
-      return "missing-sidebar";
-    if (
       /\b(?:each (?:box|dot|line|bar|circle) represents|(?:the|this) shaded (?:zone|region|area) (?:shows|indicates|represents)|(?:using|on) the timeline (?:above|below|you can))\b/i.test(
         block,
       )
