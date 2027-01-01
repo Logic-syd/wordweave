@@ -1,3 +1,5 @@
+import { sourceCue } from "../scripts/daily-source-cues";
+import { editorialSample } from "../scripts/weekly-editor";
 import { auditReadingWindow } from "../scripts/weekly-audit";
 import { digest } from "../scripts/daily-queue";
 import { runDaily } from "../scripts/prepare-daily";
@@ -163,4 +165,102 @@ it("Q77 checks the next seven actual dates across batches, isolates missing slot
     section: "general",
     reason: "missing-list",
   });
+});
+
+it("Q84 stops an omitted end-of-article sidebar before the first billable chunk", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "source-sidebar-"));
+  root.push(dir);
+  const f = syntheticFixture(dir, {
+    number: 5,
+    text: "In the box at the end of this article I discuss the debate over measurements in more detail.",
+  });
+  const fetch = vi.fn().mockRejectedValue(new Error("No live calls"));
+  vi.stubGlobal("fetch", fetch);
+  vi.stubEnv("OPENAI_API_KEY", "synthetic-mock-key-no-network");
+  try {
+    await expect(
+      runDaily({
+        ...f,
+        articleCount: 1,
+        prepareOnly: true,
+        start: true,
+        reviewProtocol: compactMode,
+      }),
+    ).rejects.toThrow("missing-sidebar");
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
+});
+
+// OWID, Hannah Ritchie and Pablo Rosado, CC BY 4.0. See the reviewed passages in daily-source-cues.
+const observations = [
+  // © Open Source Guides authors, CC BY 4.0, https://opensource.guide/starting-a-project/
+  [
+    "An open source license guarantees that others can use, copy, modify, and contribute back to your project without repercussions.",
+    "An open source license grants permissions subject to the license terms.",
+  ],
+  [
+    "If the project cost money to use, anyone could legally make a copy and use the free version instead.",
+    "Some open source projects charge a fee.",
+  ],
+  [
+    "oil crops such as soybean and palm oil (which are grown in the US, Brazil, and Indonesia).",
+    "oil crops such as soybean and oil palm (which are grown in the US, Brazil, and Indonesia).",
+  ],
+  [
+    "So if a country’s material footprint is 60 million tonnes, it extracts 60 million tonnes of “stuff” per year.",
+    "A country's material footprint is not necessarily the amount it extracts.",
+  ],
+] as const;
+
+it.each(observations)(
+  "Q88 checks a reviewed passage before any paid request and releases corrected text: %s",
+  async (text, fixed) => {
+    const dir = mkdtempSync(join(tmpdir(), "source-claim-"));
+    root.push(dir);
+    const f = syntheticFixture(dir, {
+      number: 5,
+      text: "The study examines " + text,
+    });
+    const network = vi.fn().mockRejectedValue(new Error("No live calls"));
+    vi.stubGlobal("fetch", network);
+    vi.stubEnv("OPENAI_API_KEY", "synthetic-mock-key-no-network");
+    try {
+      await expect(
+        runDaily({
+          ...f,
+          articleCount: 1,
+          prepareOnly: true,
+          start: true,
+          reviewProtocol: "review-v9-compact-v2",
+        }),
+      ).rejects.toThrow("questioned-passage");
+      expect(network).not.toHaveBeenCalled();
+      expect(sourceCue(fixed)).toBeUndefined();
+      expect(
+        sourceCue(
+          "An introduction.\n\n" +
+            text.replaceAll(" ", "   ").replaceAll("’", "'"),
+        ),
+      ).toBe("questioned-passage");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
+it("Q88 shows the weekly editor a complete unobserved classification outside the old three slices at the same size limit", () => {
+  const padding = "The group examined the report. ".repeat(38);
+  const claim = "Some food crops such as corn are grown for fuel.";
+  const source = padding + "\n\n" + claim + "\n\n" + padding.repeat(4);
+  const excerpt = editorialSample(source);
+  expect(excerpt).toContain(claim);
+  expect(excerpt.length).toBeLessThanOrEqual(400);
+  expect(source).toContain(excerpt);
+  const plain = padding.repeat(6);
+  const mid = Math.floor(plain.length / 2);
+  expect(editorialSample(plain)).toBe(plain.slice(mid - 200, mid + 200));
 });

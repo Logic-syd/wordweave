@@ -1215,3 +1215,25 @@ it("Q79 compact source review isolates the first article and reports partial at 
   expect(readFileSync(ledger)).toEqual(frozen);
   expect(network).toHaveBeenCalledTimes(rows.flat().length + 2);
 }, 60000);
+
+it("Q83 binds both articles to the new planner before generation and preserves approvals on restart", async () => {
+  const next = () =>
+    runDaily({
+      ...f,
+      prepareOnly: true,
+      start: true,
+      reviewProtocol: "review-v9-compact-v2",
+    });
+  supplyCompact(0);
+  supplyCompact(1);
+  await next();
+  expect(saved().checkpoints["shared-draft-v1"]).toBe("review-v9-compact-v2");
+  const calls = rows.flat().length + 2;
+  expect(network).toHaveBeenCalledTimes(calls);
+  const bytes = readFileSync(ledger);
+  await expect(prepareCompact()).rejects.toThrow("switch");
+  await next();
+  expect(releasePrepared(f)).toBe(2);
+  expect(readFileSync(ledger)).toEqual(bytes);
+  expect(network).toHaveBeenCalledTimes(calls);
+}, 60000);

@@ -175,6 +175,23 @@ class OwidTests(unittest.TestCase):
                 page = page.replace("The chart compares costs.", "We compare two costs.")
                 self.assertIn(followup, owid.extract(URL, page.encode())["markdown"])
 
+    def test_q86_rejects_references_to_removed_definitions_and_missing_ratios(self):
+        for before, after in (
+            ('An editor writes: “Growth means greater output.”', "Bringing these definitions together, we can compare output."),
+            ("The chart shows the share of sales.", "That equates to EUR 5.6 million."),
+            ("The diagram illustrates the ratio.", "This corresponds to one in five people."),
+        ):
+            for join in (" ", '</p><p class="article-block__text">'):
+                page = PAGE.replace("Explore the map below.", before + join + after)
+                # A quoted paragraph is removed in full. Even if it contains
+                # a second sentence, never leave that sentence on its own.
+                if join == " " and "“" in before:
+                    self.assertNotIn(after, owid.extract(URL, page.encode())["markdown"])
+                else:
+                    self.assertIsNone(owid.extract(URL, page.encode()))
+                intact = page.replace(before, "We set out two definitions and compare the shares.")
+                self.assertIn(after, owid.extract(URL, intact.encode())["markdown"])
+
     def test_excludes_attributed_quotes_even_if_short(self):
         for text in ('She writes: “Walk away.”', '<q>Walk away.</q>'):
             page = PAGE.replace("Explore the map below.", text)

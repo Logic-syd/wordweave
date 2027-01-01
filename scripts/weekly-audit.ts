@@ -15,7 +15,12 @@ import {
   type Section,
 } from "./daily-queue";
 import { figureNoteContext } from "./daily-source-context";
-import { pairsPerWeek, sparePairs, selectCandidate } from "./weekly-reading";
+import {
+  pairsPerWeek,
+  sparePairs,
+  selectCandidate,
+  weeklyInventory,
+} from "./weekly-reading";
 import {
   excerptReview,
   translationPreflight,
@@ -43,6 +48,7 @@ type Row = {
   reserve?: number;
   sha256?: string;
   words?: number;
+  chunks?: number;
   blocks?: number;
   status: "ok" | "review" | "reject" | "invalid";
   reason?: string;
@@ -94,9 +100,13 @@ function inspect(
     return { ...stats, status: "reject", reason };
   }
   const reason = excerptReview(markdown);
-  return reason
-    ? { ...stats, status: "review", reason }
-    : { ...stats, status: "ok" };
+  if (reason) return { ...stats, status: "review", reason };
+  try {
+    const { chunks } = translationPreflight(source, section);
+    return { ...stats, status: "ok", chunks };
+  } catch {
+    return { ...stats, status: "invalid", reason: "translation-input" };
+  }
 }
 
 export function auditWeek(feed: string, value: string) {
@@ -179,7 +189,7 @@ export function auditWeek(feed: string, value: string) {
 export function auditReadingWindow(feed: string, first: string) {
   const start = Date.parse(publicationDate.parse(first));
   const { remember } = selectionHistory();
-  const rows: (Row & { chunks?: number; scaleNotes?: string[] })[] = [];
+  const rows: (Row & { scaleNotes?: string[] })[] = [];
   for (let offset = 0; offset < 7; offset++) {
     const date = new Date(start + offset * 86400000).toISOString().slice(0, 10);
     for (const section of sections) {
@@ -195,11 +205,10 @@ export function auditReadingWindow(feed: string, first: string) {
           rows.push(row);
           continue;
         }
-        const { chunks } = translationPreflight(source, section);
         const { scaleNotes } = figureNoteContext(
           parseSource(source.markdown),
         ).data;
-        rows.push({ ...row, chunks, scaleNotes });
+        rows.push({ ...row, scaleNotes });
       } catch {
         rows.push({ date, section, status: "invalid", reason: "input" });
       }
@@ -219,14 +228,19 @@ if (
       if (result.ready !== result.rows.length) process.exitCode = 2;
     } else {
       if (process.argv.length !== 4) throw new Error("Arguments");
-      const result = auditWeek(process.argv[2], process.argv[3]);
+      const feed = process.argv[2];
+      const week =
+        process.argv[3] === "--current"
+          ? weeklyInventory(feed, new Date()).week
+          : process.argv[3];
+      const result = auditWeek(feed, week);
       console.log(JSON.stringify(result, null, 2));
       if (!result.completeInventory || result.counts.ok !== result.rows.length)
         process.exitCode = 2;
     }
   } catch {
     console.error(
-      "Cannot audit this snapshot. Expected a readable feed and a Wednesday or --from YYYY-MM-DD.",
+      "Cannot audit this snapshot. Expected a readable feed and a Wednesday, --current or --from YYYY-MM-DD.",
     );
     process.exitCode = 1;
   }

@@ -14,7 +14,7 @@ import { compactReply } from "./daily-compact";
 import { readJournal, serializeJournal } from "./daily-journal";
 import { prepareDraft } from "./daily-plan";
 import { publicationSource, sections } from "./daily-queue";
-import { compactMode, sharedChunks, sharedMode } from "./daily-shared";
+import { usesCompactReview, sharedChunks, sharedMode } from "./daily-shared";
 import { figureNoteContext } from "./daily-source-context";
 import { inspectSlot, readVerifiedPlan, verifyJournal } from "./inspect-daily";
 
@@ -63,7 +63,7 @@ export function reuseDailyChunks(options: Options) {
     existsSync(lock) ||
     journal.version !== 2 ||
     journal.migratedFrom ||
-    journal.checkpoints[sharedMode] !== compactMode ||
+    !usesCompactReview(journal.checkpoints[sharedMode]) ||
     journal.attempts !== journal.calls.length ||
     Object.keys(journal.unconfirmed ?? {}).length ||
     !article ||

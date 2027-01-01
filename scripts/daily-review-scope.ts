@@ -8,6 +8,7 @@ import {
   parseSource,
   type SourceBlock,
 } from "../src/lib/markdown";
+import { sentenceParts } from "../src/lib/translation-source";
 import type { Generation } from "../src/lib/schemas";
 import type { Level, Versions } from "./daily-candidate";
 import { dailyVersionsFingerprint } from "./daily-editorial";
@@ -284,6 +285,7 @@ type ReviewContext = {
   versions: Candidate;
   sourceTitle: string;
   grouped?: boolean;
+  embeddedEvidence?: boolean;
 };
 type Group = z.infer<typeof group>;
 
@@ -323,6 +325,81 @@ function grounded(
   );
 }
 
+// A reviewer may cite the exact Chinese example shared by a sentence
+// and its cards. Verify the whole sentence in this level, never the full
+// paragraph or an example from another group. This grants no extra targets.
+function groundedExample(
+  context: ReviewContext,
+  targets: ReadonlyMap<string, Target>,
+  target: string,
+  { contrast, locations }: Pick<Group, "contrast" | "locations">,
+) {
+  const t = targets.get(target);
+  if (
+    !context.grouped ||
+    !context.embeddedEvidence ||
+    !contrast ||
+    t?.type !== "sentence" ||
+    t.locked
+  )
+    return false;
+  const content = context.versions[t.level].content;
+  const p = content.paragraphs.find((row) => row.id === t.paragraphId)!;
+  const source = Array.from(
+    sentenceParts(
+      p.original!,
+      new Intl.Segmenter("en", { granularity: "sentence" }),
+    ),
+  )[t.index - 1]?.segment.trim();
+  if (!source?.includes(contrast.original)) return false;
+  const cited = new Set(
+    locations
+      .filter((l) => l.kind === "card" && l.field === "exampleTranslation")
+      .map((l) => l.target),
+  );
+  const rendered = p.segments.map((s) => s.text).join("");
+  let cursor = t.start;
+  let restored = "";
+  const examples: string[] = [];
+  for (const [id, c] of targets) {
+    if (
+      c.type !== "card" ||
+      c.level !== t.level ||
+      c.paragraphId !== p.id ||
+      c.end <= t.start ||
+      c.start >= t.end
+    )
+      continue;
+    const s = p.segments[c.segmentIndex];
+    const term = content.terms.find((row) => row.id === c.termId);
+    if (
+      !cited.has(id) ||
+      c.shared ||
+      c.start < cursor ||
+      c.end > t.end ||
+      !term ||
+      s.type !== "term" ||
+      s.termId !== term.id ||
+      s.text !== rendered.slice(c.start, c.end) ||
+      s.text !== term.grammar.currentForm ||
+      s.meaning !== term.meaning ||
+      s.sentence !== source ||
+      term.example !== source ||
+      !source.includes(s.text)
+    )
+      return false;
+    restored += rendered.slice(cursor, c.start) + term.meaning;
+    cursor = c.end;
+    examples.push(term.exampleTranslation);
+  }
+  restored += rendered.slice(cursor, t.end);
+  return (
+    examples.length > 0 &&
+    examples.every((text) => text === restored) &&
+    restored.includes(contrast.rendered)
+  );
+}
+
 function expandGroups(
   targets: ReadonlyMap<string, Target>,
   context: ReviewContext,
@@ -354,7 +431,10 @@ function expandGroups(
           invalid();
       } else if (basis === "fact" || basis === "meaning") {
         if (kind !== "fidelity" && kind !== "card") invalid();
-        if (!grounded(context, targets.get(target), field, contrast))
+        if (
+          !grounded(context, targets.get(target), field, contrast) &&
+          !groundedExample(context, targets, target, { contrast, locations })
+        )
           hold = true;
       } else if (basis === "grammar") {
         if (kind !== "embedding" && kind !== "fluency" && kind !== "card")
@@ -519,6 +599,7 @@ export function assertReviewScope(
   expectedFingerprint: string,
   sourceTitle?: string,
   grouped = false,
+  embeddedEvidence = false,
 ) {
   if (dailyVersionsFingerprint(sourceText, before) !== expectedFingerprint)
     throw new Error("Stale review scope.");
@@ -528,7 +609,7 @@ export function assertReviewScope(
     reply,
     sourceTitle === undefined
       ? undefined
-      : { versions: before, sourceTitle, grouped },
+      : { versions: before, sourceTitle, grouped, embeddedEvidence },
   );
   if (!scope.length) throw new Error("No review scope.");
   const next = reviewTargets(sourceText, after);

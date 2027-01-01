@@ -35,6 +35,8 @@ import {
   isStandaloneCard,
 } from "./daily-compact";
 import { sha256 } from "./daily-journal";
+import { supplementCompactDraft } from "./daily-supplement";
+import { hasCompleteGloss, restoreNounLemma } from "./daily-gloss-guard";
 
 type Level = (typeof publicationLevels)[number];
 type Occurrence = {
@@ -47,6 +49,14 @@ type Occurrence = {
   words: number;
   concept: string;
 };
+
+function conceptKey(term: Term) {
+  return JSON.stringify([
+    term.lemma.toLowerCase(),
+    term.partOfSpeech,
+    term.meaning,
+  ]);
+}
 
 export function prepareDraft(
   sourceText: string,
@@ -149,11 +159,7 @@ export function prepareDraft(
               ]),
             ).slice(0, 24),
         },
-        concept: JSON.stringify([
-          term.lemma.toLowerCase(),
-          term.partOfSpeech,
-          term.meaning,
-        ]),
+        concept: conceptKey(term),
       });
     }
     return base(text);
@@ -204,10 +210,43 @@ export function planDailyDraft(
   sourceText: string,
   reply: unknown,
   format: "full" | "compact" = "full",
+  options: { supplement?: boolean } = {},
 ) {
-  const { pool, ...draft } = prepareDraft(sourceText, reply, undefined, format);
+  const input = prepareDraft(sourceText, reply, undefined, format);
+  const extended = format === "compact" && options.supplement === true;
+  const plan = choosePlan(input, format, extended);
+  if (!extended || plan.status === "planned") return plan;
+  const supplemented = supplementCompactDraft(sourceText, reply, input.pool);
+  if (!supplemented) return plan;
+  const expanded = prepareDraft(sourceText, supplemented, undefined, format);
+  const next = choosePlan(expanded, format, extended);
+  // A local rescue may add evidence, never rewrite the base or displace
+  // an already selected card to hit a word-count target.
+  if (
+    next.status !== "planned" ||
+    JSON.stringify(next.base) !== JSON.stringify(plan.base)
+  )
+    return plan;
+  const ids = new Set(next.candidates.map((c) => c.term.id));
+  return plan.candidates.every((c) => ids.has(c.term.id)) ? next : plan;
+}
+
+function choosePlan(
+  { pool, ...draft }: ReturnType<typeof prepareDraft>,
+  format: "full" | "compact",
+  extended: boolean,
+) {
   const compact = format === "compact";
-  const ordered = rank(pool);
+  const ordered = rank(
+    extended
+      ? pool
+          .filter(({ term }) => hasCompleteGloss(term))
+          .map((candidate) => {
+            const term = restoreNounLemma(candidate.term);
+            return { ...candidate, term, concept: conceptKey(term) };
+          })
+      : pool,
+  );
   // In the compact publisher one replacement always requires one card.
   // Deduplicate *before* computing word counts. A later trim would invalidate
   // the spacing proof, and could strand a bare expression in the reader.

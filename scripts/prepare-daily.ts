@@ -11,6 +11,7 @@ import {
   termMode,
   groupMode,
   compactMode,
+  guardedCompactMode,
   usesScopedReview,
   usesStructuredReview,
   prepareSharedChunk,
@@ -376,7 +377,8 @@ export type DailyRun = {
     | typeof scopedMode
     | typeof termMode
     | typeof groupMode
-    | typeof compactMode;
+    | typeof compactMode
+    | typeof guardedCompactMode;
   signal?: AbortSignal;
   start?: boolean;
   modelOptions?: Pick<
@@ -514,6 +516,7 @@ async function prepareEdition(options: DailyRun) {
             z.literal(termMode),
             z.literal(groupMode),
             z.literal(compactMode),
+            z.literal(guardedCompactMode),
           ]),
           async () => options.reviewProtocol ?? (true as const),
         );
@@ -905,7 +908,7 @@ async function main() {
     articleCount: articleCount as 1 | 2,
     reviewProtocol: args.includes("--review-protocol")
       ? z
-          .enum([termMode, groupMode, compactMode])
+          .enum([termMode, groupMode, compactMode, guardedCompactMode])
           .parse(option("--review-protocol", ""))
       : undefined,
     modelOptions,

@@ -24,6 +24,8 @@ import {
   termMode,
   groupMode,
   compactMode,
+  guardedCompactMode,
+  usesCompactReview,
   usesGroupReview,
   usesScopedReview,
   usesStructuredReview,
@@ -34,6 +36,8 @@ export {
   termMode,
   groupMode,
   compactMode,
+  guardedCompactMode,
+  usesCompactReview,
   usesGroupReview,
   usesScopedReview,
   usesStructuredReview,
@@ -84,9 +88,9 @@ export function sharedChunks({
   journal,
 }: Pick<Context, "slot" | "source"> & Partial<Pick<Context, "journal">>) {
   const blocks = parseSource(sourceText).filter((b) => !isLiteral(b));
-  const compact = journal?.checkpoints[sharedMode] === compactMode;
+  const mode = journal?.checkpoints[sharedMode];
   const hash = sha256(
-    compact ? JSON.stringify([compactMode, sourceText]) : sourceText,
+    usesCompactReview(mode) ? JSON.stringify([mode, sourceText]) : sourceText,
   );
   return chunkBlocks(blocks, 2400).map((chunk, i) => ({
     stage:
@@ -140,7 +144,7 @@ export async function prepareSharedChunk(
     context.date,
     ".local/style/examples.json",
   );
-  if (context.journal.checkpoints[sharedMode] === compactMode) {
+  if (usesCompactReview(context.journal.checkpoints[sharedMode])) {
     const request = compactRequest(chunk.blocks);
     const figures = figureNoteContext(chunk.blocks);
     const index = chunks.indexOf(chunk);
@@ -210,7 +214,7 @@ export function replaySharedDrafts(context: Context) {
   const stages = {} as Record<keyof Versions, string>;
   let missing: string | undefined;
   let lastCall = -1;
-  const compact = saved[sharedMode] === compactMode;
+  const compact = usesCompactReview(saved[sharedMode]);
   const schema = compact ? compactReply : replySchema;
   const replies: z.infer<typeof schema>[] = [];
   const receipts: DailyCall[] = [];
@@ -265,6 +269,7 @@ export function replaySharedDrafts(context: Context) {
       paragraphs: replies.flatMap<unknown>((r) => r.paragraphs),
     },
     compact ? "compact" : "full",
+    { supplement: mode === guardedCompactMode },
   );
   if (plan.status === "needs_candidates")
     return { versions, stages, lastCall, missing: slot + ".needs-candidates" };

@@ -71,6 +71,8 @@ _DEPENDENT = re.compile(
 # Only consider a missing antecedent when the extraction just lost a sentence.
 _FOLLOWUP = re.compile(
     r"^(?:(?:however|but|and|so|yet),? )?(?:(?:this|that) comparison|"
+    r"(?:this|that) (?:equates|corresponds|amounts) to|"
+    r"(?:(?:bringing|taking) (?:these|those) (?:definitions|estimates|figures) together)|"
     r"(?:these|those|they) (?:are|were|have|had))\b", re.I
 )
 _BOUNDARY = re.compile(

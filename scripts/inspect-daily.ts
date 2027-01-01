@@ -29,7 +29,7 @@ import {
 } from "./daily-journal";
 import { planTargetedRepair, replayDaily } from "./daily-replay";
 import {
-  compactMode,
+  usesCompactReview,
   sharedMode,
   usesScopedReview,
   usesStructuredReview,
@@ -100,7 +100,7 @@ export function verifySharedJournal(journal: Journal, date: string) {
     const head = prefix + hash + "-";
     if (
       journal.version !== 2 ||
-      journal.checkpoints[sharedMode] !== compactMode ||
+      !usesCompactReview(journal.checkpoints[sharedMode]) ||
       !source ||
       typeof source !== "object" ||
       !("sha256" in source) ||

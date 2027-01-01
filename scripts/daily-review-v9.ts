@@ -1,4 +1,10 @@
-import { usesGroupReview, termMode, compactMode } from "./daily-journal";
+import {
+  usesGroupReview,
+  termMode,
+  compactMode,
+  guardedCompactMode,
+  usesCompactReview,
+} from "./daily-journal";
 import {
   termChecks,
   termInstruction,
@@ -109,6 +115,7 @@ export function reviewRequest(
       ? {
           versions,
           grouped,
+          embeddedEvidence: revisionMode === guardedCompactMode,
           sourceTitle: source.attribution?.title ?? source.topic,
         }
       : undefined;
@@ -125,7 +132,7 @@ export function reviewRequest(
       ? structuredReviewInstruction + "\n" + termInstruction
       : structuredReviewInstruction;
   const notes = figureNoteContext(
-    revisionMode === compactMode
+    usesCompactReview(revisionMode)
       ? paragraphs.map((p) => ({ id: p.id, original: p.source }))
       : [],
   );
@@ -195,7 +202,11 @@ export function reviewRequest(
     const expected = bind(saved.result, call);
     // Historical v9 reviews predate the display hint. Require their exact
     // old request and receipt, and keep the original verdict unchanged.
-    if (notes.instruction && saved.request !== expected.request)
+    if (
+      revisionMode === compactMode &&
+      notes.instruction &&
+      saved.request !== expected.request
+    )
       expected.request = requestDigest(baseInstruction, baseData);
     if (JSON.stringify(reviewRecord.parse(expected)) !== JSON.stringify(saved))
       throw new Error("Stale structured review binding or receipt.");
